@@ -4,7 +4,7 @@ import { Link } from "wouter";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { MapPin, Search, Heart, Star, Phone } from "lucide-react";
+import { Search, Heart, Star, Store } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { Badge } from "@/components/ui/badge";
 
@@ -83,23 +83,31 @@ export default function Home() {
 
               return (
                 <Card key={restaurant.id} className="group overflow-hidden rounded-2xl border-border/50 shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-1">
-                  <div className="relative h-48 bg-muted overflow-hidden">
-                    {restaurant.logoUrl ? (
-                      <img 
-                        src={restaurant.logoUrl} 
-                        alt={restaurant.name} 
-                        className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-secondary/50 text-muted-foreground">
-                        <Store className="h-12 w-12 opacity-20" />
+                  <CardContent className="p-5 space-y-4">
+                    <div className="flex items-start gap-4">
+                      <Link href={`/restaurant/${restaurant.id}`} className="shrink-0">
+                        {restaurant.logoUrl ? (
+                          <img
+                            src={restaurant.logoUrl}
+                            alt={restaurant.name}
+                            className="h-16 w-16 rounded-2xl object-cover shadow-sm ring-1 ring-border/60"
+                          />
+                        ) : (
+                          <div className="h-16 w-16 rounded-2xl flex items-center justify-center bg-secondary/50 text-muted-foreground">
+                            <Store className="h-7 w-7 opacity-40" />
+                          </div>
+                        )}
+                      </Link>
+                      <div className="min-w-0 flex-1">
+                        <Link href={`/restaurant/${restaurant.id}`} className="hover:text-primary transition-colors">
+                          <h3 className="font-bold text-lg line-clamp-1">{restaurant.name}</h3>
+                        </Link>
+                        <p className="text-sm text-muted-foreground line-clamp-2 mt-1">{restaurant.summary}</p>
                       </div>
-                    )}
-                    <div className="absolute top-3 left-3 flex flex-col gap-2">
                       <Button
                         size="icon"
                         variant="secondary"
-                        className={`h-9 w-9 rounded-full shadow-sm backdrop-blur-md bg-background/80 hover:bg-background ${fav ? 'text-destructive' : 'text-muted-foreground'}`}
+                        className={`h-9 w-9 shrink-0 rounded-full shadow-sm bg-background hover:bg-background ${fav ? 'text-destructive' : 'text-muted-foreground'}`}
                         onClick={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
@@ -109,21 +117,47 @@ export default function Home() {
                         <Heart className="h-5 w-5" fill={fav ? "currentColor" : "none"} />
                       </Button>
                     </div>
-                    {cheapestPackage && (
-                      <Badge className="absolute bottom-3 right-3 bg-primary text-primary-foreground font-bold px-3 py-1 shadow-md">
-                        تبدأ من {cheapestPackage} ريال
-                      </Badge>
-                    )}
-                  </div>
-                  
-                  <CardContent className="p-5">
-                    <div className="flex justify-between items-start mb-2">
-                      <div>
-                        <Link href={`/restaurant/${restaurant.id}`} className="hover:text-primary transition-colors">
-                          <h3 className="font-bold text-lg line-clamp-1">{restaurant.name}</h3>
-                        </Link>
-                        <p className="text-sm text-muted-foreground line-clamp-2 mt-1">{restaurant.summary}</p>
-                      </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      {(["breakfast", "lunch", "dinner"] as const).map((mealType) => {
+                        const pkg = restaurant.packages?.find((item) => item.mealType === mealType);
+                        const label = {
+                          breakfast: "فطور",
+                          lunch: "غداء",
+                          dinner: "عشاء",
+                        }[mealType];
+
+                        return (
+                          <Link key={mealType} href={`/restaurant/${restaurant.id}`} className="block">
+                            <div className="rounded-2xl border bg-muted/30 overflow-hidden hover:border-primary/60 transition-colors">
+                              <div className="aspect-square bg-muted relative">
+                                {pkg?.imageUrl ? (
+                                  <img
+                                    src={pkg.imageUrl}
+                                    alt={pkg.title}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="h-full w-full flex items-center justify-center text-xs text-muted-foreground">
+                                    {label}
+                                  </div>
+                                )}
+                                {!pkg?.isActive && (
+                                  <div className="absolute inset-0 bg-background/75 flex items-center justify-center text-[10px] font-bold text-muted-foreground">
+                                    غير متاح
+                                  </div>
+                                )}
+                              </div>
+                              <div className="p-2 text-center">
+                                <div className="text-xs font-bold">{label}</div>
+                                <div className="text-[11px] text-primary font-bold mt-1">
+                                  {pkg ? `${pkg.price} ريال` : "قريباً"}
+                                </div>
+                              </div>
+                            </div>
+                          </Link>
+                        );
+                      })}
                     </div>
                     
                     <div className="mt-4 pt-4 border-t border-border/50 flex items-center justify-between">
