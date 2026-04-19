@@ -8,3 +8,156 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface City {
+  id: number;
+  nameAr: string;
+  nameEn: string;
+  isActive: boolean;
+}
+
+export interface CreateCityRequest {
+  nameAr: string;
+  nameEn: string;
+}
+
+export interface ImageItem {
+  id: number;
+  url: string;
+  alt: string;
+  sortOrder: number;
+}
+
+export type MealType = (typeof MealType)[keyof typeof MealType];
+
+export const MealType = {
+  breakfast: "breakfast",
+  lunch: "lunch",
+  dinner: "dinner",
+} as const;
+
+export type SubscriptionStatus =
+  (typeof SubscriptionStatus)[keyof typeof SubscriptionStatus];
+
+export const SubscriptionStatus = {
+  active: "active",
+  expired: "expired",
+} as const;
+
+export type ApprovalStatus =
+  (typeof ApprovalStatus)[keyof typeof ApprovalStatus];
+
+export const ApprovalStatus = {
+  pending: "pending",
+  approved: "approved",
+  hidden: "hidden",
+} as const;
+
+export interface MealPackage {
+  id: number;
+  restaurantId: number;
+  mealType: MealType;
+  title: string;
+  imageUrl: string;
+  price: number;
+  shortDescription: string;
+  isActive: boolean;
+}
+
+export interface RestaurantCard {
+  id: number;
+  cityId: number;
+  name: string;
+  logoUrl: string;
+  summary: string;
+  phone: string;
+  googleMapsUrl: string;
+  approvalStatus: ApprovalStatus;
+  subscriptionStatus: SubscriptionStatus;
+  subscriptionEndsAt: string;
+  packages: MealPackage[];
+}
+
+export interface AnalyticsSummary {
+  callClicks: number;
+  locationClicks: number;
+  shareClicks: number;
+}
+
+export type RestaurantDetail = RestaurantCard & {
+  venueGallery: ImageItem[];
+  menuGallery: ImageItem[];
+  analytics: AnalyticsSummary;
+};
+
+export interface UpdateRestaurantProfileRequest {
+  name?: string;
+  logoUrl?: string;
+  summary?: string;
+  phone?: string;
+  googleMapsUrl?: string;
+}
+
+export type ReplaceImagesRequestImagesItem = {
+  url: string;
+  alt: string;
+  sortOrder: number;
+};
+
+export interface ReplaceImagesRequest {
+  images: ReplaceImagesRequestImagesItem[];
+}
+
+export interface UpdateMealPackageRequest {
+  title?: string;
+  imageUrl?: string;
+  price?: number;
+  shortDescription?: string;
+  isActive?: boolean;
+}
+
+export type RecordEventRequestEventType =
+  (typeof RecordEventRequestEventType)[keyof typeof RecordEventRequestEventType];
+
+export const RecordEventRequestEventType = {
+  call: "call",
+  location: "location",
+  share: "share",
+} as const;
+
+export interface RecordEventRequest {
+  eventType: RecordEventRequestEventType;
+}
+
+export interface UpdateApprovalRequest {
+  approvalStatus: ApprovalStatus;
+}
+
+export interface UpdateSubscriptionRequest {
+  subscriptionStatus: SubscriptionStatus;
+  subscriptionEndsAt: string;
+}
+
+export interface AdminRestaurantStatus {
+  id: number;
+  name: string;
+  cityNameAr: string;
+  approvalStatus: ApprovalStatus;
+  subscriptionStatus: SubscriptionStatus;
+  subscriptionEndsAt: string;
+  analytics: AnalyticsSummary;
+}
+
+export interface AdminOverview {
+  totalRestaurants: number;
+  activeSubscriptions: number;
+  pendingApprovals: number;
+  totalCallClicks: number;
+  totalLocationClicks: number;
+  restaurants: AdminRestaurantStatus[];
+}
+
+export type ListRestaurantsParams = {
+  cityId?: number;
+  search?: string;
+};

@@ -10,13 +10,18 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: cities
+    description: City discovery
+  - name: restaurants
+    description: Restaurant browsing and owner management
+  - name: admin
+    description: Super admin operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +29,460 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /cities:
+    get:
+      operationId: listCities
+      tags: [cities]
+      summary: List active cities
+      responses:
+        "200":
+          description: Cities
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/City"
+    post:
+      operationId: createCity
+      tags: [admin]
+      summary: Create a city
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCityRequest"
+      responses:
+        "201":
+          description: Created city
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/City"
+  /restaurants:
+    get:
+      operationId: listRestaurants
+      tags: [restaurants]
+      summary: List public restaurants
+      parameters:
+        - in: query
+          name: cityId
+          schema:
+            type: integer
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Restaurants
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RestaurantCard"
+  /restaurants/{restaurantId}:
+    get:
+      operationId: getRestaurant
+      tags: [restaurants]
+      summary: Get restaurant detail
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      responses:
+        "200":
+          description: Restaurant detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantDetail"
+  /restaurants/{restaurantId}/profile:
+    patch:
+      operationId: updateRestaurantProfile
+      tags: [restaurants]
+      summary: Update owner profile fields
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRestaurantProfileRequest"
+      responses:
+        "200":
+          description: Updated restaurant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantDetail"
+  /restaurants/{restaurantId}/gallery:
+    put:
+      operationId: replaceRestaurantGallery
+      tags: [restaurants]
+      summary: Replace venue gallery images
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplaceImagesRequest"
+      responses:
+        "200":
+          description: Updated restaurant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantDetail"
+  /restaurants/{restaurantId}/menu-gallery:
+    put:
+      operationId: replaceMenuGallery
+      tags: [restaurants]
+      summary: Replace full menu images
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplaceImagesRequest"
+      responses:
+        "200":
+          description: Updated restaurant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantDetail"
+  /restaurants/{restaurantId}/packages/{packageId}:
+    patch:
+      operationId: updateMealPackage
+      tags: [restaurants]
+      summary: Update a set menu package
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+        - in: path
+          name: packageId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMealPackageRequest"
+      responses:
+        "200":
+          description: Updated package
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MealPackage"
+  /restaurants/{restaurantId}/events:
+    post:
+      operationId: recordRestaurantEvent
+      tags: [restaurants]
+      summary: Record call, location, or share tap
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordEventRequest"
+      responses:
+        "201":
+          description: Recorded event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsSummary"
+  /admin/overview:
+    get:
+      operationId: getAdminOverview
+      tags: [admin]
+      summary: Admin overview metrics and restaurant statuses
+      responses:
+        "200":
+          description: Admin overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOverview"
+  /admin/restaurants/{restaurantId}/approval:
+    patch:
+      operationId: updateRestaurantApproval
+      tags: [admin]
+      summary: Approve or hide a restaurant
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateApprovalRequest"
+      responses:
+        "200":
+          description: Updated restaurant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantDetail"
+  /admin/restaurants/{restaurantId}/subscription:
+    patch:
+      operationId: updateRestaurantSubscription
+      tags: [admin]
+      summary: Update restaurant subscription
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSubscriptionRequest"
+      responses:
+        "200":
+          description: Updated restaurant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantDetail"
 components:
+  parameters:
+    RestaurantId:
+      in: path
+      name: restaurantId
+      required: true
+      schema:
+        type: integer
   schemas:
     HealthStatus:
       type: object
       properties:
         status:
           type: string
-      required:
-        - status
-
+      required: [status]
+    City:
+      type: object
+      properties:
+        id:
+          type: integer
+        nameAr:
+          type: string
+        nameEn:
+          type: string
+        isActive:
+          type: boolean
+      required: [id, nameAr, nameEn, isActive]
+    CreateCityRequest:
+      type: object
+      properties:
+        nameAr:
+          type: string
+        nameEn:
+          type: string
+      required: [nameAr, nameEn]
+    ImageItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        url:
+          type: string
+        alt:
+          type: string
+        sortOrder:
+          type: integer
+      required: [id, url, alt, sortOrder]
+    MealType:
+      type: string
+      enum: [breakfast, lunch, dinner]
+    SubscriptionStatus:
+      type: string
+      enum: [active, expired]
+    ApprovalStatus:
+      type: string
+      enum: [pending, approved, hidden]
+    MealPackage:
+      type: object
+      properties:
+        id:
+          type: integer
+        restaurantId:
+          type: integer
+        mealType:
+          $ref: "#/components/schemas/MealType"
+        title:
+          type: string
+        imageUrl:
+          type: string
+        price:
+          type: integer
+        shortDescription:
+          type: string
+        isActive:
+          type: boolean
+      required: [id, restaurantId, mealType, title, imageUrl, price, shortDescription, isActive]
+    RestaurantCard:
+      type: object
+      properties:
+        id:
+          type: integer
+        cityId:
+          type: integer
+        name:
+          type: string
+        logoUrl:
+          type: string
+        summary:
+          type: string
+        phone:
+          type: string
+        googleMapsUrl:
+          type: string
+        approvalStatus:
+          $ref: "#/components/schemas/ApprovalStatus"
+        subscriptionStatus:
+          $ref: "#/components/schemas/SubscriptionStatus"
+        subscriptionEndsAt:
+          type: string
+          format: date
+        packages:
+          type: array
+          items:
+            $ref: "#/components/schemas/MealPackage"
+      required: [id, cityId, name, logoUrl, summary, phone, googleMapsUrl, approvalStatus, subscriptionStatus, subscriptionEndsAt, packages]
+    RestaurantDetail:
+      allOf:
+        - $ref: "#/components/schemas/RestaurantCard"
+        - type: object
+          properties:
+            venueGallery:
+              type: array
+              items:
+                $ref: "#/components/schemas/ImageItem"
+            menuGallery:
+              type: array
+              items:
+                $ref: "#/components/schemas/ImageItem"
+            analytics:
+              $ref: "#/components/schemas/AnalyticsSummary"
+          required: [venueGallery, menuGallery, analytics]
+    AnalyticsSummary:
+      type: object
+      properties:
+        callClicks:
+          type: integer
+        locationClicks:
+          type: integer
+        shareClicks:
+          type: integer
+      required: [callClicks, locationClicks, shareClicks]
+    UpdateRestaurantProfileRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        logoUrl:
+          type: string
+        summary:
+          type: string
+        phone:
+          type: string
+        googleMapsUrl:
+          type: string
+    ReplaceImagesRequest:
+      type: object
+      properties:
+        images:
+          type: array
+          items:
+            type: object
+            properties:
+              url:
+                type: string
+              alt:
+                type: string
+              sortOrder:
+                type: integer
+            required: [url, alt, sortOrder]
+      required: [images]
+    UpdateMealPackageRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        imageUrl:
+          type: string
+        price:
+          type: integer
+        shortDescription:
+          type: string
+        isActive:
+          type: boolean
+    RecordEventRequest:
+      type: object
+      properties:
+        eventType:
+          type: string
+          enum: [call, location, share]
+      required: [eventType]
+    UpdateApprovalRequest:
+      type: object
+      properties:
+        approvalStatus:
+          $ref: "#/components/schemas/ApprovalStatus"
+      required: [approvalStatus]
+    UpdateSubscriptionRequest:
+      type: object
+      properties:
+        subscriptionStatus:
+          $ref: "#/components/schemas/SubscriptionStatus"
+        subscriptionEndsAt:
+          type: string
+          format: date
+      required: [subscriptionStatus, subscriptionEndsAt]
+    AdminRestaurantStatus:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        cityNameAr:
+          type: string
+        approvalStatus:
+          $ref: "#/components/schemas/ApprovalStatus"
+        subscriptionStatus:
+          $ref: "#/components/schemas/SubscriptionStatus"
+        subscriptionEndsAt:
+          type: string
+          format: date
+        analytics:
+          $ref: "#/components/schemas/AnalyticsSummary"
+      required: [id, name, cityNameAr, approvalStatus, subscriptionStatus, subscriptionEndsAt, analytics]
+    AdminOverview:
+      type: object
+      properties:
+        totalRestaurants:
+          type: integer
+        activeSubscriptions:
+          type: integer
+        pendingApprovals:
+          type: integer
+        totalCallClicks:
+          type: integer
+        totalLocationClicks:
+          type: integer
+        restaurants:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminRestaurantStatus"
+      required: [totalRestaurants, activeSubscriptions, pendingApprovals, totalCallClicks, totalLocationClicks, restaurants]

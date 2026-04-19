@@ -1,0 +1,117 @@
+import { count, eq } from "drizzle-orm";
+import {
+  citiesTable,
+  db,
+  mealPackagesTable,
+  restaurantAnalyticsTable,
+  restaurantImagesTable,
+  restaurantsTable,
+} from "@workspace/db";
+
+const svg = (label: string, hue: number) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 700"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop offset="0%" stop-color="hsl(${hue},70%,78%)"/><stop offset="100%" stop-color="hsl(${hue + 42},68%,38%)"/></linearGradient></defs><rect width="900" height="700" rx="70" fill="url(#g)"/><circle cx="700" cy="110" r="130" fill="rgba(255,255,255,.22)"/><circle cx="180" cy="560" r="170" fill="rgba(0,0,0,.12)"/><rect x="185" y="155" width="530" height="390" rx="54" fill="rgba(255,255,255,.28)"/><text x="450" y="365" text-anchor="middle" font-size="58" font-family="Arial" font-weight="700" fill="#fff">${label}</text></svg>`)}`;
+
+export async function ensureSetMenuSeeded(): Promise<void> {
+  const [{ value }] = await db.select({ value: count() }).from(citiesTable);
+
+  if (value > 0) {
+    return;
+  }
+
+  const [riyadh, makkah, jeddah] = await db
+    .insert(citiesTable)
+    .values([
+      { nameAr: "الرياض", nameEn: "Riyadh", isActive: true },
+      { nameAr: "مكة", nameEn: "Makkah", isActive: true },
+      { nameAr: "جدة", nameEn: "Jeddah", isActive: true },
+    ])
+    .returning();
+
+  const [naranj, dar, majlis] = await db
+    .insert(restaurantsTable)
+    .values([
+      {
+        cityId: riyadh.id,
+        name: "نارنج",
+        logoUrl: svg("نارنج", 26),
+        summary: "مطعم سعودي معاصر يقدّم بكيجات يومية واضحة للعائلات ومجموعات العمل.",
+        phone: "+966500111222",
+        googleMapsUrl: "https://maps.google.com/?q=Riyadh+restaurant",
+        approvalStatus: "approved",
+        subscriptionStatus: "active",
+        subscriptionEndsAt: "2026-05-16",
+      },
+      {
+        cityId: riyadh.id,
+        name: "دار الغداء",
+        logoUrl: svg("دار", 145),
+        summary: "جلسات هادئة وبكيجات غداء متغيرة يومياً لزوار وسط المدينة.",
+        phone: "+966500333444",
+        googleMapsUrl: "https://maps.google.com/?q=Riyadh+lunch",
+        approvalStatus: "approved",
+        subscriptionStatus: "active",
+        subscriptionEndsAt: "2026-04-22",
+      },
+      {
+        cityId: jeddah.id,
+        name: "مجلس البحر",
+        logoUrl: svg("مجلس", 205),
+        summary: "مطعم بحري قريب من الواجهة يقدم عروض عشاء واضحة وسريعة التصفح.",
+        phone: "+966500555666",
+        googleMapsUrl: "https://maps.google.com/?q=Jeddah+seafood",
+        approvalStatus: "pending",
+        subscriptionStatus: "expired",
+        subscriptionEndsAt: "2026-04-10",
+      },
+    ])
+    .returning();
+
+  const restaurants = [naranj, dar, majlis];
+  const packageValues = restaurants.flatMap((restaurant, index) => [
+    {
+      restaurantId: restaurant.id,
+      mealType: "breakfast",
+      title: "بكيج الفطور",
+      imageUrl: svg("فطور", 38 + index * 45),
+      price: 39 + index * 8,
+      shortDescription: "اختيارات خفيفة وقهوة عربية",
+      isActive: true,
+    },
+    {
+      restaurantId: restaurant.id,
+      mealType: "lunch",
+      title: "بكيج الغداء",
+      imageUrl: svg("غداء", 82 + index * 45),
+      price: 69 + index * 12,
+      shortDescription: "طبق رئيسي ومقبلات ومشروب",
+      isActive: true,
+    },
+    {
+      restaurantId: restaurant.id,
+      mealType: "dinner",
+      title: "بكيج العشاء",
+      imageUrl: svg("عشاء", 222 + index * 35),
+      price: 89 + index * 14,
+      shortDescription: "تجربة مسائية لشخصين",
+      isActive: index !== 2,
+    },
+  ]);
+
+  await db.insert(mealPackagesTable).values(packageValues);
+
+  await db.insert(restaurantImagesTable).values(
+    restaurants.flatMap((restaurant, index) => [
+      { restaurantId: restaurant.id, imageType: "venue", url: svg("الجلسات", 18 + index * 50), alt: `جلسات ${restaurant.name}`, sortOrder: 1 },
+      { restaurantId: restaurant.id, imageType: "venue", url: svg("الديكور", 58 + index * 50), alt: `ديكور ${restaurant.name}`, sortOrder: 2 },
+      { restaurantId: restaurant.id, imageType: "menu", url: svg("المنيو", 118 + index * 50), alt: `منيو ${restaurant.name}`, sortOrder: 1 },
+    ]),
+  );
+
+  await db.insert(restaurantAnalyticsTable).values([
+    { restaurantId: naranj.id, callClicks: 214, locationClicks: 176, shareClicks: 43 },
+    { restaurantId: dar.id, callClicks: 98, locationClicks: 121, shareClicks: 18 },
+    { restaurantId: majlis.id, callClicks: 41, locationClicks: 67, shareClicks: 9 },
+  ]);
+
+  await db.update(citiesTable).set({ isActive: true }).where(eq(citiesTable.id, makkah.id));
+}

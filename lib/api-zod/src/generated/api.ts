@@ -8,9 +8,510 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * @summary List active cities
+ */
+export const ListCitiesResponseItem = zod.object({
+  id: zod.number(),
+  nameAr: zod.string(),
+  nameEn: zod.string(),
+  isActive: zod.boolean(),
+});
+export const ListCitiesResponse = zod.array(ListCitiesResponseItem);
+
+/**
+ * @summary Create a city
+ */
+export const CreateCityBody = zod.object({
+  nameAr: zod.string(),
+  nameEn: zod.string(),
+});
+
+/**
+ * @summary List public restaurants
+ */
+export const ListRestaurantsQueryParams = zod.object({
+  cityId: zod.coerce.number().optional(),
+  search: zod.coerce.string().optional(),
+});
+
+export const ListRestaurantsResponseItem = zod.object({
+  id: zod.number(),
+  cityId: zod.number(),
+  name: zod.string(),
+  logoUrl: zod.string(),
+  summary: zod.string(),
+  phone: zod.string(),
+  googleMapsUrl: zod.string(),
+  approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+  subscriptionStatus: zod.enum(["active", "expired"]),
+  subscriptionEndsAt: zod.coerce.date(),
+  packages: zod.array(
+    zod.object({
+      id: zod.number(),
+      restaurantId: zod.number(),
+      mealType: zod.enum(["breakfast", "lunch", "dinner"]),
+      title: zod.string(),
+      imageUrl: zod.string(),
+      price: zod.number(),
+      shortDescription: zod.string(),
+      isActive: zod.boolean(),
+    }),
+  ),
+});
+export const ListRestaurantsResponse = zod.array(ListRestaurantsResponseItem);
+
+/**
+ * @summary Get restaurant detail
+ */
+export const GetRestaurantParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+export const GetRestaurantResponse = zod
+  .object({
+    id: zod.number(),
+    cityId: zod.number(),
+    name: zod.string(),
+    logoUrl: zod.string(),
+    summary: zod.string(),
+    phone: zod.string(),
+    googleMapsUrl: zod.string(),
+    approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+    subscriptionStatus: zod.enum(["active", "expired"]),
+    subscriptionEndsAt: zod.coerce.date(),
+    packages: zod.array(
+      zod.object({
+        id: zod.number(),
+        restaurantId: zod.number(),
+        mealType: zod.enum(["breakfast", "lunch", "dinner"]),
+        title: zod.string(),
+        imageUrl: zod.string(),
+        price: zod.number(),
+        shortDescription: zod.string(),
+        isActive: zod.boolean(),
+      }),
+    ),
+  })
+  .and(
+    zod.object({
+      venueGallery: zod.array(
+        zod.object({
+          id: zod.number(),
+          url: zod.string(),
+          alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      menuGallery: zod.array(
+        zod.object({
+          id: zod.number(),
+          url: zod.string(),
+          alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      analytics: zod.object({
+        callClicks: zod.number(),
+        locationClicks: zod.number(),
+        shareClicks: zod.number(),
+      }),
+    }),
+  );
+
+/**
+ * @summary Update owner profile fields
+ */
+export const UpdateRestaurantProfileParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+export const UpdateRestaurantProfileBody = zod.object({
+  name: zod.string().optional(),
+  logoUrl: zod.string().optional(),
+  summary: zod.string().optional(),
+  phone: zod.string().optional(),
+  googleMapsUrl: zod.string().optional(),
+});
+
+export const UpdateRestaurantProfileResponse = zod
+  .object({
+    id: zod.number(),
+    cityId: zod.number(),
+    name: zod.string(),
+    logoUrl: zod.string(),
+    summary: zod.string(),
+    phone: zod.string(),
+    googleMapsUrl: zod.string(),
+    approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+    subscriptionStatus: zod.enum(["active", "expired"]),
+    subscriptionEndsAt: zod.coerce.date(),
+    packages: zod.array(
+      zod.object({
+        id: zod.number(),
+        restaurantId: zod.number(),
+        mealType: zod.enum(["breakfast", "lunch", "dinner"]),
+        title: zod.string(),
+        imageUrl: zod.string(),
+        price: zod.number(),
+        shortDescription: zod.string(),
+        isActive: zod.boolean(),
+      }),
+    ),
+  })
+  .and(
+    zod.object({
+      venueGallery: zod.array(
+        zod.object({
+          id: zod.number(),
+          url: zod.string(),
+          alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      menuGallery: zod.array(
+        zod.object({
+          id: zod.number(),
+          url: zod.string(),
+          alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      analytics: zod.object({
+        callClicks: zod.number(),
+        locationClicks: zod.number(),
+        shareClicks: zod.number(),
+      }),
+    }),
+  );
+
+/**
+ * @summary Replace venue gallery images
+ */
+export const ReplaceRestaurantGalleryParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+export const ReplaceRestaurantGalleryBody = zod.object({
+  images: zod.array(
+    zod.object({
+      url: zod.string(),
+      alt: zod.string(),
+      sortOrder: zod.number(),
+    }),
+  ),
+});
+
+export const ReplaceRestaurantGalleryResponse = zod
+  .object({
+    id: zod.number(),
+    cityId: zod.number(),
+    name: zod.string(),
+    logoUrl: zod.string(),
+    summary: zod.string(),
+    phone: zod.string(),
+    googleMapsUrl: zod.string(),
+    approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+    subscriptionStatus: zod.enum(["active", "expired"]),
+    subscriptionEndsAt: zod.coerce.date(),
+    packages: zod.array(
+      zod.object({
+        id: zod.number(),
+        restaurantId: zod.number(),
+        mealType: zod.enum(["breakfast", "lunch", "dinner"]),
+        title: zod.string(),
+        imageUrl: zod.string(),
+        price: zod.number(),
+        shortDescription: zod.string(),
+        isActive: zod.boolean(),
+      }),
+    ),
+  })
+  .and(
+    zod.object({
+      venueGallery: zod.array(
+        zod.object({
+          id: zod.number(),
+          url: zod.string(),
+          alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      menuGallery: zod.array(
+        zod.object({
+          id: zod.number(),
+          url: zod.string(),
+          alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      analytics: zod.object({
+        callClicks: zod.number(),
+        locationClicks: zod.number(),
+        shareClicks: zod.number(),
+      }),
+    }),
+  );
+
+/**
+ * @summary Replace full menu images
+ */
+export const ReplaceMenuGalleryParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+export const ReplaceMenuGalleryBody = zod.object({
+  images: zod.array(
+    zod.object({
+      url: zod.string(),
+      alt: zod.string(),
+      sortOrder: zod.number(),
+    }),
+  ),
+});
+
+export const ReplaceMenuGalleryResponse = zod
+  .object({
+    id: zod.number(),
+    cityId: zod.number(),
+    name: zod.string(),
+    logoUrl: zod.string(),
+    summary: zod.string(),
+    phone: zod.string(),
+    googleMapsUrl: zod.string(),
+    approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+    subscriptionStatus: zod.enum(["active", "expired"]),
+    subscriptionEndsAt: zod.coerce.date(),
+    packages: zod.array(
+      zod.object({
+        id: zod.number(),
+        restaurantId: zod.number(),
+        mealType: zod.enum(["breakfast", "lunch", "dinner"]),
+        title: zod.string(),
+        imageUrl: zod.string(),
+        price: zod.number(),
+        shortDescription: zod.string(),
+        isActive: zod.boolean(),
+      }),
+    ),
+  })
+  .and(
+    zod.object({
+      venueGallery: zod.array(
+        zod.object({
+          id: zod.number(),
+          url: zod.string(),
+          alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      menuGallery: zod.array(
+        zod.object({
+          id: zod.number(),
+          url: zod.string(),
+          alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      analytics: zod.object({
+        callClicks: zod.number(),
+        locationClicks: zod.number(),
+        shareClicks: zod.number(),
+      }),
+    }),
+  );
+
+/**
+ * @summary Update a set menu package
+ */
+export const UpdateMealPackageParams = zod.object({
+  restaurantId: zod.coerce.number(),
+  packageId: zod.coerce.number(),
+});
+
+export const UpdateMealPackageBody = zod.object({
+  title: zod.string().optional(),
+  imageUrl: zod.string().optional(),
+  price: zod.number().optional(),
+  shortDescription: zod.string().optional(),
+  isActive: zod.boolean().optional(),
+});
+
+export const UpdateMealPackageResponse = zod.object({
+  id: zod.number(),
+  restaurantId: zod.number(),
+  mealType: zod.enum(["breakfast", "lunch", "dinner"]),
+  title: zod.string(),
+  imageUrl: zod.string(),
+  price: zod.number(),
+  shortDescription: zod.string(),
+  isActive: zod.boolean(),
+});
+
+/**
+ * @summary Record call, location, or share tap
+ */
+export const RecordRestaurantEventParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+export const RecordRestaurantEventBody = zod.object({
+  eventType: zod.enum(["call", "location", "share"]),
+});
+
+/**
+ * @summary Admin overview metrics and restaurant statuses
+ */
+export const GetAdminOverviewResponse = zod.object({
+  totalRestaurants: zod.number(),
+  activeSubscriptions: zod.number(),
+  pendingApprovals: zod.number(),
+  totalCallClicks: zod.number(),
+  totalLocationClicks: zod.number(),
+  restaurants: zod.array(
+    zod.object({
+      id: zod.number(),
+      name: zod.string(),
+      cityNameAr: zod.string(),
+      approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+      subscriptionStatus: zod.enum(["active", "expired"]),
+      subscriptionEndsAt: zod.coerce.date(),
+      analytics: zod.object({
+        callClicks: zod.number(),
+        locationClicks: zod.number(),
+        shareClicks: zod.number(),
+      }),
+    }),
+  ),
+});
+
+/**
+ * @summary Approve or hide a restaurant
+ */
+export const UpdateRestaurantApprovalParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+export const UpdateRestaurantApprovalBody = zod.object({
+  approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+});
+
+export const UpdateRestaurantApprovalResponse = zod
+  .object({
+    id: zod.number(),
+    cityId: zod.number(),
+    name: zod.string(),
+    logoUrl: zod.string(),
+    summary: zod.string(),
+    phone: zod.string(),
+    googleMapsUrl: zod.string(),
+    approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+    subscriptionStatus: zod.enum(["active", "expired"]),
+    subscriptionEndsAt: zod.coerce.date(),
+    packages: zod.array(
+      zod.object({
+        id: zod.number(),
+        restaurantId: zod.number(),
+        mealType: zod.enum(["breakfast", "lunch", "dinner"]),
+        title: zod.string(),
+        imageUrl: zod.string(),
+        price: zod.number(),
+        shortDescription: zod.string(),
+        isActive: zod.boolean(),
+      }),
+    ),
+  })
+  .and(
+    zod.object({
+      venueGallery: zod.array(
+        zod.object({
+          id: zod.number(),
+          url: zod.string(),
+          alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      menuGallery: zod.array(
+        zod.object({
+          id: zod.number(),
+          url: zod.string(),
+          alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      analytics: zod.object({
+        callClicks: zod.number(),
+        locationClicks: zod.number(),
+        shareClicks: zod.number(),
+      }),
+    }),
+  );
+
+/**
+ * @summary Update restaurant subscription
+ */
+export const UpdateRestaurantSubscriptionParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+export const UpdateRestaurantSubscriptionBody = zod.object({
+  subscriptionStatus: zod.enum(["active", "expired"]),
+  subscriptionEndsAt: zod.coerce.date(),
+});
+
+export const UpdateRestaurantSubscriptionResponse = zod
+  .object({
+    id: zod.number(),
+    cityId: zod.number(),
+    name: zod.string(),
+    logoUrl: zod.string(),
+    summary: zod.string(),
+    phone: zod.string(),
+    googleMapsUrl: zod.string(),
+    approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+    subscriptionStatus: zod.enum(["active", "expired"]),
+    subscriptionEndsAt: zod.coerce.date(),
+    packages: zod.array(
+      zod.object({
+        id: zod.number(),
+        restaurantId: zod.number(),
+        mealType: zod.enum(["breakfast", "lunch", "dinner"]),
+        title: zod.string(),
+        imageUrl: zod.string(),
+        price: zod.number(),
+        shortDescription: zod.string(),
+        isActive: zod.boolean(),
+      }),
+    ),
+  })
+  .and(
+    zod.object({
+      venueGallery: zod.array(
+        zod.object({
+          id: zod.number(),
+          url: zod.string(),
+          alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      menuGallery: zod.array(
+        zod.object({
+          id: zod.number(),
+          url: zod.string(),
+          alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      analytics: zod.object({
+        callClicks: zod.number(),
+        locationClicks: zod.number(),
+        shareClicks: zod.number(),
+      }),
+    }),
+  );

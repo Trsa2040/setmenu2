@@ -5,18 +5,37 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  AdminOverview,
+  AnalyticsSummary,
+  City,
+  CreateCityRequest,
+  HealthStatus,
+  ListRestaurantsParams,
+  MealPackage,
+  RecordEventRequest,
+  ReplaceImagesRequest,
+  RestaurantCard,
+  RestaurantDetail,
+  UpdateApprovalRequest,
+  UpdateMealPackageRequest,
+  UpdateRestaurantProfileRequest,
+  UpdateSubscriptionRequest,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -25,7 +44,6 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const getHealthCheckUrl = () => {
@@ -99,3 +117,1074 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary List active cities
+ */
+export const getListCitiesUrl = () => {
+  return `/api/cities`;
+};
+
+export const listCities = async (options?: RequestInit): Promise<City[]> => {
+  return customFetch<City[]>(getListCitiesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListCitiesQueryKey = () => {
+  return [`/api/cities`] as const;
+};
+
+export const getListCitiesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listCities>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listCities>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListCitiesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listCities>>> = ({
+    signal,
+  }) => listCities({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listCities>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListCitiesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listCities>>
+>;
+export type ListCitiesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List active cities
+ */
+
+export function useListCities<
+  TData = Awaited<ReturnType<typeof listCities>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listCities>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListCitiesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a city
+ */
+export const getCreateCityUrl = () => {
+  return `/api/cities`;
+};
+
+export const createCity = async (
+  createCityRequest: CreateCityRequest,
+  options?: RequestInit,
+): Promise<City> => {
+  return customFetch<City>(getCreateCityUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createCityRequest),
+  });
+};
+
+export const getCreateCityMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createCity>>,
+    TError,
+    { data: BodyType<CreateCityRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createCity>>,
+  TError,
+  { data: BodyType<CreateCityRequest> },
+  TContext
+> => {
+  const mutationKey = ["createCity"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createCity>>,
+    { data: BodyType<CreateCityRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createCity(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateCityMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createCity>>
+>;
+export type CreateCityMutationBody = BodyType<CreateCityRequest>;
+export type CreateCityMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a city
+ */
+export const useCreateCity = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createCity>>,
+    TError,
+    { data: BodyType<CreateCityRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createCity>>,
+  TError,
+  { data: BodyType<CreateCityRequest> },
+  TContext
+> => {
+  return useMutation(getCreateCityMutationOptions(options));
+};
+
+/**
+ * @summary List public restaurants
+ */
+export const getListRestaurantsUrl = (params?: ListRestaurantsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/restaurants?${stringifiedParams}`
+    : `/api/restaurants`;
+};
+
+export const listRestaurants = async (
+  params?: ListRestaurantsParams,
+  options?: RequestInit,
+): Promise<RestaurantCard[]> => {
+  return customFetch<RestaurantCard[]>(getListRestaurantsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListRestaurantsQueryKey = (params?: ListRestaurantsParams) => {
+  return [`/api/restaurants`, ...(params ? [params] : [])] as const;
+};
+
+export const getListRestaurantsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRestaurants>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListRestaurantsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listRestaurants>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListRestaurantsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listRestaurants>>> = ({
+    signal,
+  }) => listRestaurants(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listRestaurants>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListRestaurantsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listRestaurants>>
+>;
+export type ListRestaurantsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List public restaurants
+ */
+
+export function useListRestaurants<
+  TData = Awaited<ReturnType<typeof listRestaurants>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListRestaurantsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listRestaurants>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListRestaurantsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get restaurant detail
+ */
+export const getGetRestaurantUrl = (restaurantId: number) => {
+  return `/api/restaurants/${restaurantId}`;
+};
+
+export const getRestaurant = async (
+  restaurantId: number,
+  options?: RequestInit,
+): Promise<RestaurantDetail> => {
+  return customFetch<RestaurantDetail>(getGetRestaurantUrl(restaurantId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRestaurantQueryKey = (restaurantId: number) => {
+  return [`/api/restaurants/${restaurantId}`] as const;
+};
+
+export const getGetRestaurantQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRestaurant>>,
+  TError = ErrorType<unknown>,
+>(
+  restaurantId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRestaurant>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetRestaurantQueryKey(restaurantId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getRestaurant>>> = ({
+    signal,
+  }) => getRestaurant(restaurantId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!restaurantId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRestaurant>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRestaurantQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRestaurant>>
+>;
+export type GetRestaurantQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get restaurant detail
+ */
+
+export function useGetRestaurant<
+  TData = Awaited<ReturnType<typeof getRestaurant>>,
+  TError = ErrorType<unknown>,
+>(
+  restaurantId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRestaurant>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRestaurantQueryOptions(restaurantId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update owner profile fields
+ */
+export const getUpdateRestaurantProfileUrl = (restaurantId: number) => {
+  return `/api/restaurants/${restaurantId}/profile`;
+};
+
+export const updateRestaurantProfile = async (
+  restaurantId: number,
+  updateRestaurantProfileRequest: UpdateRestaurantProfileRequest,
+  options?: RequestInit,
+): Promise<RestaurantDetail> => {
+  return customFetch<RestaurantDetail>(
+    getUpdateRestaurantProfileUrl(restaurantId),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(updateRestaurantProfileRequest),
+    },
+  );
+};
+
+export const getUpdateRestaurantProfileMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateRestaurantProfile>>,
+    TError,
+    { restaurantId: number; data: BodyType<UpdateRestaurantProfileRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateRestaurantProfile>>,
+  TError,
+  { restaurantId: number; data: BodyType<UpdateRestaurantProfileRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateRestaurantProfile"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateRestaurantProfile>>,
+    { restaurantId: number; data: BodyType<UpdateRestaurantProfileRequest> }
+  > = (props) => {
+    const { restaurantId, data } = props ?? {};
+
+    return updateRestaurantProfile(restaurantId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateRestaurantProfileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateRestaurantProfile>>
+>;
+export type UpdateRestaurantProfileMutationBody =
+  BodyType<UpdateRestaurantProfileRequest>;
+export type UpdateRestaurantProfileMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update owner profile fields
+ */
+export const useUpdateRestaurantProfile = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateRestaurantProfile>>,
+    TError,
+    { restaurantId: number; data: BodyType<UpdateRestaurantProfileRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateRestaurantProfile>>,
+  TError,
+  { restaurantId: number; data: BodyType<UpdateRestaurantProfileRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateRestaurantProfileMutationOptions(options));
+};
+
+/**
+ * @summary Replace venue gallery images
+ */
+export const getReplaceRestaurantGalleryUrl = (restaurantId: number) => {
+  return `/api/restaurants/${restaurantId}/gallery`;
+};
+
+export const replaceRestaurantGallery = async (
+  restaurantId: number,
+  replaceImagesRequest: ReplaceImagesRequest,
+  options?: RequestInit,
+): Promise<RestaurantDetail> => {
+  return customFetch<RestaurantDetail>(
+    getReplaceRestaurantGalleryUrl(restaurantId),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(replaceImagesRequest),
+    },
+  );
+};
+
+export const getReplaceRestaurantGalleryMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof replaceRestaurantGallery>>,
+    TError,
+    { restaurantId: number; data: BodyType<ReplaceImagesRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof replaceRestaurantGallery>>,
+  TError,
+  { restaurantId: number; data: BodyType<ReplaceImagesRequest> },
+  TContext
+> => {
+  const mutationKey = ["replaceRestaurantGallery"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof replaceRestaurantGallery>>,
+    { restaurantId: number; data: BodyType<ReplaceImagesRequest> }
+  > = (props) => {
+    const { restaurantId, data } = props ?? {};
+
+    return replaceRestaurantGallery(restaurantId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReplaceRestaurantGalleryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof replaceRestaurantGallery>>
+>;
+export type ReplaceRestaurantGalleryMutationBody =
+  BodyType<ReplaceImagesRequest>;
+export type ReplaceRestaurantGalleryMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Replace venue gallery images
+ */
+export const useReplaceRestaurantGallery = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof replaceRestaurantGallery>>,
+    TError,
+    { restaurantId: number; data: BodyType<ReplaceImagesRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof replaceRestaurantGallery>>,
+  TError,
+  { restaurantId: number; data: BodyType<ReplaceImagesRequest> },
+  TContext
+> => {
+  return useMutation(getReplaceRestaurantGalleryMutationOptions(options));
+};
+
+/**
+ * @summary Replace full menu images
+ */
+export const getReplaceMenuGalleryUrl = (restaurantId: number) => {
+  return `/api/restaurants/${restaurantId}/menu-gallery`;
+};
+
+export const replaceMenuGallery = async (
+  restaurantId: number,
+  replaceImagesRequest: ReplaceImagesRequest,
+  options?: RequestInit,
+): Promise<RestaurantDetail> => {
+  return customFetch<RestaurantDetail>(getReplaceMenuGalleryUrl(restaurantId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(replaceImagesRequest),
+  });
+};
+
+export const getReplaceMenuGalleryMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof replaceMenuGallery>>,
+    TError,
+    { restaurantId: number; data: BodyType<ReplaceImagesRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof replaceMenuGallery>>,
+  TError,
+  { restaurantId: number; data: BodyType<ReplaceImagesRequest> },
+  TContext
+> => {
+  const mutationKey = ["replaceMenuGallery"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof replaceMenuGallery>>,
+    { restaurantId: number; data: BodyType<ReplaceImagesRequest> }
+  > = (props) => {
+    const { restaurantId, data } = props ?? {};
+
+    return replaceMenuGallery(restaurantId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReplaceMenuGalleryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof replaceMenuGallery>>
+>;
+export type ReplaceMenuGalleryMutationBody = BodyType<ReplaceImagesRequest>;
+export type ReplaceMenuGalleryMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Replace full menu images
+ */
+export const useReplaceMenuGallery = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof replaceMenuGallery>>,
+    TError,
+    { restaurantId: number; data: BodyType<ReplaceImagesRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof replaceMenuGallery>>,
+  TError,
+  { restaurantId: number; data: BodyType<ReplaceImagesRequest> },
+  TContext
+> => {
+  return useMutation(getReplaceMenuGalleryMutationOptions(options));
+};
+
+/**
+ * @summary Update a set menu package
+ */
+export const getUpdateMealPackageUrl = (
+  restaurantId: number,
+  packageId: number,
+) => {
+  return `/api/restaurants/${restaurantId}/packages/${packageId}`;
+};
+
+export const updateMealPackage = async (
+  restaurantId: number,
+  packageId: number,
+  updateMealPackageRequest: UpdateMealPackageRequest,
+  options?: RequestInit,
+): Promise<MealPackage> => {
+  return customFetch<MealPackage>(
+    getUpdateMealPackageUrl(restaurantId, packageId),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(updateMealPackageRequest),
+    },
+  );
+};
+
+export const getUpdateMealPackageMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMealPackage>>,
+    TError,
+    {
+      restaurantId: number;
+      packageId: number;
+      data: BodyType<UpdateMealPackageRequest>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateMealPackage>>,
+  TError,
+  {
+    restaurantId: number;
+    packageId: number;
+    data: BodyType<UpdateMealPackageRequest>;
+  },
+  TContext
+> => {
+  const mutationKey = ["updateMealPackage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateMealPackage>>,
+    {
+      restaurantId: number;
+      packageId: number;
+      data: BodyType<UpdateMealPackageRequest>;
+    }
+  > = (props) => {
+    const { restaurantId, packageId, data } = props ?? {};
+
+    return updateMealPackage(restaurantId, packageId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateMealPackageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateMealPackage>>
+>;
+export type UpdateMealPackageMutationBody = BodyType<UpdateMealPackageRequest>;
+export type UpdateMealPackageMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a set menu package
+ */
+export const useUpdateMealPackage = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateMealPackage>>,
+    TError,
+    {
+      restaurantId: number;
+      packageId: number;
+      data: BodyType<UpdateMealPackageRequest>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateMealPackage>>,
+  TError,
+  {
+    restaurantId: number;
+    packageId: number;
+    data: BodyType<UpdateMealPackageRequest>;
+  },
+  TContext
+> => {
+  return useMutation(getUpdateMealPackageMutationOptions(options));
+};
+
+/**
+ * @summary Record call, location, or share tap
+ */
+export const getRecordRestaurantEventUrl = (restaurantId: number) => {
+  return `/api/restaurants/${restaurantId}/events`;
+};
+
+export const recordRestaurantEvent = async (
+  restaurantId: number,
+  recordEventRequest: RecordEventRequest,
+  options?: RequestInit,
+): Promise<AnalyticsSummary> => {
+  return customFetch<AnalyticsSummary>(
+    getRecordRestaurantEventUrl(restaurantId),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(recordEventRequest),
+    },
+  );
+};
+
+export const getRecordRestaurantEventMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof recordRestaurantEvent>>,
+    TError,
+    { restaurantId: number; data: BodyType<RecordEventRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof recordRestaurantEvent>>,
+  TError,
+  { restaurantId: number; data: BodyType<RecordEventRequest> },
+  TContext
+> => {
+  const mutationKey = ["recordRestaurantEvent"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof recordRestaurantEvent>>,
+    { restaurantId: number; data: BodyType<RecordEventRequest> }
+  > = (props) => {
+    const { restaurantId, data } = props ?? {};
+
+    return recordRestaurantEvent(restaurantId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RecordRestaurantEventMutationResult = NonNullable<
+  Awaited<ReturnType<typeof recordRestaurantEvent>>
+>;
+export type RecordRestaurantEventMutationBody = BodyType<RecordEventRequest>;
+export type RecordRestaurantEventMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Record call, location, or share tap
+ */
+export const useRecordRestaurantEvent = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof recordRestaurantEvent>>,
+    TError,
+    { restaurantId: number; data: BodyType<RecordEventRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof recordRestaurantEvent>>,
+  TError,
+  { restaurantId: number; data: BodyType<RecordEventRequest> },
+  TContext
+> => {
+  return useMutation(getRecordRestaurantEventMutationOptions(options));
+};
+
+/**
+ * @summary Admin overview metrics and restaurant statuses
+ */
+export const getGetAdminOverviewUrl = () => {
+  return `/api/admin/overview`;
+};
+
+export const getAdminOverview = async (
+  options?: RequestInit,
+): Promise<AdminOverview> => {
+  return customFetch<AdminOverview>(getGetAdminOverviewUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAdminOverviewQueryKey = () => {
+  return [`/api/admin/overview`] as const;
+};
+
+export const getGetAdminOverviewQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminOverview>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminOverview>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAdminOverviewQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminOverview>>
+  > = ({ signal }) => getAdminOverview({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminOverview>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminOverviewQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminOverview>>
+>;
+export type GetAdminOverviewQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Admin overview metrics and restaurant statuses
+ */
+
+export function useGetAdminOverview<
+  TData = Awaited<ReturnType<typeof getAdminOverview>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminOverview>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminOverviewQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Approve or hide a restaurant
+ */
+export const getUpdateRestaurantApprovalUrl = (restaurantId: number) => {
+  return `/api/admin/restaurants/${restaurantId}/approval`;
+};
+
+export const updateRestaurantApproval = async (
+  restaurantId: number,
+  updateApprovalRequest: UpdateApprovalRequest,
+  options?: RequestInit,
+): Promise<RestaurantDetail> => {
+  return customFetch<RestaurantDetail>(
+    getUpdateRestaurantApprovalUrl(restaurantId),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(updateApprovalRequest),
+    },
+  );
+};
+
+export const getUpdateRestaurantApprovalMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateRestaurantApproval>>,
+    TError,
+    { restaurantId: number; data: BodyType<UpdateApprovalRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateRestaurantApproval>>,
+  TError,
+  { restaurantId: number; data: BodyType<UpdateApprovalRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateRestaurantApproval"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateRestaurantApproval>>,
+    { restaurantId: number; data: BodyType<UpdateApprovalRequest> }
+  > = (props) => {
+    const { restaurantId, data } = props ?? {};
+
+    return updateRestaurantApproval(restaurantId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateRestaurantApprovalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateRestaurantApproval>>
+>;
+export type UpdateRestaurantApprovalMutationBody =
+  BodyType<UpdateApprovalRequest>;
+export type UpdateRestaurantApprovalMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Approve or hide a restaurant
+ */
+export const useUpdateRestaurantApproval = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateRestaurantApproval>>,
+    TError,
+    { restaurantId: number; data: BodyType<UpdateApprovalRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateRestaurantApproval>>,
+  TError,
+  { restaurantId: number; data: BodyType<UpdateApprovalRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateRestaurantApprovalMutationOptions(options));
+};
+
+/**
+ * @summary Update restaurant subscription
+ */
+export const getUpdateRestaurantSubscriptionUrl = (restaurantId: number) => {
+  return `/api/admin/restaurants/${restaurantId}/subscription`;
+};
+
+export const updateRestaurantSubscription = async (
+  restaurantId: number,
+  updateSubscriptionRequest: UpdateSubscriptionRequest,
+  options?: RequestInit,
+): Promise<RestaurantDetail> => {
+  return customFetch<RestaurantDetail>(
+    getUpdateRestaurantSubscriptionUrl(restaurantId),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(updateSubscriptionRequest),
+    },
+  );
+};
+
+export const getUpdateRestaurantSubscriptionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateRestaurantSubscription>>,
+    TError,
+    { restaurantId: number; data: BodyType<UpdateSubscriptionRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateRestaurantSubscription>>,
+  TError,
+  { restaurantId: number; data: BodyType<UpdateSubscriptionRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateRestaurantSubscription"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateRestaurantSubscription>>,
+    { restaurantId: number; data: BodyType<UpdateSubscriptionRequest> }
+  > = (props) => {
+    const { restaurantId, data } = props ?? {};
+
+    return updateRestaurantSubscription(restaurantId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateRestaurantSubscriptionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateRestaurantSubscription>>
+>;
+export type UpdateRestaurantSubscriptionMutationBody =
+  BodyType<UpdateSubscriptionRequest>;
+export type UpdateRestaurantSubscriptionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update restaurant subscription
+ */
+export const useUpdateRestaurantSubscription = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateRestaurantSubscription>>,
+    TError,
+    { restaurantId: number; data: BodyType<UpdateSubscriptionRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateRestaurantSubscription>>,
+  TError,
+  { restaurantId: number; data: BodyType<UpdateSubscriptionRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateRestaurantSubscriptionMutationOptions(options));
+};

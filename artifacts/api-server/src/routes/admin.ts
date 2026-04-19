@@ -1,0 +1,97 @@
+import { Router, type IRouter } from "express";
+import { asc, eq, sql } from "drizzle-orm";
+import {
+  citiesTable,
+  db,
+  restaurantAnalyticsTable,
+  restaurantsTable,
+} from "@workspace/db";
+import {
+  GetAdminOverviewResponse,
+  UpdateRestaurantApprovalBody,
+  UpdateRestaurantApprovalParams,
+  UpdateRestaurantApprovalResponse,
+  UpdateRestaurantSubscriptionBody,
+  UpdateRestaurantSubscriptionParams,
+  UpdateRestaurantSubscriptionResponse,
+} from "@workspace/api-zod";
+import { ensureSetMenuSeeded } from "../lib/setMenuSeed";
+import { getRestaurantForAdmin } from "../lib/setMenuUtils";
+
+const router: IRouter = Router();
+
+router.get("/admin/overview", async (_req, res): Promise<void> => {
+  await ensureSetMenuSeeded();
+  const rows = await db
+    .select({
+      id: restaurantsTable.id,
+      name: restaurantsTable.name,
+      cityNameAr: citiesTable.nameAr,
+      approvalStatus: restaurantsTable.approvalStatus,
+      subscriptionStatus: restaurantsTable.subscriptionStatus,
+      subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
+      callClicks: restaurantAnalyticsTable.callClicks,
+      locationClicks: restaurantAnalyticsTable.locationClicks,
+      shareClicks: restaurantAnalyticsTable.shareClicks,
+    })
+    .from(restaurantsTable)
+    .innerJoin(citiesTable, eq(citiesTable.id, restaurantsTable.cityId))
+    .innerJoin(restaurantAnalyticsTable, eq(restaurantAnalyticsTable.restaurantId, restaurantsTable.id))
+    .orderBy(asc(restaurantsTable.id));
+
+  const restaurants = rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    cityNameAr: row.cityNameAr,
+    approvalStatus: row.approvalStatus,
+    subscriptionStatus: row.subscriptionStatus,
+    subscriptionEndsAt: row.subscriptionEndsAt,
+    analytics: {
+      callClicks: row.callClicks,
+      locationClicks: row.locationClicks,
+      shareClicks: row.shareClicks,
+    },
+  }));
+
+  const overview = {
+    totalRestaurants: restaurants.length,
+    activeSubscriptions: restaurants.filter((item) => item.subscriptionStatus === "active").length,
+    pendingApprovals: restaurants.filter((item) => item.approvalStatus === "pending").length,
+    totalCallClicks: restaurants.reduce((total, item) => total + item.analytics.callClicks, 0),
+    totalLocationClicks: restaurants.reduce((total, item) => total + item.analytics.locationClicks, 0),
+    restaurants,
+  };
+
+  res.json(GetAdminOverviewResponse.parse(overview));
+});
+
+router.patch("/admin/restaurants/:restaurantId/approval", async (req, res): Promise<void> => {
+  const params = UpdateRestaurantApprovalParams.safeParse(req.params);
+  const body = UpdateRestaurantApprovalBody.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: params.success ? body.error.message : params.error.message });
+    return;
+  }
+
+  await db.update(restaurantsTable).set({ approvalStatus: body.data.approvalStatus }).where(eq(restaurantsTable.id, params.data.restaurantId));
+  const detail = await getRestaurantForAdmin(params.data.restaurantId);
+  res.json(UpdateRestaurantApprovalResponse.parse(detail));
+});
+
+router.patch("/admin/restaurants/:restaurantId/subscription", async (req, res): Promise<void> => {
+  const params = UpdateRestaurantSubscriptionParams.safeParse(req.params);
+  const body = UpdateRestaurantSubscriptionBody.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: params.success ? body.error.message : params.error.message });
+    return;
+  }
+
+  await db
+    .update(restaurantsTable)
+    .set({ subscriptionStatus: body.data.subscriptionStatus, subscriptionEndsAt: body.data.subscriptionEndsAt })
+    .where(eq(restaurantsTable.id, params.data.restaurantId));
+  const detail = await getRestaurantForAdmin(params.data.restaurantId);
+  res.json(UpdateRestaurantSubscriptionResponse.parse(detail));
+});
+
+export default router;
