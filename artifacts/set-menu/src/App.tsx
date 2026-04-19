@@ -9,6 +9,7 @@ import RestaurantDetail from "@/pages/restaurant-detail";
 import Favorites from "@/pages/favorites";
 import OwnerDashboard from "@/pages/owner";
 import AdminDashboard from "@/pages/admin";
+import ManagementHome from "@/pages/management";
 
 const queryClient = new QueryClient();
 
@@ -19,8 +20,9 @@ function Router() {
         <Route path="/" component={Home} />
         <Route path="/restaurant/:id" component={RestaurantDetail} />
         <Route path="/favorites" component={Favorites} />
-        <Route path="/owner" component={OwnerDashboard} />
-        <Route path="/admin" component={AdminDashboard} />
+        <Route path="/management" component={ManagementHome} />
+        <Route path="/management/owner" component={OwnerDashboard} />
+        <Route path="/management/admin" component={AdminDashboard} />
         <Route component={NotFound} />
       </Switch>
     </Layout>
