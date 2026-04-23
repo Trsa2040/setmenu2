@@ -4,9 +4,17 @@ import { Link } from "wouter";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Search, Heart, Star, Store } from "lucide-react";
+import { Search, Heart, Star, Store, MapPin, Check } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function Home() {
   const [cityId, setCityId] = useState<number | undefined>(undefined);
@@ -45,24 +53,48 @@ export default function Home() {
       </section>
 
       <section className="space-y-4">
-        <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-2 scrollbar-hide">
-          <Button
-            variant={!cityId ? "default" : "outline"}
-            className="rounded-full px-6 whitespace-nowrap shadow-sm"
-            onClick={() => setCityId(undefined)}
-          >
-            كل المدن
-          </Button>
-          {!isLoadingCities && cities?.map((city) => (
-            <Button
-              key={city.id}
-              variant={cityId === city.id ? "default" : "outline"}
-              className="rounded-full px-6 whitespace-nowrap shadow-sm"
-              onClick={() => setCityId(city.id)}
-            >
-              {city.nameAr}
-            </Button>
-          ))}
+        <div className="flex items-center justify-between mb-4">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                className="rounded-full h-11 px-4 gap-2 shadow-sm"
+                data-testid="button-city-selector"
+              >
+                <MapPin className="h-5 w-5 text-primary" />
+                <span className="font-bold">
+                  {cityId
+                    ? cities?.find((c) => c.id === cityId)?.nameAr ?? "المدينة"
+                    : "كل المدن"}
+                </span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              <DropdownMenuLabel>اختر المدينة</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => setCityId(undefined)}
+                className="justify-between cursor-pointer"
+              >
+                كل المدن
+                {!cityId && <Check className="h-4 w-4 text-primary" />}
+              </DropdownMenuItem>
+              {!isLoadingCities &&
+                cities?.map((city) => (
+                  <DropdownMenuItem
+                    key={city.id}
+                    onClick={() => setCityId(city.id)}
+                    className="justify-between cursor-pointer"
+                    data-testid={`menu-item-city-${city.id}`}
+                  >
+                    {city.nameAr}
+                    {cityId === city.id && (
+                      <Check className="h-4 w-4 text-primary" />
+                    )}
+                  </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
