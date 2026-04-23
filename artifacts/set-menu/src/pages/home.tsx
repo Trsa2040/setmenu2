@@ -4,8 +4,9 @@ import { Link } from "wouter";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Search, Heart, Star, Store, MapPin, Check, UtensilsCrossed, Coffee } from "lucide-react";
+import { Search, Heart, Star, Store, MapPin, Check, UtensilsCrossed, Coffee, Navigation, X } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
+import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
@@ -29,7 +30,23 @@ export default function Home() {
 
   const { data: restaurants, isLoading: isLoadingRestaurants } = useListRestaurants(params);
   const { toggleFavorite, isFavorite } = useFavorites();
+  const { coords, loading: locating, error: locationError, request: requestLocation, clear: clearLocation } = useGeolocation();
   const isCafe = kind === "cafe";
+
+  const sortedRestaurants = (() => {
+    if (!restaurants) return restaurants;
+    if (!coords) return restaurants;
+    return [...restaurants]
+      .map((r) => {
+        const lat = r.latitude ? parseFloat(r.latitude) : NaN;
+        const lng = r.longitude ? parseFloat(r.longitude) : NaN;
+        const d = Number.isFinite(lat) && Number.isFinite(lng)
+          ? distanceKm(coords, { latitude: lat, longitude: lng })
+          : Infinity;
+        return { ...r, _distance: d };
+      })
+      .sort((a, b) => a._distance - b._distance);
+  })();
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-16 md:pb-0">
@@ -82,7 +99,20 @@ export default function Home() {
           </button>
         </div>
 
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
+          <Button
+            variant={coords ? "default" : "outline"}
+            className="rounded-full h-11 px-4 gap-2 shadow-sm"
+            onClick={() => (coords ? clearLocation() : requestLocation())}
+            disabled={locating}
+            data-testid="button-near-me"
+          >
+            <Navigation className={`h-4 w-4 ${locating ? "animate-pulse" : ""}`} />
+            <span className="font-bold">
+              {locating ? "جاري التحديد..." : coords ? "ترتيب: الأقرب لي" : "الأقرب لي"}
+            </span>
+            {coords && <X className="h-4 w-4 mr-1 opacity-70" />}
+          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -138,9 +168,10 @@ export default function Home() {
                 : "لا توجد مطاعم مطابقة لبحثك. جرب مدينة أخرى أو كلمات بحث مختلفة."}
             </div>
           ) : (
-            restaurants?.map((restaurant) => {
+            sortedRestaurants?.map((restaurant) => {
               const fav = isFavorite(restaurant.id);
               const cafeOffer = restaurant.packages?.find((p) => p.mealType === "offer") ?? restaurant.packages?.[0];
+              const distance = (restaurant as { _distance?: number })._distance;
 
               return (
                 <Card key={restaurant.id} className="group overflow-hidden rounded-2xl border-border/50 shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-1">
@@ -163,6 +194,14 @@ export default function Home() {
                         <Link href={`/restaurant/${restaurant.id}`} className="hover:text-primary transition-colors">
                           <h3 className="font-bold text-lg line-clamp-1">{restaurant.name}</h3>
                         </Link>
+                        {distance !== undefined && Number.isFinite(distance) && (
+                          <div className="flex items-center gap-1 text-xs text-primary font-bold mt-1">
+                            <Navigation className="h-3 w-3" />
+                            {distance < 1
+                              ? `${Math.round(distance * 1000)} م`
+                              : `${distance.toFixed(1)} كم`}
+                          </div>
+                        )}
                         <p className="text-sm text-muted-foreground line-clamp-2 mt-1">{restaurant.summary}</p>
                       </div>
                       <Button

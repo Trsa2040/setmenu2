@@ -20,6 +20,8 @@ export const restaurantsTable = pgTable("set_menu_restaurants", {
   summary: text("summary").notNull(),
   phone: text("phone").notNull(),
   googleMapsUrl: text("google_maps_url").notNull(),
+  latitude: text("latitude"),
+  longitude: text("longitude"),
   approvalStatus: text("approval_status").notNull().default("pending"),
   subscriptionStatus: text("subscription_status").notNull().default("active"),
   subscriptionEndsAt: date("subscription_ends_at").notNull(),

@@ -356,6 +356,12 @@ components:
           type: string
         googleMapsUrl:
           type: string
+        latitude:
+          type: string
+          nullable: true
+        longitude:
+          type: string
+          nullable: true
         approvalStatus:
           $ref: "#/components/schemas/ApprovalStatus"
         subscriptionStatus:

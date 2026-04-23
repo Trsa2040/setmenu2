@@ -84,6 +84,8 @@ export interface RestaurantCard {
   summary: string;
   phone: string;
   googleMapsUrl: string;
+  latitude?: string | null;
+  longitude?: string | null;
   approvalStatus: ApprovalStatus;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: string;
