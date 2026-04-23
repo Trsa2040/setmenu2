@@ -12,4 +12,5 @@ export const MealType = {
   breakfast: "breakfast",
   lunch: "lunch",
   dinner: "dinner",
+  offer: "offer",
 } as const;

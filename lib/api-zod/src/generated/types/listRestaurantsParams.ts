@@ -5,8 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { RestaurantKind } from "./restaurantKind";
 
 export type ListRestaurantsParams = {
   cityId?: number;
   search?: string;
+  kind?: RestaurantKind;
 };

@@ -27,11 +27,12 @@ export async function ensureSetMenuSeeded(): Promise<void> {
     ])
     .returning();
 
-  const [naranj, dar, majlis] = await db
+  const [naranj, dar, majlis, roastery, brewLab] = await db
     .insert(restaurantsTable)
     .values([
       {
         cityId: riyadh.id,
+        kind: "restaurant",
         name: "نارنج",
         logoUrl: svg("نارنج", 26),
         summary: "مطعم سعودي معاصر يقدّم بكيجات يومية واضحة للعائلات ومجموعات العمل.",
@@ -43,6 +44,7 @@ export async function ensureSetMenuSeeded(): Promise<void> {
       },
       {
         cityId: riyadh.id,
+        kind: "restaurant",
         name: "دار الغداء",
         logoUrl: svg("دار", 145),
         summary: "جلسات هادئة وبكيجات غداء متغيرة يومياً لزوار وسط المدينة.",
@@ -54,19 +56,45 @@ export async function ensureSetMenuSeeded(): Promise<void> {
       },
       {
         cityId: jeddah.id,
+        kind: "restaurant",
         name: "مجلس البحر",
         logoUrl: svg("مجلس", 205),
         summary: "مطعم بحري قريب من الواجهة يقدم عروض عشاء واضحة وسريعة التصفح.",
         phone: "+966500555666",
         googleMapsUrl: "https://maps.google.com/?q=Jeddah+seafood",
-        approvalStatus: "pending",
-        subscriptionStatus: "expired",
-        subscriptionEndsAt: "2026-04-10",
+        approvalStatus: "approved",
+        subscriptionStatus: "active",
+        subscriptionEndsAt: "2026-06-10",
+      },
+      {
+        cityId: riyadh.id,
+        kind: "cafe",
+        name: "محمصة الرياض",
+        logoUrl: svg("محمصة", 18),
+        summary: "كفيه تخصصي للقهوة المختصة مع عروض يومية للحبوب والمشروبات الباردة.",
+        phone: "+966500777888",
+        googleMapsUrl: "https://maps.google.com/?q=Riyadh+roastery",
+        approvalStatus: "approved",
+        subscriptionStatus: "active",
+        subscriptionEndsAt: "2026-07-01",
+      },
+      {
+        cityId: jeddah.id,
+        kind: "cafe",
+        name: "بريو لاب",
+        logoUrl: svg("بريو", 195),
+        summary: "كفيه عصري على الواجهة البحرية يقدّم عروض مشروبات وحلى يومية.",
+        phone: "+966500999000",
+        googleMapsUrl: "https://maps.google.com/?q=Jeddah+cafe",
+        approvalStatus: "approved",
+        subscriptionStatus: "active",
+        subscriptionEndsAt: "2026-08-15",
       },
     ])
     .returning();
 
   const restaurants = [naranj, dar, majlis];
+  const cafes = [roastery, brewLab];
   const packageValues = restaurants.flatMap((restaurant, index) => [
     {
       restaurantId: restaurant.id,
@@ -97,10 +125,22 @@ export async function ensureSetMenuSeeded(): Promise<void> {
     },
   ]);
 
-  await db.insert(mealPackagesTable).values(packageValues);
+  const cafePackages = cafes.flatMap((cafe, index) => [
+    {
+      restaurantId: cafe.id,
+      mealType: "offer",
+      title: "عرض اليوم",
+      imageUrl: svg("عرض", 12 + index * 70),
+      price: 25 + index * 5,
+      shortDescription: "مشروب مع حلى مختار يومياً",
+      isActive: true,
+    },
+  ]);
+
+  await db.insert(mealPackagesTable).values([...packageValues, ...cafePackages]);
 
   await db.insert(restaurantImagesTable).values(
-    restaurants.flatMap((restaurant, index) => [
+    [...restaurants, ...cafes].flatMap((restaurant, index) => [
       { restaurantId: restaurant.id, imageType: "venue", url: svg("الجلسات", 18 + index * 50), alt: `جلسات ${restaurant.name}`, sortOrder: 1 },
       { restaurantId: restaurant.id, imageType: "venue", url: svg("الديكور", 58 + index * 50), alt: `ديكور ${restaurant.name}`, sortOrder: 2 },
       { restaurantId: restaurant.id, imageType: "menu", url: svg("المنيو", 118 + index * 50), alt: `منيو ${restaurant.name}`, sortOrder: 1 },
@@ -111,6 +151,8 @@ export async function ensureSetMenuSeeded(): Promise<void> {
     { restaurantId: naranj.id, callClicks: 214, locationClicks: 176, shareClicks: 43 },
     { restaurantId: dar.id, callClicks: 98, locationClicks: 121, shareClicks: 18 },
     { restaurantId: majlis.id, callClicks: 41, locationClicks: 67, shareClicks: 9 },
+    { restaurantId: roastery.id, callClicks: 67, locationClicks: 84, shareClicks: 12 },
+    { restaurantId: brewLab.id, callClicks: 33, locationClicks: 51, shareClicks: 6 },
   ]);
 
   await db.update(citiesTable).set({ isActive: true }).where(eq(citiesTable.id, makkah.id));

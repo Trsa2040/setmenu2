@@ -14,6 +14,7 @@ export const citiesTable = pgTable("set_menu_cities", {
 export const restaurantsTable = pgTable("set_menu_restaurants", {
   id: serial("id").primaryKey(),
   cityId: integer("city_id").notNull().references(() => citiesTable.id),
+  kind: text("kind").notNull().default("restaurant"),
   name: text("name").notNull(),
   logoUrl: text("logo_url").notNull(),
   summary: text("summary").notNull(),

@@ -23,6 +23,7 @@ export * from "./replaceImagesRequest";
 export * from "./replaceImagesRequestImagesItem";
 export * from "./restaurantCard";
 export * from "./restaurantDetail";
+export * from "./restaurantKind";
 export * from "./subscriptionStatus";
 export * from "./updateApprovalRequest";
 export * from "./updateMealPackageRequest";

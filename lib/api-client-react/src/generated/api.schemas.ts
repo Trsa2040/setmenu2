@@ -34,6 +34,15 @@ export const MealType = {
   breakfast: "breakfast",
   lunch: "lunch",
   dinner: "dinner",
+  offer: "offer",
+} as const;
+
+export type RestaurantKind =
+  (typeof RestaurantKind)[keyof typeof RestaurantKind];
+
+export const RestaurantKind = {
+  restaurant: "restaurant",
+  cafe: "cafe",
 } as const;
 
 export type SubscriptionStatus =
@@ -67,6 +76,7 @@ export interface MealPackage {
 export interface RestaurantCard {
   id: number;
   cityId: number;
+  kind: RestaurantKind;
   name: string;
   logoUrl: string;
   summary: string;
@@ -160,4 +170,5 @@ export interface AdminOverview {
 export type ListRestaurantsParams = {
   cityId?: number;
   search?: string;
+  kind?: RestaurantKind;
 };

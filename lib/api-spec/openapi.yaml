@@ -74,6 +74,10 @@ paths:
           name: search
           schema:
             type: string
+        - in: query
+          name: kind
+          schema:
+            $ref: "#/components/schemas/RestaurantKind"
       responses:
         "200":
           description: Restaurants
@@ -303,7 +307,10 @@ components:
       required: [id, url, alt, sortOrder]
     MealType:
       type: string
-      enum: [breakfast, lunch, dinner]
+      enum: [breakfast, lunch, dinner, offer]
+    RestaurantKind:
+      type: string
+      enum: [restaurant, cafe]
     SubscriptionStatus:
       type: string
       enum: [active, expired]
@@ -337,6 +344,8 @@ components:
           type: integer
         cityId:
           type: integer
+        kind:
+          $ref: "#/components/schemas/RestaurantKind"
         name:
           type: string
         logoUrl:
@@ -358,7 +367,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MealPackage"
-      required: [id, cityId, name, logoUrl, summary, phone, googleMapsUrl, approvalStatus, subscriptionStatus, subscriptionEndsAt, packages]
+      required: [id, cityId, kind, name, logoUrl, summary, phone, googleMapsUrl, approvalStatus, subscriptionStatus, subscriptionEndsAt, packages]
     RestaurantDetail:
       allOf:
         - $ref: "#/components/schemas/RestaurantCard"

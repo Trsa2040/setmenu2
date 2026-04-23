@@ -39,11 +39,13 @@ export const CreateCityBody = zod.object({
 export const ListRestaurantsQueryParams = zod.object({
   cityId: zod.coerce.number().optional(),
   search: zod.coerce.string().optional(),
+  kind: zod.enum(["restaurant", "cafe"]).optional(),
 });
 
 export const ListRestaurantsResponseItem = zod.object({
   id: zod.number(),
   cityId: zod.number(),
+  kind: zod.enum(["restaurant", "cafe"]),
   name: zod.string(),
   logoUrl: zod.string(),
   summary: zod.string(),
@@ -56,7 +58,7 @@ export const ListRestaurantsResponseItem = zod.object({
     zod.object({
       id: zod.number(),
       restaurantId: zod.number(),
-      mealType: zod.enum(["breakfast", "lunch", "dinner"]),
+      mealType: zod.enum(["breakfast", "lunch", "dinner", "offer"]),
       title: zod.string(),
       imageUrl: zod.string(),
       price: zod.number(),
@@ -78,6 +80,7 @@ export const GetRestaurantResponse = zod
   .object({
     id: zod.number(),
     cityId: zod.number(),
+    kind: zod.enum(["restaurant", "cafe"]),
     name: zod.string(),
     logoUrl: zod.string(),
     summary: zod.string(),
@@ -90,7 +93,7 @@ export const GetRestaurantResponse = zod
       zod.object({
         id: zod.number(),
         restaurantId: zod.number(),
-        mealType: zod.enum(["breakfast", "lunch", "dinner"]),
+        mealType: zod.enum(["breakfast", "lunch", "dinner", "offer"]),
         title: zod.string(),
         imageUrl: zod.string(),
         price: zod.number(),
@@ -144,6 +147,7 @@ export const UpdateRestaurantProfileResponse = zod
   .object({
     id: zod.number(),
     cityId: zod.number(),
+    kind: zod.enum(["restaurant", "cafe"]),
     name: zod.string(),
     logoUrl: zod.string(),
     summary: zod.string(),
@@ -156,7 +160,7 @@ export const UpdateRestaurantProfileResponse = zod
       zod.object({
         id: zod.number(),
         restaurantId: zod.number(),
-        mealType: zod.enum(["breakfast", "lunch", "dinner"]),
+        mealType: zod.enum(["breakfast", "lunch", "dinner", "offer"]),
         title: zod.string(),
         imageUrl: zod.string(),
         price: zod.number(),
@@ -212,6 +216,7 @@ export const ReplaceRestaurantGalleryResponse = zod
   .object({
     id: zod.number(),
     cityId: zod.number(),
+    kind: zod.enum(["restaurant", "cafe"]),
     name: zod.string(),
     logoUrl: zod.string(),
     summary: zod.string(),
@@ -224,7 +229,7 @@ export const ReplaceRestaurantGalleryResponse = zod
       zod.object({
         id: zod.number(),
         restaurantId: zod.number(),
-        mealType: zod.enum(["breakfast", "lunch", "dinner"]),
+        mealType: zod.enum(["breakfast", "lunch", "dinner", "offer"]),
         title: zod.string(),
         imageUrl: zod.string(),
         price: zod.number(),
@@ -280,6 +285,7 @@ export const ReplaceMenuGalleryResponse = zod
   .object({
     id: zod.number(),
     cityId: zod.number(),
+    kind: zod.enum(["restaurant", "cafe"]),
     name: zod.string(),
     logoUrl: zod.string(),
     summary: zod.string(),
@@ -292,7 +298,7 @@ export const ReplaceMenuGalleryResponse = zod
       zod.object({
         id: zod.number(),
         restaurantId: zod.number(),
-        mealType: zod.enum(["breakfast", "lunch", "dinner"]),
+        mealType: zod.enum(["breakfast", "lunch", "dinner", "offer"]),
         title: zod.string(),
         imageUrl: zod.string(),
         price: zod.number(),
@@ -346,7 +352,7 @@ export const UpdateMealPackageBody = zod.object({
 export const UpdateMealPackageResponse = zod.object({
   id: zod.number(),
   restaurantId: zod.number(),
-  mealType: zod.enum(["breakfast", "lunch", "dinner"]),
+  mealType: zod.enum(["breakfast", "lunch", "dinner", "offer"]),
   title: zod.string(),
   imageUrl: zod.string(),
   price: zod.number(),
@@ -406,6 +412,7 @@ export const UpdateRestaurantApprovalResponse = zod
   .object({
     id: zod.number(),
     cityId: zod.number(),
+    kind: zod.enum(["restaurant", "cafe"]),
     name: zod.string(),
     logoUrl: zod.string(),
     summary: zod.string(),
@@ -418,7 +425,7 @@ export const UpdateRestaurantApprovalResponse = zod
       zod.object({
         id: zod.number(),
         restaurantId: zod.number(),
-        mealType: zod.enum(["breakfast", "lunch", "dinner"]),
+        mealType: zod.enum(["breakfast", "lunch", "dinner", "offer"]),
         title: zod.string(),
         imageUrl: zod.string(),
         price: zod.number(),
@@ -469,6 +476,7 @@ export const UpdateRestaurantSubscriptionResponse = zod
   .object({
     id: zod.number(),
     cityId: zod.number(),
+    kind: zod.enum(["restaurant", "cafe"]),
     name: zod.string(),
     logoUrl: zod.string(),
     summary: zod.string(),
@@ -481,7 +489,7 @@ export const UpdateRestaurantSubscriptionResponse = zod
       zod.object({
         id: zod.number(),
         restaurantId: zod.number(),
-        mealType: zod.enum(["breakfast", "lunch", "dinner"]),
+        mealType: zod.enum(["breakfast", "lunch", "dinner", "offer"]),
         title: zod.string(),
         imageUrl: zod.string(),
         price: zod.number(),

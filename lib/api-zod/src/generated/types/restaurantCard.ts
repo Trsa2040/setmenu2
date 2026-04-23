@@ -7,11 +7,13 @@
  */
 import type { ApprovalStatus } from "./approvalStatus";
 import type { MealPackage } from "./mealPackage";
+import type { RestaurantKind } from "./restaurantKind";
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export interface RestaurantCard {
   id: number;
   cityId: number;
+  kind: RestaurantKind;
   name: string;
   logoUrl: string;
   summary: string;

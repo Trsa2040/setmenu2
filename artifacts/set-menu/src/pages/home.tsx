@@ -4,7 +4,7 @@ import { Link } from "wouter";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Search, Heart, Star, Store, MapPin, Check } from "lucide-react";
+import { Search, Heart, Star, Store, MapPin, Check, UtensilsCrossed, Coffee } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -19,15 +19,17 @@ import {
 export default function Home() {
   const [cityId, setCityId] = useState<number | undefined>(undefined);
   const [search, setSearch] = useState("");
+  const [kind, setKind] = useState<"restaurant" | "cafe">("restaurant");
 
   const { data: cities, isLoading: isLoadingCities } = useListCities();
-  
-  const params: ListRestaurantsParams = {};
+
+  const params: ListRestaurantsParams = { kind };
   if (cityId) params.cityId = cityId;
   if (search) params.search = search;
-  
+
   const { data: restaurants, isLoading: isLoadingRestaurants } = useListRestaurants(params);
   const { toggleFavorite, isFavorite } = useFavorites();
+  const isCafe = kind === "cafe";
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-16 md:pb-0">
@@ -53,6 +55,33 @@ export default function Home() {
       </section>
 
       <section className="space-y-4">
+        <div className="flex bg-muted/50 rounded-2xl p-1 max-w-md mx-auto">
+          <button
+            onClick={() => setKind("restaurant")}
+            data-testid="tab-restaurants"
+            className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all ${
+              kind === "restaurant"
+                ? "bg-background text-primary shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <UtensilsCrossed className="h-4 w-4" />
+            مطاعم
+          </button>
+          <button
+            onClick={() => setKind("cafe")}
+            data-testid="tab-cafes"
+            className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all ${
+              kind === "cafe"
+                ? "bg-background text-primary shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Coffee className="h-4 w-4" />
+            كفيهات
+          </button>
+        </div>
+
         <div className="flex items-center justify-between mb-4">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -104,14 +133,14 @@ export default function Home() {
             ))
           ) : restaurants?.length === 0 ? (
             <div className="col-span-full py-20 text-center text-muted-foreground">
-              لا توجد مطاعم مطابقة لبحثك. جرب مدينة أخرى أو كلمات بحث مختلفة.
+              {isCafe
+                ? "لا توجد كفيهات مطابقة لبحثك. جرب مدينة أخرى أو كلمات بحث مختلفة."
+                : "لا توجد مطاعم مطابقة لبحثك. جرب مدينة أخرى أو كلمات بحث مختلفة."}
             </div>
           ) : (
             restaurants?.map((restaurant) => {
               const fav = isFavorite(restaurant.id);
-              const cheapestPackage = restaurant.packages?.length 
-                ? Math.min(...restaurant.packages.map(p => p.price)) 
-                : null;
+              const cafeOffer = restaurant.packages?.find((p) => p.mealType === "offer") ?? restaurant.packages?.[0];
 
               return (
                 <Card key={restaurant.id} className="group overflow-hidden rounded-2xl border-border/50 shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-1">
@@ -150,47 +179,73 @@ export default function Home() {
                       </Button>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2">
-                      {(["breakfast", "lunch", "dinner"] as const).map((mealType) => {
-                        const pkg = restaurant.packages?.find((item) => item.mealType === mealType);
-                        const label = {
-                          breakfast: "فطور",
-                          lunch: "غداء",
-                          dinner: "عشاء",
-                        }[mealType];
-
-                        return (
-                          <Link key={mealType} href={`/restaurant/${restaurant.id}`} className="block">
-                            <div className="rounded-2xl border bg-muted/30 overflow-hidden hover:border-primary/60 transition-colors">
-                              <div className="aspect-square bg-muted relative">
-                                {pkg?.imageUrl ? (
-                                  <img
-                                    src={pkg.imageUrl}
-                                    alt={pkg.title}
-                                    className="h-full w-full object-cover"
-                                  />
-                                ) : (
-                                  <div className="h-full w-full flex items-center justify-center text-xs text-muted-foreground">
-                                    {label}
-                                  </div>
-                                )}
-                                {!pkg?.isActive && (
-                                  <div className="absolute inset-0 bg-background/75 flex items-center justify-center text-[10px] font-bold text-muted-foreground">
-                                    غير متاح
-                                  </div>
-                                )}
+                    {isCafe ? (
+                      <Link href={`/restaurant/${restaurant.id}`} className="block">
+                        <div className="rounded-2xl border bg-muted/30 overflow-hidden hover:border-primary/60 transition-colors">
+                          <div className="aspect-[16/9] bg-muted relative">
+                            {cafeOffer?.imageUrl ? (
+                              <img
+                                src={cafeOffer.imageUrl}
+                                alt={cafeOffer.title}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="h-full w-full flex items-center justify-center text-sm text-muted-foreground">
+                                لا يوجد عرض حالي
                               </div>
-                              <div className="p-2 text-center">
-                                <div className="text-xs font-bold">{label}</div>
-                                <div className="text-[11px] text-primary font-bold mt-1">
-                                  {pkg ? `${pkg.price} ريال` : "قريباً"}
+                            )}
+                          </div>
+                          <div className="p-3 text-center">
+                            <div className="text-sm font-bold">{cafeOffer?.title ?? "عرض اليوم"}</div>
+                            <div className="text-sm text-primary font-bold mt-1">
+                              {cafeOffer ? `${cafeOffer.price} ريال` : "قريباً"}
+                            </div>
+                          </div>
+                        </div>
+                      </Link>
+                    ) : (
+                      <div className="grid grid-cols-3 gap-2">
+                        {(["breakfast", "lunch", "dinner"] as const).map((mealType) => {
+                          const pkg = restaurant.packages?.find((item) => item.mealType === mealType);
+                          const label = {
+                            breakfast: "فطور",
+                            lunch: "غداء",
+                            dinner: "عشاء",
+                          }[mealType];
+
+                          return (
+                            <Link key={mealType} href={`/restaurant/${restaurant.id}`} className="block">
+                              <div className="rounded-2xl border bg-muted/30 overflow-hidden hover:border-primary/60 transition-colors">
+                                <div className="aspect-square bg-muted relative">
+                                  {pkg?.imageUrl ? (
+                                    <img
+                                      src={pkg.imageUrl}
+                                      alt={pkg.title}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    <div className="h-full w-full flex items-center justify-center text-xs text-muted-foreground">
+                                      {label}
+                                    </div>
+                                  )}
+                                  {!pkg?.isActive && (
+                                    <div className="absolute inset-0 bg-background/75 flex items-center justify-center text-[10px] font-bold text-muted-foreground">
+                                      غير متاح
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="p-2 text-center">
+                                  <div className="text-xs font-bold">{label}</div>
+                                  <div className="text-[11px] text-primary font-bold mt-1">
+                                    {pkg ? `${pkg.price} ريال` : "قريباً"}
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                          </Link>
-                        );
-                      })}
-                    </div>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
                     
                     <div className="mt-4 pt-4 border-t border-border/50 flex items-center justify-between">
                        <Link href={`/restaurant/${restaurant.id}`} className="w-full">

@@ -48,6 +48,7 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[]) {
   return restaurants.map((restaurant) => ({
     id: restaurant.id,
     cityId: restaurant.cityId,
+    kind: restaurant.kind,
     name: restaurant.name,
     logoUrl: restaurant.logoUrl,
     summary: restaurant.summary,
@@ -86,6 +87,9 @@ router.get("/restaurants", async (req, res): Promise<void> => {
   }
   if (parsed.data.search) {
     filters.push(ilike(restaurantsTable.name, `%${parsed.data.search}%`));
+  }
+  if (parsed.data.kind) {
+    filters.push(eq(restaurantsTable.kind, parsed.data.kind));
   }
 
   const restaurants = await db.select().from(restaurantsTable).where(and(...filters)).orderBy(asc(restaurantsTable.id));
