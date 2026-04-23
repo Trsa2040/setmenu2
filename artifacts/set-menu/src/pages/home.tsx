@@ -181,17 +181,16 @@ export default function Home() {
 
                     {(() => {
                       const slots = isCafe
-                        ? (["breakfast", "coffee", "evening"] as const)
+                        ? (["breakfast", "evening"] as const)
                         : (["breakfast", "lunch", "dinner"] as const);
                       const labels: Record<string, string> = {
                         breakfast: "فطور",
                         lunch: "غداء",
                         dinner: "عشاء",
-                        coffee: "قهوة",
-                        evening: "مساء",
+                        evening: "قهوة مساء",
                       };
                       return (
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className={`grid gap-2 ${isCafe ? "grid-cols-2" : "grid-cols-3"}`}>
                         {slots.map((mealType) => {
                           const pkg = restaurant.packages?.find((item) => item.mealType === mealType);
                           const label = labels[mealType];

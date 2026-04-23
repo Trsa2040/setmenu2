@@ -137,20 +137,11 @@ export async function ensureSetMenuSeeded(): Promise<void> {
     },
     {
       restaurantId: cafe.id,
-      mealType: "coffee",
-      title: "عرض القهوة",
-      imageUrl: svg("قهوة", 18 + index * 50),
-      price: 22 + index * 3,
-      shortDescription: "قهوة مختصة مع حلى صغير",
-      isActive: true,
-    },
-    {
-      restaurantId: cafe.id,
       mealType: "evening",
-      title: "عرض المساء",
-      imageUrl: svg("مساء", 240 + index * 35),
+      title: "عرض القهوة المساء",
+      imageUrl: svg("قهوة مساء", 230 + index * 35),
       price: 35 + index * 5,
-      shortDescription: "مشروبات باردة وحلى ثقيل",
+      shortDescription: "قهوة مختصة ومشروبات وحلى للمساء",
       isActive: true,
     },
   ]);
