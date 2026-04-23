@@ -35,6 +35,8 @@ export const MealType = {
   lunch: "lunch",
   dinner: "dinner",
   offer: "offer",
+  coffee: "coffee",
+  evening: "evening",
 } as const;
 
 export type RestaurantKind =

@@ -307,7 +307,7 @@ components:
       required: [id, url, alt, sortOrder]
     MealType:
       type: string
-      enum: [breakfast, lunch, dinner, offer]
+      enum: [breakfast, lunch, dinner, offer, coffee, evening]
     RestaurantKind:
       type: string
       enum: [restaurant, cafe]

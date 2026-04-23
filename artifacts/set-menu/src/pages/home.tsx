@@ -179,39 +179,22 @@ export default function Home() {
                       </Button>
                     </div>
 
-                    {isCafe ? (
-                      <Link href={`/restaurant/${restaurant.id}`} className="block">
-                        <div className="rounded-2xl border bg-muted/30 overflow-hidden hover:border-primary/60 transition-colors">
-                          <div className="aspect-[16/9] bg-muted relative">
-                            {cafeOffer?.imageUrl ? (
-                              <img
-                                src={cafeOffer.imageUrl}
-                                alt={cafeOffer.title}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <div className="h-full w-full flex items-center justify-center text-sm text-muted-foreground">
-                                لا يوجد عرض حالي
-                              </div>
-                            )}
-                          </div>
-                          <div className="p-3 text-center">
-                            <div className="text-sm font-bold">{cafeOffer?.title ?? "عرض اليوم"}</div>
-                            <div className="text-sm text-primary font-bold mt-1">
-                              {cafeOffer ? `${cafeOffer.price} ريال` : "قريباً"}
-                            </div>
-                          </div>
-                        </div>
-                      </Link>
-                    ) : (
+                    {(() => {
+                      const slots = isCafe
+                        ? (["breakfast", "coffee", "evening"] as const)
+                        : (["breakfast", "lunch", "dinner"] as const);
+                      const labels: Record<string, string> = {
+                        breakfast: "فطور",
+                        lunch: "غداء",
+                        dinner: "عشاء",
+                        coffee: "قهوة",
+                        evening: "مساء",
+                      };
+                      return (
                       <div className="grid grid-cols-3 gap-2">
-                        {(["breakfast", "lunch", "dinner"] as const).map((mealType) => {
+                        {slots.map((mealType) => {
                           const pkg = restaurant.packages?.find((item) => item.mealType === mealType);
-                          const label = {
-                            breakfast: "فطور",
-                            lunch: "غداء",
-                            dinner: "عشاء",
-                          }[mealType];
+                          const label = labels[mealType];
 
                           return (
                             <Link key={mealType} href={`/restaurant/${restaurant.id}`} className="block">
@@ -245,7 +228,8 @@ export default function Home() {
                           );
                         })}
                       </div>
-                    )}
+                      );
+                    })()}
                     
                     <div className="mt-4 pt-4 border-t border-border/50 flex items-center justify-between">
                        <Link href={`/restaurant/${restaurant.id}`} className="w-full">
