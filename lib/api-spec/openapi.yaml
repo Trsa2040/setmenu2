@@ -391,9 +391,27 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/ImageItem"
+            menuItems:
+              type: array
+              items:
+                $ref: "#/components/schemas/MenuItem"
             analytics:
               $ref: "#/components/schemas/AnalyticsSummary"
-          required: [venueGallery, menuGallery, analytics]
+          required: [venueGallery, menuGallery, menuItems, analytics]
+    MenuItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        category:
+          type: string
+        name:
+          type: string
+        price:
+          type: integer
+        sortOrder:
+          type: integer
+      required: [id, category, name, price, sortOrder]
     AnalyticsSummary:
       type: object
       properties:

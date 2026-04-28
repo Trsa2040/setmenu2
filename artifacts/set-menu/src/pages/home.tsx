@@ -1,10 +1,10 @@
-import { useListCities, useListRestaurants, useRecordRestaurantEvent, ListRestaurantsParams } from "@workspace/api-client-react";
+import { useListCities, useListRestaurants, ListRestaurantsParams } from "@workspace/api-client-react";
 import { useState } from "react";
 import { Link } from "wouter";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Search, Heart, Star, Store, MapPin, Check, UtensilsCrossed, Coffee, Navigation, X, Phone, Sparkles } from "lucide-react";
+import { Search, Heart, Star, Store, MapPin, Check, UtensilsCrossed, Coffee, Navigation, X, Sparkles } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +30,6 @@ export default function Home() {
 
   const { data: restaurants, isLoading: isLoadingRestaurants } = useListRestaurants(params);
   const { toggleFavorite, isFavorite } = useFavorites();
-  const recordEvent = useRecordRestaurantEvent();
   const { coords, loading: locating, error: locationError, request: requestLocation, clear: clearLocation } = useGeolocation();
   const isCafe = kind === "cafe";
 
@@ -206,7 +205,6 @@ export default function Home() {
                           <div className="flex items-center gap-1 text-xs font-bold bg-amber-100 text-amber-700 rounded-full px-2 py-0.5">
                             <Star className="h-3 w-3 fill-current" />
                             {parseFloat(restaurant.rating).toFixed(1)}
-                            <span className="text-amber-600/70 font-normal">({restaurant.ratingCount})</span>
                           </div>
                           {distance !== undefined && Number.isFinite(distance) && (
                             <div className="flex items-center gap-1 text-xs text-primary font-bold">
@@ -284,28 +282,6 @@ export default function Home() {
                       );
                     })()}
                     
-                    <div className="mt-4 pt-4 border-t border-border/50 grid grid-cols-2 gap-2">
-                      <Button
-                        variant="outline"
-                        className="rounded-xl gap-2 font-bold border-green-200 text-green-700 hover:bg-green-50 hover:text-green-800"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          recordEvent.mutate({ restaurantId: restaurant.id, data: { eventType: "call" } });
-                          window.location.href = `tel:${restaurant.phone}`;
-                        }}
-                        data-testid={`button-call-${restaurant.id}`}
-                      >
-                        <Phone className="h-4 w-4" />
-                        اتصال
-                      </Button>
-                      <Link href={`/restaurant/${restaurant.id}`}>
-                        <Button className="w-full rounded-xl gap-2 font-bold">
-                          العروض
-                          <Star className="h-4 w-4" />
-                        </Button>
-                      </Link>
-                    </div>
                   </CardContent>
                 </Card>
               );

@@ -3,6 +3,7 @@ import { and, asc, eq, ilike, inArray, sql } from "drizzle-orm";
 import {
   db,
   mealPackagesTable,
+  menuItemsTable,
   restaurantAnalyticsTable,
   restaurantImagesTable,
   restaurantsTable,
@@ -39,9 +40,10 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[]) {
     return [];
   }
 
-  const [packages, images, analyticsRows] = await Promise.all([
+  const [packages, images, menuItems, analyticsRows] = await Promise.all([
     db.select().from(mealPackagesTable).where(inArray(mealPackagesTable.restaurantId, ids)).orderBy(asc(mealPackagesTable.id)),
     db.select().from(restaurantImagesTable).where(inArray(restaurantImagesTable.restaurantId, ids)).orderBy(asc(restaurantImagesTable.sortOrder)),
+    db.select().from(menuItemsTable).where(inArray(menuItemsTable.restaurantId, ids)).orderBy(asc(menuItemsTable.sortOrder)),
     db.select().from(restaurantAnalyticsTable).where(inArray(restaurantAnalyticsTable.restaurantId, ids)),
   ]);
 
@@ -64,6 +66,7 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[]) {
     packages: packages.filter((item) => item.restaurantId === restaurant.id),
     venueGallery: images.filter((item) => item.restaurantId === restaurant.id && item.imageType === "venue").map(({ imageType, restaurantId, ...image }) => image),
     menuGallery: images.filter((item) => item.restaurantId === restaurant.id && item.imageType === "menu").map(({ imageType, restaurantId, ...image }) => image),
+    menuItems: menuItems.filter((item) => item.restaurantId === restaurant.id).map(({ restaurantId, ...item }) => item),
     analytics: analyticsRows.find((item) => item.restaurantId === restaurant.id) ?? { callClicks: 0, locationClicks: 0, shareClicks: 0 },
   }));
 }

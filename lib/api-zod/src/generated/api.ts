@@ -142,6 +142,15 @@ export const GetRestaurantResponse = zod
           sortOrder: zod.number(),
         }),
       ),
+      menuItems: zod.array(
+        zod.object({
+          id: zod.number(),
+          category: zod.string(),
+          name: zod.string(),
+          price: zod.number(),
+          sortOrder: zod.number(),
+        }),
+      ),
       analytics: zod.object({
         callClicks: zod.number(),
         locationClicks: zod.number(),
@@ -217,6 +226,15 @@ export const UpdateRestaurantProfileResponse = zod
           id: zod.number(),
           url: zod.string(),
           alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      menuItems: zod.array(
+        zod.object({
+          id: zod.number(),
+          category: zod.string(),
+          name: zod.string(),
+          price: zod.number(),
           sortOrder: zod.number(),
         }),
       ),
@@ -300,6 +318,15 @@ export const ReplaceRestaurantGalleryResponse = zod
           sortOrder: zod.number(),
         }),
       ),
+      menuItems: zod.array(
+        zod.object({
+          id: zod.number(),
+          category: zod.string(),
+          name: zod.string(),
+          price: zod.number(),
+          sortOrder: zod.number(),
+        }),
+      ),
       analytics: zod.object({
         callClicks: zod.number(),
         locationClicks: zod.number(),
@@ -377,6 +404,15 @@ export const ReplaceMenuGalleryResponse = zod
           id: zod.number(),
           url: zod.string(),
           alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      menuItems: zod.array(
+        zod.object({
+          id: zod.number(),
+          category: zod.string(),
+          name: zod.string(),
+          price: zod.number(),
           sortOrder: zod.number(),
         }),
       ),
@@ -525,6 +561,15 @@ export const UpdateRestaurantApprovalResponse = zod
           sortOrder: zod.number(),
         }),
       ),
+      menuItems: zod.array(
+        zod.object({
+          id: zod.number(),
+          category: zod.string(),
+          name: zod.string(),
+          price: zod.number(),
+          sortOrder: zod.number(),
+        }),
+      ),
       analytics: zod.object({
         callClicks: zod.number(),
         locationClicks: zod.number(),
@@ -597,6 +642,15 @@ export const UpdateRestaurantSubscriptionResponse = zod
           id: zod.number(),
           url: zod.string(),
           alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      menuItems: zod.array(
+        zod.object({
+          id: zod.number(),
+          category: zod.string(),
+          name: zod.string(),
+          price: zod.number(),
           sortOrder: zod.number(),
         }),
       ),

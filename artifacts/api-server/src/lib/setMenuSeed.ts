@@ -3,6 +3,7 @@ import {
   citiesTable,
   db,
   mealPackagesTable,
+  menuItemsTable,
   restaurantAnalyticsTable,
   restaurantImagesTable,
   restaurantsTable,
@@ -115,58 +116,138 @@ export async function ensureSetMenuSeeded(): Promise<void> {
 
   const restaurants = [naranj, dar, majlis];
   const cafes = [roastery, brewLab];
+
+  const restaurantBreakfasts = [
+    { title: "فطور شعبي", desc: "فول مدمس وبيض شكشوكة وخبز تنور وقهوة عربية", price: 35 },
+    { title: "فطور كونتيننتال", desc: "كرواسون وبيض مقلي مع جبن وعصير برتقال طازج", price: 45 },
+    { title: "فطور عائلي", desc: "تشكيلة مكسرات وعسل وزيت زيتون لشخصين", price: 75 },
+  ];
+  const restaurantLunches = [
+    { title: "كبسة لحم", desc: "أرز بسمتي ولحم ضأن مع سلطة وحساء", price: 79 },
+    { title: "مندي دجاج", desc: "نصف دجاجة على أرز مدخن مع زبادي", price: 65 },
+    { title: "غداء صحي", desc: "صدر دجاج مشوي مع خضار وأرز بني", price: 59 },
+  ];
+  const restaurantDinners = [
+    { title: "مشاوي مشكل", desc: "كباب وكفتة وشيش طاووق مع خبز ومخللات", price: 95 },
+    { title: "بكيج لشخصين", desc: "طبقين رئيسيين ومقبلات وحلى ومشروب", price: 159 },
+  ];
+
   const packageValues = restaurants.flatMap((restaurant, index) => [
-    {
+    ...restaurantBreakfasts.map((b, i) => ({
       restaurantId: restaurant.id,
       mealType: "breakfast",
-      title: "بكيج الفطور",
-      imageUrl: svg("فطور", 38 + index * 45),
-      price: 39 + index * 8,
-      shortDescription: "اختيارات خفيفة وقهوة عربية",
+      title: b.title,
+      imageUrl: svg(b.title, 38 + index * 45 + i * 12),
+      price: b.price + index * 4,
+      shortDescription: b.desc,
       isActive: true,
-    },
-    {
+    })),
+    ...restaurantLunches.map((l, i) => ({
       restaurantId: restaurant.id,
       mealType: "lunch",
-      title: "بكيج الغداء",
-      imageUrl: svg("غداء", 82 + index * 45),
-      price: 69 + index * 12,
-      shortDescription: "طبق رئيسي ومقبلات ومشروب",
+      title: l.title,
+      imageUrl: svg(l.title, 82 + index * 45 + i * 12),
+      price: l.price + index * 6,
+      shortDescription: l.desc,
       isActive: true,
-    },
-    {
+    })),
+    ...restaurantDinners.map((d, i) => ({
       restaurantId: restaurant.id,
       mealType: "dinner",
-      title: "بكيج العشاء",
-      imageUrl: svg("عشاء", 222 + index * 35),
-      price: 89 + index * 14,
-      shortDescription: "تجربة مسائية لشخصين",
-      isActive: index !== 2,
-    },
+      title: d.title,
+      imageUrl: svg(d.title, 222 + index * 35 + i * 12),
+      price: d.price + index * 8,
+      shortDescription: d.desc,
+      isActive: true,
+    })),
   ]);
 
+  const cafeBreakfasts = [
+    { title: "فطور خفيف", desc: "كرواسون مع جبن مع قهوة لاتيه", price: 28 },
+    { title: "فطور صحي", desc: "أوتس بالفواكه وعسل مع شاي أخضر", price: 32 },
+  ];
+  const cafeEvenings = [
+    { title: "قهوة مختصة", desc: "اختيار من V60 أو إيروبرس مع تمر", price: 25 },
+    { title: "حلى المساء", desc: "تشيز كيك أو براوني مع قهوة سوداء", price: 38 },
+  ];
+
   const cafePackages = cafes.flatMap((cafe, index) => [
-    {
+    ...cafeBreakfasts.map((b, i) => ({
       restaurantId: cafe.id,
       mealType: "breakfast",
-      title: "عرض الفطور",
-      imageUrl: svg("فطور", 28 + index * 60),
-      price: 29 + index * 4,
-      shortDescription: "كرواسون أو ساندويتش مع مشروب ساخن",
+      title: b.title,
+      imageUrl: svg(b.title, 28 + index * 60 + i * 18),
+      price: b.price + index * 3,
+      shortDescription: b.desc,
       isActive: true,
-    },
-    {
+    })),
+    ...cafeEvenings.map((e, i) => ({
       restaurantId: cafe.id,
       mealType: "evening",
-      title: "عرض القهوة المساء",
-      imageUrl: svg("قهوة مساء", 230 + index * 35),
-      price: 35 + index * 5,
-      shortDescription: "قهوة مختصة ومشروبات وحلى للمساء",
+      title: e.title,
+      imageUrl: svg(e.title, 230 + index * 35 + i * 18),
+      price: e.price + index * 4,
+      shortDescription: e.desc,
       isActive: true,
-    },
+    })),
   ]);
 
   await db.insert(mealPackagesTable).values([...packageValues, ...cafePackages]);
+
+  const restaurantMenuItems = [
+    { category: "المقبلات", items: [
+      { name: "حمص بالطحينة", price: 18 },
+      { name: "متبل الباذنجان", price: 18 },
+      { name: "تبولة", price: 22 },
+      { name: "فتوش", price: 22 },
+    ]},
+    { category: "الأطباق الرئيسية", items: [
+      { name: "كبسة لحم", price: 79 },
+      { name: "مندي دجاج", price: 65 },
+      { name: "مشاوي مشكل", price: 95 },
+      { name: "صياديه سمك", price: 85 },
+    ]},
+    { category: "المشروبات", items: [
+      { name: "قهوة عربية", price: 12 },
+      { name: "شاي بالنعناع", price: 10 },
+      { name: "عصير ليمون نعناع", price: 18 },
+    ]},
+    { category: "الحلى", items: [
+      { name: "كنافة بالجبن", price: 28 },
+      { name: "أم علي", price: 24 },
+    ]},
+  ];
+
+  const cafeMenuItems = [
+    { category: "القهوة الساخنة", items: [
+      { name: "إسبريسو", price: 12 },
+      { name: "أمريكانو", price: 14 },
+      { name: "لاتيه", price: 18 },
+      { name: "كابتشينو", price: 18 },
+    ]},
+    { category: "القهوة الباردة", items: [
+      { name: "آيس لاتيه", price: 20 },
+      { name: "كولد برو", price: 22 },
+    ]},
+    { category: "حلى وسناكس", items: [
+      { name: "كرواسون", price: 12 },
+      { name: "تشيز كيك", price: 26 },
+      { name: "براوني", price: 22 },
+    ]},
+  ];
+
+  const allMenuRows: { restaurantId: number; category: string; name: string; price: number; sortOrder: number }[] = [];
+  const buildRows = (restaurantId: number, src: typeof restaurantMenuItems) => {
+    let order = 0;
+    for (const group of src) {
+      for (const item of group.items) {
+        allMenuRows.push({ restaurantId, category: group.category, name: item.name, price: item.price, sortOrder: order++ });
+      }
+    }
+  };
+  for (const r of restaurants) buildRows(r.id, restaurantMenuItems);
+  for (const c of cafes) buildRows(c.id, cafeMenuItems);
+  await db.insert(menuItemsTable).values(allMenuRows);
 
   await db.insert(restaurantImagesTable).values(
     [...restaurants, ...cafes].flatMap((restaurant, index) => [

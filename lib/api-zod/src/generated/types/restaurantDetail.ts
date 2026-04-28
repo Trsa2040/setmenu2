@@ -7,10 +7,12 @@
  */
 import type { AnalyticsSummary } from "./analyticsSummary";
 import type { ImageItem } from "./imageItem";
+import type { MenuItem } from "./menuItem";
 import type { RestaurantCard } from "./restaurantCard";
 
 export type RestaurantDetail = RestaurantCard & {
   venueGallery: ImageItem[];
   menuGallery: ImageItem[];
+  menuItems: MenuItem[];
   analytics: AnalyticsSummary;
 };

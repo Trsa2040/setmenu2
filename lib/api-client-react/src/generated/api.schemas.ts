@@ -94,6 +94,14 @@ export interface RestaurantCard {
   packages: MealPackage[];
 }
 
+export interface MenuItem {
+  id: number;
+  category: string;
+  name: string;
+  price: number;
+  sortOrder: number;
+}
+
 export interface AnalyticsSummary {
   callClicks: number;
   locationClicks: number;
@@ -103,6 +111,7 @@ export interface AnalyticsSummary {
 export type RestaurantDetail = RestaurantCard & {
   venueGallery: ImageItem[];
   menuGallery: ImageItem[];
+  menuItems: MenuItem[];
   analytics: AnalyticsSummary;
 };
 

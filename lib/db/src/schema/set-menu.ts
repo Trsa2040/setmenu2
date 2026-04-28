@@ -51,6 +51,15 @@ export const mealPackagesTable = pgTable("set_menu_meal_packages", {
   isActive: boolean("is_active").notNull().default(true),
 });
 
+export const menuItemsTable = pgTable("set_menu_menu_items", {
+  id: serial("id").primaryKey(),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  category: text("category").notNull().default(""),
+  name: text("name").notNull(),
+  price: integer("price").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
 export const restaurantAnalyticsTable = pgTable("set_menu_restaurant_analytics", {
   id: serial("id").primaryKey(),
   restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
@@ -63,6 +72,7 @@ export const insertCitySchema = createInsertSchema(citiesTable).omit({ id: true,
 export const insertRestaurantSchema = createInsertSchema(restaurantsTable).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertRestaurantImageSchema = createInsertSchema(restaurantImagesTable).omit({ id: true });
 export const insertMealPackageSchema = createInsertSchema(mealPackagesTable).omit({ id: true });
+export const insertMenuItemSchema = createInsertSchema(menuItemsTable).omit({ id: true });
 export const insertRestaurantAnalyticsSchema = createInsertSchema(restaurantAnalyticsTable).omit({ id: true });
 
 export type City = typeof citiesTable.$inferSelect;
@@ -71,4 +81,5 @@ export type Restaurant = typeof restaurantsTable.$inferSelect;
 export type InsertRestaurant = z.infer<typeof insertRestaurantSchema>;
 export type RestaurantImage = typeof restaurantImagesTable.$inferSelect;
 export type MealPackage = typeof mealPackagesTable.$inferSelect;
+export type MenuItem = typeof menuItemsTable.$inferSelect;
 export type RestaurantAnalytics = typeof restaurantAnalyticsTable.$inferSelect;

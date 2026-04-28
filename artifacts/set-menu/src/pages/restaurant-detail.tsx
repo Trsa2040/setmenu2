@@ -2,7 +2,7 @@ import { useGetRestaurant, useRecordRestaurantEvent } from "@workspace/api-clien
 import { useParams } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Heart, MapPin, Phone, Share2, Info, CheckCircle2, Star, UtensilsCrossed, Sun, Moon, Coffee, ImageIcon } from "lucide-react";
+import { Heart, MapPin, Phone, Share2, Info, CheckCircle2, Star, UtensilsCrossed, Sun, Moon, Coffee, BookOpen } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useToast } from "@/hooks/use-toast";
 
@@ -64,6 +64,13 @@ export default function RestaurantDetail() {
     packages: restaurant.packages?.filter((p) => p.mealType === mealType && p.isActive) || [],
   }));
 
+  const groupedMenu = (restaurant.menuItems || []).reduce<Record<string, typeof restaurant.menuItems>>((acc, item) => {
+    const key = item.category || "أخرى";
+    if (!acc[key]) acc[key] = [];
+    acc[key].push(item);
+    return acc;
+  }, {});
+
   return (
     <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="relative rounded-3xl overflow-hidden bg-card border shadow-sm">
@@ -93,7 +100,6 @@ export default function RestaurantDetail() {
                 <div className="flex items-center gap-1 text-sm font-bold bg-amber-100 text-amber-700 rounded-full px-3 py-1">
                   <Star className="h-4 w-4 fill-current" />
                   {parseFloat(restaurant.rating).toFixed(1)}
-                  <span className="text-amber-600/70 font-normal">({restaurant.ratingCount} تقييم)</span>
                 </div>
               </div>
               <p className="text-muted-foreground flex items-center gap-1"><Info className="w-4 h-4" /> {restaurant.summary}</p>
@@ -130,16 +136,21 @@ export default function RestaurantDetail() {
           const Icon = meta.icon;
           return (
             <div key={mealType} className="space-y-3" data-testid={`section-meal-${mealType}`}>
-              <div className="flex items-center gap-3">
-                <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${meta.color}`}>
-                  <Icon className="h-5 w-5" />
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${meta.color}`}>
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold">{meta.label}</h3>
+                    <p className="text-xs text-muted-foreground">
+                      {packages.length > 0 ? `${packages.length} عرض متاح` : "لا يوجد عرض حالياً"}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-xl font-bold">{meta.label}</h3>
-                  <p className="text-xs text-muted-foreground">
-                    {packages.length > 0 ? `${packages.length} عرض متاح` : "لا يوجد عرض حالياً"}
-                  </p>
-                </div>
+                {packages.length > 1 && (
+                  <span className="text-xs text-muted-foreground hidden sm:block">اسحب للجانب لتصفح المزيد</span>
+                )}
               </div>
 
               {packages.length === 0 ? (
@@ -147,9 +158,13 @@ export default function RestaurantDetail() {
                   لم يضف المطعم عرض {meta.label} اليوم
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div
+                  dir="rtl"
+                  className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-3 -mx-1 px-1 scroll-smooth"
+                  style={{ scrollbarWidth: "thin" }}
+                >
                   {packages.map((pkg) => (
-                    <PackageRow key={pkg.id} pkg={pkg} />
+                    <PackageCard key={pkg.id} pkg={pkg} />
                   ))}
                 </div>
               )}
@@ -158,22 +173,36 @@ export default function RestaurantDetail() {
         })}
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="text-2xl font-extrabold flex items-center gap-2">
-          <ImageIcon className="h-6 w-6 text-primary" />
+          <BookOpen className="h-6 w-6 text-primary" />
           المنيو والتسعيرة
         </h2>
-        {restaurant.menuGallery?.length ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-            {restaurant.menuGallery.map((img) => (
-              <div key={img.id} className="rounded-2xl overflow-hidden border shadow-sm aspect-[3/4] bg-muted">
-                <img src={img.url} alt={img.alt} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" loading="lazy" />
-              </div>
-            ))}
+        {Object.keys(groupedMenu).length === 0 ? (
+          <div className="rounded-2xl border border-dashed p-8 text-center text-muted-foreground">
+            لم يضف المطعم منيو تفصيلي حالياً.
           </div>
         ) : (
-          <div className="rounded-2xl border border-dashed p-8 text-center text-muted-foreground">
-            لا توجد صور للمنيو حالياً. الأسعار ظاهرة بجانب كل وجبة في الأعلى.
+          <div className="rounded-2xl border bg-card p-6 md:p-8 shadow-sm space-y-6">
+            {Object.entries(groupedMenu).map(([category, items]) => (
+              <div key={category} data-testid={`menu-category-${category}`}>
+                <h3 className="text-lg font-bold text-primary mb-3 pb-2 border-b border-primary/20">
+                  {category}
+                </h3>
+                <ul className="space-y-2">
+                  {items.map((item) => (
+                    <li key={item.id} className="flex items-baseline gap-2 text-base">
+                      <span className="font-bold text-foreground whitespace-nowrap">{item.name}</span>
+                      <span
+                        className="flex-1 border-b border-dotted border-muted-foreground/40 mb-1"
+                        aria-hidden="true"
+                      />
+                      <span className="font-bold text-primary whitespace-nowrap">{item.price} ريال</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         )}
       </section>
@@ -181,26 +210,26 @@ export default function RestaurantDetail() {
   );
 }
 
-function PackageRow({ pkg }: { pkg: { id: number; title: string; imageUrl: string; price: number; shortDescription: string } }) {
+function PackageCard({ pkg }: { pkg: { id: number; title: string; imageUrl: string; price: number; shortDescription: string } }) {
   return (
-    <div className="flex flex-col sm:flex-row gap-4 p-4 rounded-2xl border bg-card shadow-sm hover:border-primary/40 transition-colors">
-      <div className="w-full sm:w-32 h-40 sm:h-32 rounded-xl bg-muted overflow-hidden shrink-0">
+    <div className="snap-start shrink-0 w-72 rounded-2xl border bg-card shadow-sm hover:border-primary/40 transition-colors overflow-hidden">
+      <div className="aspect-[4/3] bg-muted overflow-hidden">
         {pkg.imageUrl ? (
           <img src={pkg.imageUrl} alt={pkg.title} className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-secondary text-muted-foreground">صورة الوجبة</div>
         )}
       </div>
-      <div className="flex-1 flex flex-col justify-center min-w-0">
-        <div className="flex justify-between items-start gap-3">
-          <h4 className="font-bold text-lg line-clamp-1">{pkg.title}</h4>
-          <Badge variant="secondary" className="text-base font-bold px-3 py-1 bg-primary/10 text-primary border-none whitespace-nowrap">
+      <div className="p-4 space-y-2">
+        <div className="flex justify-between items-start gap-2">
+          <h4 className="font-bold text-base line-clamp-1">{pkg.title}</h4>
+          <Badge variant="secondary" className="text-sm font-bold px-2.5 py-0.5 bg-primary/10 text-primary border-none whitespace-nowrap">
             {pkg.price} ريال
           </Badge>
         </div>
-        <p className="text-sm text-muted-foreground mt-2 line-clamp-3 leading-relaxed">{pkg.shortDescription}</p>
-        <div className="mt-3 flex items-center gap-2 text-xs font-bold text-emerald-600">
-          <CheckCircle2 className="w-4 h-4" /> متاح اليوم
+        <p className="text-sm text-muted-foreground line-clamp-3 leading-relaxed min-h-[3.5rem]">{pkg.shortDescription}</p>
+        <div className="flex items-center gap-1 text-xs font-bold text-emerald-600">
+          <CheckCircle2 className="w-3.5 h-3.5" /> متاح اليوم
         </div>
       </div>
     </div>

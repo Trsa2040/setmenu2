@@ -17,6 +17,7 @@ export * from "./imageItem";
 export * from "./listRestaurantsParams";
 export * from "./mealPackage";
 export * from "./mealType";
+export * from "./menuItem";
 export * from "./recordEventRequest";
 export * from "./recordEventRequestEventType";
 export * from "./replaceImagesRequest";
