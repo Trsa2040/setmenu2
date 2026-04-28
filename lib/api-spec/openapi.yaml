@@ -362,6 +362,10 @@ components:
         longitude:
           type: string
           nullable: true
+        rating:
+          type: string
+        ratingCount:
+          type: integer
         approvalStatus:
           $ref: "#/components/schemas/ApprovalStatus"
         subscriptionStatus:
@@ -373,7 +377,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MealPackage"
-      required: [id, cityId, kind, name, logoUrl, summary, phone, googleMapsUrl, approvalStatus, subscriptionStatus, subscriptionEndsAt, packages]
+      required: [id, cityId, kind, name, logoUrl, summary, phone, googleMapsUrl, rating, ratingCount, approvalStatus, subscriptionStatus, subscriptionEndsAt, packages]
     RestaurantDetail:
       allOf:
         - $ref: "#/components/schemas/RestaurantCard"

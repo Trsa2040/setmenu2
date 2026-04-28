@@ -56,6 +56,8 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[]) {
     googleMapsUrl: restaurant.googleMapsUrl,
     latitude: restaurant.latitude,
     longitude: restaurant.longitude,
+    rating: restaurant.rating,
+    ratingCount: restaurant.ratingCount,
     approvalStatus: restaurant.approvalStatus,
     subscriptionStatus: restaurant.subscriptionStatus,
     subscriptionEndsAt: restaurant.subscriptionEndsAt,

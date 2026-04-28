@@ -1,10 +1,10 @@
-import { useListCities, useListRestaurants, ListRestaurantsParams } from "@workspace/api-client-react";
+import { useListCities, useListRestaurants, useRecordRestaurantEvent, ListRestaurantsParams } from "@workspace/api-client-react";
 import { useState } from "react";
 import { Link } from "wouter";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Search, Heart, Star, Store, MapPin, Check, UtensilsCrossed, Coffee, Navigation, X } from "lucide-react";
+import { Search, Heart, Star, Store, MapPin, Check, UtensilsCrossed, Coffee, Navigation, X, Phone, Sparkles } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +30,7 @@ export default function Home() {
 
   const { data: restaurants, isLoading: isLoadingRestaurants } = useListRestaurants(params);
   const { toggleFavorite, isFavorite } = useFavorites();
+  const recordEvent = useRecordRestaurantEvent();
   const { coords, loading: locating, error: locationError, request: requestLocation, clear: clearLocation } = useGeolocation();
   const isCafe = kind === "cafe";
 
@@ -50,24 +51,31 @@ export default function Home() {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-16 md:pb-0">
-      <section className="bg-primary/5 rounded-3xl p-6 md:p-12 text-center space-y-6">
-        <h1 className="text-4xl md:text-5xl font-extrabold text-foreground tracking-tight">
-          أفضل عروض <span className="text-primary">سيت منيو</span>
-        </h1>
-        <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-          اكتشف أشهى الوجبات والعروض اليومية من أفضل المطاعم في مدينتك. فطور، غداء، وعشاء بأسعار لا تقاوم.
-        </p>
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-l from-primary/15 via-primary/10 to-amber-100 p-6 md:p-10 text-center">
+        <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ backgroundImage: "radial-gradient(circle at 20% 20%, currentColor 1px, transparent 1px)", backgroundSize: "32px 32px" }} />
+        <div className="relative space-y-4">
+          <Badge className="bg-primary text-primary-foreground rounded-full px-4 py-1 gap-1.5 text-xs font-bold">
+            <Sparkles className="h-3 w-3" /> إعلانات اليوم
+          </Badge>
+          <h1 className="text-3xl md:text-5xl font-extrabold text-foreground tracking-tight">
+            أفضل عروض <span className="text-primary">سيت منيو</span>
+          </h1>
+          <p className="text-base md:text-lg text-muted-foreground max-w-2xl mx-auto">
+            اكتشف أشهى الوجبات والعروض اليومية من أفضل المطاعم في مدينتك. فطور، غداء، وعشاء بأسعار لا تقاوم.
+          </p>
+        </div>
+      </section>
 
-        <div className="flex flex-col sm:flex-row gap-4 max-w-3xl mx-auto mt-8">
-          <div className="relative flex-1">
-            <Search className="absolute right-3 top-3 h-5 w-5 text-muted-foreground" />
-            <Input 
-              placeholder="ابحث عن مطعم أو وجبة..." 
-              className="pl-4 pr-10 h-12 rounded-xl text-lg bg-background border-border shadow-sm focus-visible:ring-primary"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+      <section className="-mt-2">
+        <div className="relative max-w-3xl mx-auto">
+          <Search className="absolute right-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+          <Input
+            placeholder="ابحث عن مطعم أو وجبة..."
+            className="pl-4 pr-12 h-14 rounded-2xl text-base bg-background border-2 shadow-md focus-visible:ring-primary"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            data-testid="input-search"
+          />
         </div>
       </section>
 
@@ -194,14 +202,21 @@ export default function Home() {
                         <Link href={`/restaurant/${restaurant.id}`} className="hover:text-primary transition-colors">
                           <h3 className="font-bold text-lg line-clamp-1">{restaurant.name}</h3>
                         </Link>
-                        {distance !== undefined && Number.isFinite(distance) && (
-                          <div className="flex items-center gap-1 text-xs text-primary font-bold mt-1">
-                            <Navigation className="h-3 w-3" />
-                            {distance < 1
-                              ? `${Math.round(distance * 1000)} م`
-                              : `${distance.toFixed(1)} كم`}
+                        <div className="flex items-center gap-2 mt-1 flex-wrap">
+                          <div className="flex items-center gap-1 text-xs font-bold bg-amber-100 text-amber-700 rounded-full px-2 py-0.5">
+                            <Star className="h-3 w-3 fill-current" />
+                            {parseFloat(restaurant.rating).toFixed(1)}
+                            <span className="text-amber-600/70 font-normal">({restaurant.ratingCount})</span>
                           </div>
-                        )}
+                          {distance !== undefined && Number.isFinite(distance) && (
+                            <div className="flex items-center gap-1 text-xs text-primary font-bold">
+                              <Navigation className="h-3 w-3" />
+                              {distance < 1
+                                ? `${Math.round(distance * 1000)} م`
+                                : `${distance.toFixed(1)} كم`}
+                            </div>
+                          )}
+                        </div>
                         <p className="text-sm text-muted-foreground line-clamp-2 mt-1">{restaurant.summary}</p>
                       </div>
                       <Button
@@ -269,10 +284,24 @@ export default function Home() {
                       );
                     })()}
                     
-                    <div className="mt-4 pt-4 border-t border-border/50 flex items-center justify-between">
-                       <Link href={`/restaurant/${restaurant.id}`} className="w-full">
-                        <Button variant="ghost" className="w-full justify-between group-hover:bg-primary/5 group-hover:text-primary">
-                          عرض العروض
+                    <div className="mt-4 pt-4 border-t border-border/50 grid grid-cols-2 gap-2">
+                      <Button
+                        variant="outline"
+                        className="rounded-xl gap-2 font-bold border-green-200 text-green-700 hover:bg-green-50 hover:text-green-800"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          recordEvent.mutate({ restaurantId: restaurant.id, data: { eventType: "call" } });
+                          window.location.href = `tel:${restaurant.phone}`;
+                        }}
+                        data-testid={`button-call-${restaurant.id}`}
+                      >
+                        <Phone className="h-4 w-4" />
+                        اتصال
+                      </Button>
+                      <Link href={`/restaurant/${restaurant.id}`}>
+                        <Button className="w-full rounded-xl gap-2 font-bold">
+                          العروض
                           <Star className="h-4 w-4" />
                         </Button>
                       </Link>
