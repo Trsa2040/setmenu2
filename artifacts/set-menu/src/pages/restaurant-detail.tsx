@@ -18,7 +18,7 @@ const MEAL_META: Record<string, { label: string; icon: typeof Sun; color: string
 export default function RestaurantDetail() {
   const { id } = useParams();
   const restaurantId = parseInt(id || "0", 10);
-  const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, { query: { enabled: !!restaurantId } });
+  const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, { query: { enabled: !!restaurantId, queryKey: ["restaurant", restaurantId] } });
   const { toggleFavorite, isFavorite } = useFavorites();
   const recordEvent = useRecordRestaurantEvent();
   const { toast } = useToast();
