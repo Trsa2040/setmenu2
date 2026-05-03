@@ -73,19 +73,19 @@ export default function RestaurantDetail() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="relative rounded-3xl overflow-hidden bg-card border shadow-sm">
-        <div className="h-48 md:h-64 bg-muted relative">
+      <div className="relative rounded-[2rem] overflow-hidden bg-card border shadow-[0_24px_70px_-35px_hsl(var(--primary)/0.35)]">
+        <div className="h-52 md:h-72 bg-muted relative">
           {restaurant.venueGallery?.[0] ? (
             <img src={restaurant.venueGallery[0].url} alt="Cover" className="w-full h-full object-cover" />
           ) : restaurant.logoUrl ? (
             <img src={restaurant.logoUrl} alt="Cover fallback" className="w-full h-full object-cover blur-sm opacity-50" />
           ) : null}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+          <div className="absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.65),rgba(0,0,0,0.05)_55%,transparent)]" />
         </div>
 
         <div className="px-6 pb-6 relative">
           <div className="flex flex-col sm:flex-row gap-6 items-start sm:items-end -mt-16 relative z-10">
-            <div className="h-32 w-32 rounded-2xl border-4 border-background bg-card shadow-lg overflow-hidden shrink-0">
+            <div className="h-32 w-32 rounded-[1.5rem] border-4 border-background bg-card shadow-xl overflow-hidden shrink-0 ring-1 ring-primary/10">
               {restaurant.logoUrl ? (
                 <img src={restaurant.logoUrl} alt={restaurant.name} className="w-full h-full object-cover bg-white" />
               ) : (
@@ -94,32 +94,32 @@ export default function RestaurantDetail() {
                 </div>
               )}
             </div>
-            <div className="flex-1 space-y-2">
+            <div className="flex-1 space-y-3">
               <div className="flex items-center gap-3 flex-wrap">
-                <h1 className="text-3xl font-bold">{restaurant.name}</h1>
-                <div className="flex items-center gap-1 text-sm font-bold bg-amber-100 text-amber-700 rounded-full px-3 py-1">
+                <h1 className="text-4xl font-black tracking-tight">{restaurant.name}</h1>
+                <div className="flex items-center gap-1 text-sm font-bold bg-amber-100 text-amber-700 rounded-full px-3 py-1 shadow-sm">
                   <Star className="h-4 w-4 fill-current" />
                   {parseFloat(restaurant.rating).toFixed(1)}
                 </div>
               </div>
-              <p className="text-muted-foreground flex items-center gap-1"><Info className="w-4 h-4" /> {restaurant.summary}</p>
+              <p className="text-muted-foreground flex items-center gap-1 leading-7"><Info className="w-4 h-4" /> {restaurant.summary}</p>
             </div>
 
             <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto mt-4 sm:mt-0 w-full sm:w-auto">
-              <Button variant="outline" size="icon" onClick={() => toggleFavorite(restaurant.id)} className={`rounded-full h-12 w-12 shrink-0 ${fav ? 'text-destructive border-destructive/20 bg-destructive/5' : ''}`}>
+              <Button variant="outline" size="icon" onClick={() => toggleFavorite(restaurant.id)} className={`rounded-full h-12 w-12 shrink-0 border-2 ${fav ? 'text-destructive border-destructive/20 bg-destructive/5' : ''}`}>
                 <Heart fill={fav ? "currentColor" : "none"} className="w-5 h-5" />
               </Button>
-              <Button onClick={() => handleAction("share")} variant="secondary" className="flex-1 sm:flex-none rounded-full h-12 px-6 shadow-sm gap-2">
+              <Button onClick={() => handleAction("share")} variant="secondary" className="flex-1 sm:flex-none rounded-full h-12 px-6 shadow-sm gap-2 bg-foreground text-background hover:bg-foreground/90">
                 <Share2 className="w-4 h-4" /> مشاركة
               </Button>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4 mt-8">
-            <Button onClick={() => handleAction("call")} size="lg" className="rounded-xl h-14 text-lg gap-2 shadow-sm font-bold bg-green-600 hover:bg-green-700 text-white" data-testid="button-detail-call">
+            <Button onClick={() => handleAction("call")} size="lg" className="rounded-2xl h-14 text-lg gap-2 shadow-sm font-bold bg-gradient-to-l from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 text-white" data-testid="button-detail-call">
               <Phone className="w-5 h-5" /> اتصال
             </Button>
-            <Button onClick={() => handleAction("location")} variant="outline" size="lg" className="rounded-xl h-14 text-lg gap-2 border-2 hover:bg-muted font-bold" data-testid="button-detail-location">
+            <Button onClick={() => handleAction("location")} variant="outline" size="lg" className="rounded-2xl h-14 text-lg gap-2 border-2 hover:bg-muted font-bold" data-testid="button-detail-location">
               <MapPin className="w-5 h-5" /> الموقع
             </Button>
           </div>
@@ -127,7 +127,7 @@ export default function RestaurantDetail() {
       </div>
 
       <section className="space-y-6">
-        <h2 className="text-2xl font-extrabold flex items-center gap-2">
+        <h2 className="text-2xl font-black flex items-center gap-2 tracking-tight">
           <UtensilsCrossed className="h-6 w-6 text-primary" />
           الوجبات والعروض
         </h2>
@@ -138,11 +138,11 @@ export default function RestaurantDetail() {
             <div key={mealType} className="space-y-3" data-testid={`section-meal-${mealType}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${meta.color}`}>
+                  <div className={`h-11 w-11 rounded-2xl flex items-center justify-center shadow-sm ${meta.color}`}>
                     <Icon className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="text-xl font-bold">{meta.label}</h3>
+                    <h3 className="text-xl font-black">{meta.label}</h3>
                     <p className="text-xs text-muted-foreground">
                       {packages.length > 0 ? `${packages.length} عرض متاح` : "لا يوجد عرض حالياً"}
                     </p>
@@ -174,7 +174,7 @@ export default function RestaurantDetail() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-2xl font-extrabold flex items-center gap-2">
+        <h2 className="text-2xl font-black flex items-center gap-2 tracking-tight">
           <BookOpen className="h-6 w-6 text-primary" />
           المنيو والتسعيرة
         </h2>
@@ -183,10 +183,10 @@ export default function RestaurantDetail() {
             لم يضف المطعم منيو تفصيلي حالياً.
           </div>
         ) : (
-          <div className="rounded-2xl border bg-card p-6 md:p-8 shadow-sm space-y-6">
+          <div className="rounded-[1.75rem] border bg-card p-6 md:p-8 shadow-sm space-y-6">
             {Object.entries(groupedMenu).map(([category, items]) => (
               <div key={category} data-testid={`menu-category-${category}`}>
-                <h3 className="text-lg font-bold text-primary mb-3 pb-2 border-b border-primary/20">
+                <h3 className="text-lg font-black text-primary mb-3 pb-2 border-b border-primary/20">
                   {category}
                 </h3>
                 <ul className="space-y-2">
@@ -197,7 +197,7 @@ export default function RestaurantDetail() {
                         className="flex-1 border-b border-dotted border-muted-foreground/40 mb-1"
                         aria-hidden="true"
                       />
-                      <span className="font-bold text-primary whitespace-nowrap">{item.price} ريال</span>
+                      <span className="font-black text-primary whitespace-nowrap">{item.price} ريال</span>
                     </li>
                   ))}
                 </ul>
@@ -212,7 +212,7 @@ export default function RestaurantDetail() {
 
 function PackageCard({ pkg }: { pkg: { id: number; title: string; imageUrl: string; price: number; shortDescription: string } }) {
   return (
-    <div className="snap-start shrink-0 w-72 rounded-2xl border bg-card shadow-sm hover:border-primary/40 transition-colors overflow-hidden">
+    <div className="snap-start shrink-0 w-72 rounded-[1.5rem] border bg-card shadow-sm hover:shadow-xl hover:border-primary/40 transition-all overflow-hidden">
       <div className="aspect-[4/3] bg-muted overflow-hidden">
         {pkg.imageUrl ? (
           <img src={pkg.imageUrl} alt={pkg.title} className="w-full h-full object-cover" />
@@ -222,7 +222,7 @@ function PackageCard({ pkg }: { pkg: { id: number; title: string; imageUrl: stri
       </div>
       <div className="p-4 space-y-2">
         <div className="flex justify-between items-start gap-2">
-          <h4 className="font-bold text-base line-clamp-1">{pkg.title}</h4>
+          <h4 className="font-black text-base line-clamp-1">{pkg.title}</h4>
           <Badge variant="secondary" className="text-sm font-bold px-2.5 py-0.5 bg-primary/10 text-primary border-none whitespace-nowrap">
             {pkg.price} ريال
           </Badge>

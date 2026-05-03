@@ -50,16 +50,18 @@ export default function Home() {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-16 md:pb-0">
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-l from-primary/15 via-primary/10 to-amber-100 p-6 md:p-10 text-center">
-        <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ backgroundImage: "radial-gradient(circle at 20% 20%, currentColor 1px, transparent 1px)", backgroundSize: "32px 32px" }} />
-        <div className="relative space-y-4">
-          <Badge className="bg-primary text-primary-foreground rounded-full px-4 py-1 gap-1.5 text-xs font-bold">
+      <section className="relative overflow-hidden rounded-[2rem] border bg-[linear-gradient(135deg,hsl(var(--primary)/0.16),hsl(var(--primary)/0.06)_40%,hsl(var(--background))_100%)] p-6 md:p-10 text-center shadow-[0_20px_60px_-30px_hsl(var(--primary)/0.45)]">
+        <div className="absolute inset-0 opacity-[0.12] pointer-events-none" style={{ backgroundImage: "radial-gradient(circle at 20% 20%, currentColor 1px, transparent 1px)", backgroundSize: "28px 28px" }} />
+        <div className="absolute -top-12 left-6 h-32 w-32 rounded-full bg-primary/15 blur-3xl" />
+        <div className="absolute -bottom-10 right-10 h-36 w-36 rounded-full bg-amber-400/20 blur-3xl" />
+        <div className="relative space-y-5">
+          <Badge className="bg-primary text-primary-foreground rounded-full px-4 py-1.5 gap-1.5 text-xs font-bold shadow-sm">
             <Sparkles className="h-3 w-3" /> إعلانات اليوم
           </Badge>
-          <h1 className="text-3xl md:text-5xl font-extrabold text-foreground tracking-tight">
-            أفضل عروض <span className="text-primary">سيت منيو</span>
+          <h1 className="text-4xl md:text-6xl font-black text-foreground tracking-tight leading-tight">
+            أفضل عروض <span className="bg-gradient-to-l from-primary to-amber-500 bg-clip-text text-transparent">سيت منيو</span>
           </h1>
-          <p className="text-base md:text-lg text-muted-foreground max-w-2xl mx-auto">
+          <p className="text-base md:text-lg text-muted-foreground max-w-2xl mx-auto leading-8">
             اكتشف أشهى الوجبات والعروض اليومية من أفضل المطاعم في مدينتك. فطور، غداء، وعشاء بأسعار لا تقاوم.
           </p>
         </div>
@@ -79,13 +81,13 @@ export default function Home() {
       </section>
 
       <section className="space-y-4">
-        <div className="flex bg-muted/50 rounded-2xl p-1 max-w-md mx-auto">
+        <div className="flex bg-background/80 backdrop-blur rounded-[1.4rem] p-1.5 max-w-md mx-auto border shadow-sm">
           <button
             onClick={() => setKind("restaurant")}
             data-testid="tab-restaurants"
-            className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all ${
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-[1rem] text-sm font-bold transition-all ${
               kind === "restaurant"
-                ? "bg-background text-primary shadow-sm"
+                ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -95,9 +97,9 @@ export default function Home() {
           <button
             onClick={() => setKind("cafe")}
             data-testid="tab-cafes"
-            className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all ${
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-[1rem] text-sm font-bold transition-all ${
               kind === "cafe"
-                ? "bg-background text-primary shadow-sm"
+                ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -109,7 +111,7 @@ export default function Home() {
         <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
           <Button
             variant={coords ? "default" : "outline"}
-            className="rounded-full h-11 px-4 gap-2 shadow-sm"
+            className="rounded-full h-11 px-5 gap-2 shadow-sm border-2"
             onClick={() => (coords ? clearLocation() : requestLocation())}
             disabled={locating}
             data-testid="button-near-me"
@@ -124,7 +126,7 @@ export default function Home() {
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
-                className="rounded-full h-11 px-4 gap-2 shadow-sm"
+                className="rounded-full h-11 px-5 gap-2 shadow-sm border-2"
                 data-testid="button-city-selector"
               >
                 <MapPin className="h-5 w-5 text-primary" />
@@ -166,7 +168,7 @@ export default function Home() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {isLoadingRestaurants ? (
             Array.from({ length: 8 }).map((_, i) => (
-              <Card key={i} className="animate-pulse bg-muted h-[320px] rounded-2xl border-none shadow-sm" />
+              <Card key={i} className="animate-pulse bg-muted h-[340px] rounded-[1.5rem] border-none shadow-sm" />
             ))
           ) : restaurants?.length === 0 ? (
             <div className="col-span-full py-20 text-center text-muted-foreground">
@@ -181,7 +183,7 @@ export default function Home() {
               const distance = (restaurant as { _distance?: number })._distance;
 
               return (
-                <Card key={restaurant.id} className="group overflow-hidden rounded-2xl border-border/50 shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-1">
+                <Card key={restaurant.id} className="group overflow-hidden rounded-[1.5rem] border-border/60 shadow-sm hover:shadow-2xl transition-all duration-300 hover:-translate-y-1.5 bg-card/95 backdrop-blur">
                   <CardContent className="p-5 space-y-4">
                     <div className="flex items-start gap-4">
                       <Link href={`/restaurant/${restaurant.id}`} className="shrink-0">
@@ -199,10 +201,10 @@ export default function Home() {
                       </Link>
                       <div className="min-w-0 flex-1">
                         <Link href={`/restaurant/${restaurant.id}`} className="hover:text-primary transition-colors">
-                          <h3 className="font-bold text-lg line-clamp-1">{restaurant.name}</h3>
+                          <h3 className="font-black text-xl line-clamp-1 tracking-tight">{restaurant.name}</h3>
                         </Link>
                         <div className="flex items-center gap-2 mt-1 flex-wrap">
-                          <div className="flex items-center gap-1 text-xs font-bold bg-amber-100 text-amber-700 rounded-full px-2 py-0.5">
+                          <div className="flex items-center gap-1 text-xs font-bold bg-amber-100 text-amber-700 rounded-full px-2.5 py-1">
                             <Star className="h-3 w-3 fill-current" />
                             {parseFloat(restaurant.rating).toFixed(1)}
                           </div>
@@ -215,7 +217,7 @@ export default function Home() {
                             </div>
                           )}
                         </div>
-                        <p className="text-sm text-muted-foreground line-clamp-2 mt-1">{restaurant.summary}</p>
+                        <p className="text-sm text-muted-foreground line-clamp-2 mt-2 leading-7">{restaurant.summary}</p>
                       </div>
                       <Button
                         size="icon"
@@ -231,57 +233,35 @@ export default function Home() {
                       </Button>
                     </div>
 
-                    {(() => {
-                      const slots = isCafe
-                        ? (["breakfast", "evening"] as const)
-                        : (["breakfast", "lunch", "dinner"] as const);
-                      const labels: Record<string, string> = {
-                        breakfast: "فطور",
-                        lunch: "غداء",
-                        dinner: "عشاء",
-                        evening: "قهوة مساء",
-                      };
-                      return (
-                      <div className={`grid gap-2 ${isCafe ? "grid-cols-2" : "grid-cols-3"}`}>
-                        {slots.map((mealType) => {
-                          const pkg = restaurant.packages?.find((item) => item.mealType === mealType);
-                          const label = labels[mealType];
-
-                          return (
-                            <Link key={mealType} href={`/restaurant/${restaurant.id}`} className="block">
-                              <div className="rounded-2xl border bg-muted/30 overflow-hidden hover:border-primary/60 transition-colors">
-                                <div className="aspect-square bg-muted relative">
-                                  {pkg?.imageUrl ? (
-                                    <img
-                                      src={pkg.imageUrl}
-                                      alt={pkg.title}
-                                      className="h-full w-full object-cover"
-                                    />
-                                  ) : (
-                                    <div className="h-full w-full flex items-center justify-center text-xs text-muted-foreground">
-                                      {label}
-                                    </div>
-                                  )}
-                                  {!pkg?.isActive && (
-                                    <div className="absolute inset-0 bg-background/75 flex items-center justify-center text-[10px] font-bold text-muted-foreground">
-                                      غير متاح
-                                    </div>
-                                  )}
-                                </div>
-                                <div className="p-2 text-center">
-                                  <div className="text-xs font-bold">{label}</div>
-                                  <div className="text-[11px] text-primary font-bold mt-1">
-                                    {pkg ? `${pkg.price} ريال` : "قريباً"}
+                    <div className="grid gap-3 grid-cols-2">
+                      {(isCafe ? (["breakfast", "evening"] as const) : (["breakfast", "lunch", "dinner"] as const)).map((mealType) => {
+                        const pkg = restaurant.packages?.find((item) => item.mealType === mealType);
+                        const labelMap = { breakfast: "فطور", lunch: "غداء", dinner: "عشاء", evening: "قهوة مساء" } as const;
+                        const label = labelMap[mealType];
+                        return (
+                          <Link key={mealType} href={`/restaurant/${restaurant.id}`} className="block">
+                            <div className="rounded-2xl border bg-gradient-to-b from-muted/30 to-background overflow-hidden hover:border-primary/60 hover:shadow-sm transition-all">
+                              <div className="aspect-[4/3] bg-muted relative">
+                                {pkg?.imageUrl ? (
+                                  <img src={pkg.imageUrl} alt={pkg.title} className="h-full w-full object-cover" />
+                                ) : (
+                                  <div className="h-full w-full flex items-center justify-center text-xs text-muted-foreground">{label}</div>
+                                )}
+                                {!pkg?.isActive && (
+                                  <div className="absolute inset-0 bg-background/75 flex items-center justify-center text-[10px] font-bold text-muted-foreground">
+                                    غير متاح
                                   </div>
-                                </div>
+                                )}
                               </div>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                      );
-                    })()}
-                    
+                              <div className="p-3 text-center">
+                                <div className="text-xs font-bold">{label}</div>
+                                <div className="text-[11px] text-primary font-bold mt-1">{pkg ? `${pkg.price} ريال` : "قريباً"}</div>
+                              </div>
+                            </div>
+                          </Link>
+                        );
+                      })}
+                    </div>
                   </CardContent>
                 </Card>
               );
