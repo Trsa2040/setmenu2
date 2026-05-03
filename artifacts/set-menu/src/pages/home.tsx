@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 const nationalityFilters = [
-  { value: "all", label: "كل الجنسيات" },
+  { value: "all", label: "كل الأنواع" },
   { value: "saudi", label: "سعودية" },
   { value: "gulf", label: "خليجية" },
   { value: "levant", label: "شامية" },
@@ -38,7 +38,7 @@ export default function Home() {
   const params: ListRestaurantsParams = { kind };
   if (cityId) params.cityId = cityId;
   if (search) params.search = search;
-  if (nationality !== "all") params.search = search ? `${search} ${nationality}` : nationality;
+  if (nationality !== "all") params.search = search ? `${search} ${nationalityFilters.find((item) => item.value === nationality)?.label ?? ""}` : nationalityFilters.find((item) => item.value === nationality)?.label ?? "";
 
   const { data: restaurants, isLoading: isLoadingRestaurants } = useListRestaurants(params);
   const { toggleFavorite, isFavorite } = useFavorites();
@@ -140,7 +140,7 @@ export default function Home() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
-                <DropdownMenuLabel>فلترة حسب الجنسية</DropdownMenuLabel>
+                <DropdownMenuLabel>فلترة حسب النوع</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {nationalityFilters.map((item) => (
                   <DropdownMenuItem key={item.value} onClick={() => setNationality(item.value)} className="justify-between cursor-pointer">
