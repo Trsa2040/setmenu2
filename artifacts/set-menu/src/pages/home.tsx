@@ -1,10 +1,10 @@
 import { useListCities, useListRestaurants, ListRestaurantsParams } from "@workspace/api-client-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Search, Heart, Star, Store, MapPin, Check, UtensilsCrossed, Coffee, Navigation, X, Sparkles } from "lucide-react";
+import { Search, Heart, Star, Store, MapPin, Check, UtensilsCrossed, Coffee, Navigation, X, Sparkles, Filter } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { Badge } from "@/components/ui/badge";
@@ -17,23 +17,35 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+const nationalityFilters = [
+  { value: "all", label: "كل الجنسيات" },
+  { value: "saudi", label: "سعودية" },
+  { value: "gulf", label: "خليجية" },
+  { value: "levant", label: "شامية" },
+  { value: "egyptian", label: "مصرية" },
+  { value: "asian", label: "آسيوية" },
+  { value: "international", label: "عالمية" },
+] as const;
+
 export default function Home() {
   const [cityId, setCityId] = useState<number | undefined>(undefined);
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<"restaurant" | "cafe">("restaurant");
+  const [nationality, setNationality] = useState<(typeof nationalityFilters)[number]["value"]>("all");
 
   const { data: cities, isLoading: isLoadingCities } = useListCities();
 
   const params: ListRestaurantsParams = { kind };
   if (cityId) params.cityId = cityId;
   if (search) params.search = search;
+  if (nationality !== "all") params.search = search ? `${search} ${nationality}` : nationality;
 
   const { data: restaurants, isLoading: isLoadingRestaurants } = useListRestaurants(params);
   const { toggleFavorite, isFavorite } = useFavorites();
-  const { coords, loading: locating, error: locationError, request: requestLocation, clear: clearLocation } = useGeolocation();
+  const { coords, loading: locating, request: requestLocation, clear: clearLocation } = useGeolocation();
   const isCafe = kind === "cafe";
 
-  const sortedRestaurants = (() => {
+  const sortedRestaurants = useMemo(() => {
     if (!restaurants) return restaurants;
     if (!coords) return restaurants;
     return [...restaurants]
@@ -46,7 +58,7 @@ export default function Home() {
         return { ...r, _distance: d };
       })
       .sort((a, b) => a._distance - b._distance);
-  })();
+  }, [coords, restaurants]);
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-16 md:pb-0">
@@ -82,122 +94,82 @@ export default function Home() {
 
       <section className="space-y-4">
         <div className="flex bg-background/85 backdrop-blur rounded-[1.4rem] p-1.5 max-w-md mx-auto border shadow-sm">
-          <button
-            onClick={() => setKind("restaurant")}
-            data-testid="tab-restaurants"
-            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-[1rem] text-sm font-bold transition-all ${
-              kind === "restaurant"
-                ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <UtensilsCrossed className="h-4 w-4" />
-            مطاعم
+          <button onClick={() => setKind("restaurant")} data-testid="tab-restaurants" className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-[1rem] text-sm font-bold transition-all ${kind === "restaurant" ? "bg-primary text-primary-foreground shadow-md shadow-primary/20" : "text-muted-foreground hover:text-foreground"}`}>
+            <UtensilsCrossed className="h-4 w-4" /> مطاعم
           </button>
-          <button
-            onClick={() => setKind("cafe")}
-            data-testid="tab-cafes"
-            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-[1rem] text-sm font-bold transition-all ${
-              kind === "cafe"
-                ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Coffee className="h-4 w-4" />
-            كفيهات
+          <button onClick={() => setKind("cafe")} data-testid="tab-cafes" className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-[1rem] text-sm font-bold transition-all ${kind === "cafe" ? "bg-primary text-primary-foreground shadow-md shadow-primary/20" : "text-muted-foreground hover:text-foreground"}`}>
+            <Coffee className="h-4 w-4" /> كفيهات
           </button>
         </div>
 
         <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
-          <Button
-            variant={coords ? "default" : "outline"}
-            className="rounded-full h-11 px-5 gap-2 shadow-sm border-2"
-            onClick={() => (coords ? clearLocation() : requestLocation())}
-            disabled={locating}
-            data-testid="button-near-me"
-          >
+          <Button variant={coords ? "default" : "outline"} className="rounded-full h-11 px-5 gap-2 shadow-sm border-2" onClick={() => (coords ? clearLocation() : requestLocation())} disabled={locating} data-testid="button-near-me">
             <Navigation className={`h-4 w-4 ${locating ? "animate-pulse" : ""}`} />
-            <span className="font-bold">
-              {locating ? "جاري التحديد..." : coords ? "ترتيب: الأقرب لي" : "الأقرب لي"}
-            </span>
+            <span className="font-bold">{locating ? "جاري التحديد..." : coords ? "ترتيب: الأقرب لي" : "الأقرب لي"}</span>
             {coords && <X className="h-4 w-4 mr-1 opacity-70" />}
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                className="rounded-full h-11 px-5 gap-2 shadow-sm border-2"
-                data-testid="button-city-selector"
-              >
-                <MapPin className="h-5 w-5 text-primary" />
-                <span className="font-bold">
-                  {cityId
-                    ? cities?.find((c) => c.id === cityId)?.nameAr ?? "المدينة"
-                    : "كل المدن"}
-                </span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-56">
-              <DropdownMenuLabel>اختر المدينة</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => setCityId(undefined)}
-                className="justify-between cursor-pointer"
-              >
-                كل المدن
-                {!cityId && <Check className="h-4 w-4 text-primary" />}
-              </DropdownMenuItem>
-              {!isLoadingCities &&
-                cities?.map((city) => (
-                  <DropdownMenuItem
-                    key={city.id}
-                    onClick={() => setCityId(city.id)}
-                    className="justify-between cursor-pointer"
-                    data-testid={`menu-item-city-${city.id}`}
-                  >
+          <div className="flex items-center gap-2 flex-wrap">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="rounded-full h-11 px-5 gap-2 shadow-sm border-2" data-testid="button-city-selector">
+                  <MapPin className="h-5 w-5 text-primary" />
+                  <span className="font-bold">{cityId ? cities?.find((c) => c.id === cityId)?.nameAr ?? "المدينة" : "كل المدن"}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56">
+                <DropdownMenuLabel>اختر المدينة</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setCityId(undefined)} className="justify-between cursor-pointer">
+                  كل المدن
+                  {!cityId && <Check className="h-4 w-4 text-primary" />}
+                </DropdownMenuItem>
+                {!isLoadingCities && cities?.map((city) => (
+                  <DropdownMenuItem key={city.id} onClick={() => setCityId(city.id)} className="justify-between cursor-pointer" data-testid={`menu-item-city-${city.id}`}>
                     {city.nameAr}
-                    {cityId === city.id && (
-                      <Check className="h-4 w-4 text-primary" />
-                    )}
+                    {cityId === city.id && <Check className="h-4 w-4 text-primary" />}
                   </DropdownMenuItem>
                 ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="rounded-full h-11 px-5 gap-2 shadow-sm border-2" data-testid="button-nationality-selector">
+                  <Filter className="h-5 w-5 text-primary" />
+                  <span className="font-bold">{nationalityFilters.find((item) => item.value === nationality)?.label}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56">
+                <DropdownMenuLabel>فلترة حسب الجنسية</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {nationalityFilters.map((item) => (
+                  <DropdownMenuItem key={item.value} onClick={() => setNationality(item.value)} className="justify-between cursor-pointer">
+                    {item.label}
+                    {nationality === item.value && <Check className="h-4 w-4 text-primary" />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {isLoadingRestaurants ? (
-            Array.from({ length: 8 }).map((_, i) => (
-              <Card key={i} className="animate-pulse bg-muted h-[340px] rounded-[1.5rem] border-none shadow-sm" />
-            ))
+            Array.from({ length: 8 }).map((_, i) => <Card key={i} className="animate-pulse bg-muted h-[340px] rounded-[1.5rem] border-none shadow-sm" />)
           ) : restaurants?.length === 0 ? (
             <div className="col-span-full py-20 text-center text-muted-foreground">
-              {isCafe
-                ? "لا توجد كفيهات مطابقة لبحثك. جرب مدينة أخرى أو كلمات بحث مختلفة."
-                : "لا توجد مطاعم مطابقة لبحثك. جرب مدينة أخرى أو كلمات بحث مختلفة."}
+              {isCafe ? "لا توجد كفيهات مطابقة لبحثك. جرب مدينة أخرى أو كلمات بحث مختلفة." : "لا توجد مطاعم مطابقة لبحثك. جرب مدينة أخرى أو كلمات بحث مختلفة."}
             </div>
           ) : (
             sortedRestaurants?.map((restaurant) => {
               const fav = isFavorite(restaurant.id);
-              const cafeOffer = restaurant.packages?.find((p) => p.mealType === "offer") ?? restaurant.packages?.[0];
               const distance = (restaurant as { _distance?: number })._distance;
-
               return (
                 <Card key={restaurant.id} className="group overflow-hidden rounded-[1.5rem] border-border/60 shadow-sm hover:shadow-2xl transition-all duration-300 hover:-translate-y-1.5 bg-card/95 backdrop-blur">
                   <CardContent className="p-5 space-y-4">
                     <div className="flex items-start gap-4">
                       <Link href={`/restaurant/${restaurant.id}`} className="shrink-0">
-                        {restaurant.logoUrl ? (
-                          <img
-                            src={restaurant.logoUrl}
-                            alt={restaurant.name}
-                            className="h-16 w-16 rounded-2xl object-cover shadow-sm ring-1 ring-border/60"
-                          />
-                        ) : (
-                          <div className="h-16 w-16 rounded-2xl flex items-center justify-center bg-secondary/50 text-muted-foreground">
-                            <Store className="h-7 w-7 opacity-40" />
-                          </div>
-                        )}
+                        {restaurant.logoUrl ? <img src={restaurant.logoUrl} alt={restaurant.name} className="h-16 w-16 rounded-2xl object-cover shadow-sm ring-1 ring-border/60" /> : <div className="h-16 w-16 rounded-2xl flex items-center justify-center bg-secondary/50 text-muted-foreground"><Store className="h-7 w-7 opacity-40" /></div>}
                       </Link>
                       <div className="min-w-0 flex-1">
                         <Link href={`/restaurant/${restaurant.id}`} className="hover:text-primary transition-colors">
@@ -208,27 +180,11 @@ export default function Home() {
                             <Star className="h-3 w-3 fill-current" />
                             {parseFloat(restaurant.rating).toFixed(1)}
                           </div>
-                          {distance !== undefined && Number.isFinite(distance) && (
-                            <div className="flex items-center gap-1 text-xs text-primary font-bold">
-                              <Navigation className="h-3 w-3" />
-                              {distance < 1
-                                ? `${Math.round(distance * 1000)} م`
-                                : `${distance.toFixed(1)} كم`}
-                            </div>
-                          )}
+                          {distance !== undefined && Number.isFinite(distance) && <div className="flex items-center gap-1 text-xs text-primary font-bold"><Navigation className="h-3 w-3" />{distance < 1 ? `${Math.round(distance * 1000)} م` : `${distance.toFixed(1)} كم`}</div>}
                         </div>
                         <p className="text-sm text-muted-foreground line-clamp-2 mt-2 leading-7">{restaurant.summary}</p>
                       </div>
-                      <Button
-                        size="icon"
-                        variant="secondary"
-                        className={`h-9 w-9 shrink-0 rounded-full shadow-sm bg-background hover:bg-background ${fav ? 'text-destructive' : 'text-muted-foreground'}`}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          toggleFavorite(restaurant.id);
-                        }}
-                      >
+                      <Button size="icon" variant="secondary" className={`h-9 w-9 shrink-0 rounded-full shadow-sm bg-background hover:bg-background ${fav ? 'text-destructive' : 'text-muted-foreground'}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFavorite(restaurant.id); }}>
                         <Heart className="h-5 w-5" fill={fav ? "currentColor" : "none"} />
                       </Button>
                     </div>
@@ -242,16 +198,8 @@ export default function Home() {
                           <Link key={mealType} href={`/restaurant/${restaurant.id}`} className="block">
                             <div className="rounded-2xl border bg-gradient-to-b from-muted/30 to-background overflow-hidden hover:border-primary/60 hover:shadow-sm transition-all">
                               <div className="aspect-[4/3] bg-muted relative">
-                                {pkg?.imageUrl ? (
-                                  <img src={pkg.imageUrl} alt={pkg.title} className="h-full w-full object-cover" />
-                                ) : (
-                                  <div className="h-full w-full flex items-center justify-center text-xs text-muted-foreground">{label}</div>
-                                )}
-                                {!pkg?.isActive && (
-                                  <div className="absolute inset-0 bg-background/75 flex items-center justify-center text-[10px] font-bold text-muted-foreground">
-                                    غير متاح
-                                  </div>
-                                )}
+                                {pkg?.imageUrl ? <img src={pkg.imageUrl} alt={pkg.title} className="h-full w-full object-cover" /> : <div className="h-full w-full flex items-center justify-center text-xs text-muted-foreground">{label}</div>}
+                                {!pkg?.isActive && <div className="absolute inset-0 bg-background/75 flex items-center justify-center text-[10px] font-bold text-muted-foreground">غير متاح</div>}
                               </div>
                               <div className="p-3 text-center">
                                 <div className="text-xs font-bold">{label}</div>
