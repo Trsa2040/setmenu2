@@ -80,7 +80,7 @@ export default function RestaurantDetail() {
           ) : restaurant.logoUrl ? (
             <img src={restaurant.logoUrl} alt="Cover fallback" className="w-full h-full object-cover blur-sm opacity-50" />
           ) : null}
-          <div className="absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.65),rgba(0,0,0,0.05)_55%,transparent)]" />
+          <div className="absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.7),rgba(0,0,0,0.08)_55%,transparent)]" />
         </div>
 
         <div className="px-6 pb-6 relative">
@@ -96,7 +96,7 @@ export default function RestaurantDetail() {
             </div>
             <div className="flex-1 space-y-3">
               <div className="flex items-center gap-3 flex-wrap">
-                <h1 className="text-4xl font-black tracking-tight">{restaurant.name}</h1>
+                <h1 className="text-4xl font-black tracking-tight bg-gradient-to-l from-foreground to-foreground/70 bg-clip-text text-transparent">{restaurant.name}</h1>
                 <div className="flex items-center gap-1 text-sm font-bold bg-amber-100 text-amber-700 rounded-full px-3 py-1 shadow-sm">
                   <Star className="h-4 w-4 fill-current" />
                   {parseFloat(restaurant.rating).toFixed(1)}

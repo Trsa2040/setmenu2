@@ -50,16 +50,16 @@ export default function Home() {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-16 md:pb-0">
-      <section className="relative overflow-hidden rounded-[2rem] border bg-[linear-gradient(135deg,hsl(var(--primary)/0.16),hsl(var(--primary)/0.06)_40%,hsl(var(--background))_100%)] p-6 md:p-10 text-center shadow-[0_20px_60px_-30px_hsl(var(--primary)/0.45)]">
-        <div className="absolute inset-0 opacity-[0.12] pointer-events-none" style={{ backgroundImage: "radial-gradient(circle at 20% 20%, currentColor 1px, transparent 1px)", backgroundSize: "28px 28px" }} />
-        <div className="absolute -top-12 left-6 h-32 w-32 rounded-full bg-primary/15 blur-3xl" />
-        <div className="absolute -bottom-10 right-10 h-36 w-36 rounded-full bg-amber-400/20 blur-3xl" />
-        <div className="relative space-y-5">
+      <section className="relative overflow-hidden rounded-[2rem] border bg-[linear-gradient(135deg,hsl(var(--primary)/0.18),hsl(var(--primary)/0.08)_36%,hsl(var(--background))_100%)] p-6 md:p-10 text-center shadow-[0_24px_70px_-35px_hsl(var(--primary)/0.5)]">
+        <div className="absolute inset-0 opacity-[0.1] pointer-events-none" style={{ backgroundImage: "radial-gradient(circle at 20% 20%, currentColor 1px, transparent 1px)", backgroundSize: "30px 30px" }} />
+        <div className="absolute -top-12 left-6 h-36 w-36 rounded-full bg-primary/15 blur-3xl" />
+        <div className="absolute -bottom-10 right-10 h-40 w-40 rounded-full bg-amber-400/20 blur-3xl" />
+        <div className="relative space-y-6">
           <Badge className="bg-primary text-primary-foreground rounded-full px-4 py-1.5 gap-1.5 text-xs font-bold shadow-sm">
             <Sparkles className="h-3 w-3" /> إعلانات اليوم
           </Badge>
           <h1 className="text-4xl md:text-6xl font-black text-foreground tracking-tight leading-tight">
-            أفضل عروض <span className="bg-gradient-to-l from-primary to-amber-500 bg-clip-text text-transparent">سيت منيو</span>
+            أفضل عروض <span className="bg-gradient-to-l from-primary via-amber-500 to-orange-500 bg-clip-text text-transparent">سيت منيو</span>
           </h1>
           <p className="text-base md:text-lg text-muted-foreground max-w-2xl mx-auto leading-8">
             اكتشف أشهى الوجبات والعروض اليومية من أفضل المطاعم في مدينتك. فطور، غداء، وعشاء بأسعار لا تقاوم.
@@ -81,7 +81,7 @@ export default function Home() {
       </section>
 
       <section className="space-y-4">
-        <div className="flex bg-background/80 backdrop-blur rounded-[1.4rem] p-1.5 max-w-md mx-auto border shadow-sm">
+        <div className="flex bg-background/85 backdrop-blur rounded-[1.4rem] p-1.5 max-w-md mx-auto border shadow-sm">
           <button
             onClick={() => setKind("restaurant")}
             data-testid="tab-restaurants"
@@ -233,7 +233,7 @@ export default function Home() {
                       </Button>
                     </div>
 
-                    <div className="grid gap-3 grid-cols-2">
+                    <div className={`grid gap-3 ${isCafe ? "grid-cols-2" : "grid-cols-3"}`}>
                       {(isCafe ? (["breakfast", "evening"] as const) : (["breakfast", "lunch", "dinner"] as const)).map((mealType) => {
                         const pkg = restaurant.packages?.find((item) => item.mealType === mealType);
                         const labelMap = { breakfast: "فطور", lunch: "غداء", dinner: "عشاء", evening: "قهوة مساء" } as const;
