@@ -8,34 +8,27 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Save, Store, Image as ImageIcon, Plus, CheckCircle2, TrendingUp, PhoneCall, MapPin, Share2 } from "lucide-react";
+import { Save, Image as ImageIcon, Plus, CheckCircle2, PhoneCall, MapPin, Share2, TrendingUp, LayoutDashboard, UtensilsCrossed, UserCog } from "lucide-react";
 
-// For demo purposes, we'll hardcode owner restaurant ID to 1
 const OWNER_RESTAURANT_ID = 1;
 
 export default function OwnerDashboard() {
-  const { data: restaurant, isLoading } = useGetRestaurant(OWNER_RESTAURANT_ID, { query: { enabled: true } });
+  const { data: restaurant, isLoading } = useGetRestaurant(OWNER_RESTAURANT_ID, { query: { enabled: true, queryKey: ["restaurant", OWNER_RESTAURANT_ID] } });
   const updateProfile = useUpdateRestaurantProfile();
-  const updatePackage = useUpdateMealPackage();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const [profileForm, setProfileForm] = useState({
-    name: "",
-    summary: "",
-    phone: "",
-    googleMapsUrl: ""
-  });
+  const [profileForm, setProfileForm] = useState({ name: "", summary: "", phone: "", googleMapsUrl: "" });
 
-  // Init form
   const isInit = useRef(false);
   if (restaurant && !isInit.current) {
     setProfileForm({
       name: restaurant.name || "",
       summary: restaurant.summary || "",
       phone: restaurant.phone || "",
-      googleMapsUrl: restaurant.googleMapsUrl || ""
+      googleMapsUrl: restaurant.googleMapsUrl || "",
     });
     isInit.current = true;
   }
@@ -50,207 +43,236 @@ export default function OwnerDashboard() {
         },
         onError: () => {
           toast({ variant: "destructive", title: "خطأ", description: "فشل حفظ الملف الشخصي" });
-        }
+        },
       }
     );
   };
 
   if (isLoading) {
-    return <div className="p-8 text-center animate-pulse">جاري تحميل لوحة التحكم...</div>;
+    return (
+      <div className="h-[60dvh] flex flex-col items-center justify-center gap-4">
+        <div className="w-16 h-16 rounded-full bg-primary/10 animate-pulse" />
+        <p className="text-muted-foreground animate-pulse">جاري تحميل لوحة التحكم...</p>
+      </div>
+    );
   }
 
   if (!restaurant) {
     return <div className="p-8 text-center text-muted-foreground">لا يمكن العثور على المطعم</div>;
   }
 
+  const isActive = restaurant.subscriptionStatus === "active";
+
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-20 md:pb-0">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">إدارة المطعم</h1>
-          <p className="text-muted-foreground mt-1">أهلاً بك في لوحة تحكم {restaurant.name}</p>
-        </div>
-        
-        {/* Subscription Status Widget */}
-        <div className="bg-card border rounded-xl p-4 flex items-center gap-4 shadow-sm">
-          <div className={`w-12 h-12 rounded-full flex items-center justify-center ${restaurant.subscriptionStatus === 'active' ? 'bg-emerald-100 text-emerald-600' : 'bg-destructive/10 text-destructive'}`}>
-            <CheckCircle2 className="w-6 h-6" />
+
+      {/* Header */}
+      <div className="relative overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,hsl(var(--primary)/0.15),hsl(var(--primary)/0.06)_40%,hsl(var(--background))_100%)] border shadow-[0_16px_50px_-25px_hsl(var(--primary)/0.4)] p-6 md:p-8">
+        <div className="absolute -top-10 left-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
+        <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground font-medium">لوحة تحكم المطعم</p>
+            <h1 className="text-3xl font-black tracking-tight">{restaurant.name}</h1>
+            <p className="text-muted-foreground">أهلاً بك — إدارة عروضك اليومية وبيانات مطعمك من هنا</p>
           </div>
-          <div>
-            <div className="font-bold text-sm">حالة الاشتراك</div>
-            <div className={`font-medium ${restaurant.subscriptionStatus === 'active' ? 'text-emerald-600' : 'text-destructive'}`}>
-              {restaurant.subscriptionStatus === 'active' ? 'نشط' : 'منتهي'}
+          <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 bg-card/80 backdrop-blur shadow-sm shrink-0 ${isActive ? "border-emerald-200" : "border-destructive/20"}`}>
+            <div className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${isActive ? "bg-emerald-100 text-emerald-600" : "bg-destructive/10 text-destructive"}`}>
+              <CheckCircle2 className="w-6 h-6" />
             </div>
+            <div>
+              <div className="text-xs text-muted-foreground font-medium">حالة الاشتراك</div>
+              <div className={`font-black text-lg ${isActive ? "text-emerald-600" : "text-destructive"}`}>
+                {isActive ? "نشط" : "منتهي"}
+              </div>
+            </div>
+            {isActive && (
+              <div className="text-xs text-muted-foreground border-r border-border pr-4 mr-1">
+                <span className="block">ينتهي في</span>
+                <span className="font-bold text-foreground">{new Date(restaurant.subscriptionEndsAt).toLocaleDateString("ar-SA")}</span>
+              </div>
+            )}
           </div>
-          {restaurant.subscriptionStatus === 'active' && (
-            <div className="text-xs text-muted-foreground border-r pr-4 mr-2">
-              ينتهي في<br/>{new Date(restaurant.subscriptionEndsAt).toLocaleDateString('ar-SA')}
-            </div>
-          )}
         </div>
       </div>
 
+      {/* Tabs */}
       <Tabs defaultValue="overview" className="w-full">
-        <TabsList className="w-full md:w-auto flex flex-wrap h-auto p-1 bg-muted/50 rounded-xl mb-6">
-          <TabsTrigger value="overview" className="flex-1 md:flex-none rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm">نظرة عامة</TabsTrigger>
-          <TabsTrigger value="packages" className="flex-1 md:flex-none rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm">العروض والوجبات</TabsTrigger>
-          <TabsTrigger value="profile" className="flex-1 md:flex-none rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm">البيانات الأساسية</TabsTrigger>
+        <TabsList className="w-full md:w-auto inline-flex flex-wrap h-auto p-1.5 bg-background/85 backdrop-blur border rounded-[1.4rem] shadow-sm mb-6 gap-1">
+          <TabsTrigger value="overview" className="flex-1 md:flex-none rounded-[1rem] gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md data-[state=active]:shadow-primary/20 font-bold">
+            <LayoutDashboard className="h-4 w-4" />
+            نظرة عامة
+          </TabsTrigger>
+          <TabsTrigger value="packages" className="flex-1 md:flex-none rounded-[1rem] gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md data-[state=active]:shadow-primary/20 font-bold">
+            <UtensilsCrossed className="h-4 w-4" />
+            العروض
+          </TabsTrigger>
+          <TabsTrigger value="profile" className="flex-1 md:flex-none rounded-[1rem] gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md data-[state=active]:shadow-primary/20 font-bold">
+            <UserCog className="h-4 w-4" />
+            البيانات
+          </TabsTrigger>
         </TabsList>
 
+        {/* Overview Tab */}
         <TabsContent value="overview" className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Card className="bg-primary/5 border-none shadow-sm">
-              <CardContent className="p-6 flex items-center gap-4">
-                <div className="bg-background rounded-full p-3 shadow-sm text-primary"><PhoneCall /></div>
-                <div>
-                  <div className="text-2xl font-bold">{restaurant.analytics.callClicks}</div>
-                  <div className="text-sm font-medium text-muted-foreground">نقرات الاتصال</div>
-                </div>
-              </CardContent>
-            </Card>
-            <Card className="bg-primary/5 border-none shadow-sm">
-              <CardContent className="p-6 flex items-center gap-4">
-                <div className="bg-background rounded-full p-3 shadow-sm text-primary"><MapPin /></div>
-                <div>
-                  <div className="text-2xl font-bold">{restaurant.analytics.locationClicks}</div>
-                  <div className="text-sm font-medium text-muted-foreground">نقرات الموقع</div>
-                </div>
-              </CardContent>
-            </Card>
-            <Card className="bg-primary/5 border-none shadow-sm">
-              <CardContent className="p-6 flex items-center gap-4">
-                <div className="bg-background rounded-full p-3 shadow-sm text-primary"><Share2 /></div>
-                <div>
-                  <div className="text-2xl font-bold">{restaurant.analytics.shareClicks}</div>
-                  <div className="text-sm font-medium text-muted-foreground">نقرات المشاركة</div>
-                </div>
-              </CardContent>
-            </Card>
+            {[
+              { icon: PhoneCall, label: "نقرات الاتصال", value: restaurant.analytics.callClicks, color: "bg-primary/10 text-primary", numColor: "text-primary" },
+              { icon: MapPin, label: "نقرات الموقع", value: restaurant.analytics.locationClicks, color: "bg-indigo-100 text-indigo-600", numColor: "text-indigo-600" },
+              { icon: Share2, label: "نقرات المشاركة", value: restaurant.analytics.shareClicks, color: "bg-emerald-100 text-emerald-600", numColor: "text-emerald-600" },
+            ].map((stat) => {
+              const Icon = stat.icon;
+              return (
+                <Card key={stat.label} className="rounded-[1.5rem] border-border/60 shadow-sm bg-card/90 backdrop-blur">
+                  <CardContent className="p-6 flex items-center gap-5">
+                    <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${stat.color}`}>
+                      <Icon className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <div className={`text-3xl font-black ${stat.numColor}`}>{stat.value}</div>
+                      <div className="text-sm text-muted-foreground font-medium mt-0.5">{stat.label}</div>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
-        </TabsContent>
-
-        <TabsContent value="profile" className="space-y-6">
-          <Card className="border-border/50 shadow-sm rounded-2xl">
-            <CardHeader>
-              <CardTitle>بيانات المطعم</CardTitle>
-              <CardDescription>هذه البيانات تظهر للعملاء في صفحة المطعم</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-2">
-                <Label htmlFor="name">اسم المطعم</Label>
-                <Input id="name" value={profileForm.name} onChange={e => setProfileForm({...profileForm, name: e.target.value})} className="rounded-xl h-12" />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="summary">وصف قصير</Label>
-                <Textarea id="summary" value={profileForm.summary} onChange={e => setProfileForm({...profileForm, summary: e.target.value})} className="rounded-xl resize-none min-h-[100px]" />
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="phone">رقم الهاتف للتواصل</Label>
-                  <Input id="phone" value={profileForm.phone} onChange={e => setProfileForm({...profileForm, phone: e.target.value})} className="rounded-xl h-12 text-left" dir="ltr" />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="map">رابط خرائط جوجل</Label>
-                  <Input id="map" value={profileForm.googleMapsUrl} onChange={e => setProfileForm({...profileForm, googleMapsUrl: e.target.value})} className="rounded-xl h-12 text-left" dir="ltr" />
-                </div>
-              </div>
-              
-              <Button onClick={handleProfileSave} disabled={updateProfile.isPending} className="mt-4 rounded-xl px-8 shadow-sm">
-                {updateProfile.isPending ? "جاري الحفظ..." : <><Save className="ml-2 w-4 h-4" /> حفظ التغييرات</>}
-              </Button>
+          <Card className="rounded-[1.5rem] border-border/60 shadow-sm bg-primary/5 border-primary/10">
+            <CardContent className="p-6 flex items-center gap-4">
+              <TrendingUp className="h-5 w-5 text-primary shrink-0" />
+              <p className="text-sm text-muted-foreground leading-7">
+                إجمالي التفاعل مع صفحة مطعمك: <span className="font-black text-foreground">{restaurant.analytics.callClicks + restaurant.analytics.locationClicks + restaurant.analytics.shareClicks}</span> ضغطة. كلما كانت عروضك أوضح وأسعارك مناسبة، زاد عدد الزوار.
+              </p>
             </CardContent>
           </Card>
         </TabsContent>
 
+        {/* Packages Tab */}
         <TabsContent value="packages" className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {restaurant.packages?.map(pkg => (
-              <PackageEditor 
-                key={pkg.id} 
-                pkg={pkg} 
-                restaurantId={OWNER_RESTAURANT_ID} 
-              />
+            {restaurant.packages?.map((pkg) => (
+              <PackageEditor key={pkg.id} pkg={pkg} restaurantId={OWNER_RESTAURANT_ID} />
             ))}
-            
-            {/* Empty state for demo */}
-            {(restaurant.packages?.length || 0) < 3 && (
-               <Card className="border-dashed border-2 bg-transparent shadow-none hover:bg-muted/50 transition-colors flex flex-col items-center justify-center min-h-[300px] cursor-pointer rounded-2xl text-muted-foreground">
-                 <Plus className="w-8 h-8 mb-2" />
-                 <p className="font-medium">إضافة باقة جديدة</p>
-               </Card>
+            {(restaurant.packages?.length || 0) < 9 && (
+              <Card className="rounded-[1.5rem] border-dashed border-2 bg-transparent shadow-none hover:bg-muted/50 transition-colors flex flex-col items-center justify-center min-h-[280px] cursor-pointer text-muted-foreground">
+                <Plus className="w-8 h-8 mb-2" />
+                <p className="font-bold">إضافة باقة جديدة</p>
+              </Card>
             )}
           </div>
+        </TabsContent>
+
+        {/* Profile Tab */}
+        <TabsContent value="profile" className="space-y-6">
+          <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
+            <CardHeader className="pb-4">
+              <CardTitle className="font-black text-xl">بيانات المطعم</CardTitle>
+              <CardDescription>هذه البيانات تظهر للعملاء في صفحة مطعمك</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div className="space-y-2">
+                <Label htmlFor="name" className="font-bold">اسم المطعم</Label>
+                <Input id="name" value={profileForm.name} onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })} className="rounded-xl h-12 border-2 focus-visible:ring-primary" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="summary" className="font-bold">وصف قصير</Label>
+                <Textarea id="summary" value={profileForm.summary} onChange={(e) => setProfileForm({ ...profileForm, summary: e.target.value })} className="rounded-xl resize-none min-h-[100px] border-2 focus-visible:ring-primary" />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="phone" className="font-bold">رقم الهاتف للتواصل</Label>
+                  <Input id="phone" value={profileForm.phone} onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })} className="rounded-xl h-12 text-left border-2 focus-visible:ring-primary" dir="ltr" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="map" className="font-bold">رابط خرائط جوجل</Label>
+                  <Input id="map" value={profileForm.googleMapsUrl} onChange={(e) => setProfileForm({ ...profileForm, googleMapsUrl: e.target.value })} className="rounded-xl h-12 text-left border-2 focus-visible:ring-primary" dir="ltr" />
+                </div>
+              </div>
+              <Button onClick={handleProfileSave} disabled={updateProfile.isPending} className="rounded-2xl h-12 px-8 shadow-sm font-bold gap-2">
+                {updateProfile.isPending ? "جاري الحفظ..." : <><Save className="ml-2 w-4 h-4" /> حفظ التغييرات</>}
+              </Button>
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
     </div>
   );
 }
 
-function PackageEditor({ pkg, restaurantId }: { pkg: any, restaurantId: number }) {
+function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }) {
   const [isActive, setIsActive] = useState(pkg.isActive);
   const [price, setPrice] = useState(pkg.price);
   const updatePackage = useUpdateMealPackage();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const mealTypeLabel = {
+  const mealTypeLabel: Record<string, string> = {
     breakfast: "فطور",
     lunch: "غداء",
-    dinner: "عشاء"
-  }[pkg.mealType as "breakfast" | "lunch" | "dinner"];
+    dinner: "عشاء",
+    evening: "قهوة مساء",
+    coffee: "قهوة",
+  };
+
+  const mealColors: Record<string, string> = {
+    breakfast: "bg-amber-100 text-amber-700",
+    lunch: "bg-orange-100 text-orange-700",
+    dinner: "bg-indigo-100 text-indigo-700",
+    evening: "bg-rose-100 text-rose-700",
+    coffee: "bg-amber-100 text-amber-800",
+  };
 
   const handleSave = () => {
     updatePackage.mutate(
       { restaurantId, packageId: pkg.id, data: { isActive, price: Number(price) } },
       {
         onSuccess: (data) => {
-           // We need to patch the array inside the restaurant object
-           queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: any) => {
-             if (!old) return old;
-             return {
-               ...old,
-               packages: old.packages.map((p: any) => p.id === pkg.id ? data : p)
-             };
-           });
-           toast({ title: "تم التحديث", description: "تم تحديث الباقة بنجاح" });
-        }
+          queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: any) => {
+            if (!old) return old;
+            return { ...old, packages: old.packages.map((p: any) => (p.id === pkg.id ? data : p)) };
+          });
+          toast({ title: "تم التحديث", description: "تم تحديث الباقة بنجاح" });
+        },
       }
     );
   };
 
   return (
-    <Card className="rounded-2xl border-border/50 shadow-sm overflow-hidden flex flex-col">
-      <div className="h-32 bg-muted relative shrink-0">
-         {pkg.imageUrl ? (
-           <img src={pkg.imageUrl} alt={pkg.title} className="w-full h-full object-cover" />
-         ) : (
-           <div className="w-full h-full flex items-center justify-center text-muted-foreground"><ImageIcon className="w-8 h-8 opacity-20" /></div>
-         )}
-         <div className="absolute top-2 right-2 bg-background/90 backdrop-blur text-foreground text-xs font-bold px-2 py-1 rounded-md shadow-sm">
-           {mealTypeLabel}
-         </div>
-      </div>
-      <CardContent className="p-4 flex-1 flex flex-col gap-4">
-        <div>
-          <h3 className="font-bold text-lg">{pkg.title}</h3>
-          <p className="text-xs text-muted-foreground line-clamp-2 mt-1">{pkg.shortDescription}</p>
-        </div>
-        
-        <div className="mt-auto space-y-4 pt-4 border-t">
-          <div className="grid gap-2">
-            <Label>السعر (ريال)</Label>
-            <Input type="number" value={price} onChange={e => setPrice(e.target.value)} className="rounded-lg font-bold" />
+    <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden flex flex-col hover:shadow-lg transition-all duration-300">
+      <div className="h-36 bg-muted relative shrink-0 overflow-hidden">
+        {pkg.imageUrl ? (
+          <img src={pkg.imageUrl} alt={pkg.title} className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+            <ImageIcon className="w-10 h-10 opacity-20" />
           </div>
-          
-          <div className="flex items-center justify-between">
-            <Label className="cursor-pointer">الباقة متاحة اليوم؟</Label>
+        )}
+        <div className={`absolute top-3 right-3 text-xs font-bold px-3 py-1 rounded-full ${mealColors[pkg.mealType] || "bg-background/90 text-foreground"}`}>
+          {mealTypeLabel[pkg.mealType] || pkg.mealType}
+        </div>
+        {!isActive && (
+          <div className="absolute inset-0 bg-background/60 backdrop-blur-sm flex items-center justify-center">
+            <Badge variant="secondary" className="font-bold">غير متاح</Badge>
+          </div>
+        )}
+      </div>
+      <CardContent className="p-5 flex-1 flex flex-col gap-4">
+        <div>
+          <h3 className="font-black text-lg leading-tight">{pkg.title}</h3>
+          <p className="text-xs text-muted-foreground line-clamp-2 mt-1 leading-6">{pkg.shortDescription}</p>
+        </div>
+        <div className="mt-auto space-y-4 pt-4 border-t border-border/60">
+          <div className="space-y-2">
+            <Label className="font-bold text-sm">السعر (ريال)</Label>
+            <Input type="number" value={price} onChange={(e) => setPrice(e.target.value)} className="rounded-xl font-bold border-2 h-11" />
+          </div>
+          <div className="flex items-center justify-between py-1">
+            <Label className="cursor-pointer font-bold text-sm">الباقة متاحة اليوم؟</Label>
             <Switch checked={isActive} onCheckedChange={setIsActive} />
           </div>
-          
-          <Button 
-            onClick={handleSave} 
-            disabled={updatePackage.isPending || (isActive === pkg.isActive && Number(price) === pkg.price)} 
-            className="w-full rounded-lg"
+          <Button
+            onClick={handleSave}
+            disabled={updatePackage.isPending || (isActive === pkg.isActive && Number(price) === pkg.price)}
+            className="w-full rounded-2xl h-11 font-bold"
           >
             {updatePackage.isPending ? "جاري الحفظ..." : "حفظ الباقة"}
           </Button>
