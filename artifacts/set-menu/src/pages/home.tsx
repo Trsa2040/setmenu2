@@ -17,7 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-const nationalityFilters = [
+const cuisineFilters = [
   { value: "all", label: "كل الأنواع" },
   { value: "saudi", label: "سعودية" },
   { value: "gulf", label: "خليجية" },
@@ -31,14 +31,14 @@ export default function Home() {
   const [cityId, setCityId] = useState<number | undefined>(undefined);
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<"restaurant" | "cafe">("restaurant");
-  const [nationality, setNationality] = useState<(typeof nationalityFilters)[number]["value"]>("all");
+  const [cuisine, setCuisine] = useState<(typeof cuisineFilters)[number]["value"]>("all");
 
   const { data: cities, isLoading: isLoadingCities } = useListCities();
 
   const params: ListRestaurantsParams = { kind };
   if (cityId) params.cityId = cityId;
   if (search) params.search = search;
-  if (nationality !== "all") params.search = search ? `${search} ${nationalityFilters.find((item) => item.value === nationality)?.label ?? ""}` : nationalityFilters.find((item) => item.value === nationality)?.label ?? "";
+  if (cuisine !== "all") params.search = search ? `${search} ${cuisineFilters.find((item) => item.value === cuisine)?.label ?? ""}` : cuisineFilters.find((item) => item.value === cuisine)?.label ?? "";
 
   const { data: restaurants, isLoading: isLoadingRestaurants } = useListRestaurants(params);
   const { toggleFavorite, isFavorite } = useFavorites();
@@ -136,16 +136,16 @@ export default function Home() {
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="rounded-full h-11 px-5 gap-2 shadow-sm border-2" data-testid="button-nationality-selector">
                   <Filter className="h-5 w-5 text-primary" />
-                  <span className="font-bold">{nationalityFilters.find((item) => item.value === nationality)?.label}</span>
+                  <span className="font-bold">{cuisineFilters.find((item) => item.value === cuisine)?.label}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
-                <DropdownMenuLabel>فلترة حسب النوع</DropdownMenuLabel>
+                <DropdownMenuLabel>فلترة حسب المطبخ</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {nationalityFilters.map((item) => (
-                  <DropdownMenuItem key={item.value} onClick={() => setNationality(item.value)} className="justify-between cursor-pointer">
+                {cuisineFilters.map((item) => (
+                  <DropdownMenuItem key={item.value} onClick={() => setCuisine(item.value)} className="justify-between cursor-pointer">
                     {item.label}
-                    {nationality === item.value && <Check className="h-4 w-4 text-primary" />}
+                    {cuisine === item.value && <Check className="h-4 w-4 text-primary" />}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
