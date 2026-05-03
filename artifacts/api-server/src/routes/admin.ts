@@ -69,7 +69,7 @@ router.patch("/admin/restaurants/:restaurantId/approval", async (req, res): Prom
   const params = UpdateRestaurantApprovalParams.safeParse(req.params);
   const body = UpdateRestaurantApprovalBody.safeParse(req.body);
   if (!params.success || !body.success) {
-    res.status(400).json({ error: params.success ? body.error.message : params.error.message });
+    res.status(400).json({ error: params.success ? body.error?.message ?? "Invalid body" : params.error.message });
     return;
   }
 
@@ -82,13 +82,13 @@ router.patch("/admin/restaurants/:restaurantId/subscription", async (req, res): 
   const params = UpdateRestaurantSubscriptionParams.safeParse(req.params);
   const body = UpdateRestaurantSubscriptionBody.safeParse(req.body);
   if (!params.success || !body.success) {
-    res.status(400).json({ error: params.success ? body.error.message : params.error.message });
+    res.status(400).json({ error: params.success ? body.error?.message ?? "Invalid body" : params.error.message });
     return;
   }
 
   await db
     .update(restaurantsTable)
-    .set({ subscriptionStatus: body.data.subscriptionStatus, subscriptionEndsAt: body.data.subscriptionEndsAt })
+    .set({ subscriptionStatus: body.data.subscriptionStatus, subscriptionEndsAt: body.data.subscriptionEndsAt.toISOString() })
     .where(eq(restaurantsTable.id, params.data.restaurantId));
   const detail = await getRestaurantForAdmin(params.data.restaurantId);
   res.json(UpdateRestaurantSubscriptionResponse.parse(detail));

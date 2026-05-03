@@ -103,6 +103,7 @@ export default function AdminDashboard() {
               <TableRow className="bg-muted/20">
                 <TableHead className="text-right font-bold">المطعم</TableHead>
                 <TableHead className="text-right font-bold">المدينة</TableHead>
+                <TableHead className="text-right font-bold">النوع</TableHead>
                 <TableHead className="text-right font-bold">الظهور</TableHead>
                 <TableHead className="text-right font-bold">الاشتراك</TableHead>
                 <TableHead className="text-right font-bold">التفاعل</TableHead>
@@ -114,6 +115,7 @@ export default function AdminDashboard() {
                 <TableRow key={restaurant.id} className="hover:bg-muted/20 transition-colors">
                   <TableCell className="font-bold whitespace-nowrap">{restaurant.name}</TableCell>
                   <TableCell className="whitespace-nowrap text-muted-foreground">{restaurant.cityNameAr}</TableCell>
+                  <TableCell className="whitespace-nowrap text-muted-foreground">{restaurant.cuisineType || restaurant.kind}</TableCell>
                   <TableCell>
                     {restaurant.approvalStatus === "approved" ? (
                       <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-none rounded-full px-3 gap-1">
@@ -172,7 +174,7 @@ export default function AdminDashboard() {
               ))}
               {overview.restaurants.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
                     لا يوجد مطاعم حالياً
                   </TableCell>
                 </TableRow>

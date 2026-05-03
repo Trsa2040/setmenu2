@@ -20,7 +20,7 @@ export default function OwnerDashboard() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const [profileForm, setProfileForm] = useState({ name: "", summary: "", phone: "", googleMapsUrl: "" });
+  const [profileForm, setProfileForm] = useState({ name: "", summary: "", phone: "", googleMapsUrl: "", cuisineType: "" });
 
   const isInit = useRef(false);
   if (restaurant && !isInit.current) {
@@ -29,6 +29,7 @@ export default function OwnerDashboard() {
       summary: restaurant.summary || "",
       phone: restaurant.phone || "",
       googleMapsUrl: restaurant.googleMapsUrl || "",
+      cuisineType: restaurant.cuisineType || "",
     });
     isInit.current = true;
   }
@@ -186,6 +187,10 @@ export default function OwnerDashboard() {
                   <Label htmlFor="map" className="font-bold">رابط خرائط جوجل</Label>
                   <Input id="map" value={profileForm.googleMapsUrl} onChange={(e) => setProfileForm({ ...profileForm, googleMapsUrl: e.target.value })} className="rounded-xl h-12 text-left border-2 focus-visible:ring-primary" dir="ltr" />
                 </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="cuisineType" className="font-bold">نوع المطبخ</Label>
+                <Input id="cuisineType" value={profileForm.cuisineType} onChange={(e) => setProfileForm({ ...profileForm, cuisineType: e.target.value })} className="rounded-xl h-12 border-2 focus-visible:ring-primary" />
               </div>
               <Button onClick={handleProfileSave} disabled={updateProfile.isPending} className="rounded-2xl h-12 px-8 shadow-sm font-bold gap-2">
                 {updateProfile.isPending ? "جاري الحفظ..." : <><Save className="ml-2 w-4 h-4" /> حفظ التغييرات</>}

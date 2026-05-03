@@ -33,6 +33,7 @@ export default function RestaurantDetail() {
 
   const fav = isFavorite(restaurant.id);
   const isCafe = restaurant.kind === "cafe";
+  const cuisineLabel = restaurant.cuisineType || (isCafe ? "مقهى" : "مطعم");
 
   const handleAction = (type: "call" | "location" | "share") => {
     recordEvent.mutate({ restaurantId: restaurant.id, data: { eventType: type } });
@@ -102,6 +103,7 @@ export default function RestaurantDetail() {
                   {parseFloat(restaurant.rating).toFixed(1)}
                 </div>
               </div>
+              <Badge variant="secondary" className="w-fit rounded-full px-3 py-1 font-bold">{cuisineLabel}</Badge>
               <p className="text-muted-foreground flex items-center gap-1 leading-7"><Info className="w-4 h-4" /> {restaurant.summary}</p>
             </div>
 

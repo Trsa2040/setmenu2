@@ -22,6 +22,8 @@ export async function getRestaurantForAdmin(id: number) {
   return {
     id: restaurant.id,
     cityId: restaurant.cityId,
+    kind: restaurant.kind,
+    cuisineType: restaurant.cuisineType,
     name: restaurant.name,
     logoUrl: restaurant.logoUrl,
     summary: restaurant.summary,
