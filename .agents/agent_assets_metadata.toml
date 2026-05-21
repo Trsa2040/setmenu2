@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "FYRSx5ArcYN5l1lU4iVeK"
+uri = "file://set-menu-project.tar.gz"
+type = "unspecified"
+title = "سيت منيو — المشروع الكامل"
