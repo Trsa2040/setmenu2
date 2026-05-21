@@ -1,22 +1,21 @@
 import { useGetRestaurant, useRecordRestaurantEvent } from "@workspace/api-client-react";
-import { useParams } from "wouter";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Heart, MapPin, Phone, Share2, Info, CheckCircle2, Star, UtensilsCrossed, Sun, Moon, Coffee, BookOpen } from "lucide-react";
+import { useParams, useLocation } from "wouter";
+import { Heart, MapPin, Phone, Share2, CheckCircle2, Star, UtensilsCrossed, Sun, Moon, Coffee, BookOpen, ArrowRight, ChevronRight } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 
-const MEAL_META: Record<string, { label: string; icon: typeof Sun; color: string }> = {
-  breakfast: { label: "فطور", icon: Sun, color: "text-amber-600 bg-amber-100" },
-  lunch: { label: "غداء", icon: UtensilsCrossed, color: "text-orange-600 bg-orange-100" },
-  dinner: { label: "عشاء", icon: Moon, color: "text-indigo-600 bg-indigo-100" },
-  evening: { label: "قهوة مساء", icon: Coffee, color: "text-rose-600 bg-rose-100" },
-  coffee: { label: "قهوة", icon: Coffee, color: "text-amber-700 bg-amber-100" },
-  offer: { label: "عرض", icon: Star, color: "text-primary bg-primary/10" },
+const MEAL_META: Record<string, { label: string; icon: typeof Sun; bg: string; badge: string }> = {
+  breakfast: { label: "فطور", icon: Sun, bg: "bg-amber-50", badge: "bg-amber-100 text-amber-700" },
+  lunch: { label: "غداء", icon: UtensilsCrossed, bg: "bg-orange-50", badge: "bg-orange-100 text-orange-700" },
+  dinner: { label: "عشاء", icon: Moon, bg: "bg-indigo-50", badge: "bg-indigo-100 text-indigo-700" },
+  evening: { label: "قهوة مساء", icon: Coffee, bg: "bg-rose-50", badge: "bg-rose-100 text-rose-700" },
+  coffee: { label: "قهوة", icon: Coffee, bg: "bg-amber-50", badge: "bg-amber-100 text-amber-800" },
 };
 
 export default function RestaurantDetail() {
   const { id } = useParams();
+  const [, navigate] = useLocation();
   const restaurantId = parseInt(id || "0", 10);
   const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, { query: { enabled: !!restaurantId, queryKey: ["restaurant", restaurantId] } });
   const { toggleFavorite, isFavorite } = useFavorites();
@@ -24,11 +23,28 @@ export default function RestaurantDetail() {
   const { toast } = useToast();
 
   if (isLoading) {
-    return <div className="h-[50vh] flex items-center justify-center animate-pulse"><div className="w-16 h-16 rounded-full bg-muted"></div></div>;
+    return (
+      <div className="min-h-screen bg-[#f8f8f8]">
+        <div className="h-64 bg-gray-200 animate-pulse" />
+        <div className="p-4 space-y-4">
+          <div className="h-8 bg-gray-200 rounded-2xl animate-pulse w-1/2" />
+          <div className="h-4 bg-gray-100 rounded-xl animate-pulse" />
+          <div className="h-4 bg-gray-100 rounded-xl animate-pulse w-3/4" />
+        </div>
+      </div>
+    );
   }
 
   if (!restaurant) {
-    return <div className="text-center py-20 text-muted-foreground">المطعم غير موجود.</div>;
+    return (
+      <div className="min-h-screen bg-[#f8f8f8] flex flex-col items-center justify-center gap-4 text-center p-8">
+        <div className="text-6xl">🍽️</div>
+        <p className="font-black text-xl">المطعم غير موجود</p>
+        <button onClick={() => navigate("/")} className="h-12 px-8 rounded-2xl bg-primary text-white font-bold">
+          العودة للرئيسية
+        </button>
+      </div>
+    );
   }
 
   const fav = isFavorite(restaurant.id);
@@ -43,11 +59,7 @@ export default function RestaurantDetail() {
       window.open(restaurant.googleMapsUrl, "_blank");
     } else if (type === "share") {
       if (navigator.share) {
-        navigator.share({
-          title: restaurant.name,
-          text: `شاهد عروض سيت منيو في ${restaurant.name}`,
-          url: window.location.href,
-        }).catch(console.error);
+        navigator.share({ title: restaurant.name, text: `شاهد عروض سيت منيو في ${restaurant.name}`, url: window.location.href }).catch(console.error);
       } else {
         navigator.clipboard.writeText(window.location.href);
         toast({ title: "تم نسخ الرابط", description: "يمكنك الآن مشاركته مع أصدقائك" });
@@ -55,10 +67,7 @@ export default function RestaurantDetail() {
     }
   };
 
-  const mealOrder = isCafe
-    ? (["breakfast", "evening"] as const)
-    : (["breakfast", "lunch", "dinner"] as const);
-
+  const mealOrder = isCafe ? (["breakfast", "evening"] as const) : (["breakfast", "lunch", "dinner"] as const);
   const mealsByType = mealOrder.map((mealType) => ({
     mealType,
     meta: MEAL_META[mealType],
@@ -73,165 +82,214 @@ export default function RestaurantDetail() {
   }, {});
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="relative rounded-[2rem] overflow-hidden bg-card border shadow-[0_24px_70px_-35px_hsl(var(--primary)/0.35)]">
-        <div className="h-52 md:h-72 bg-muted relative">
-          {restaurant.venueGallery?.[0] ? (
-            <img src={restaurant.venueGallery[0].url} alt="Cover" className="w-full h-full object-cover" />
-          ) : restaurant.logoUrl ? (
-            <img src={restaurant.logoUrl} alt="Cover fallback" className="w-full h-full object-cover blur-sm opacity-50" />
-          ) : null}
-          <div className="absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.7),rgba(0,0,0,0.08)_55%,transparent)]" />
+    <div className="min-h-screen bg-[#f8f8f8]" dir="rtl">
+
+      {/* Hero Cover */}
+      <div className="relative h-64 md:h-80 bg-gray-200 overflow-hidden">
+        {restaurant.venueGallery?.[0] ? (
+          <img src={restaurant.venueGallery[0].url} alt="Cover" className="w-full h-full object-cover" />
+        ) : restaurant.logoUrl ? (
+          <img src={restaurant.logoUrl} alt="Cover fallback" className="w-full h-full object-cover opacity-60 blur-sm scale-110" />
+        ) : null}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-black/20" />
+
+        {/* Back button */}
+        <button
+          onClick={() => navigate("/")}
+          className="absolute top-4 right-4 w-10 h-10 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/50 transition-all"
+        >
+          <ChevronRight className="h-5 w-5" />
+        </button>
+
+        {/* Fav + Share */}
+        <div className="absolute top-4 left-4 flex gap-2">
+          <button
+            onClick={() => toggleFavorite(restaurant.id)}
+            className="w-10 h-10 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center hover:bg-black/50 transition-all"
+          >
+            <Heart className={cn("h-5 w-5", fav ? "fill-red-500 text-red-500" : "text-white")} />
+          </button>
+          <button
+            onClick={() => handleAction("share")}
+            className="w-10 h-10 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/50 transition-all"
+          >
+            <Share2 className="h-4 w-4" />
+          </button>
         </div>
 
-        <div className="px-6 pb-6 relative">
-          <div className="flex flex-col sm:flex-row gap-6 items-start sm:items-end -mt-16 relative z-10">
-            <div className="h-32 w-32 rounded-[1.5rem] border-4 border-background bg-card shadow-xl overflow-hidden shrink-0 ring-1 ring-primary/10">
-              {restaurant.logoUrl ? (
-                <img src={restaurant.logoUrl} alt={restaurant.name} className="w-full h-full object-cover bg-white" />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center bg-primary/10 text-primary font-bold text-2xl">
-                  {restaurant.name.charAt(0)}
-                </div>
-              )}
-            </div>
-            <div className="flex-1 space-y-3">
-              <div className="flex items-center gap-3 flex-wrap">
-                <h1 className="text-4xl font-black tracking-tight bg-gradient-to-l from-foreground to-foreground/70 bg-clip-text text-transparent">{restaurant.name}</h1>
-                <div className="flex items-center gap-1 text-sm font-bold bg-amber-100 text-amber-700 rounded-full px-3 py-1 shadow-sm">
-                  <Star className="h-4 w-4 fill-current" />
-                  {parseFloat(restaurant.rating).toFixed(1)}
-                </div>
-              </div>
-              <Badge variant="secondary" className="w-fit rounded-full px-3 py-1 font-bold">{cuisineLabel}</Badge>
-              <p className="text-muted-foreground flex items-center gap-1 leading-7"><Info className="w-4 h-4" /> {restaurant.summary}</p>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto mt-4 sm:mt-0 w-full sm:w-auto">
-              <Button variant="outline" size="icon" onClick={() => toggleFavorite(restaurant.id)} className={`rounded-full h-12 w-12 shrink-0 border-2 ${fav ? 'text-destructive border-destructive/20 bg-destructive/5' : ''}`}>
-                <Heart fill={fav ? "currentColor" : "none"} className="w-5 h-5" />
-              </Button>
-              <Button onClick={() => handleAction("share")} variant="secondary" className="flex-1 sm:flex-none rounded-full h-12 px-6 shadow-sm gap-2 bg-foreground text-background hover:bg-foreground/90">
-                <Share2 className="w-4 h-4" /> مشاركة
-              </Button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4 mt-8">
-            <Button onClick={() => handleAction("call")} size="lg" className="rounded-2xl h-14 text-lg gap-2 shadow-sm font-bold bg-gradient-to-l from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 text-white" data-testid="button-detail-call">
-              <Phone className="w-5 h-5" /> اتصال
-            </Button>
-            <Button onClick={() => handleAction("location")} variant="outline" size="lg" className="rounded-2xl h-14 text-lg gap-2 border-2 hover:bg-muted font-bold" data-testid="button-detail-location">
-              <MapPin className="w-5 h-5" /> الموقع
-            </Button>
-          </div>
+        {/* Rating badge */}
+        <div className="absolute bottom-4 left-4 flex items-center gap-1.5 bg-white/95 rounded-full px-3 py-1.5 shadow-lg">
+          <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+          <span className="font-black text-sm">{parseFloat(restaurant.rating).toFixed(1)}</span>
+          <span className="text-gray-400 text-xs">({restaurant.ratingCount})</span>
         </div>
       </div>
 
-      <section className="space-y-6">
-        <h2 className="text-2xl font-black flex items-center gap-2 tracking-tight">
-          <UtensilsCrossed className="h-6 w-6 text-primary" />
-          الوجبات والعروض
-        </h2>
-
-        {mealsByType.map(({ mealType, meta, packages }) => {
-          const Icon = meta.icon;
-          return (
-            <div key={mealType} className="space-y-3" data-testid={`section-meal-${mealType}`}>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className={`h-11 w-11 rounded-2xl flex items-center justify-center shadow-sm ${meta.color}`}>
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-black">{meta.label}</h3>
-                    <p className="text-xs text-muted-foreground">
-                      {packages.length > 0 ? `${packages.length} عرض متاح` : "لا يوجد عرض حالياً"}
-                    </p>
-                  </div>
-                </div>
-                {packages.length > 1 && (
-                  <span className="text-xs text-muted-foreground hidden sm:block">اسحب للجانب لتصفح المزيد</span>
-                )}
+      {/* Restaurant Info Card */}
+      <div className="bg-white mx-4 -mt-6 rounded-[1.5rem] shadow-lg p-5 relative z-10">
+        <div className="flex items-start gap-4">
+          <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-gray-100 shadow-sm shrink-0 bg-gray-100">
+            {restaurant.logoUrl ? (
+              <img src={restaurant.logoUrl} alt={restaurant.name} className="w-full h-full object-cover" />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center bg-primary/10 text-primary font-black text-xl">
+                {restaurant.name.charAt(0)}
               </div>
-
-              {packages.length === 0 ? (
-                <div className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-                  لم يضف المطعم عرض {meta.label} اليوم
-                </div>
-              ) : (
-                <div
-                  dir="rtl"
-                  className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-3 -mx-1 px-1 scroll-smooth"
-                  style={{ scrollbarWidth: "thin" }}
-                >
-                  {packages.map((pkg) => (
-                    <PackageCard key={pkg.id} pkg={pkg} />
-                  ))}
-                </div>
-              )}
+            )}
+          </div>
+          <div className="flex-1 min-w-0">
+            <h1 className="font-black text-2xl tracking-tight leading-tight">{restaurant.name}</h1>
+            <div className="flex items-center gap-2 mt-1 flex-wrap">
+              <span className={cn(
+                "text-xs font-bold px-2.5 py-1 rounded-full",
+                isCafe ? "bg-amber-100 text-amber-700" : "bg-primary/10 text-primary"
+              )}>
+                {cuisineLabel}
+              </span>
             </div>
-          );
-        })}
-      </section>
+          </div>
+        </div>
+        <p className="text-gray-500 text-sm leading-relaxed mt-3">{restaurant.summary}</p>
 
-      <section className="space-y-4">
-        <h2 className="text-2xl font-black flex items-center gap-2 tracking-tight">
-          <BookOpen className="h-6 w-6 text-primary" />
-          المنيو والتسعيرة
-        </h2>
-        {Object.keys(groupedMenu).length === 0 ? (
-          <div className="rounded-2xl border border-dashed p-8 text-center text-muted-foreground">
-            لم يضف المطعم منيو تفصيلي حالياً.
+        {/* Action Buttons */}
+        <div className="grid grid-cols-2 gap-3 mt-4">
+          <button
+            onClick={() => handleAction("call")}
+            className="flex items-center justify-center gap-2 h-12 rounded-2xl bg-emerald-500 text-white font-black text-sm shadow-sm shadow-emerald-200 hover:bg-emerald-600 transition-all active:scale-95"
+            data-testid="button-detail-call"
+          >
+            <Phone className="h-4 w-4" /> اتصال
+          </button>
+          <button
+            onClick={() => handleAction("location")}
+            className="flex items-center justify-center gap-2 h-12 rounded-2xl bg-gray-100 text-gray-700 font-black text-sm hover:bg-gray-200 transition-all active:scale-95"
+            data-testid="button-detail-location"
+          >
+            <MapPin className="h-4 w-4 text-primary" /> الموقع
+          </button>
+        </div>
+      </div>
+
+      <div className="px-4 py-6 space-y-6 max-w-4xl mx-auto">
+
+        {/* Meal Packages */}
+        <section>
+          <div className="flex items-center gap-2 mb-4">
+            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
+              <UtensilsCrossed className="h-4 w-4 text-primary" />
+            </div>
+            <h2 className="font-black text-lg">الوجبات والعروض</h2>
           </div>
-        ) : (
-          <div className="rounded-[1.75rem] border bg-card p-6 md:p-8 shadow-sm space-y-6">
-            {Object.entries(groupedMenu).map(([category, items]) => (
-              <div key={category} data-testid={`menu-category-${category}`}>
-                <h3 className="text-lg font-black text-primary mb-3 pb-2 border-b border-primary/20">
-                  {category}
-                </h3>
-                <ul className="space-y-2">
-                  {items.map((item) => (
-                    <li key={item.id} className="flex items-baseline gap-2 text-base">
-                      <span className="font-bold text-foreground whitespace-nowrap">{item.name}</span>
-                      <span
-                        className="flex-1 border-b border-dotted border-muted-foreground/40 mb-1"
-                        aria-hidden="true"
-                      />
-                      <span className="font-black text-primary whitespace-nowrap">{item.price} ريال</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+
+          <div className="space-y-5">
+            {mealsByType.map(({ mealType, meta, packages }) => {
+              const Icon = meta.icon;
+              return (
+                <div key={mealType} data-testid={`section-meal-${mealType}`}>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center", meta.bg)}>
+                        <Icon className="h-4 w-4 text-gray-600" />
+                      </div>
+                      <div>
+                        <span className="font-black text-base">{meta.label}</span>
+                        <span className="text-xs text-gray-400 mr-2 font-medium">
+                          {packages.length > 0 ? `${packages.length} عروض` : "لا يوجد"}
+                        </span>
+                      </div>
+                    </div>
+                    {packages.length > 1 && (
+                      <span className="text-xs text-gray-400 hidden sm:block">اسحب لتصفح</span>
+                    )}
+                  </div>
+
+                  {packages.length === 0 ? (
+                    <div className="bg-gray-50 rounded-2xl p-5 text-center text-sm text-gray-400 border border-dashed border-gray-200">
+                      لم يُضف المطعم عرض {meta.label} اليوم
+                    </div>
+                  ) : (
+                    <div
+                      dir="rtl"
+                      className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 scroll-smooth"
+                      style={{ scrollbarWidth: "none" }}
+                    >
+                      {packages.map((pkg) => (
+                        <PackageCard key={pkg.id} pkg={pkg} badgeClass={meta.badge} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        )}
-      </section>
+        </section>
+
+        {/* Menu */}
+        <section>
+          <div className="flex items-center gap-2 mb-4">
+            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
+              <BookOpen className="h-4 w-4 text-primary" />
+            </div>
+            <h2 className="font-black text-lg">المنيو والتسعيرة</h2>
+          </div>
+
+          {Object.keys(groupedMenu).length === 0 ? (
+            <div className="bg-gray-50 rounded-2xl p-8 text-center text-gray-400 border border-dashed border-gray-200">
+              لم يضف المطعم منيو تفصيلي حالياً
+            </div>
+          ) : (
+            <div className="bg-white rounded-[1.5rem] shadow-sm overflow-hidden">
+              {Object.entries(groupedMenu).map(([category, items], catIndex) => (
+                <div key={category} data-testid={`menu-category-${category}`}
+                  className={catIndex > 0 ? "border-t border-gray-100" : ""}
+                >
+                  <div className="bg-gray-50 px-5 py-3">
+                    <h3 className="font-black text-sm text-primary">{category}</h3>
+                  </div>
+                  <ul className="px-5 divide-y divide-gray-50">
+                    {items.map((item) => (
+                      <li key={item.id} className="flex items-center justify-between py-3 gap-3">
+                        <span className="font-bold text-sm text-gray-800">{item.name}</span>
+                        <span className="font-black text-primary text-sm whitespace-nowrap shrink-0">{item.price} ر</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Bottom spacing */}
+        <div className="h-8" />
+      </div>
     </div>
   );
 }
 
-function PackageCard({ pkg }: { pkg: { id: number; title: string; imageUrl: string; price: number; shortDescription: string } }) {
+function PackageCard({ pkg, badgeClass }: {
+  pkg: { id: number; title: string; imageUrl: string; price: number; shortDescription: string };
+  badgeClass: string;
+}) {
   return (
-    <div className="snap-start shrink-0 w-72 rounded-[1.5rem] border bg-card shadow-sm hover:shadow-xl hover:border-primary/40 transition-all overflow-hidden">
-      <div className="aspect-[4/3] bg-muted overflow-hidden">
+    <div className="snap-start shrink-0 w-64 bg-white rounded-[1.5rem] overflow-hidden shadow-sm hover:shadow-lg transition-all border border-gray-100">
+      <div className="h-40 bg-gray-100 overflow-hidden">
         {pkg.imageUrl ? (
           <img src={pkg.imageUrl} alt={pkg.title} className="w-full h-full object-cover" />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-secondary text-muted-foreground">صورة الوجبة</div>
+          <div className="w-full h-full flex items-center justify-center text-gray-300 text-3xl">🍽️</div>
         )}
       </div>
-      <div className="p-4 space-y-2">
+      <div className="p-3.5 space-y-2">
         <div className="flex justify-between items-start gap-2">
-          <h4 className="font-black text-base line-clamp-1">{pkg.title}</h4>
-          <Badge variant="secondary" className="text-sm font-bold px-2.5 py-0.5 bg-primary/10 text-primary border-none whitespace-nowrap">
-            {pkg.price} ريال
-          </Badge>
+          <h4 className="font-black text-sm line-clamp-1 leading-tight">{pkg.title}</h4>
+          <span className={cn("text-xs font-black px-2 py-0.5 rounded-full whitespace-nowrap shrink-0", badgeClass)}>
+            {pkg.price} ر
+          </span>
         </div>
-        <p className="text-sm text-muted-foreground line-clamp-3 leading-relaxed min-h-[3.5rem]">{pkg.shortDescription}</p>
-        <div className="flex items-center gap-1 text-xs font-bold text-emerald-600">
-          <CheckCircle2 className="w-3.5 h-3.5" /> متاح اليوم
+        <p className="text-xs text-gray-500 line-clamp-2 leading-relaxed">{pkg.shortDescription}</p>
+        <div className="flex items-center gap-1 text-xs font-bold text-emerald-600 pt-0.5">
+          <CheckCircle2 className="w-3 h-3" /> متاح اليوم
         </div>
       </div>
     </div>

@@ -1,10 +1,8 @@
 import { useFavorites } from "@/hooks/use-favorites";
 import { useListRestaurants } from "@workspace/api-client-react";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
-import { Heart, Store, Star } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Heart, Store, Star, Navigation } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export default function Favorites() {
   const { favorites, toggleFavorite } = useFavorites();
@@ -13,91 +11,112 @@ export default function Favorites() {
   const favoriteRestaurants = restaurants?.filter((r) => favorites.includes(r.id)) || [];
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 pb-20 md:pb-0">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">المطاعم المفضلة</h1>
-        <p className="text-muted-foreground mt-2">عروض المطاعم التي قمت بحفظها</p>
+    <div className="min-h-screen bg-[#f8f8f8]" dir="rtl">
+
+      {/* Header */}
+      <div className="bg-white px-4 pt-5 pb-4 shadow-sm sticky top-0 z-40">
+        <h1 className="font-black text-2xl tracking-tight">المفضلة</h1>
+        <p className="text-gray-400 text-sm mt-0.5">مطاعمك وكفيهاتك المحفوظة</p>
       </div>
 
-      {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <Card key={i} className="animate-pulse bg-muted h-[320px] rounded-2xl border-none" />
-          ))}
-        </div>
-      ) : favoriteRestaurants.length === 0 ? (
-        <div className="text-center py-20 bg-muted/30 rounded-3xl border border-dashed">
-          <Heart className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-          <h2 className="text-xl font-bold mb-2">لا توجد مطاعم في المفضلة</h2>
-          <p className="text-muted-foreground mb-6">قم بتصفح المطاعم وإضافة عروضك المفضلة هنا للوصول السريع</p>
-          <Link href="/">
-            <Button className="rounded-full px-8">تصفح المطاعم</Button>
-          </Link>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {favoriteRestaurants.map((restaurant) => {
-            const cheapestPackage = restaurant.packages?.length 
-              ? Math.min(...restaurant.packages.map(p => p.price)) 
-              : null;
-
-            return (
-              <Card key={restaurant.id} className="group overflow-hidden rounded-2xl border-border/50 shadow-sm hover:shadow-md transition-all duration-300">
-                <div className="relative h-48 bg-muted overflow-hidden">
-                  {restaurant.logoUrl ? (
-                    <img 
-                      src={restaurant.logoUrl} 
-                      alt={restaurant.name} 
-                      className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-secondary/50 text-muted-foreground">
-                      <Store className="h-12 w-12 opacity-20" />
-                    </div>
-                  )}
-                  <div className="absolute top-3 left-3 flex flex-col gap-2">
-                    <Button
-                      size="icon"
-                      variant="secondary"
-                      className="h-9 w-9 rounded-full shadow-sm backdrop-blur-md bg-background/80 hover:bg-background text-destructive"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        toggleFavorite(restaurant.id);
-                      }}
-                    >
-                      <Heart className="h-5 w-5" fill="currentColor" />
-                    </Button>
-                  </div>
-                  {cheapestPackage && (
-                    <Badge className="absolute bottom-3 right-3 bg-primary text-primary-foreground font-bold px-3 py-1 shadow-md">
-                      تبدأ من {cheapestPackage} ريال
-                    </Badge>
-                  )}
+      <div className="px-4 py-5 max-w-7xl mx-auto">
+        {isLoading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="animate-pulse bg-white rounded-[1.5rem] overflow-hidden shadow-sm">
+                <div className="h-44 bg-gray-200" />
+                <div className="p-4 space-y-2">
+                  <div className="h-4 bg-gray-200 rounded-full w-2/3" />
+                  <div className="h-3 bg-gray-100 rounded-full" />
                 </div>
-                
-                <CardContent className="p-5">
-                  <div className="mb-2">
-                    <Link href={`/restaurant/${restaurant.id}`} className="hover:text-primary transition-colors">
-                      <h3 className="font-bold text-lg line-clamp-1">{restaurant.name}</h3>
-                    </Link>
-                    <p className="text-sm text-muted-foreground line-clamp-2 mt-1">{restaurant.summary}</p>
+              </div>
+            ))}
+          </div>
+        ) : favoriteRestaurants.length === 0 ? (
+          <div className="flex flex-col items-center justify-center text-center py-24 gap-4">
+            <div className="w-20 h-20 rounded-full bg-red-50 flex items-center justify-center">
+              <Heart className="w-9 h-9 text-red-300" />
+            </div>
+            <div>
+              <h2 className="font-black text-xl mb-1">لا توجد مطاعم مفضلة</h2>
+              <p className="text-gray-400 text-sm leading-relaxed max-w-xs mx-auto">
+                تصفح المطاعم واضغط على قلب أي مطعم لحفظه هنا
+              </p>
+            </div>
+            <Link href="/">
+              <button className="h-12 px-8 rounded-2xl bg-primary text-white font-black text-sm shadow-sm shadow-primary/30 hover:bg-primary/90 transition-all mt-2">
+                تصفح المطاعم
+              </button>
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {favoriteRestaurants.map((restaurant) => {
+              const isCafe = restaurant.kind === "cafe";
+              const activePkgs = restaurant.packages?.filter((p) => p.isActive) ?? [];
+              const minPrice = activePkgs.length > 0 ? Math.min(...activePkgs.map((p) => p.price)) : null;
+
+              return (
+                <Link key={restaurant.id} href={`/restaurant/${restaurant.id}`} className="block group">
+                  <div className="bg-white rounded-[1.5rem] overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
+                    <div className="relative h-44 bg-gray-100 overflow-hidden">
+                      {restaurant.logoUrl ? (
+                        <img
+                          src={restaurant.logoUrl}
+                          alt={restaurant.name}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <Store className="h-12 w-12 text-gray-300" />
+                        </div>
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
+
+                      {/* Rating */}
+                      <div className="absolute top-3 right-3 flex items-center gap-1 bg-white rounded-full px-2.5 py-1 shadow-sm">
+                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                        <span className="text-xs font-black text-gray-800">{parseFloat(restaurant.rating).toFixed(1)}</span>
+                      </div>
+
+                      {/* Remove fav */}
+                      <button
+                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFavorite(restaurant.id); }}
+                        className="absolute top-3 left-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow-sm hover:scale-110 transition-transform"
+                      >
+                        <Heart className="h-4 w-4 fill-red-500 text-red-500" />
+                      </button>
+
+                      {/* Min price */}
+                      {minPrice !== null && (
+                        <div className="absolute bottom-3 left-3 bg-white/95 rounded-xl px-2.5 py-1 shadow-sm">
+                          <span className="text-xs text-gray-500">يبدأ من</span>
+                          <span className="font-black text-primary text-sm"> {minPrice} ر</span>
+                        </div>
+                      )}
+
+                      {/* Kind badge */}
+                      <div className="absolute bottom-3 right-3">
+                        <span className={cn(
+                          "text-xs font-bold px-2 py-0.5 rounded-full",
+                          isCafe ? "bg-amber-600/80 text-white" : "bg-primary/80 text-white"
+                        )}>
+                          {isCafe ? "كفيه" : (restaurant.cuisineType ?? "مطعم")}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-4">
+                      <h3 className="font-black text-base line-clamp-1 tracking-tight">{restaurant.name}</h3>
+                      <p className="text-xs text-gray-500 line-clamp-2 mt-1 leading-relaxed">{restaurant.summary}</p>
+                    </div>
                   </div>
-                  
-                  <div className="mt-4 pt-4 border-t border-border/50">
-                    <Link href={`/restaurant/${restaurant.id}`} className="w-full">
-                      <Button variant="ghost" className="w-full justify-between group-hover:bg-primary/5 group-hover:text-primary">
-                        عرض العروض
-                        <Star className="h-4 w-4" />
-                      </Button>
-                    </Link>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
