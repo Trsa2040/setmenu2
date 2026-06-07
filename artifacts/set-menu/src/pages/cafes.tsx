@@ -298,30 +298,34 @@ export default function Cafes() {
                       </button>
                     </div>
 
-                    {/* ── MEDIA ROW: 2 thumbnails (breakfast + evening) ── */}
+                    {/* ── MEDIA ROW: 2 meal columns (image + info below) ── */}
                     <div className="flex gap-2 px-4">
                       {mealSlots.map((mealType) => {
                         const pkg = cafe.packages?.find((p) => p.mealType === mealType && p.isActive);
                         return (
-                          <div key={mealType} className="flex-1 relative rounded-2xl overflow-hidden bg-amber-50" style={{ aspectRatio: "1/1" }}>
-                            {pkg?.imageUrl ? (
-                              <img
-                                src={pkg.imageUrl}
-                                alt={CAFE_MEAL_LABELS[mealType]}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center">
-                                <Store className="h-7 w-7 text-amber-200" />
-                              </div>
-                            )}
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                            <div className="absolute bottom-0 left-0 right-0 p-2 text-white text-center">
-                              <div className="text-[10px] font-bold leading-none">{CAFE_MEAL_LABELS[mealType]}</div>
-                              {pkg ? (
-                                <div className="text-[11px] font-black mt-0.5 leading-none">{pkg.price} ر</div>
+                          <div key={mealType} className="flex-1 flex flex-col gap-1.5">
+                            {/* Image */}
+                            <div className="relative rounded-2xl overflow-hidden bg-amber-50 w-full" style={{ aspectRatio: "1/1" }}>
+                              {pkg?.imageUrl ? (
+                                <img
+                                  src={pkg.imageUrl}
+                                  alt={CAFE_MEAL_LABELS[mealType]}
+                                  className="w-full h-full object-cover"
+                                />
                               ) : (
-                                <div className="text-[9px] text-white/60 mt-0.5 leading-none">غير متاح</div>
+                                <div className="w-full h-full flex items-center justify-center">
+                                  <Store className="h-6 w-6 text-amber-200" />
+                                </div>
+                              )}
+                            </div>
+                            {/* Info below image */}
+                            <div className="px-0.5">
+                              <p className="text-[11px] text-gray-400 font-bold leading-none">{CAFE_MEAL_LABELS[mealType]}:</p>
+                              <p className="text-[12px] font-bold text-gray-800 leading-tight mt-0.5 line-clamp-1">
+                                {pkg ? pkg.title : "غير متاح"}
+                              </p>
+                              {pkg && (
+                                <p className="text-[12px] font-black text-amber-600 leading-none mt-0.5">{pkg.price} ريال</p>
                               )}
                             </div>
                           </div>
