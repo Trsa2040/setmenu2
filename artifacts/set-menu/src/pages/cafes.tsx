@@ -8,9 +8,8 @@ import { cn } from "@/lib/utils";
 
 const cafeCategories = [
   { value: "all", label: "الكل", emoji: "☕", bg: "bg-primary" },
-  { value: "specialty", label: "مختصة", emoji: "🫗", bg: "bg-yellow-50" },
-  { value: "dessert", label: "حلا", emoji: "🧁", bg: "bg-pink-50" },
-  { value: "saudi", label: "سعودي", emoji: "🫖", bg: "bg-amber-50" },
+  { value: "breakfast", label: "فطور", emoji: "🌅", bg: "bg-orange-50" },
+  { value: "evening", label: "قهوة مساء", emoji: "🌙", bg: "bg-indigo-50" },
 ] as const;
 
 const CAFE_MEAL_LABELS: Record<string, string> = {
@@ -272,12 +271,12 @@ export default function Cafes() {
                             </div>
                           )}
                         </div>
-                        <div className="min-w-0">
-                          <h3 className="font-black text-lg leading-tight line-clamp-1">{cafe.name}</h3>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-black text-base leading-tight line-clamp-1">{cafe.name}</h3>
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <div className="flex items-center gap-1">
-                              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                              <span className="text-sm font-bold text-gray-700">{parseFloat(cafe.rating).toFixed(1)}</span>
+                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                              <span className="text-xs font-bold text-gray-700">{parseFloat(cafe.rating).toFixed(1)}</span>
                             </div>
                             {distance !== undefined && Number.isFinite(distance) && (
                               <div className="flex items-center gap-1 text-xs text-amber-600 font-bold">
@@ -287,25 +286,27 @@ export default function Cafes() {
                             )}
                             <span className="text-xs text-gray-400 font-medium">كفيه</span>
                           </div>
+                          {/* Description merged into header */}
+                          <p className="text-xs text-gray-500 leading-relaxed line-clamp-2 mt-1">{cafe.summary}</p>
                         </div>
                       </div>
 
                       <button
                         onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFavorite(cafe.id); }}
-                        className="w-9 h-9 rounded-full bg-gray-50 flex items-center justify-center shrink-0 hover:scale-110 transition-transform"
+                        className="w-9 h-9 rounded-full bg-gray-50 flex items-center justify-center shrink-0 hover:scale-110 transition-transform mt-0.5"
                       >
                         <Heart className={cn("h-4 w-4", fav ? "fill-red-500 text-red-500" : "text-gray-300")} />
                       </button>
                     </div>
 
-                    {/* ── MEDIA ROW: 2 meal columns (image + info below) ── */}
-                    <div className="flex gap-2 px-4">
+                    {/* ── MEDIA ROW: 2 meal columns — bigger images, price inside, name+desc below ── */}
+                    <div className="flex gap-2 px-4 pb-4">
                       {mealSlots.map((mealType) => {
                         const pkg = cafe.packages?.find((p) => p.mealType === mealType && p.isActive);
                         return (
                           <div key={mealType} className="flex-1 flex flex-col gap-1.5">
-                            {/* Image */}
-                            <div className="relative rounded-2xl overflow-hidden bg-amber-50 w-full" style={{ aspectRatio: "1/1" }}>
+                            {/* Taller image with price badge inside */}
+                            <div className="relative rounded-2xl overflow-hidden bg-amber-50 w-full" style={{ aspectRatio: "3/4" }}>
                               {pkg?.imageUrl ? (
                                 <img
                                   src={pkg.imageUrl}
@@ -317,25 +318,28 @@ export default function Cafes() {
                                   <Store className="h-6 w-6 text-amber-200" />
                                 </div>
                               )}
-                            </div>
-                            {/* Info below image */}
-                            <div className="px-0.5">
-                              <p className="text-[11px] text-gray-400 font-bold leading-none">{CAFE_MEAL_LABELS[mealType]}:</p>
-                              <p className="text-[12px] font-bold text-gray-800 leading-tight mt-0.5 line-clamp-1">
-                                {pkg ? pkg.title : "غير متاح"}
-                              </p>
+                              {/* Price badge inside image */}
                               {pkg && (
-                                <p className="text-[12px] font-black text-amber-600 leading-none mt-0.5">{pkg.price} ريال</p>
+                                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent pt-4 pb-2 px-2 text-center">
+                                  <span className="text-white font-black text-[13px] leading-none">{pkg.price} ريال</span>
+                                </div>
+                              )}
+                              {!pkg && (
+                                <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
+                                  <span className="text-white/70 text-[10px] font-bold">غير متاح</span>
+                                </div>
+                              )}
+                            </div>
+                            {/* Meal type name + package description below */}
+                            <div className="px-0.5">
+                              <p className="text-[12px] font-black text-gray-800 leading-none">{CAFE_MEAL_LABELS[mealType]}</p>
+                              {pkg?.shortDescription && (
+                                <p className="text-[10px] text-gray-400 leading-snug mt-0.5 line-clamp-2">{pkg.shortDescription}</p>
                               )}
                             </div>
                           </div>
                         );
                       })}
-                    </div>
-
-                    {/* ── FOOTER: Description ── */}
-                    <div className="px-4 pt-3 pb-4">
-                      <p className="text-sm text-gray-500 leading-relaxed line-clamp-2">{cafe.summary}</p>
                     </div>
 
                   </div>
