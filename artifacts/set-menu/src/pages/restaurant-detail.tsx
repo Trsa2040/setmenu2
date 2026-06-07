@@ -84,8 +84,8 @@ export default function RestaurantDetail() {
   return (
     <div className="min-h-screen bg-[#f8f8f8]" dir="rtl">
 
-      {/* Hero Cover */}
-      <div className="relative h-64 md:h-80 bg-gray-200 overflow-hidden">
+      {/* Hero Cover — venue photo 420×186 ratio */}
+      <div className="relative w-full bg-gray-200 overflow-hidden" style={{ aspectRatio: "420/186" }}>
         {restaurant.venueGallery?.[0] ? (
           <img src={restaurant.venueGallery[0].url} alt="Cover" className="w-full h-full object-cover" />
         ) : restaurant.logoUrl ? (
@@ -273,7 +273,8 @@ function PackageCard({ pkg, badgeClass }: {
 }) {
   return (
     <div className="snap-start shrink-0 w-64 bg-white rounded-[1.5rem] overflow-hidden shadow-sm hover:shadow-lg transition-all border border-gray-100">
-      <div className="h-40 bg-gray-100 overflow-hidden">
+      {/* Meal image — 420×283 landscape ratio */}
+      <div className="relative w-full bg-gray-100 overflow-hidden" style={{ aspectRatio: "420/283" }}>
         {pkg.imageUrl ? (
           <img src={pkg.imageUrl} alt={pkg.title} className="w-full h-full object-cover" />
         ) : (

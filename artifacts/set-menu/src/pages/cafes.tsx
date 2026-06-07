@@ -305,8 +305,8 @@ export default function Cafes() {
                         const pkg = cafe.packages?.find((p) => p.mealType === mealType && p.isActive);
                         return (
                           <div key={mealType} className="flex-1 flex flex-col gap-1.5">
-                            {/* Taller image with price badge inside */}
-                            <div className="relative rounded-2xl overflow-hidden bg-amber-50 w-full" style={{ aspectRatio: "3/4" }}>
+                            {/* Meal image — portrait 197×324 ratio */}
+                            <div className="relative rounded-2xl overflow-hidden bg-amber-50 w-full" style={{ aspectRatio: "197/324" }}>
                               {pkg?.imageUrl ? (
                                 <img
                                   src={pkg.imageUrl}

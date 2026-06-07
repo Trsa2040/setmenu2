@@ -156,18 +156,17 @@ export default function Home() {
       </div>
       <div className="max-w-7xl mx-auto px-4 md:px-8 py-5 space-y-5">
 
-        {/* Hero Banner */}
-        <div className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-l from-primary via-orange-500 to-amber-400 p-6 md:p-8 text-white shadow-lg shadow-primary/30">
+        {/* Hero Banner — 3:1 ratio (406×136) */}
+        <div
+          className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-l from-primary via-orange-500 to-amber-400 text-white shadow-lg shadow-primary/30 flex items-center"
+          style={{ aspectRatio: "406/136" }}
+        >
           <div className="absolute left-0 bottom-0 opacity-20" style={{ backgroundImage: "radial-gradient(circle, white 2px, transparent 2px)", backgroundSize: "24px 24px", width: "50%", height: "100%" }} />
-          <div className="absolute -left-8 -bottom-8 w-36 h-36 rounded-full bg-white/10" />
-          <div className="relative">
-            <p className="text-white/80 text-sm font-bold mb-1">عروض حصرية اليوم</p>
-            <h1 className="text-2xl md:text-4xl font-black leading-tight mb-2">
-              اكتشف أشهى<br />مطاعم مدينتك
-            </h1>
-            <p className="text-white/80 text-sm leading-relaxed">
-              فطور، غداء، وعشاء — أفضل العروض بأفضل الأسعار
-            </p>
+          <div className="absolute -left-8 -bottom-8 w-28 h-28 rounded-full bg-white/10" />
+          <div className="relative px-5 py-0">
+            <p className="text-white/80 text-[11px] font-bold mb-0.5">عروض حصرية اليوم</p>
+            <h1 className="text-xl md:text-3xl font-black leading-tight">اكتشف أشهى مطاعم مدينتك</h1>
+            <p className="text-white/80 text-[11px] leading-relaxed mt-0.5">فطور، غداء، وعشاء — أفضل العروض بأفضل الأسعار</p>
           </div>
         </div>
 
@@ -311,8 +310,8 @@ export default function Home() {
                         const pkg = restaurant.packages?.find((p) => p.mealType === mealType && p.isActive);
                         return (
                           <div key={mealType} className="flex-1 flex flex-col gap-1.5">
-                            {/* Taller image with price badge inside */}
-                            <div className="relative rounded-2xl overflow-hidden bg-gray-100 w-full" style={{ aspectRatio: "3/4" }}>
+                            {/* Meal image — portrait 197×324 ratio */}
+                            <div className="relative rounded-2xl overflow-hidden bg-gray-100 w-full" style={{ aspectRatio: "197/324" }}>
                               {pkg?.imageUrl ? (
                                 <img
                                   src={pkg.imageUrl}
