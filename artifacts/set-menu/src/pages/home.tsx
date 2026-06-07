@@ -57,7 +57,6 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-[#f8f8f8]" dir="rtl">
-
       {/* Mobile Top Bar */}
       <div className="md:hidden sticky top-0 z-40 bg-white px-4 pt-4 pb-3 shadow-sm">
         <div className="flex items-center justify-between mb-3">
@@ -109,7 +108,6 @@ export default function Home() {
           )}
         </div>
       </div>
-
       {/* Desktop header */}
       <div className="hidden md:block bg-white border-b border-gray-100 px-8 py-5">
         <div className="max-w-7xl mx-auto flex items-center gap-4">
@@ -156,7 +154,6 @@ export default function Home() {
           </button>
         </div>
       </div>
-
       <div className="max-w-7xl mx-auto px-4 md:px-8 py-5 space-y-5">
 
         {/* Hero Banner */}
@@ -309,7 +306,7 @@ export default function Home() {
                     </div>
 
                     {/* ── MEDIA ROW: 3 meal thumbnails ── */}
-                    <div className="flex gap-2 px-4">
+                    <div className="flex gap-2 px-4 text-[19px]">
                       {mealSlots.map((mealType) => {
                         const pkg = restaurant.packages?.find((p) => p.mealType === mealType && p.isActive);
                         return (
