@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
+import Cafes from "@/pages/cafes";
 import RestaurantDetail from "@/pages/restaurant-detail";
 import Favorites from "@/pages/favorites";
 import OwnerDashboard from "@/pages/owner";
@@ -18,6 +19,7 @@ function Router() {
     <Layout>
       <Switch>
         <Route path="/" component={Home} />
+        <Route path="/cafes" component={Cafes} />
         <Route path="/restaurant/:id" component={RestaurantDetail} />
         <Route path="/favorites" component={Favorites} />
         <Route path="/management" component={ManagementHome} />

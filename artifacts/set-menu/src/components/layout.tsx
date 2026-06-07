@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Store, Heart, ShieldCheck, Home, Compass, User } from "lucide-react";
+import { Store, Heart, ShieldCheck, Home, UtensilsCrossed, Coffee, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface LayoutProps {
@@ -11,7 +11,8 @@ export function Layout({ children }: LayoutProps) {
   const isManagement = location.startsWith("/management");
 
   const appNavItems = [
-    { href: "/", icon: Compass, label: "اكتشف" },
+    { href: "/", icon: UtensilsCrossed, label: "مطاعم" },
+    { href: "/cafes", icon: Coffee, label: "كفيهات" },
     { href: "/favorites", icon: Heart, label: "المفضلة" },
     { href: "/management", icon: User, label: "الإدارة" },
   ];
@@ -24,6 +25,13 @@ export function Layout({ children }: LayoutProps) {
 
   const navItems = isManagement ? managementNavItems : appNavItems;
 
+  const isActive = (href: string) =>
+    href === "/"
+      ? location === "/"
+      : href === "/management"
+      ? location === "/management"
+      : location.startsWith(href);
+
   return (
     <div className="min-h-[100dvh] flex flex-col bg-[#f8f8f8] text-foreground font-sans" dir="rtl">
 
@@ -31,7 +39,7 @@ export function Layout({ children }: LayoutProps) {
       <header className="hidden md:flex sticky top-0 z-50 w-full bg-white border-b border-gray-100 shadow-sm">
         <div className="container flex h-16 items-center justify-between">
           <Link href={isManagement ? "/management" : "/"} className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center text-sm font-black shadow-sm shadow-primary/25 group-hover:scale-105 transition-transform">
+            <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center text-sm font-black shadow-sm group-hover:scale-105 transition-transform">
               SM
             </div>
             <span className="font-black text-xl tracking-tight">
@@ -42,14 +50,14 @@ export function Layout({ children }: LayoutProps) {
           <nav className="flex items-center gap-1">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = location === item.href || (item.href !== "/" && item.href !== "/management" && location.startsWith(item.href));
+              const active = isActive(item.href);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   className={cn(
                     "text-sm font-bold px-4 py-2 rounded-xl transition-all flex items-center gap-2",
-                    isActive
+                    active
                       ? "bg-primary/10 text-primary"
                       : "text-muted-foreground hover:text-foreground hover:bg-gray-100"
                   )}
@@ -71,31 +79,32 @@ export function Layout({ children }: LayoutProps) {
         </div>
       </header>
 
-      {/* Mobile: No separate header - each page controls its own top area */}
-
       <main className="flex-1 w-full max-w-7xl mx-auto pb-24 md:pb-8 md:p-8">
         {children}
       </main>
 
       {/* Mobile bottom nav */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-100 shadow-[0_-4px_20px_rgba(0,0,0,0.07)]">
-        <div className="flex items-center justify-around h-[68px] px-2">
+        <div className="flex items-center justify-around h-[68px] px-1">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = location === item.href || (item.href !== "/" && item.href !== "/management" && location.startsWith(item.href));
+            const active = isActive(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className="flex flex-col items-center justify-center w-full h-full gap-1 transition-all"
+                className="flex flex-col items-center justify-center w-full h-full gap-1"
               >
                 <div className={cn(
-                  "w-12 h-8 flex items-center justify-center rounded-full transition-all",
-                  isActive ? "bg-primary/15" : ""
+                  "w-11 h-7 flex items-center justify-center rounded-full transition-all",
+                  active ? "bg-primary/15" : ""
                 )}>
-                  <Icon className={cn("h-5 w-5 transition-colors", isActive ? "text-primary" : "text-gray-400")} strokeWidth={isActive ? 2.5 : 2} />
+                  <Icon
+                    className={cn("h-5 w-5 transition-colors", active ? "text-primary" : "text-gray-400")}
+                    strokeWidth={active ? 2.5 : 2}
+                  />
                 </div>
-                <span className={cn("text-[10px] font-bold transition-colors", isActive ? "text-primary" : "text-gray-400")}>
+                <span className={cn("text-[10px] font-bold transition-colors", active ? "text-primary" : "text-gray-400")}>
                   {item.label}
                 </span>
               </Link>

@@ -1,0 +1,346 @@
+import { useListCities, useListRestaurants, ListRestaurantsParams } from "@workspace/api-client-react";
+import { useMemo, useState } from "react";
+import { Link } from "wouter";
+import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft } from "lucide-react";
+import { useFavorites } from "@/hooks/use-favorites";
+import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
+import { cn } from "@/lib/utils";
+
+const cafeCategories = [
+  { value: "all", label: "الكل", emoji: "☕", bg: "bg-primary" },
+  { value: "specialty", label: "مختصة", emoji: "🫗", bg: "bg-yellow-50" },
+  { value: "dessert", label: "حلا", emoji: "🧁", bg: "bg-pink-50" },
+  { value: "saudi", label: "سعودي", emoji: "🫖", bg: "bg-amber-50" },
+] as const;
+
+const CAFE_MEAL_LABELS: Record<string, string> = {
+  breakfast: "فطور",
+  evening: "مساء",
+};
+
+export default function Cafes() {
+  const [cityId, setCityId] = useState<number | undefined>(undefined);
+  const [search, setSearch] = useState("");
+  const [cuisine, setCuisine] = useState<(typeof cafeCategories)[number]["value"]>("all");
+  const [cityOpen, setCityOpen] = useState(false);
+
+  const { data: cities } = useListCities();
+
+  const params: ListRestaurantsParams = { kind: "cafe" };
+  if (cityId) params.cityId = cityId;
+  if (search) params.search = search;
+  if (cuisine !== "all") params.cuisineType = cuisine;
+
+  const { data: cafes, isLoading } = useListRestaurants(params);
+  const { toggleFavorite, isFavorite } = useFavorites();
+  const { coords, loading: locating, request: requestLocation, clear: clearLocation } = useGeolocation();
+
+  const sortedCafes = useMemo(() => {
+    if (!cafes) return cafes;
+    if (!coords) return cafes;
+    return [...cafes]
+      .map((r) => {
+        const lat = r.latitude ? parseFloat(r.latitude) : NaN;
+        const lng = r.longitude ? parseFloat(r.longitude) : NaN;
+        const d = Number.isFinite(lat) && Number.isFinite(lng)
+          ? distanceKm(coords, { latitude: lat, longitude: lng })
+          : Infinity;
+        return { ...r, _distance: d };
+      })
+      .sort((a, b) => a._distance - b._distance);
+  }, [coords, cafes]);
+
+  const selectedCity = cities?.find((c) => c.id === cityId);
+
+  return (
+    <div className="min-h-screen bg-[#f8f8f8]" dir="rtl">
+
+      {/* Mobile Top Bar */}
+      <div className="md:hidden sticky top-0 z-40 bg-white px-4 pt-4 pb-3 shadow-sm">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <p className="text-xs text-gray-400 font-medium">موقعك الحالي</p>
+            <button
+              onClick={() => setCityOpen(!cityOpen)}
+              className="flex items-center gap-1 font-black text-base text-foreground"
+            >
+              <MapPin className="h-4 w-4 text-primary" />
+              {selectedCity ? selectedCity.nameAr : "كل المدن"}
+              <ChevronLeft className={cn("h-4 w-4 text-gray-400 transition-transform", cityOpen && "-rotate-90")} />
+            </button>
+          </div>
+          <div className="w-10 h-10 rounded-full bg-amber-500 text-white flex items-center justify-center text-xs font-black shadow-sm">
+            ☕
+          </div>
+        </div>
+
+        {cityOpen && (
+          <div className="absolute top-full right-4 left-4 bg-white rounded-2xl shadow-xl border border-gray-100 z-50 overflow-hidden">
+            {[{ id: undefined, nameAr: "كل المدن" }, ...(cities ?? [])].map((city) => (
+              <button
+                key={city.id ?? "all"}
+                onClick={() => { setCityId(city.id as number | undefined); setCityOpen(false); }}
+                className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-0"
+              >
+                <span className="font-bold text-sm">{city.nameAr}</span>
+                {cityId === city.id && <Check className="h-4 w-4 text-primary" />}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="relative">
+          <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <input
+            type="text"
+            placeholder="ابحث عن كفيه..."
+            className="w-full h-11 rounded-2xl bg-gray-100 border-0 pr-10 pl-4 text-sm font-medium placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button onClick={() => setSearch("")} className="absolute left-3 top-1/2 -translate-y-1/2">
+              <X className="h-4 w-4 text-gray-400" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Desktop header */}
+      <div className="hidden md:block bg-white border-b border-gray-100 px-8 py-5">
+        <div className="max-w-7xl mx-auto flex items-center gap-4">
+          <div className="relative flex-1 max-w-xl">
+            <Search className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <input
+              type="text"
+              placeholder="ابحث عن كفيه..."
+              className="w-full h-12 rounded-2xl bg-gray-100 border-0 pr-11 pl-4 text-sm font-medium placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            {[{ id: undefined, nameAr: "كل المدن" }, ...(cities ?? [])].map((city) => (
+              <button
+                key={city.id ?? "all"}
+                onClick={() => setCityId(city.id as number | undefined)}
+                className={cn(
+                  "h-10 px-4 rounded-xl text-sm font-bold transition-all border",
+                  cityId === city.id
+                    ? "bg-amber-500 text-white border-amber-500"
+                    : "bg-white text-gray-600 border-gray-200 hover:border-amber-400/50"
+                )}
+                data-testid={city.id ? `menu-item-city-${city.id}` : undefined}
+              >
+                {city.nameAr}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => (coords ? clearLocation() : requestLocation())}
+            disabled={locating}
+            className={cn(
+              "h-10 px-4 rounded-xl text-sm font-bold transition-all border flex items-center gap-2",
+              coords ? "bg-amber-500 text-white border-amber-500" : "bg-white text-gray-600 border-gray-200 hover:border-amber-400/50"
+            )}
+            data-testid="button-near-me"
+          >
+            <Navigation className={cn("h-4 w-4", locating && "animate-pulse")} />
+            {locating ? "جاري..." : coords ? "الأقرب لي" : "قريب مني"}
+            {coords && <X className="h-3 w-3 opacity-70" />}
+          </button>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 md:px-8 py-5 space-y-5">
+
+        {/* Cafe Hero Banner */}
+        <div className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-l from-amber-600 via-amber-500 to-yellow-400 p-6 md:p-8 text-white shadow-lg shadow-amber-400/30">
+          <div className="absolute left-0 bottom-0 opacity-20" style={{ backgroundImage: "radial-gradient(circle, white 2px, transparent 2px)", backgroundSize: "24px 24px", width: "50%", height: "100%" }} />
+          <div className="absolute -left-8 -bottom-8 w-36 h-36 rounded-full bg-white/10" />
+          <div className="relative">
+            <p className="text-white/80 text-sm font-bold mb-1">أفضل الكفيهات</p>
+            <h1 className="text-2xl md:text-4xl font-black leading-tight mb-2">
+              قهوتك المفضلة<br />على بُعد خطوة
+            </h1>
+            <p className="text-white/80 text-sm leading-relaxed">
+              فطور صباحي وسهرات مميزة — اكتشف كفيهات مدينتك
+            </p>
+          </div>
+        </div>
+
+        {/* Cafe Categories + Near Me */}
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-black text-lg">نوع الكفيه</h2>
+            <button
+              onClick={() => (coords ? clearLocation() : requestLocation())}
+              disabled={locating}
+              className={cn(
+                "md:hidden flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-bold transition-all border",
+                coords
+                  ? "bg-amber-500 text-white border-amber-500"
+                  : "bg-white text-gray-600 border-gray-200"
+              )}
+              data-testid="button-near-me"
+            >
+              <Navigation className={cn("h-3.5 w-3.5", locating && "animate-pulse")} />
+              {locating ? "جاري..." : coords ? "الأقرب لي" : "قريب مني"}
+              {coords && <X className="h-3 w-3 opacity-60" />}
+            </button>
+          </div>
+
+          <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: "none" }}>
+            {cafeCategories.map((cat) => {
+              const isActive = cuisine === cat.value;
+              return (
+                <button
+                  key={cat.value}
+                  onClick={() => setCuisine(cat.value)}
+                  className="flex flex-col items-center gap-1.5 shrink-0"
+                >
+                  <div className={cn(
+                    "w-16 h-16 rounded-2xl flex items-center justify-center text-2xl transition-all shadow-sm",
+                    isActive ? "bg-amber-500 shadow-amber-300/50 shadow-md scale-105" : `${cat.bg} hover:scale-105`
+                  )}>
+                    <span>{cat.emoji}</span>
+                  </div>
+                  <span className={cn(
+                    "text-xs font-bold whitespace-nowrap",
+                    isActive ? "text-amber-600" : "text-gray-500"
+                  )}>
+                    {cat.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Section title */}
+        <div className="flex items-center justify-between">
+          <h2 className="font-black text-lg">الكفيهات</h2>
+          <span className="text-sm text-gray-400 font-medium">
+            {sortedCafes?.length ?? 0} كفيه
+          </span>
+        </div>
+
+        {/* Cafe Cards — full-width list */}
+        <div className="space-y-4">
+          {isLoading ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="animate-pulse bg-white rounded-[1.5rem] overflow-hidden shadow-sm p-4 space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-14 h-14 rounded-2xl bg-gray-200 shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 bg-gray-200 rounded-full w-1/2" />
+                    <div className="h-3 bg-gray-100 rounded-full w-1/3" />
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <div className="flex-1 h-24 bg-gray-100 rounded-2xl" />
+                  <div className="flex-1 h-24 bg-gray-100 rounded-2xl" />
+                </div>
+                <div className="h-3 bg-gray-100 rounded-full w-3/4" />
+              </div>
+            ))
+          ) : (sortedCafes?.length ?? 0) === 0 ? (
+            <div className="py-20 text-center">
+              <div className="text-5xl mb-4">☕</div>
+              <p className="text-gray-500 font-bold text-lg">لا توجد كفيهات</p>
+              <p className="text-gray-400 text-sm mt-1">جرب تغيير الفلتر أو المدينة</p>
+            </div>
+          ) : (
+            sortedCafes?.map((cafe) => {
+              const fav = isFavorite(cafe.id);
+              const distance = (cafe as { _distance?: number })._distance;
+              const mealSlots = ["breakfast", "evening"] as const;
+
+              return (
+                <Link key={cafe.id} href={`/restaurant/${cafe.id}`} className="block group">
+                  <div className="bg-white rounded-[1.5rem] overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300">
+
+                    {/* ── HEADER: Logo + Name ── */}
+                    <div className="flex items-center justify-between px-4 pt-4 pb-3 gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-14 h-14 rounded-2xl overflow-hidden bg-amber-50 shrink-0 border border-amber-100">
+                          {cafe.logoUrl ? (
+                            <img src={cafe.logoUrl} alt={cafe.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-amber-600 font-black text-xl">
+                              {cafe.name.charAt(0)}
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="font-black text-lg leading-tight line-clamp-1">{cafe.name}</h3>
+                          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                            <div className="flex items-center gap-1">
+                              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                              <span className="text-sm font-bold text-gray-700">{parseFloat(cafe.rating).toFixed(1)}</span>
+                            </div>
+                            {distance !== undefined && Number.isFinite(distance) && (
+                              <div className="flex items-center gap-1 text-xs text-amber-600 font-bold">
+                                <Navigation className="h-3 w-3" />
+                                {distance < 1 ? `${Math.round(distance * 1000)} م` : `${distance.toFixed(1)} كم`}
+                              </div>
+                            )}
+                            <span className="text-xs text-gray-400 font-medium">كفيه</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFavorite(cafe.id); }}
+                        className="w-9 h-9 rounded-full bg-gray-50 flex items-center justify-center shrink-0 hover:scale-110 transition-transform"
+                      >
+                        <Heart className={cn("h-4 w-4", fav ? "fill-red-500 text-red-500" : "text-gray-300")} />
+                      </button>
+                    </div>
+
+                    {/* ── MEDIA ROW: 2 thumbnails (breakfast + evening) ── */}
+                    <div className="flex gap-2 px-4">
+                      {mealSlots.map((mealType) => {
+                        const pkg = cafe.packages?.find((p) => p.mealType === mealType && p.isActive);
+                        return (
+                          <div key={mealType} className="flex-1 relative rounded-2xl overflow-hidden bg-amber-50" style={{ aspectRatio: "1/1" }}>
+                            {pkg?.imageUrl ? (
+                              <img
+                                src={pkg.imageUrl}
+                                alt={CAFE_MEAL_LABELS[mealType]}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <Store className="h-7 w-7 text-amber-200" />
+                              </div>
+                            )}
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                            <div className="absolute bottom-0 left-0 right-0 p-2 text-white text-center">
+                              <div className="text-[10px] font-bold leading-none">{CAFE_MEAL_LABELS[mealType]}</div>
+                              {pkg ? (
+                                <div className="text-[11px] font-black mt-0.5 leading-none">{pkg.price} ر</div>
+                              ) : (
+                                <div className="text-[9px] text-white/60 mt-0.5 leading-none">غير متاح</div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* ── FOOTER: Description ── */}
+                    <div className="px-4 pt-3 pb-4">
+                      <p className="text-sm text-gray-500 leading-relaxed line-clamp-2">{cafe.summary}</p>
+                    </div>
+
+                  </div>
+                </Link>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
