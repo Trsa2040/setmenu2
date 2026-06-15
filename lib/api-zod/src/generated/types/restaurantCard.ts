@@ -23,6 +23,7 @@ export interface RestaurantCard {
   longitude?: string | null;
   rating: string;
   ratingCount: number;
+  cuisineType?: string | null;
   approvalStatus: ApprovalStatus;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: Date;

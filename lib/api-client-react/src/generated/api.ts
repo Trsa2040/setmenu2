@@ -17,17 +17,26 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  Ad,
+  AdInvoiceWithDetails,
+  AdWithRestaurant,
   AdminOverview,
   AnalyticsSummary,
   City,
+  CreateAdInvoiceRequest,
+  CreateAdRequest,
   CreateCityRequest,
+  DeleteAd200,
   HealthStatus,
+  ListAdsParams,
   ListRestaurantsParams,
   MealPackage,
   RecordEventRequest,
   ReplaceImagesRequest,
   RestaurantCard,
   RestaurantDetail,
+  UpdateAdInvoiceRequest,
+  UpdateAdRequest,
   UpdateApprovalRequest,
   UpdateMealPackageRequest,
   UpdateRestaurantProfileRequest,
@@ -930,6 +939,672 @@ export const useRecordRestaurantEvent = <
   TContext
 > => {
   return useMutation(getRecordRestaurantEventMutationOptions(options));
+};
+
+/**
+ * @summary List active ads filtered by city and kind
+ */
+export const getListAdsUrl = (params?: ListAdsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/ads?${stringifiedParams}`
+    : `/api/ads`;
+};
+
+export const listAds = async (
+  params?: ListAdsParams,
+  options?: RequestInit,
+): Promise<Ad[]> => {
+  return customFetch<Ad[]>(getListAdsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAdsQueryKey = (params?: ListAdsParams) => {
+  return [`/api/ads`, ...(params ? [params] : [])] as const;
+};
+
+export const getListAdsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAds>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListAdsParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listAds>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAdsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listAds>>> = ({
+    signal,
+  }) => listAds(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAds>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAds>>
+>;
+export type ListAdsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List active ads filtered by city and kind
+ */
+
+export function useListAds<
+  TData = Awaited<ReturnType<typeof listAds>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListAdsParams,
+  options?: {
+    query?: UseQueryOptions<Awaited<ReturnType<typeof listAds>>, TError, TData>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List all ads (admin)
+ */
+export const getListAdminAdsUrl = () => {
+  return `/api/admin/ads`;
+};
+
+export const listAdminAds = async (
+  options?: RequestInit,
+): Promise<AdWithRestaurant[]> => {
+  return customFetch<AdWithRestaurant[]>(getListAdminAdsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAdminAdsQueryKey = () => {
+  return [`/api/admin/ads`] as const;
+};
+
+export const getListAdminAdsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAdminAds>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminAds>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAdminAdsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminAds>>> = ({
+    signal,
+  }) => listAdminAds({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminAds>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdminAdsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAdminAds>>
+>;
+export type ListAdminAdsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all ads (admin)
+ */
+
+export function useListAdminAds<
+  TData = Awaited<ReturnType<typeof listAdminAds>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminAds>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminAdsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a new ad
+ */
+export const getCreateAdUrl = () => {
+  return `/api/admin/ads`;
+};
+
+export const createAd = async (
+  createAdRequest: CreateAdRequest,
+  options?: RequestInit,
+): Promise<Ad> => {
+  return customFetch<Ad>(getCreateAdUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createAdRequest),
+  });
+};
+
+export const getCreateAdMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAd>>,
+    TError,
+    { data: BodyType<CreateAdRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createAd>>,
+  TError,
+  { data: BodyType<CreateAdRequest> },
+  TContext
+> => {
+  const mutationKey = ["createAd"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createAd>>,
+    { data: BodyType<CreateAdRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createAd(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateAdMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createAd>>
+>;
+export type CreateAdMutationBody = BodyType<CreateAdRequest>;
+export type CreateAdMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a new ad
+ */
+export const useCreateAd = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAd>>,
+    TError,
+    { data: BodyType<CreateAdRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createAd>>,
+  TError,
+  { data: BodyType<CreateAdRequest> },
+  TContext
+> => {
+  return useMutation(getCreateAdMutationOptions(options));
+};
+
+/**
+ * @summary Update an ad status or fields
+ */
+export const getUpdateAdUrl = (adId: number) => {
+  return `/api/admin/ads/${adId}`;
+};
+
+export const updateAd = async (
+  adId: number,
+  updateAdRequest: UpdateAdRequest,
+  options?: RequestInit,
+): Promise<Ad> => {
+  return customFetch<Ad>(getUpdateAdUrl(adId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateAdRequest),
+  });
+};
+
+export const getUpdateAdMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAd>>,
+    TError,
+    { adId: number; data: BodyType<UpdateAdRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAd>>,
+  TError,
+  { adId: number; data: BodyType<UpdateAdRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateAd"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAd>>,
+    { adId: number; data: BodyType<UpdateAdRequest> }
+  > = (props) => {
+    const { adId, data } = props ?? {};
+
+    return updateAd(adId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAdMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAd>>
+>;
+export type UpdateAdMutationBody = BodyType<UpdateAdRequest>;
+export type UpdateAdMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update an ad status or fields
+ */
+export const useUpdateAd = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAd>>,
+    TError,
+    { adId: number; data: BodyType<UpdateAdRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateAd>>,
+  TError,
+  { adId: number; data: BodyType<UpdateAdRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateAdMutationOptions(options));
+};
+
+/**
+ * @summary Delete an ad
+ */
+export const getDeleteAdUrl = (adId: number) => {
+  return `/api/admin/ads/${adId}`;
+};
+
+export const deleteAd = async (
+  adId: number,
+  options?: RequestInit,
+): Promise<DeleteAd200> => {
+  return customFetch<DeleteAd200>(getDeleteAdUrl(adId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteAdMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAd>>,
+    TError,
+    { adId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteAd>>,
+  TError,
+  { adId: number },
+  TContext
+> => {
+  const mutationKey = ["deleteAd"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteAd>>,
+    { adId: number }
+  > = (props) => {
+    const { adId } = props ?? {};
+
+    return deleteAd(adId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteAdMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteAd>>
+>;
+
+export type DeleteAdMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete an ad
+ */
+export const useDeleteAd = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAd>>,
+    TError,
+    { adId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteAd>>,
+  TError,
+  { adId: number },
+  TContext
+> => {
+  return useMutation(getDeleteAdMutationOptions(options));
+};
+
+/**
+ * @summary List all ad invoices
+ */
+export const getListAdInvoicesUrl = () => {
+  return `/api/admin/ad-invoices`;
+};
+
+export const listAdInvoices = async (
+  options?: RequestInit,
+): Promise<AdInvoiceWithDetails[]> => {
+  return customFetch<AdInvoiceWithDetails[]>(getListAdInvoicesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAdInvoicesQueryKey = () => {
+  return [`/api/admin/ad-invoices`] as const;
+};
+
+export const getListAdInvoicesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAdInvoices>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdInvoices>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAdInvoicesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdInvoices>>> = ({
+    signal,
+  }) => listAdInvoices({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAdInvoices>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdInvoicesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAdInvoices>>
+>;
+export type ListAdInvoicesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all ad invoices
+ */
+
+export function useListAdInvoices<
+  TData = Awaited<ReturnType<typeof listAdInvoices>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdInvoices>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdInvoicesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create an ad invoice
+ */
+export const getCreateAdInvoiceUrl = () => {
+  return `/api/admin/ad-invoices`;
+};
+
+export const createAdInvoice = async (
+  createAdInvoiceRequest: CreateAdInvoiceRequest,
+  options?: RequestInit,
+): Promise<AdInvoiceWithDetails> => {
+  return customFetch<AdInvoiceWithDetails>(getCreateAdInvoiceUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createAdInvoiceRequest),
+  });
+};
+
+export const getCreateAdInvoiceMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAdInvoice>>,
+    TError,
+    { data: BodyType<CreateAdInvoiceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createAdInvoice>>,
+  TError,
+  { data: BodyType<CreateAdInvoiceRequest> },
+  TContext
+> => {
+  const mutationKey = ["createAdInvoice"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createAdInvoice>>,
+    { data: BodyType<CreateAdInvoiceRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createAdInvoice(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateAdInvoiceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createAdInvoice>>
+>;
+export type CreateAdInvoiceMutationBody = BodyType<CreateAdInvoiceRequest>;
+export type CreateAdInvoiceMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create an ad invoice
+ */
+export const useCreateAdInvoice = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAdInvoice>>,
+    TError,
+    { data: BodyType<CreateAdInvoiceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createAdInvoice>>,
+  TError,
+  { data: BodyType<CreateAdInvoiceRequest> },
+  TContext
+> => {
+  return useMutation(getCreateAdInvoiceMutationOptions(options));
+};
+
+/**
+ * @summary Update invoice status (paid/cancelled)
+ */
+export const getUpdateAdInvoiceUrl = (invoiceId: number) => {
+  return `/api/admin/ad-invoices/${invoiceId}`;
+};
+
+export const updateAdInvoice = async (
+  invoiceId: number,
+  updateAdInvoiceRequest: UpdateAdInvoiceRequest,
+  options?: RequestInit,
+): Promise<AdInvoiceWithDetails> => {
+  return customFetch<AdInvoiceWithDetails>(getUpdateAdInvoiceUrl(invoiceId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateAdInvoiceRequest),
+  });
+};
+
+export const getUpdateAdInvoiceMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdInvoice>>,
+    TError,
+    { invoiceId: number; data: BodyType<UpdateAdInvoiceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAdInvoice>>,
+  TError,
+  { invoiceId: number; data: BodyType<UpdateAdInvoiceRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateAdInvoice"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAdInvoice>>,
+    { invoiceId: number; data: BodyType<UpdateAdInvoiceRequest> }
+  > = (props) => {
+    const { invoiceId, data } = props ?? {};
+
+    return updateAdInvoice(invoiceId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAdInvoiceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAdInvoice>>
+>;
+export type UpdateAdInvoiceMutationBody = BodyType<UpdateAdInvoiceRequest>;
+export type UpdateAdInvoiceMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update invoice status (paid/cancelled)
+ */
+export const useUpdateAdInvoice = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdInvoice>>,
+    TError,
+    { invoiceId: number; data: BodyType<UpdateAdInvoiceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateAdInvoice>>,
+  TError,
+  { invoiceId: number; data: BodyType<UpdateAdInvoiceRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateAdInvoiceMutationOptions(options));
 };
 
 /**

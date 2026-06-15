@@ -27,6 +27,7 @@ export const restaurantsTable = pgTable("set_menu_restaurants", {
   approvalStatus: text("approval_status").notNull().default("pending"),
   subscriptionStatus: text("subscription_status").notNull().default("active"),
   subscriptionEndsAt: date("subscription_ends_at").notNull(),
+  cuisineType: text("cuisine_type"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
@@ -68,12 +69,42 @@ export const restaurantAnalyticsTable = pgTable("set_menu_restaurant_analytics",
   shareClicks: integer("share_clicks").notNull().default(0),
 });
 
+export const adsTable = pgTable("set_menu_ads", {
+  id: serial("id").primaryKey(),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  cityId: integer("city_id").notNull().references(() => citiesTable.id),
+  kind: text("kind").notNull().default("restaurant"),
+  imageUrl: text("image_url").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull().default(""),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date").notNull(),
+  price: integer("price").notNull().default(0),
+  status: text("status").notNull().default("active"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+});
+
+export const adInvoicesTable = pgTable("set_menu_ad_invoices", {
+  id: serial("id").primaryKey(),
+  adId: integer("ad_id").notNull().references(() => adsTable.id),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  amount: integer("amount").notNull(),
+  status: text("status").notNull().default("pending"),
+  dueDate: date("due_date").notNull(),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  notes: text("notes").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const insertCitySchema = createInsertSchema(citiesTable).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertRestaurantSchema = createInsertSchema(restaurantsTable).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertRestaurantImageSchema = createInsertSchema(restaurantImagesTable).omit({ id: true });
 export const insertMealPackageSchema = createInsertSchema(mealPackagesTable).omit({ id: true });
 export const insertMenuItemSchema = createInsertSchema(menuItemsTable).omit({ id: true });
 export const insertRestaurantAnalyticsSchema = createInsertSchema(restaurantAnalyticsTable).omit({ id: true });
+export const insertAdSchema = createInsertSchema(adsTable).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertAdInvoiceSchema = createInsertSchema(adInvoicesTable).omit({ id: true, createdAt: true });
 
 export type City = typeof citiesTable.$inferSelect;
 export type InsertCity = z.infer<typeof insertCitySchema>;
@@ -83,3 +114,7 @@ export type RestaurantImage = typeof restaurantImagesTable.$inferSelect;
 export type MealPackage = typeof mealPackagesTable.$inferSelect;
 export type MenuItem = typeof menuItemsTable.$inferSelect;
 export type RestaurantAnalytics = typeof restaurantAnalyticsTable.$inferSelect;
+export type Ad = typeof adsTable.$inferSelect;
+export type InsertAd = z.infer<typeof insertAdSchema>;
+export type AdInvoice = typeof adInvoicesTable.$inferSelect;
+export type InsertAdInvoice = z.infer<typeof insertAdInvoiceSchema>;

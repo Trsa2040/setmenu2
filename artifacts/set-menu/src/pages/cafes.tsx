@@ -1,4 +1,4 @@
-import { useListCities, useListRestaurants, ListRestaurantsParams } from "@workspace/api-client-react";
+import { useListCities, useListRestaurants, useListAds, ListRestaurantsParams } from "@workspace/api-client-react";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft } from "lucide-react";
@@ -31,6 +31,7 @@ export default function Cafes() {
   if (cuisine !== "all") params.cuisineType = cuisine;
 
   const { data: cafes, isLoading } = useListRestaurants(params);
+  const { data: ads } = useListAds({ cityId, kind: "cafe" });
   const { toggleFavorite, isFavorite } = useFavorites();
   const { coords, loading: locating, request: requestLocation, clear: clearLocation } = useGeolocation();
 
@@ -167,6 +168,38 @@ export default function Cafes() {
             </p>
           </div>
         </div>
+
+        {/* Ads Carousel — cafe ads for selected city */}
+        {ads && ads.length > 0 && (
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="font-black text-base">إعلانات</h2>
+            </div>
+            <div
+              className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-1 -mx-4 px-4 scroll-smooth"
+              style={{ scrollbarWidth: "none" }}
+            >
+              {ads.map((ad) => (
+                <div
+                  key={ad.id}
+                  className="snap-start shrink-0 w-[calc(100%-2rem)] rounded-[1.25rem] overflow-hidden shadow-sm"
+                  style={{ aspectRatio: "406/136" }}
+                >
+                  {ad.imageUrl ? (
+                    <img src={ad.imageUrl} alt={ad.title} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-l from-amber-600/80 to-amber-400 flex items-center px-5">
+                      <div>
+                        <p className="text-white font-black text-base leading-tight">{ad.title}</p>
+                        {ad.description && <p className="text-white/80 text-xs mt-0.5">{ad.description}</p>}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Cafe Categories + Near Me */}
         <div>

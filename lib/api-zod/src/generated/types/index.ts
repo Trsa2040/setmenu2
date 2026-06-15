@@ -6,14 +6,23 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./ad";
+export * from "./adInvoiceStatus";
+export * from "./adInvoiceWithDetails";
 export * from "./adminOverview";
 export * from "./adminRestaurantStatus";
+export * from "./adStatus";
+export * from "./adWithRestaurant";
 export * from "./analyticsSummary";
 export * from "./approvalStatus";
 export * from "./city";
+export * from "./createAdInvoiceRequest";
+export * from "./createAdRequest";
 export * from "./createCityRequest";
+export * from "./deleteAd200";
 export * from "./healthStatus";
 export * from "./imageItem";
+export * from "./listAdsParams";
 export * from "./listRestaurantsParams";
 export * from "./mealPackage";
 export * from "./mealType";
@@ -26,6 +35,8 @@ export * from "./restaurantCard";
 export * from "./restaurantDetail";
 export * from "./restaurantKind";
 export * from "./subscriptionStatus";
+export * from "./updateAdInvoiceRequest";
+export * from "./updateAdRequest";
 export * from "./updateApprovalRequest";
 export * from "./updateMealPackageRequest";
 export * from "./updateRestaurantProfileRequest";

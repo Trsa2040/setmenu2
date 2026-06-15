@@ -1,0 +1,228 @@
+import { Router, type IRouter } from "express";
+import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
+import { adInvoicesTable, adsTable, citiesTable, db, restaurantsTable } from "@workspace/db";
+import {
+  CreateAdBody,
+  CreateAdInvoiceBody,
+  DeleteAdParams,
+  DeleteAdResponse,
+  ListAdInvoicesResponse,
+  ListAdminAdsResponse,
+  ListAdsQueryParams,
+  ListAdsResponse,
+  UpdateAdBody,
+  UpdateAdInvoiceBody,
+  UpdateAdInvoiceParams,
+  UpdateAdInvoiceResponse,
+  UpdateAdParams,
+  UpdateAdResponse,
+} from "@workspace/api-zod";
+
+const router: IRouter = Router();
+
+const today = () => new Date().toISOString().split("T")[0];
+
+router.get("/ads", async (req, res): Promise<void> => {
+  const query = ListAdsQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: query.error.message });
+    return;
+  }
+
+  const conditions = [eq(adsTable.status, "active"), lte(adsTable.startDate, today()), gte(adsTable.endDate, today())];
+  if (query.data.cityId) conditions.push(eq(adsTable.cityId, query.data.cityId));
+  if (query.data.kind) conditions.push(eq(adsTable.kind, query.data.kind));
+
+  const ads = await db
+    .select()
+    .from(adsTable)
+    .where(and(...conditions))
+    .orderBy(desc(adsTable.createdAt));
+
+  res.json(ListAdsResponse.parse(ads));
+});
+
+router.get("/admin/ads", async (_req, res): Promise<void> => {
+  const rows = await db
+    .select({
+      id: adsTable.id,
+      restaurantId: adsTable.restaurantId,
+      cityId: adsTable.cityId,
+      kind: adsTable.kind,
+      imageUrl: adsTable.imageUrl,
+      title: adsTable.title,
+      description: adsTable.description,
+      startDate: adsTable.startDate,
+      endDate: adsTable.endDate,
+      price: adsTable.price,
+      status: adsTable.status,
+      restaurantName: restaurantsTable.name,
+      cityNameAr: citiesTable.nameAr,
+    })
+    .from(adsTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, adsTable.restaurantId))
+    .innerJoin(citiesTable, eq(citiesTable.id, adsTable.cityId))
+    .orderBy(desc(adsTable.createdAt));
+
+  res.json(ListAdminAdsResponse.parse(rows));
+});
+
+router.post("/admin/ads", async (req, res): Promise<void> => {
+  const body = CreateAdBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+
+  const [ad] = await db
+    .insert(adsTable)
+    .values({
+      restaurantId: body.data.restaurantId,
+      cityId: body.data.cityId,
+      kind: body.data.kind,
+      imageUrl: body.data.imageUrl,
+      title: body.data.title,
+      description: body.data.description ?? "",
+      startDate: body.data.startDate.toISOString(),
+      endDate: body.data.endDate.toISOString(),
+      price: body.data.price,
+      status: "active",
+    })
+    .returning();
+
+  res.status(201).json(UpdateAdResponse.parse(ad));
+});
+
+router.patch("/admin/ads/:adId", async (req, res): Promise<void> => {
+  const params = UpdateAdParams.safeParse(req.params);
+  const body = UpdateAdBody.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: params.success ? body.error?.message : params.error.message });
+    return;
+  }
+
+  const updates: Record<string, unknown> = {};
+  if (body.data.imageUrl !== undefined) updates.imageUrl = body.data.imageUrl;
+  if (body.data.title !== undefined) updates.title = body.data.title;
+  if (body.data.description !== undefined) updates.description = body.data.description;
+  if (body.data.startDate !== undefined) updates.startDate = body.data.startDate.toISOString();
+  if (body.data.endDate !== undefined) updates.endDate = body.data.endDate.toISOString();
+  if (body.data.price !== undefined) updates.price = body.data.price;
+  if (body.data.status !== undefined) updates.status = body.data.status;
+
+  const [ad] = await db.update(adsTable).set(updates).where(eq(adsTable.id, params.data.adId)).returning();
+  res.json(UpdateAdResponse.parse(ad));
+});
+
+router.delete("/admin/ads/:adId", async (req, res): Promise<void> => {
+  const params = DeleteAdParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  await db.delete(adsTable).where(eq(adsTable.id, params.data.adId));
+  res.json(DeleteAdResponse.parse({ success: true }));
+});
+
+router.get("/admin/ad-invoices", async (_req, res): Promise<void> => {
+  const rows = await db
+    .select({
+      id: adInvoicesTable.id,
+      adId: adInvoicesTable.adId,
+      restaurantId: adInvoicesTable.restaurantId,
+      amount: adInvoicesTable.amount,
+      status: adInvoicesTable.status,
+      dueDate: adInvoicesTable.dueDate,
+      paidAt: adInvoicesTable.paidAt,
+      notes: adInvoicesTable.notes,
+      createdAt: adInvoicesTable.createdAt,
+      restaurantName: restaurantsTable.name,
+      adTitle: adsTable.title,
+    })
+    .from(adInvoicesTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, adInvoicesTable.restaurantId))
+    .innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId))
+    .orderBy(desc(adInvoicesTable.createdAt));
+
+  res.json(ListAdInvoicesResponse.parse(rows));
+});
+
+router.post("/admin/ad-invoices", async (req, res): Promise<void> => {
+  const body = CreateAdInvoiceBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+
+  const [invoice] = await db
+    .insert(adInvoicesTable)
+    .values({
+      adId: body.data.adId,
+      restaurantId: body.data.restaurantId,
+      amount: body.data.amount,
+      dueDate: body.data.dueDate.toISOString(),
+      notes: body.data.notes ?? "",
+      status: "pending",
+    })
+    .returning();
+
+  const [row] = await db
+    .select({
+      id: adInvoicesTable.id,
+      adId: adInvoicesTable.adId,
+      restaurantId: adInvoicesTable.restaurantId,
+      amount: adInvoicesTable.amount,
+      status: adInvoicesTable.status,
+      dueDate: adInvoicesTable.dueDate,
+      paidAt: adInvoicesTable.paidAt,
+      notes: adInvoicesTable.notes,
+      createdAt: adInvoicesTable.createdAt,
+      restaurantName: restaurantsTable.name,
+      adTitle: adsTable.title,
+    })
+    .from(adInvoicesTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, adInvoicesTable.restaurantId))
+    .innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId))
+    .where(eq(adInvoicesTable.id, invoice.id));
+
+  res.status(201).json(UpdateAdInvoiceResponse.parse(row));
+});
+
+router.patch("/admin/ad-invoices/:invoiceId", async (req, res): Promise<void> => {
+  const params = UpdateAdInvoiceParams.safeParse(req.params);
+  const body = UpdateAdInvoiceBody.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: params.success ? body.error?.message : params.error.message });
+    return;
+  }
+
+  const updates: Record<string, unknown> = { status: body.data.status };
+  if (body.data.notes !== undefined) updates.notes = body.data.notes;
+  if (body.data.status === "paid") updates.paidAt = new Date();
+
+  await db.update(adInvoicesTable).set(updates).where(eq(adInvoicesTable.id, params.data.invoiceId));
+
+  const [row] = await db
+    .select({
+      id: adInvoicesTable.id,
+      adId: adInvoicesTable.adId,
+      restaurantId: adInvoicesTable.restaurantId,
+      amount: adInvoicesTable.amount,
+      status: adInvoicesTable.status,
+      dueDate: adInvoicesTable.dueDate,
+      paidAt: adInvoicesTable.paidAt,
+      notes: adInvoicesTable.notes,
+      createdAt: adInvoicesTable.createdAt,
+      restaurantName: restaurantsTable.name,
+      adTitle: adsTable.title,
+    })
+    .from(adInvoicesTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, adInvoicesTable.restaurantId))
+    .innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId))
+    .where(eq(adInvoicesTable.id, params.data.invoiceId));
+
+  res.json(UpdateAdInvoiceResponse.parse(row));
+});
+
+export default router;

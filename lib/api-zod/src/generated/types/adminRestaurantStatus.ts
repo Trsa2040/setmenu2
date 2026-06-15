@@ -13,6 +13,8 @@ export interface AdminRestaurantStatus {
   id: number;
   name: string;
   cityNameAr: string;
+  kind: string;
+  cuisineType?: string | null;
   approvalStatus: ApprovalStatus;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: Date;

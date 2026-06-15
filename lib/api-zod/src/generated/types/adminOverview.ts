@@ -13,5 +13,6 @@ export interface AdminOverview {
   pendingApprovals: number;
   totalCallClicks: number;
   totalLocationClicks: number;
+  totalActiveAds: number;
   restaurants: AdminRestaurantStatus[];
 }

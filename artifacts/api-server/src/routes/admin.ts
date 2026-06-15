@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, count, eq, sql } from "drizzle-orm";
 import {
+  adsTable,
   citiesTable,
   db,
   restaurantAnalyticsTable,
@@ -26,6 +27,8 @@ router.get("/admin/overview", async (_req, res): Promise<void> => {
     .select({
       id: restaurantsTable.id,
       name: restaurantsTable.name,
+      kind: restaurantsTable.kind,
+      cuisineType: restaurantsTable.cuisineType,
       cityNameAr: citiesTable.nameAr,
       approvalStatus: restaurantsTable.approvalStatus,
       subscriptionStatus: restaurantsTable.subscriptionStatus,
@@ -39,9 +42,17 @@ router.get("/admin/overview", async (_req, res): Promise<void> => {
     .innerJoin(restaurantAnalyticsTable, eq(restaurantAnalyticsTable.restaurantId, restaurantsTable.id))
     .orderBy(asc(restaurantsTable.id));
 
+  const today = new Date().toISOString().split("T")[0];
+  const [activeAdsRow] = await db
+    .select({ cnt: count() })
+    .from(adsTable)
+    .where(sql`${adsTable.status} = 'active' AND ${adsTable.startDate} <= ${today} AND ${adsTable.endDate} >= ${today}`);
+
   const restaurants = rows.map((row) => ({
     id: row.id,
     name: row.name,
+    kind: row.kind,
+    cuisineType: row.cuisineType ?? null,
     cityNameAr: row.cityNameAr,
     approvalStatus: row.approvalStatus,
     subscriptionStatus: row.subscriptionStatus,
@@ -59,6 +70,7 @@ router.get("/admin/overview", async (_req, res): Promise<void> => {
     pendingApprovals: restaurants.filter((item) => item.approvalStatus === "pending").length,
     totalCallClicks: restaurants.reduce((total, item) => total + item.analytics.callClicks, 0),
     totalLocationClicks: restaurants.reduce((total, item) => total + item.analytics.locationClicks, 0),
+    totalActiveAds: activeAdsRow?.cnt ?? 0,
     restaurants,
   };
 

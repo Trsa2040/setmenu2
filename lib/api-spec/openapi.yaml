@@ -14,6 +14,8 @@ tags:
     description: City discovery
   - name: restaurants
     description: Restaurant browsing and owner management
+  - name: ads
+    description: Advertisement management
   - name: admin
     description: Super admin operations
 paths:
@@ -78,6 +80,10 @@ paths:
           name: kind
           schema:
             $ref: "#/components/schemas/RestaurantKind"
+        - in: query
+          name: cuisineType
+          schema:
+            type: string
       responses:
         "200":
           description: Restaurants
@@ -206,6 +212,148 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AnalyticsSummary"
+  /ads:
+    get:
+      operationId: listAds
+      tags: [ads]
+      summary: List active ads filtered by city and kind
+      parameters:
+        - in: query
+          name: cityId
+          schema:
+            type: integer
+        - in: query
+          name: kind
+          schema:
+            $ref: "#/components/schemas/RestaurantKind"
+      responses:
+        "200":
+          description: Ads
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ad"
+  /admin/ads:
+    get:
+      operationId: listAdminAds
+      tags: [admin]
+      summary: List all ads (admin)
+      responses:
+        "200":
+          description: All ads
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdWithRestaurant"
+    post:
+      operationId: createAd
+      tags: [admin]
+      summary: Create a new ad
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdRequest"
+      responses:
+        "201":
+          description: Created ad
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ad"
+  /admin/ads/{adId}:
+    patch:
+      operationId: updateAd
+      tags: [admin]
+      summary: Update an ad status or fields
+      parameters:
+        - $ref: "#/components/parameters/AdId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdRequest"
+      responses:
+        "200":
+          description: Updated ad
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ad"
+    delete:
+      operationId: deleteAd
+      tags: [admin]
+      summary: Delete an ad
+      parameters:
+        - $ref: "#/components/parameters/AdId"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                required: [success]
+  /admin/ad-invoices:
+    get:
+      operationId: listAdInvoices
+      tags: [admin]
+      summary: List all ad invoices
+      responses:
+        "200":
+          description: Ad invoices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdInvoiceWithDetails"
+    post:
+      operationId: createAdInvoice
+      tags: [admin]
+      summary: Create an ad invoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdInvoiceRequest"
+      responses:
+        "201":
+          description: Created invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdInvoiceWithDetails"
+  /admin/ad-invoices/{invoiceId}:
+    patch:
+      operationId: updateAdInvoice
+      tags: [admin]
+      summary: Update invoice status (paid/cancelled)
+      parameters:
+        - $ref: "#/components/parameters/InvoiceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdInvoiceRequest"
+      responses:
+        "200":
+          description: Updated invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdInvoiceWithDetails"
   /admin/overview:
     get:
       operationId: getAdminOverview
@@ -266,6 +414,18 @@ components:
       required: true
       schema:
         type: integer
+    AdId:
+      in: path
+      name: adId
+      required: true
+      schema:
+        type: integer
+    InvoiceId:
+      in: path
+      name: invoiceId
+      required: true
+      schema:
+        type: integer
   schemas:
     HealthStatus:
       type: object
@@ -311,6 +471,12 @@ components:
     RestaurantKind:
       type: string
       enum: [restaurant, cafe]
+    AdStatus:
+      type: string
+      enum: [active, paused, expired]
+    AdInvoiceStatus:
+      type: string
+      enum: [pending, paid, cancelled]
     SubscriptionStatus:
       type: string
       enum: [active, expired]
@@ -337,6 +503,138 @@ components:
         isActive:
           type: boolean
       required: [id, restaurantId, mealType, title, imageUrl, price, shortDescription, isActive]
+    Ad:
+      type: object
+      properties:
+        id:
+          type: integer
+        restaurantId:
+          type: integer
+        cityId:
+          type: integer
+        kind:
+          $ref: "#/components/schemas/RestaurantKind"
+        imageUrl:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        price:
+          type: integer
+        status:
+          $ref: "#/components/schemas/AdStatus"
+      required: [id, restaurantId, cityId, kind, imageUrl, title, description, startDate, endDate, price, status]
+    AdWithRestaurant:
+      allOf:
+        - $ref: "#/components/schemas/Ad"
+        - type: object
+          properties:
+            restaurantName:
+              type: string
+            cityNameAr:
+              type: string
+          required: [restaurantName, cityNameAr]
+    CreateAdRequest:
+      type: object
+      properties:
+        restaurantId:
+          type: integer
+        cityId:
+          type: integer
+        kind:
+          $ref: "#/components/schemas/RestaurantKind"
+        imageUrl:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        price:
+          type: integer
+      required: [restaurantId, cityId, kind, imageUrl, title, startDate, endDate, price]
+    UpdateAdRequest:
+      type: object
+      properties:
+        imageUrl:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        price:
+          type: integer
+        status:
+          $ref: "#/components/schemas/AdStatus"
+    AdInvoiceWithDetails:
+      type: object
+      properties:
+        id:
+          type: integer
+        adId:
+          type: integer
+        restaurantId:
+          type: integer
+        restaurantName:
+          type: string
+        adTitle:
+          type: string
+        amount:
+          type: integer
+        status:
+          $ref: "#/components/schemas/AdInvoiceStatus"
+        dueDate:
+          type: string
+          format: date
+        paidAt:
+          type: string
+          nullable: true
+        notes:
+          type: string
+        createdAt:
+          type: string
+      required: [id, adId, restaurantId, restaurantName, adTitle, amount, status, dueDate, notes, createdAt]
+    CreateAdInvoiceRequest:
+      type: object
+      properties:
+        adId:
+          type: integer
+        restaurantId:
+          type: integer
+        amount:
+          type: integer
+        dueDate:
+          type: string
+          format: date
+        notes:
+          type: string
+      required: [adId, restaurantId, amount, dueDate]
+    UpdateAdInvoiceRequest:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/AdInvoiceStatus"
+        notes:
+          type: string
+      required: [status]
     RestaurantCard:
       type: object
       properties:
@@ -366,6 +664,9 @@ components:
           type: string
         ratingCount:
           type: integer
+        cuisineType:
+          type: string
+          nullable: true
         approvalStatus:
           $ref: "#/components/schemas/ApprovalStatus"
         subscriptionStatus:
@@ -495,6 +796,11 @@ components:
           type: string
         cityNameAr:
           type: string
+        kind:
+          type: string
+        cuisineType:
+          type: string
+          nullable: true
         approvalStatus:
           $ref: "#/components/schemas/ApprovalStatus"
         subscriptionStatus:
@@ -504,7 +810,7 @@ components:
           format: date
         analytics:
           $ref: "#/components/schemas/AnalyticsSummary"
-      required: [id, name, cityNameAr, approvalStatus, subscriptionStatus, subscriptionEndsAt, analytics]
+      required: [id, name, cityNameAr, kind, approvalStatus, subscriptionStatus, subscriptionEndsAt, analytics]
     AdminOverview:
       type: object
       properties:
@@ -518,8 +824,10 @@ components:
           type: integer
         totalLocationClicks:
           type: integer
+        totalActiveAds:
+          type: integer
         restaurants:
           type: array
           items:
             $ref: "#/components/schemas/AdminRestaurantStatus"
-      required: [totalRestaurants, activeSubscriptions, pendingApprovals, totalCallClicks, totalLocationClicks, restaurants]
+      required: [totalRestaurants, activeSubscriptions, pendingApprovals, totalCallClicks, totalLocationClicks, totalActiveAds, restaurants]

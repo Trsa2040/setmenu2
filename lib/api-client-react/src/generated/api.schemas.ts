@@ -47,6 +47,23 @@ export const RestaurantKind = {
   cafe: "cafe",
 } as const;
 
+export type AdStatus = (typeof AdStatus)[keyof typeof AdStatus];
+
+export const AdStatus = {
+  active: "active",
+  paused: "paused",
+  expired: "expired",
+} as const;
+
+export type AdInvoiceStatus =
+  (typeof AdInvoiceStatus)[keyof typeof AdInvoiceStatus];
+
+export const AdInvoiceStatus = {
+  pending: "pending",
+  paid: "paid",
+  cancelled: "cancelled",
+} as const;
+
 export type SubscriptionStatus =
   (typeof SubscriptionStatus)[keyof typeof SubscriptionStatus];
 
@@ -75,6 +92,74 @@ export interface MealPackage {
   isActive: boolean;
 }
 
+export interface Ad {
+  id: number;
+  restaurantId: number;
+  cityId: number;
+  kind: RestaurantKind;
+  imageUrl: string;
+  title: string;
+  description: string;
+  startDate: string;
+  endDate: string;
+  price: number;
+  status: AdStatus;
+}
+
+export type AdWithRestaurant = Ad & {
+  restaurantName: string;
+  cityNameAr: string;
+};
+
+export interface CreateAdRequest {
+  restaurantId: number;
+  cityId: number;
+  kind: RestaurantKind;
+  imageUrl: string;
+  title: string;
+  description?: string;
+  startDate: string;
+  endDate: string;
+  price: number;
+}
+
+export interface UpdateAdRequest {
+  imageUrl?: string;
+  title?: string;
+  description?: string;
+  startDate?: string;
+  endDate?: string;
+  price?: number;
+  status?: AdStatus;
+}
+
+export interface AdInvoiceWithDetails {
+  id: number;
+  adId: number;
+  restaurantId: number;
+  restaurantName: string;
+  adTitle: string;
+  amount: number;
+  status: AdInvoiceStatus;
+  dueDate: string;
+  paidAt?: string | null;
+  notes: string;
+  createdAt: string;
+}
+
+export interface CreateAdInvoiceRequest {
+  adId: number;
+  restaurantId: number;
+  amount: number;
+  dueDate: string;
+  notes?: string;
+}
+
+export interface UpdateAdInvoiceRequest {
+  status: AdInvoiceStatus;
+  notes?: string;
+}
+
 export interface RestaurantCard {
   id: number;
   cityId: number;
@@ -88,6 +173,7 @@ export interface RestaurantCard {
   longitude?: string | null;
   rating: string;
   ratingCount: number;
+  cuisineType?: string | null;
   approvalStatus: ApprovalStatus;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: string;
@@ -167,6 +253,8 @@ export interface AdminRestaurantStatus {
   id: number;
   name: string;
   cityNameAr: string;
+  kind: string;
+  cuisineType?: string | null;
   approvalStatus: ApprovalStatus;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: string;
@@ -179,6 +267,7 @@ export interface AdminOverview {
   pendingApprovals: number;
   totalCallClicks: number;
   totalLocationClicks: number;
+  totalActiveAds: number;
   restaurants: AdminRestaurantStatus[];
 }
 
@@ -186,4 +275,14 @@ export type ListRestaurantsParams = {
   cityId?: number;
   search?: string;
   kind?: RestaurantKind;
+  cuisineType?: string;
+};
+
+export type ListAdsParams = {
+  cityId?: number;
+  kind?: RestaurantKind;
+};
+
+export type DeleteAd200 = {
+  success: boolean;
 };

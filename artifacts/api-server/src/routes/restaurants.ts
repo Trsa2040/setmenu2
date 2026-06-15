@@ -129,7 +129,7 @@ router.patch("/restaurants/:restaurantId/profile", async (req, res): Promise<voi
   const params = UpdateRestaurantProfileParams.safeParse(req.params);
   const body = UpdateRestaurantProfileBody.safeParse(req.body);
   if (!params.success || !body.success) {
-    res.status(400).json({ error: params.success ? body.error.message : params.error.message });
+    res.status(400).json({ error: params.success ? body.error?.message ?? "Invalid body" : params.error.message });
     return;
   }
 
@@ -150,7 +150,7 @@ router.put("/restaurants/:restaurantId/gallery", async (req, res): Promise<void>
   const params = ReplaceRestaurantGalleryParams.safeParse(req.params);
   const body = ReplaceRestaurantGalleryBody.safeParse(req.body);
   if (!params.success || !body.success) {
-    res.status(400).json({ error: params.success ? body.error.message : params.error.message });
+    res.status(400).json({ error: params.success ? body.error?.message ?? "Invalid body" : params.error.message });
     return;
   }
 
@@ -162,7 +162,7 @@ router.put("/restaurants/:restaurantId/menu-gallery", async (req, res): Promise<
   const params = ReplaceMenuGalleryParams.safeParse(req.params);
   const body = ReplaceMenuGalleryBody.safeParse(req.body);
   if (!params.success || !body.success) {
-    res.status(400).json({ error: params.success ? body.error.message : params.error.message });
+    res.status(400).json({ error: params.success ? body.error?.message ?? "Invalid body" : params.error.message });
     return;
   }
 
@@ -174,7 +174,7 @@ router.patch("/restaurants/:restaurantId/packages/:packageId", async (req, res):
   const params = UpdateMealPackageParams.safeParse(req.params);
   const body = UpdateMealPackageBody.safeParse(req.body);
   if (!params.success || !body.success) {
-    res.status(400).json({ error: params.success ? body.error.message : params.error.message });
+    res.status(400).json({ error: params.success ? body.error?.message ?? "Invalid body" : params.error.message });
     return;
   }
 
@@ -196,7 +196,7 @@ router.post("/restaurants/:restaurantId/events", async (req, res): Promise<void>
   const params = RecordRestaurantEventParams.safeParse(req.params);
   const body = RecordRestaurantEventBody.safeParse(req.body);
   if (!params.success || !body.success) {
-    res.status(400).json({ error: params.success ? body.error.message : params.error.message });
+    res.status(400).json({ error: params.success ? body.error?.message ?? "Invalid body" : params.error.message });
     return;
   }
 

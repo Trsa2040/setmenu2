@@ -11,4 +11,5 @@ export type ListRestaurantsParams = {
   cityId?: number;
   search?: string;
   kind?: RestaurantKind;
+  cuisineType?: string;
 };
