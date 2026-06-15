@@ -9,6 +9,8 @@ import {
   restaurantsTable,
 } from "@workspace/db";
 import {
+  CreateRestaurantBody,
+  CreateRestaurantResponse,
   GetRestaurantParams,
   GetRestaurantResponse,
   ListRestaurantsQueryParams,
@@ -106,6 +108,43 @@ router.get("/restaurants", async (req, res): Promise<void> => {
   const restaurants = await db.select().from(restaurantsTable).where(and(...filters)).orderBy(asc(restaurantsTable.id));
   const details = await buildRestaurantDetails(restaurants);
   res.json(ListRestaurantsResponse.parse(details));
+});
+
+router.post("/restaurants", async (req, res): Promise<void> => {
+  const body = CreateRestaurantBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+
+  const endsAt = new Date();
+  endsAt.setDate(endsAt.getDate() + 30);
+
+  const [created] = await db.insert(restaurantsTable).values({
+    cityId: body.data.cityId,
+    kind: body.data.kind ?? "restaurant",
+    name: body.data.name,
+    logoUrl: body.data.logoUrl,
+    summary: body.data.summary,
+    phone: body.data.phone,
+    googleMapsUrl: body.data.googleMapsUrl,
+    latitude: body.data.latitude ?? null,
+    longitude: body.data.longitude ?? null,
+    cuisineType: body.data.cuisineType ?? null,
+    approvalStatus: "pending",
+    subscriptionStatus: "active",
+    subscriptionEndsAt: endsAt.toISOString().slice(0, 10),
+  }).returning();
+
+  if (!created) {
+    res.status(500).json({ error: "Failed to create restaurant" });
+    return;
+  }
+
+  await db.insert(restaurantAnalyticsTable).values({ restaurantId: created.id });
+
+  const detail = await getRestaurantDetail(created.id);
+  res.status(201).json(CreateRestaurantResponse.parse(detail));
 });
 
 router.get("/restaurants/:restaurantId", async (req, res): Promise<void> => {

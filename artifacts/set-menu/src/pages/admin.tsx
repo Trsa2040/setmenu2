@@ -40,7 +40,7 @@ import {
   PauseCircle,
 } from "lucide-react";
 
-type AdminTab = "restaurants" | "ads" | "invoices";
+type AdminTab = "restaurants" | "cafes" | "ads" | "invoices";
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState<AdminTab>("restaurants");
@@ -178,6 +178,7 @@ export default function AdminDashboard() {
 
   const tabs: { key: AdminTab; label: string; icon: typeof Store }[] = [
     { key: "restaurants", label: "المطاعم", icon: Store },
+    { key: "cafes", label: "الكفيهات", icon: Store },
     { key: "ads", label: "الإعلانات", icon: Megaphone },
     { key: "invoices", label: "فواتير الإعلانات", icon: FileText },
   ];
@@ -221,14 +222,14 @@ export default function AdminDashboard() {
         })}
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-2 bg-muted/40 rounded-2xl p-1.5">
+      {/* Tabs — scrollable row to fit 4 tabs */}
+      <div className="flex gap-2 bg-muted/40 rounded-2xl p-1.5 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
         {tabs.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
             onClick={() => setTab(key)}
             className={cn(
-              "flex-1 flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-bold transition-all",
+              "shrink-0 flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-sm font-bold transition-all whitespace-nowrap",
               tab === key ? "bg-white shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -238,99 +239,107 @@ export default function AdminDashboard() {
         ))}
       </div>
 
-      {/* ── TAB: Restaurants ── */}
-      {tab === "restaurants" && (
-        <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
-          <CardHeader className="bg-muted/30 border-b px-6 py-4">
-            <CardTitle className="font-black text-xl">إدارة المطاعم والكفيهات</CardTitle>
-          </CardHeader>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/20">
-                  <TableHead className="text-right font-bold">المنشأة</TableHead>
-                  <TableHead className="text-right font-bold">المدينة</TableHead>
-                  <TableHead className="text-right font-bold">النوع</TableHead>
-                  <TableHead className="text-right font-bold">الظهور</TableHead>
-                  <TableHead className="text-right font-bold">الاشتراك</TableHead>
-                  <TableHead className="text-right font-bold">التفاعل</TableHead>
-                  <TableHead className="text-right font-bold">إجراءات</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {overview.restaurants.map((restaurant) => (
-                  <TableRow key={restaurant.id} className="hover:bg-muted/20 transition-colors">
-                    <TableCell className="font-bold whitespace-nowrap">{restaurant.name}</TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">{restaurant.cityNameAr}</TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <Badge variant="outline" className="rounded-full text-xs">
-                        {restaurant.kind === "cafe" ? "كفيه" : (restaurant.cuisineType || "مطعم")}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      {restaurant.approvalStatus === "approved" ? (
-                        <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-none rounded-full px-3 gap-1">
-                          <Eye className="w-3 h-3" /> منشور
+      {/* ── SHARED TABLE: Restaurants and Cafes ── */}
+      {(tab === "restaurants" || tab === "cafes") && (() => {
+        const rows = overview.restaurants.filter((r) => tab === "restaurants" ? r.kind !== "cafe" : r.kind === "cafe");
+        const emptyLabel = tab === "restaurants" ? "لا يوجد مطاعم حالياً" : "لا يوجد كفيهات حالياً";
+        return (
+          <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
+            <CardHeader className="bg-muted/30 border-b px-6 py-4">
+              <CardTitle className="font-black text-xl flex items-center gap-2">
+                <Store className="h-5 w-5 text-primary" />
+                {tab === "restaurants" ? "إدارة المطاعم" : "إدارة الكفيهات"}
+                <Badge variant="outline" className="rounded-full text-xs mr-2">{rows.length}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/20">
+                    <TableHead className="text-right font-bold">المنشأة</TableHead>
+                    <TableHead className="text-right font-bold">المدينة</TableHead>
+                    <TableHead className="text-right font-bold">{tab === "restaurants" ? "نوع المطبخ" : "النوع"}</TableHead>
+                    <TableHead className="text-right font-bold">الظهور</TableHead>
+                    <TableHead className="text-right font-bold">الاشتراك</TableHead>
+                    <TableHead className="text-right font-bold">التفاعل</TableHead>
+                    <TableHead className="text-right font-bold">إجراءات</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((restaurant) => (
+                    <TableRow key={restaurant.id} className="hover:bg-muted/20 transition-colors">
+                      <TableCell className="font-bold whitespace-nowrap">{restaurant.name}</TableCell>
+                      <TableCell className="whitespace-nowrap text-muted-foreground">{restaurant.cityNameAr}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge variant="outline" className="rounded-full text-xs">
+                          {restaurant.kind === "cafe" ? "كفيه" : (restaurant.cuisineType || "مطعم")}
                         </Badge>
-                      ) : restaurant.approvalStatus === "hidden" ? (
-                        <Badge variant="secondary" className="rounded-full px-3 gap-1">
-                          <EyeOff className="w-3 h-3" /> مخفي
-                        </Badge>
-                      ) : (
-                        <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 border-none rounded-full px-3">معلق</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {restaurant.subscriptionStatus === "active" ? (
-                        <div className="text-xs">
-                          <span className="text-emerald-600 font-black block">نشط</span>
-                          <span className="text-muted-foreground">{new Date(restaurant.subscriptionEndsAt).toLocaleDateString("ar-SA")}</span>
+                      </TableCell>
+                      <TableCell>
+                        {restaurant.approvalStatus === "approved" ? (
+                          <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-none rounded-full px-3 gap-1">
+                            <Eye className="w-3 h-3" /> منشور
+                          </Badge>
+                        ) : restaurant.approvalStatus === "hidden" ? (
+                          <Badge variant="secondary" className="rounded-full px-3 gap-1">
+                            <EyeOff className="w-3 h-3" /> مخفي
+                          </Badge>
+                        ) : (
+                          <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 border-none rounded-full px-3">معلق</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {restaurant.subscriptionStatus === "active" ? (
+                          <div className="text-xs">
+                            <span className="text-emerald-600 font-black block">نشط</span>
+                            <span className="text-muted-foreground">{new Date(restaurant.subscriptionEndsAt).toLocaleDateString("ar-SA")}</span>
+                          </div>
+                        ) : (
+                          <Badge variant="destructive" className="rounded-full px-3">منتهي</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1"><PhoneCall className="h-3 w-3 text-primary" /> {restaurant.analytics.callClicks}</span>
+                          <span className="flex items-center gap-1"><MapPin className="h-3 w-3 text-indigo-500" /> {restaurant.analytics.locationClicks}</span>
                         </div>
-                      ) : (
-                        <Badge variant="destructive" className="rounded-full px-3">منتهي</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1"><PhoneCall className="h-3 w-3 text-primary" /> {restaurant.analytics.callClicks}</span>
-                        <span className="flex items-center gap-1"><MapPin className="h-3 w-3 text-indigo-500" /> {restaurant.analytics.locationClicks}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <Select onValueChange={(v: any) => handleApproval(restaurant.id, v)} defaultValue={restaurant.approvalStatus}>
-                          <SelectTrigger className="h-9 w-28 text-xs rounded-xl border-2">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="approved">نشر</SelectItem>
-                            <SelectItem value="hidden">إخفاء</SelectItem>
-                            <SelectItem value="pending">تعليق</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <Select onValueChange={(v: any) => handleSubscription(restaurant.id, v)} defaultValue={restaurant.subscriptionStatus}>
-                          <SelectTrigger className="h-9 w-32 text-xs rounded-xl border-2">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="active">تفعيل +30 يوم</SelectItem>
-                            <SelectItem value="expired">إنهاء الاشتراك</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {overview.restaurants.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">لا يوجد مطاعم حالياً</TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </Card>
-      )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Select onValueChange={(v: any) => handleApproval(restaurant.id, v)} defaultValue={restaurant.approvalStatus}>
+                            <SelectTrigger className="h-9 w-28 text-xs rounded-xl border-2">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="approved">نشر</SelectItem>
+                              <SelectItem value="hidden">إخفاء</SelectItem>
+                              <SelectItem value="pending">تعليق</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <Select onValueChange={(v: any) => handleSubscription(restaurant.id, v)} defaultValue={restaurant.subscriptionStatus}>
+                            <SelectTrigger className="h-9 w-32 text-xs rounded-xl border-2">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="active">تفعيل +30 يوم</SelectItem>
+                              <SelectItem value="expired">إنهاء الاشتراك</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {rows.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">{emptyLabel}</TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </Card>
+        );
+      })()}
 
       {/* ── TAB: Ads ── */}
       {tab === "ads" && (

@@ -63,6 +63,23 @@ paths:
               schema:
                 $ref: "#/components/schemas/City"
   /restaurants:
+    post:
+      operationId: createRestaurant
+      tags: [restaurants]
+      summary: Register a new restaurant or cafe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRestaurantRequest"
+      responses:
+        "201":
+          description: Created restaurant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantDetail"
     get:
       operationId: listRestaurants
       tags: [restaurants]
@@ -635,6 +652,34 @@ components:
         notes:
           type: string
       required: [status]
+    CreateRestaurantRequest:
+      type: object
+      properties:
+        cityId:
+          type: integer
+        kind:
+          $ref: "#/components/schemas/RestaurantKind"
+        name:
+          type: string
+        logoUrl:
+          type: string
+        summary:
+          type: string
+        phone:
+          type: string
+        googleMapsUrl:
+          type: string
+        latitude:
+          type: string
+        longitude:
+          type: string
+        cuisineType:
+          type: string
+        ownerName:
+          type: string
+        ownerPhone:
+          type: string
+      required: [cityId, kind, name, logoUrl, summary, phone, googleMapsUrl]
     RestaurantCard:
       type: object
       properties:

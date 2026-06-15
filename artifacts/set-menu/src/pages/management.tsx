@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, BarChart3, Store, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowLeft, BarChart3, Store, ShieldCheck, Sparkles, TrendingUp, PlusCircle, Coffee } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 const features = [
@@ -10,23 +10,27 @@ const features = [
     title: "لوحة صاحب المطعم",
     desc: "تعديل بيانات المطعم، الصور، بكيجات الفطور والغداء والعشاء، ومتابعة الاشتراك والإحصائيات.",
     color: "bg-primary/10 text-primary",
-    glow: "shadow-primary/20",
     href: "/management/owner",
   },
   {
     icon: ShieldCheck,
     title: "لوحة الإدارة الكبرى",
-    desc: "إدارة المدن، اعتماد المطاعم، تفعيل وإيقاف الاشتراكات، ومراجعة نقرات الاتصال والموقع.",
+    desc: "إدارة المطاعم والكفيهات، الاعتماد، الاشتراكات، الإعلانات، والفواتير.",
     color: "bg-indigo-100 text-indigo-600",
-    glow: "shadow-indigo-200/60",
     href: "/management/admin",
+  },
+  {
+    icon: PlusCircle,
+    title: "تسجيل مطعم أو كفيه جديد",
+    desc: "أصحاب المنشآت الجدد يمكنهم تسجيل بياناتهم مباشرة. الطلب يُرسل للمراجعة والاعتماد.",
+    color: "bg-emerald-100 text-emerald-600",
+    href: "/management/register",
   },
   {
     icon: BarChart3,
     title: "بيانات حقيقية قابلة للقياس",
     desc: "كل ضغط على الاتصال أو الموقع أو المشاركة يتم تسجيله ليظهر داخل لوحة الإدارة.",
-    color: "bg-emerald-100 text-emerald-600",
-    glow: "shadow-emerald-200/60",
+    color: "bg-amber-100 text-amber-600",
     href: null,
   },
 ];
