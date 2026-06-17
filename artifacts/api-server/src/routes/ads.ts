@@ -145,7 +145,7 @@ router.get("/admin/ad-invoices", async (_req, res): Promise<void> => {
     .innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId))
     .orderBy(desc(adInvoicesTable.createdAt));
 
-  res.json(ListAdInvoicesResponse.parse(rows));
+  res.json(ListAdInvoicesResponse.parse(rows.map((r) => ({ ...r, createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt }))));
 });
 
 router.post("/admin/ad-invoices", async (req, res): Promise<void> => {
@@ -186,7 +186,7 @@ router.post("/admin/ad-invoices", async (req, res): Promise<void> => {
     .innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId))
     .where(eq(adInvoicesTable.id, invoice.id));
 
-  res.status(201).json(UpdateAdInvoiceResponse.parse(row));
+  res.status(201).json(UpdateAdInvoiceResponse.parse({ ...row, createdAt: row?.createdAt instanceof Date ? row.createdAt.toISOString() : row?.createdAt }));
 });
 
 router.patch("/admin/ad-invoices/:invoiceId", async (req, res): Promise<void> => {
@@ -222,7 +222,7 @@ router.patch("/admin/ad-invoices/:invoiceId", async (req, res): Promise<void> =>
     .innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId))
     .where(eq(adInvoicesTable.id, params.data.invoiceId));
 
-  res.json(UpdateAdInvoiceResponse.parse(row));
+  res.json(UpdateAdInvoiceResponse.parse({ ...row, createdAt: row?.createdAt instanceof Date ? row.createdAt.toISOString() : row?.createdAt }));
 });
 
 export default router;

@@ -10,7 +10,6 @@ import {
 } from "@workspace/db";
 import {
   CreateRestaurantBody,
-  CreateRestaurantResponse,
   GetRestaurantParams,
   GetRestaurantResponse,
   ListRestaurantsQueryParams,
@@ -144,7 +143,7 @@ router.post("/restaurants", async (req, res): Promise<void> => {
   await db.insert(restaurantAnalyticsTable).values({ restaurantId: created.id });
 
   const detail = await getRestaurantDetail(created.id);
-  res.status(201).json(CreateRestaurantResponse.parse(detail));
+  res.status(201).json(GetRestaurantResponse.parse(detail));
 });
 
 router.get("/restaurants/:restaurantId", async (req, res): Promise<void> => {

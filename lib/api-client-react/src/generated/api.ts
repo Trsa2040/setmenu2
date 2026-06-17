@@ -26,6 +26,7 @@ import type {
   CreateAdInvoiceRequest,
   CreateAdRequest,
   CreateCityRequest,
+  CreateRestaurantRequest,
   DeleteAd200,
   HealthStatus,
   ListAdsParams,
@@ -284,6 +285,92 @@ export const useCreateCity = <
   TContext
 > => {
   return useMutation(getCreateCityMutationOptions(options));
+};
+
+/**
+ * @summary Register a new restaurant or cafe
+ */
+export const getCreateRestaurantUrl = () => {
+  return `/api/restaurants`;
+};
+
+export const createRestaurant = async (
+  createRestaurantRequest: CreateRestaurantRequest,
+  options?: RequestInit,
+): Promise<RestaurantDetail> => {
+  return customFetch<RestaurantDetail>(getCreateRestaurantUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createRestaurantRequest),
+  });
+};
+
+export const getCreateRestaurantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createRestaurant>>,
+    TError,
+    { data: BodyType<CreateRestaurantRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createRestaurant>>,
+  TError,
+  { data: BodyType<CreateRestaurantRequest> },
+  TContext
+> => {
+  const mutationKey = ["createRestaurant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createRestaurant>>,
+    { data: BodyType<CreateRestaurantRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createRestaurant(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateRestaurantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createRestaurant>>
+>;
+export type CreateRestaurantMutationBody = BodyType<CreateRestaurantRequest>;
+export type CreateRestaurantMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Register a new restaurant or cafe
+ */
+export const useCreateRestaurant = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createRestaurant>>,
+    TError,
+    { data: BodyType<CreateRestaurantRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createRestaurant>>,
+  TError,
+  { data: BodyType<CreateRestaurantRequest> },
+  TContext
+> => {
+  return useMutation(getCreateRestaurantMutationOptions(options));
 };
 
 /**

@@ -34,6 +34,24 @@ export const CreateCityBody = zod.object({
 });
 
 /**
+ * @summary Register a new restaurant or cafe
+ */
+export const CreateRestaurantBody = zod.object({
+  cityId: zod.number(),
+  kind: zod.enum(["restaurant", "cafe"]),
+  name: zod.string(),
+  logoUrl: zod.string(),
+  summary: zod.string(),
+  phone: zod.string(),
+  googleMapsUrl: zod.string(),
+  latitude: zod.string().optional(),
+  longitude: zod.string().optional(),
+  cuisineType: zod.string().optional(),
+  ownerName: zod.string().optional(),
+  ownerPhone: zod.string().optional(),
+});
+
+/**
  * @summary List public restaurants
  */
 export const ListRestaurantsQueryParams = zod.object({

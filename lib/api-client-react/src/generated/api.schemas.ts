@@ -160,6 +160,21 @@ export interface UpdateAdInvoiceRequest {
   notes?: string;
 }
 
+export interface CreateRestaurantRequest {
+  cityId: number;
+  kind: RestaurantKind;
+  name: string;
+  logoUrl: string;
+  summary: string;
+  phone: string;
+  googleMapsUrl: string;
+  latitude?: string;
+  longitude?: string;
+  cuisineType?: string;
+  ownerName?: string;
+  ownerPhone?: string;
+}
+
 export interface RestaurantCard {
   id: number;
   cityId: number;

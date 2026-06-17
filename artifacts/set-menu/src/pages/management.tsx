@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, BarChart3, Store, ShieldCheck, Sparkles, TrendingUp, PlusCircle, Coffee } from "lucide-react";
+import { ArrowLeft, BarChart3, Store, ShieldCheck, Sparkles, TrendingUp, PlusCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 const features = [
