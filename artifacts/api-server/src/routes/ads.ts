@@ -145,7 +145,11 @@ router.get("/admin/ad-invoices", async (_req, res): Promise<void> => {
     .innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId))
     .orderBy(desc(adInvoicesTable.createdAt));
 
-  res.json(ListAdInvoicesResponse.parse(rows.map((r) => ({ ...r, createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt }))));
+  res.json(ListAdInvoicesResponse.parse(rows.map((r) => ({
+    ...r,
+    createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt,
+    paidAt: r.paidAt instanceof Date ? r.paidAt.toISOString() : r.paidAt,
+  }))));
 });
 
 router.post("/admin/ad-invoices", async (req, res): Promise<void> => {

@@ -160,6 +160,15 @@ export interface UpdateAdInvoiceRequest {
   notes?: string;
 }
 
+export interface RegisterPackageInput {
+  mealType: MealType;
+  title: string;
+  price: number;
+  shortDescription: string;
+  /** @minItems 1 */
+  imageUrls: string[];
+}
+
 export interface CreateRestaurantRequest {
   cityId: number;
   kind: RestaurantKind;
@@ -171,8 +180,23 @@ export interface CreateRestaurantRequest {
   latitude?: string;
   longitude?: string;
   cuisineType?: string;
-  ownerName?: string;
-  ownerPhone?: string;
+  email: string;
+  password: string;
+  commercialRegImageUrl: string;
+  /** @minItems 1 */
+  venueImages: string[];
+  packages: RegisterPackageInput[];
+}
+
+export interface UploadUrlRequest {
+  name: string;
+  size: number;
+  contentType: string;
+}
+
+export interface UploadUrlResponse {
+  uploadURL: string;
+  objectPath: string;
 }
 
 export interface RestaurantCard {
@@ -270,6 +294,8 @@ export interface AdminRestaurantStatus {
   cityNameAr: string;
   kind: string;
   cuisineType?: string | null;
+  email?: string | null;
+  commercialRegImageUrl?: string | null;
   approvalStatus: ApprovalStatus;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: string;

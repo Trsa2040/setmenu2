@@ -36,6 +36,7 @@ export const CreateCityBody = zod.object({
 /**
  * @summary Register a new restaurant or cafe
  */
+
 export const CreateRestaurantBody = zod.object({
   cityId: zod.number(),
   kind: zod.enum(["restaurant", "cafe"]),
@@ -47,8 +48,26 @@ export const CreateRestaurantBody = zod.object({
   latitude: zod.string().optional(),
   longitude: zod.string().optional(),
   cuisineType: zod.string().optional(),
-  ownerName: zod.string().optional(),
-  ownerPhone: zod.string().optional(),
+  email: zod.string(),
+  password: zod.string(),
+  commercialRegImageUrl: zod.string(),
+  venueImages: zod.array(zod.string()).min(1),
+  packages: zod.array(
+    zod.object({
+      mealType: zod.enum([
+        "breakfast",
+        "lunch",
+        "dinner",
+        "offer",
+        "coffee",
+        "evening",
+      ]),
+      title: zod.string(),
+      price: zod.number(),
+      shortDescription: zod.string(),
+      imageUrls: zod.array(zod.string()).min(1),
+    }),
+  ),
 });
 
 /**
@@ -670,6 +689,8 @@ export const GetAdminOverviewResponse = zod.object({
       cityNameAr: zod.string(),
       kind: zod.string(),
       cuisineType: zod.string().nullish(),
+      email: zod.string().nullish(),
+      commercialRegImageUrl: zod.string().nullish(),
       approvalStatus: zod.enum(["pending", "approved", "hidden"]),
       subscriptionStatus: zod.enum(["active", "expired"]),
       subscriptionEndsAt: zod.coerce.date(),
@@ -765,6 +786,27 @@ export const UpdateRestaurantApprovalResponse = zod
       }),
     }),
   );
+
+/**
+ * @summary Request a presigned URL for file upload
+ */
+export const RequestUploadUrlBody = zod.object({
+  name: zod.string(),
+  size: zod.number(),
+  contentType: zod.string(),
+});
+
+export const RequestUploadUrlResponse = zod.object({
+  uploadURL: zod.string(),
+  objectPath: zod.string(),
+});
+
+/**
+ * @summary Serve an object entity
+ */
+export const GetStorageObjectParams = zod.object({
+  objectPath: zod.coerce.string(),
+});
 
 /**
  * @summary Update restaurant subscription

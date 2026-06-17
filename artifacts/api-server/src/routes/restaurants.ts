@@ -130,6 +130,9 @@ router.post("/restaurants", async (req, res): Promise<void> => {
     latitude: body.data.latitude ?? null,
     longitude: body.data.longitude ?? null,
     cuisineType: body.data.cuisineType ?? null,
+    email: body.data.email,
+    passwordHash: body.data.password,
+    commercialRegImageUrl: body.data.commercialRegImageUrl,
     approvalStatus: "pending",
     subscriptionStatus: "active",
     subscriptionEndsAt: endsAt.toISOString().slice(0, 10),
@@ -141,6 +144,41 @@ router.post("/restaurants", async (req, res): Promise<void> => {
   }
 
   await db.insert(restaurantAnalyticsTable).values({ restaurantId: created.id });
+
+  if (body.data.venueImages.length > 0) {
+    await db.insert(restaurantImagesTable).values(
+      body.data.venueImages.map((url, idx) => ({
+        restaurantId: created.id,
+        imageType: "venue",
+        url,
+        alt: `صورة المكان ${idx + 1}`,
+        sortOrder: idx,
+      }))
+    );
+  }
+
+  for (const pkg of body.data.packages) {
+    await db.insert(mealPackagesTable).values({
+      restaurantId: created.id,
+      mealType: pkg.mealType,
+      title: pkg.title,
+      imageUrl: pkg.imageUrls[0],
+      price: pkg.price,
+      shortDescription: pkg.shortDescription,
+      isActive: true,
+    });
+    if (pkg.imageUrls.length > 1) {
+      await db.insert(restaurantImagesTable).values(
+        pkg.imageUrls.slice(1).map((url, idx) => ({
+          restaurantId: created.id,
+          imageType: `${pkg.mealType}_gallery`,
+          url,
+          alt: `صورة ${pkg.title} ${idx + 2}`,
+          sortOrder: idx,
+        }))
+      );
+    }
+  }
 
   const detail = await getRestaurantDetail(created.id);
   res.status(201).json(GetRestaurantResponse.parse(detail));

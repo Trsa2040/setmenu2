@@ -28,6 +28,9 @@ export const restaurantsTable = pgTable("set_menu_restaurants", {
   subscriptionStatus: text("subscription_status").notNull().default("active"),
   subscriptionEndsAt: date("subscription_ends_at").notNull(),
   cuisineType: text("cuisine_type"),
+  email: text("email"),
+  passwordHash: text("password_hash"),
+  commercialRegImageUrl: text("commercial_reg_image_url"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

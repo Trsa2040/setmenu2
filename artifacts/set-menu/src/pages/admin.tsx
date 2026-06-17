@@ -1,3 +1,4 @@
+import React from "react";
 import {
   useGetAdminOverview,
   useUpdateRestaurantApproval,
@@ -267,67 +268,103 @@ export default function AdminDashboard() {
                 </TableHeader>
                 <TableBody>
                   {rows.map((restaurant) => (
-                    <TableRow key={restaurant.id} className="hover:bg-muted/20 transition-colors">
-                      <TableCell className="font-bold whitespace-nowrap">{restaurant.name}</TableCell>
-                      <TableCell className="whitespace-nowrap text-muted-foreground">{restaurant.cityNameAr}</TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        <Badge variant="outline" className="rounded-full text-xs">
-                          {restaurant.kind === "cafe" ? "كفيه" : (restaurant.cuisineType || "مطعم")}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {restaurant.approvalStatus === "approved" ? (
-                          <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-none rounded-full px-3 gap-1">
-                            <Eye className="w-3 h-3" /> منشور
-                          </Badge>
-                        ) : restaurant.approvalStatus === "hidden" ? (
-                          <Badge variant="secondary" className="rounded-full px-3 gap-1">
-                            <EyeOff className="w-3 h-3" /> مخفي
-                          </Badge>
-                        ) : (
-                          <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 border-none rounded-full px-3">معلق</Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {restaurant.subscriptionStatus === "active" ? (
-                          <div className="text-xs">
-                            <span className="text-emerald-600 font-black block">نشط</span>
-                            <span className="text-muted-foreground">{new Date(restaurant.subscriptionEndsAt).toLocaleDateString("ar-SA")}</span>
+                    <React.Fragment key={restaurant.id}>
+                      <TableRow className="hover:bg-muted/20 transition-colors">
+                        <TableCell className="font-bold whitespace-nowrap">
+                          <div>
+                            {restaurant.name}
+                            {restaurant.email && (
+                              <p className="text-xs text-muted-foreground font-normal mt-0.5">{restaurant.email}</p>
+                            )}
                           </div>
-                        ) : (
-                          <Badge variant="destructive" className="rounded-full px-3">منتهي</Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-                          <span className="flex items-center gap-1"><PhoneCall className="h-3 w-3 text-primary" /> {restaurant.analytics.callClicks}</span>
-                          <span className="flex items-center gap-1"><MapPin className="h-3 w-3 text-indigo-500" /> {restaurant.analytics.locationClicks}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Select onValueChange={(v: any) => handleApproval(restaurant.id, v)} defaultValue={restaurant.approvalStatus}>
-                            <SelectTrigger className="h-9 w-28 text-xs rounded-xl border-2">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="approved">نشر</SelectItem>
-                              <SelectItem value="hidden">إخفاء</SelectItem>
-                              <SelectItem value="pending">تعليق</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          <Select onValueChange={(v: any) => handleSubscription(restaurant.id, v)} defaultValue={restaurant.subscriptionStatus}>
-                            <SelectTrigger className="h-9 w-32 text-xs rounded-xl border-2">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="active">تفعيل +30 يوم</SelectItem>
-                              <SelectItem value="expired">إنهاء الاشتراك</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      </TableCell>
-                    </TableRow>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-muted-foreground">{restaurant.cityNameAr}</TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          <Badge variant="outline" className="rounded-full text-xs">
+                            {restaurant.kind === "cafe" ? "كفيه" : (restaurant.cuisineType || "مطعم")}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {restaurant.approvalStatus === "approved" ? (
+                            <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-none rounded-full px-3 gap-1">
+                              <Eye className="w-3 h-3" /> منشور
+                            </Badge>
+                          ) : restaurant.approvalStatus === "hidden" ? (
+                            <Badge variant="secondary" className="rounded-full px-3 gap-1">
+                              <EyeOff className="w-3 h-3" /> مخفي
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 border-none rounded-full px-3">معلق</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {restaurant.subscriptionStatus === "active" ? (
+                            <div className="text-xs">
+                              <span className="text-emerald-600 font-black block">نشط</span>
+                              <span className="text-muted-foreground">{new Date(restaurant.subscriptionEndsAt).toLocaleDateString("ar-SA")}</span>
+                            </div>
+                          ) : (
+                            <Badge variant="destructive" className="rounded-full px-3">منتهي</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+                            <span className="flex items-center gap-1"><PhoneCall className="h-3 w-3 text-primary" /> {restaurant.analytics.callClicks}</span>
+                            <span className="flex items-center gap-1"><MapPin className="h-3 w-3 text-indigo-500" /> {restaurant.analytics.locationClicks}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-2">
+                            {restaurant.approvalStatus === "pending" && (
+                              <button
+                                onClick={() => handleApproval(restaurant.id, "approved")}
+                                className="h-8 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
+                              >
+                                <CheckCircle className="h-3.5 w-3.5" /> قبول / اعتماد
+                              </button>
+                            )}
+                            <div className="flex items-center gap-2">
+                              <Select onValueChange={(v: any) => handleApproval(restaurant.id, v)} defaultValue={restaurant.approvalStatus}>
+                                <SelectTrigger className="h-9 w-28 text-xs rounded-xl border-2">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="approved">نشر</SelectItem>
+                                  <SelectItem value="hidden">إخفاء</SelectItem>
+                                  <SelectItem value="pending">تعليق</SelectItem>
+                                </SelectContent>
+                              </Select>
+                              <Select onValueChange={(v: any) => handleSubscription(restaurant.id, v)} defaultValue={restaurant.subscriptionStatus}>
+                                <SelectTrigger className="h-9 w-32 text-xs rounded-xl border-2">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="active">تفعيل +30 يوم</SelectItem>
+                                  <SelectItem value="expired">إنهاء الاشتراك</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                      {restaurant.approvalStatus === "pending" && restaurant.commercialRegImageUrl && (
+                        <TableRow key={`${restaurant.id}-reg`} className="bg-amber-50/50">
+                          <TableCell colSpan={7} className="py-2 px-6">
+                            <div className="flex items-center gap-3 text-xs">
+                              <span className="text-amber-700 font-bold">📋 السجل التجاري:</span>
+                              <a
+                                href={restaurant.commercialRegImageUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-primary underline underline-offset-2 hover:text-primary/80"
+                              >
+                                عرض صورة السجل التجاري
+                              </a>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </React.Fragment>
                   ))}
                   {rows.length === 0 && (
                     <TableRow>

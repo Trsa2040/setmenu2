@@ -15,6 +15,8 @@ export interface AdminRestaurantStatus {
   cityNameAr: string;
   kind: string;
   cuisineType?: string | null;
+  email?: string | null;
+  commercialRegImageUrl?: string | null;
   approvalStatus: ApprovalStatus;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: Date;

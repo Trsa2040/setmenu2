@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { RegisterPackageInput } from "./registerPackageInput";
 import type { RestaurantKind } from "./restaurantKind";
 
 export interface CreateRestaurantRequest {
@@ -18,6 +19,10 @@ export interface CreateRestaurantRequest {
   latitude?: string;
   longitude?: string;
   cuisineType?: string;
-  ownerName?: string;
-  ownerPhone?: string;
+  email: string;
+  password: string;
+  commercialRegImageUrl: string;
+  /** @minItems 1 */
+  venueImages: string[];
+  packages: RegisterPackageInput[];
 }

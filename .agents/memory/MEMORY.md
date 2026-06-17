@@ -1,0 +1,3 @@
+- [Set Menu registration flow](set-menu-registration.md) — complete multi-section registration form lives at /management/register; API route saves email/passwordHash/commercialRegImageUrl, inserts venue images + meal packages.
+- [Admin table JSX fragments](admin-jsx-pattern.md) — when mapping rows with an optional sub-row (e.g. commercial reg preview row), use React.Fragment with explicit key instead of <> to avoid JSX closing-tag mismatch errors.
+- [Drizzle date serialization](drizzle-date-fix.md) — Drizzle returns Date objects for timestamp columns; always .toISOString() before passing to Zod string schemas to avoid runtime ZodError "received date, expected string".

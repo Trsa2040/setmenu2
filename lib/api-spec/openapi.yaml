@@ -18,6 +18,8 @@ tags:
     description: Advertisement management
   - name: admin
     description: Super admin operations
+  - name: Storage
+    description: Object storage upload and serving endpoints.
 paths:
   /healthz:
     get:
@@ -403,6 +405,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RestaurantDetail"
+  /storage/uploads/request-url:
+    post:
+      tags: [Storage]
+      operationId: requestUploadUrl
+      summary: Request a presigned URL for file upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadUrlRequest'
+      responses:
+        '200':
+          description: Presigned upload URL generated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadUrlResponse'
+  /storage/objects/{objectPath}:
+    get:
+      tags: [Storage]
+      operationId: getStorageObject
+      summary: Serve an object entity
+      parameters:
+        - name: objectPath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Object content.
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
   /admin/restaurants/{restaurantId}/subscription:
     patch:
       operationId: updateRestaurantSubscription
@@ -652,6 +691,23 @@ components:
         notes:
           type: string
       required: [status]
+    RegisterPackageInput:
+      type: object
+      properties:
+        mealType:
+          $ref: "#/components/schemas/MealType"
+        title:
+          type: string
+        price:
+          type: integer
+        shortDescription:
+          type: string
+        imageUrls:
+          type: array
+          items:
+            type: string
+          minItems: 1
+      required: [mealType, title, price, shortDescription, imageUrls]
     CreateRestaurantRequest:
       type: object
       properties:
@@ -675,11 +731,40 @@ components:
           type: string
         cuisineType:
           type: string
-        ownerName:
+        email:
           type: string
-        ownerPhone:
+        password:
           type: string
-      required: [cityId, kind, name, logoUrl, summary, phone, googleMapsUrl]
+        commercialRegImageUrl:
+          type: string
+        venueImages:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        packages:
+          type: array
+          items:
+            $ref: "#/components/schemas/RegisterPackageInput"
+      required: [cityId, kind, name, logoUrl, summary, phone, googleMapsUrl, email, password, commercialRegImageUrl, venueImages, packages]
+    UploadUrlRequest:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name:
+          type: string
+        size:
+          type: integer
+        contentType:
+          type: string
+    UploadUrlResponse:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL:
+          type: string
+        objectPath:
+          type: string
     RestaurantCard:
       type: object
       properties:
@@ -844,6 +929,12 @@ components:
         kind:
           type: string
         cuisineType:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        commercialRegImageUrl:
           type: string
           nullable: true
         approvalStatus:
