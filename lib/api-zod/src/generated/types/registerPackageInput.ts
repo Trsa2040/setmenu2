@@ -14,4 +14,5 @@ export interface RegisterPackageInput {
   shortDescription: string;
   /** @minItems 1 */
   imageUrls: string[];
+  menuUrl?: string | null;
 }

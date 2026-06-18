@@ -88,6 +88,7 @@ export interface MealPackage {
   mealType: MealType;
   title: string;
   imageUrl: string;
+  menuUrl?: string | null;
   price: number;
   shortDescription: string;
   isActive: boolean;
@@ -168,6 +169,7 @@ export interface RegisterPackageInput {
   shortDescription: string;
   /** @minItems 1 */
   imageUrls: string[];
+  menuUrl?: string | null;
 }
 
 export interface CreateRestaurantRequest {
@@ -265,6 +267,7 @@ export interface ReplaceImagesRequest {
 export interface UpdateMealPackageRequest {
   title?: string;
   imageUrl?: string;
+  menuUrl?: string | null;
   price?: number;
   shortDescription?: string;
   isActive?: boolean;

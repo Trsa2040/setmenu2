@@ -9,6 +9,7 @@
 export interface UpdateMealPackageRequest {
   title?: string;
   imageUrl?: string;
+  menuUrl?: string | null;
   price?: number;
   shortDescription?: string;
   isActive?: boolean;

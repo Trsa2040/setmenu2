@@ -552,6 +552,9 @@ components:
           type: string
         imageUrl:
           type: string
+        menuUrl:
+          type: string
+          nullable: true
         price:
           type: integer
         shortDescription:
@@ -707,6 +710,9 @@ components:
           items:
             type: string
           minItems: 1
+        menuUrl:
+          type: string
+          nullable: true
       required: [mealType, title, price, shortDescription, imageUrls]
     CreateRestaurantRequest:
       type: object
@@ -896,6 +902,9 @@ components:
           type: string
         imageUrl:
           type: string
+        menuUrl:
+          type: string
+          nullable: true
         price:
           type: integer
         shortDescription:

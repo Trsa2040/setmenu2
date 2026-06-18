@@ -53,6 +53,7 @@ export const mealPackagesTable = pgTable("set_menu_meal_packages", {
   mealType: text("meal_type").notNull(),
   title: text("title").notNull(),
   imageUrl: text("image_url").notNull(),
+  menuUrl: text("menu_url"),
   price: integer("price").notNull(),
   shortDescription: text("short_description").notNull(),
   isActive: boolean("is_active").notNull().default(true),
