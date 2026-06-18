@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { useLocation } from "wouter";
 import { useGetRestaurant, useUpdateRestaurantProfile, useUpdateMealPackage, useReplaceMenuGallery, getGetRestaurantQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -10,15 +11,23 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Save, Image as ImageIcon, Plus, CheckCircle2, PhoneCall, MapPin, Share2, TrendingUp, LayoutDashboard, UtensilsCrossed, UserCog } from "lucide-react";
-
-const OWNER_RESTAURANT_ID = 1;
+import { Save, Image as ImageIcon, Plus, CheckCircle2, PhoneCall, MapPin, Share2, TrendingUp, LayoutDashboard, UtensilsCrossed, UserCog, LogOut } from "lucide-react";
+import { useAuth } from "@/lib/auth";
 
 export default function OwnerDashboard() {
-  const { data: restaurant, isLoading } = useGetRestaurant(OWNER_RESTAURANT_ID, { query: { enabled: true, queryKey: ["restaurant", OWNER_RESTAURANT_ID] } });
+  const { user, logout } = useAuth();
+  const [, navigate] = useLocation();
+  const restaurantId = user?.id ?? 0;
+
+  const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, { query: { enabled: restaurantId > 0, queryKey: ["restaurant", restaurantId] } });
   const updateProfile = useUpdateRestaurantProfile();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate("/management/login");
+  };
 
   const [profileForm, setProfileForm] = useState({ name: "", summary: "", phone: "", googleMapsUrl: "", cuisineType: "" });
 
@@ -36,10 +45,10 @@ export default function OwnerDashboard() {
 
   const handleProfileSave = () => {
     updateProfile.mutate(
-      { restaurantId: OWNER_RESTAURANT_ID, data: profileForm },
+      { restaurantId, data: profileForm },
       {
         onSuccess: (data) => {
-          queryClient.setQueryData(getGetRestaurantQueryKey(OWNER_RESTAURANT_ID), data);
+          queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), data);
           toast({ title: "تم الحفظ", description: "تم تحديث الملف الشخصي بنجاح" });
         },
         onError: () => {
@@ -90,11 +99,20 @@ export default function OwnerDashboard() {
       <div className="relative overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,hsl(var(--primary)/0.15),hsl(var(--primary)/0.06)_40%,hsl(var(--background))_100%)] border shadow-[0_16px_50px_-25px_hsl(var(--primary)/0.4)] p-6 md:p-8">
         <div className="absolute -top-10 left-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
         <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <p className="text-sm text-muted-foreground font-medium">لوحة تحكم المطعم</p>
+          <div className="space-y-2 flex-1">
+            <p className="text-sm text-muted-foreground font-medium">لوحة تحكم المنشأة</p>
             <h1 className="text-3xl font-black tracking-tight">{restaurant.name}</h1>
-            <p className="text-muted-foreground">أهلاً بك — إدارة عروضك اليومية وبيانات مطعمك من هنا</p>
+            <p className="text-muted-foreground">أهلاً بك — إدارة عروضك اليومية وبيانات منشأتك من هنا</p>
           </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => { void handleLogout(); }}
+            className="shrink-0 gap-2 rounded-xl text-muted-foreground hover:text-destructive hover:border-destructive/40"
+          >
+            <LogOut className="h-4 w-4" />
+            خروج
+          </Button>
           <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 bg-card/80 backdrop-blur shadow-sm shrink-0 ${isActive ? "border-emerald-200" : "border-destructive/20"}`}>
             <div className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${isActive ? "bg-emerald-100 text-emerald-600" : "bg-destructive/10 text-destructive"}`}>
               <CheckCircle2 className="w-6 h-6" />
@@ -170,7 +188,7 @@ export default function OwnerDashboard() {
         <TabsContent value="packages" className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {restaurant.packages?.map((pkg) => (
-              <PackageEditor key={pkg.id} pkg={pkg} restaurantId={OWNER_RESTAURANT_ID} />
+              <PackageEditor key={pkg.id} pkg={pkg} restaurantId={restaurantId} />
             ))}
             {(restaurant.packages?.length || 0) < 9 && (
               <Card className="rounded-[1.5rem] border-dashed border-2 bg-transparent shadow-none hover:bg-muted/50 transition-colors flex flex-col items-center justify-center min-h-[280px] cursor-pointer text-muted-foreground">

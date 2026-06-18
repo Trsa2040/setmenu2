@@ -5,9 +5,11 @@ import restaurantsRouter from "./restaurants";
 import adminRouter from "./admin";
 import adsRouter from "./ads";
 import storageRouter from "./storage";
+import authRouter from "./auth";
 
 const router: IRouter = Router();
 
+router.use(authRouter);
 router.use(healthRouter);
 router.use(citiesRouter);
 router.use(restaurantsRouter);
