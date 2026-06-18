@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import {
   Store, Coffee, CheckCircle, ArrowRight, ChevronLeft,
-  Upload, X, Plus, ImageIcon, Loader2, Eye, EyeOff,
+  Upload, X, ImageIcon, Loader2, Eye, EyeOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -157,10 +157,22 @@ function MultiImageUpload({
 
 const inputCls = "w-full h-10 rounded-xl border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30";
 
-const Field = ({ label, required, children, col2 }: { label: string; required?: boolean; children: React.ReactNode; col2?: boolean }) => (
+const Field = ({
+  label, required, filled, children, col2,
+}: {
+  label: string;
+  required?: boolean;
+  filled?: boolean;
+  children: React.ReactNode;
+  col2?: boolean;
+}) => (
   <div className={cn("space-y-1.5", col2 && "md:col-span-2")}>
-    <label className="text-xs font-bold text-muted-foreground">
-      {label} {required && <span className="text-red-500">*</span>}
+    <label className="text-xs font-bold text-muted-foreground flex items-center gap-1">
+      {label}
+      {required && !filled && <span className="text-red-500 text-[10px]">*</span>}
+      {required && filled && (
+        <span className="text-emerald-500 text-[10px] font-black">✓</span>
+      )}
     </label>
     {children}
   </div>
@@ -177,6 +189,7 @@ export default function RegisterPage() {
   const [termsAccepted, setTermsAccepted] = useState(false);
 
   const [showConfirm, setShowConfirm] = useState(false);
+  const [confirmBlurred, setConfirmBlurred] = useState(false);
 
   const [form, setForm] = useState({
     cityId: "",
@@ -348,30 +361,30 @@ export default function RegisterPage() {
         </CardHeader>
         <CardContent className="p-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Field label="المدينة" required>
+            <Field label="المدينة" required filled={!!form.cityId}>
               <Select value={form.cityId} onValueChange={(v) => setForm((p) => ({ ...p, cityId: v }))}>
                 <SelectTrigger className="rounded-xl h-10"><SelectValue placeholder="اختر المدينة" /></SelectTrigger>
                 <SelectContent>{(cities ?? []).map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.nameAr}</SelectItem>)}</SelectContent>
               </Select>
             </Field>
-            <Field label={kind === "restaurant" ? "اسم المطعم" : "اسم الكفيه"} required>
+            <Field label={kind === "restaurant" ? "اسم المطعم" : "اسم الكفيه"} required filled={!!form.name}>
               <input className={inputCls} placeholder="الاسم التجاري" value={form.name} onChange={set("name")} />
             </Field>
-            <Field label="رابط خرائط Google" required col2>
+            <Field label="رابط خرائط Google" required filled={!!form.googleMapsUrl} col2>
               <input className={inputCls} placeholder="https://maps.google.com/..." value={form.googleMapsUrl} onChange={set("googleMapsUrl")} dir="ltr" />
             </Field>
-            <Field label="رقم التواصل (واتساب / هاتف)" required col2>
+            <Field label="رقم التواصل (واتساب / هاتف)" required filled={!!form.phone} col2>
               <input className={inputCls} placeholder="05xxxxxxxx" value={form.phone} onChange={set("phone")} dir="ltr" />
             </Field>
             {kind === "restaurant" && (
-              <Field label="نوع المطبخ">
+              <Field label="نوع المطبخ" filled={!!form.cuisineType}>
                 <Select value={form.cuisineType} onValueChange={(v) => setForm((p) => ({ ...p, cuisineType: v }))}>
                   <SelectTrigger className="rounded-xl h-10"><SelectValue placeholder="اختر نوع المطبخ" /></SelectTrigger>
                   <SelectContent>{cuisineOptions.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                 </Select>
               </Field>
             )}
-            <Field label="وصف مختصر" col2>
+            <Field label="وصف مختصر" filled={!!form.summary} col2>
               <textarea className="w-full rounded-xl border bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
                 rows={2} placeholder="نبذة مختصرة عن المنشأة" value={form.summary} onChange={set("summary")} />
             </Field>
@@ -386,10 +399,10 @@ export default function RegisterPage() {
         </CardHeader>
         <CardContent className="p-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Field label="البريد الإلكتروني" required col2>
+            <Field label="البريد الإلكتروني" required filled={!!form.email} col2>
               <input className={inputCls} placeholder="you@example.com" type="email" value={form.email} onChange={set("email")} dir="ltr" />
             </Field>
-            <Field label="كلمة المرور" required>
+            <Field label="كلمة المرور" required filled={!!form.password}>
               <div className="relative">
                 <input className={cn(inputCls, "pl-10")} placeholder="••••••••" type={showPass ? "text" : "password"} value={form.password} onChange={set("password")} dir="ltr" />
                 <button type="button" onClick={() => setShowPass(!showPass)} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
@@ -397,21 +410,33 @@ export default function RegisterPage() {
                 </button>
               </div>
             </Field>
-            <Field label="تأكيد كلمة المرور" required>
+            <Field
+              label="تأكيد كلمة المرور"
+              required
+              filled={!!form.confirmPassword && form.password === form.confirmPassword}
+            >
               <div className="relative">
                 <input
-                  className={cn(inputCls, "pl-10", form.confirmPassword && form.password !== form.confirmPassword && "border-red-400 focus:ring-red-300")}
+                  className={cn(
+                    inputCls, "pl-10",
+                    confirmBlurred && form.confirmPassword && form.password !== form.confirmPassword
+                      ? "border-red-400 focus:ring-red-300"
+                      : confirmBlurred && form.confirmPassword && form.password === form.confirmPassword
+                      ? "border-emerald-400 focus:ring-emerald-300"
+                      : ""
+                  )}
                   placeholder="••••••••"
                   type={showConfirm ? "text" : "password"}
                   value={form.confirmPassword}
                   onChange={set("confirmPassword")}
+                  onBlur={() => setConfirmBlurred(true)}
                   dir="ltr"
                 />
                 <button type="button" onClick={() => setShowConfirm(!showConfirm)} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                   {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
-              {form.confirmPassword && form.password !== form.confirmPassword && (
+              {confirmBlurred && form.confirmPassword && form.password !== form.confirmPassword && (
                 <p className="text-xs text-red-500 mt-1">كلمة المرور غير متطابقة</p>
               )}
             </Field>
@@ -419,16 +444,16 @@ export default function RegisterPage() {
             <div className="md:col-span-2 border-t pt-4 mt-1">
               <p className="text-xs font-black text-muted-foreground mb-3">بيانات السجل التجاري</p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Field label="اسم السجل التجاري" required>
+                <Field label="اسم السجل التجاري" required filled={!!form.commercialRegName}>
                   <input className={inputCls} placeholder="الاسم المسجل تجارياً" value={form.commercialRegName} onChange={set("commercialRegName")} />
                 </Field>
-                <Field label="رقم السجل التجاري" required>
+                <Field label="رقم السجل التجاري" required filled={!!form.commercialRegNumber}>
                   <input className={inputCls} placeholder="1010xxxxxxx" value={form.commercialRegNumber} onChange={set("commercialRegNumber")} dir="ltr" />
                 </Field>
               </div>
             </div>
 
-            <Field label="صورة السجل التجاري" required col2>
+            <Field label="صورة السجل التجاري" required filled={!!commercialRegUrl} col2>
               <ImageUploadButton
                 onUploaded={setCommercialRegUrl}
                 existingUrl={commercialRegUrl}
@@ -447,7 +472,7 @@ export default function RegisterPage() {
           <CardTitle className="font-black text-base">الهوية البصرية</CardTitle>
         </CardHeader>
         <CardContent className="p-6 space-y-5">
-          <Field label="صورة الشعار (Logo)" required>
+          <Field label="صورة الشعار (Logo)" required filled={!!logoUrl}>
             <ImageUploadButton
               onUploaded={setLogoUrl}
               existingUrl={logoUrl}
