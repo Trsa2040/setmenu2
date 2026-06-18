@@ -245,7 +245,6 @@ export type RestaurantDetail = RestaurantCard & {
 };
 
 export interface UpdateRestaurantProfileRequest {
-  name?: string;
   logoUrl?: string;
   summary?: string;
   phone?: string;

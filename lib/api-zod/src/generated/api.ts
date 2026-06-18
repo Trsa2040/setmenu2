@@ -211,7 +211,6 @@ export const UpdateRestaurantProfileParams = zod.object({
 });
 
 export const UpdateRestaurantProfileBody = zod.object({
-  name: zod.string().optional(),
   logoUrl: zod.string().optional(),
   summary: zod.string().optional(),
   phone: zod.string().optional(),

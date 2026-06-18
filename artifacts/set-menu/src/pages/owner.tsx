@@ -1,6 +1,12 @@
 import { useState, useRef } from "react";
 import { useLocation } from "wouter";
-import { useGetRestaurant, useUpdateRestaurantProfile, useUpdateMealPackage, useReplaceMenuGallery, getGetRestaurantQueryKey } from "@workspace/api-client-react";
+import {
+  useGetRestaurant,
+  useUpdateRestaurantProfile,
+  useUpdateMealPackage,
+  useReplaceRestaurantGallery,
+  getGetRestaurantQueryKey,
+} from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,7 +17,23 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Save, Image as ImageIcon, Plus, CheckCircle2, PhoneCall, MapPin, Share2, TrendingUp, LayoutDashboard, UtensilsCrossed, UserCog, LogOut } from "lucide-react";
+import {
+  Save,
+  Image as ImageIcon,
+  Plus,
+  CheckCircle2,
+  PhoneCall,
+  MapPin,
+  Share2,
+  TrendingUp,
+  LayoutDashboard,
+  UtensilsCrossed,
+  UserCog,
+  LogOut,
+  Lock,
+  Trash2,
+  GalleryHorizontal,
+} from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
 export default function OwnerDashboard() {
@@ -19,7 +41,9 @@ export default function OwnerDashboard() {
   const [, navigate] = useLocation();
   const restaurantId = user?.id ?? 0;
 
-  const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, { query: { enabled: restaurantId > 0, queryKey: ["restaurant", restaurantId] } });
+  const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, {
+    query: { enabled: restaurantId > 0, queryKey: ["restaurant", restaurantId] },
+  });
   const updateProfile = useUpdateRestaurantProfile();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -29,12 +53,16 @@ export default function OwnerDashboard() {
     navigate("/management/login");
   };
 
-  const [profileForm, setProfileForm] = useState({ name: "", summary: "", phone: "", googleMapsUrl: "", cuisineType: "" });
+  const [profileForm, setProfileForm] = useState({
+    summary: "",
+    phone: "",
+    googleMapsUrl: "",
+    cuisineType: "",
+  });
 
   const isInit = useRef(false);
   if (restaurant && !isInit.current) {
     setProfileForm({
-      name: restaurant.name || "",
       summary: restaurant.summary || "",
       phone: restaurant.phone || "",
       googleMapsUrl: restaurant.googleMapsUrl || "",
@@ -49,10 +77,10 @@ export default function OwnerDashboard() {
       {
         onSuccess: (data) => {
           queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), data);
-          toast({ title: "تم الحفظ", description: "تم تحديث الملف الشخصي بنجاح" });
+          toast({ title: "تم الحفظ ✓", description: "تم تحديث البيانات بنجاح" });
         },
         onError: () => {
-          toast({ variant: "destructive", title: "خطأ", description: "فشل حفظ الملف الشخصي" });
+          toast({ variant: "destructive", title: "خطأ", description: "فشل حفظ البيانات" });
         },
       }
     );
@@ -73,6 +101,11 @@ export default function OwnerDashboard() {
 
   const isActive = restaurant.subscriptionStatus === "active";
   const isRejected = restaurant.approvalStatus === "rejected";
+
+  const kindLabel: Record<string, string> = {
+    restaurant: "مطعم",
+    cafe: "كافيه / مقهى",
+  };
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-20 md:pb-0">
@@ -144,6 +177,10 @@ export default function OwnerDashboard() {
             <UtensilsCrossed className="h-4 w-4" />
             العروض
           </TabsTrigger>
+          <TabsTrigger value="gallery" className="flex-1 md:flex-none rounded-[1rem] gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md data-[state=active]:shadow-primary/20 font-bold">
+            <GalleryHorizontal className="h-4 w-4" />
+            صور المكان
+          </TabsTrigger>
           <TabsTrigger value="profile" className="flex-1 md:flex-none rounded-[1rem] gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md data-[state=active]:shadow-primary/20 font-bold">
             <UserCog className="h-4 w-4" />
             البيانات
@@ -178,7 +215,11 @@ export default function OwnerDashboard() {
             <CardContent className="p-6 flex items-center gap-4">
               <TrendingUp className="h-5 w-5 text-primary shrink-0" />
               <p className="text-sm text-muted-foreground leading-7">
-                إجمالي التفاعل مع صفحة مطعمك: <span className="font-black text-foreground">{restaurant.analytics.callClicks + restaurant.analytics.locationClicks + restaurant.analytics.shareClicks}</span> ضغطة. كلما كانت عروضك أوضح وأسعارك مناسبة، زاد عدد الزوار.
+                إجمالي التفاعل مع صفحة مطعمك:{" "}
+                <span className="font-black text-foreground">
+                  {restaurant.analytics.callClicks + restaurant.analytics.locationClicks + restaurant.analytics.shareClicks}
+                </span>{" "}
+                ضغطة. كلما كانت عروضك أوضح وأسعارك مناسبة، زاد عدد الزوار.
               </p>
             </CardContent>
           </Card>
@@ -199,37 +240,102 @@ export default function OwnerDashboard() {
           </div>
         </TabsContent>
 
+        {/* Gallery Tab */}
+        <TabsContent value="gallery">
+          <VenueGalleryEditor
+            restaurantId={restaurantId}
+            images={restaurant.venueGallery || []}
+          />
+        </TabsContent>
+
         {/* Profile Tab */}
         <TabsContent value="profile" className="space-y-6">
+
+          {/* Locked Fields */}
+          <Card className="rounded-[1.5rem] border-amber-200/60 bg-amber-50/40 shadow-sm">
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-amber-100 flex items-center justify-center">
+                  <Lock className="h-4 w-4 text-amber-600" />
+                </div>
+                <div>
+                  <CardTitle className="font-black text-base text-amber-800">بيانات محمية</CardTitle>
+                  <CardDescription className="text-amber-600/80 text-xs mt-0.5">
+                    هذه الحقول لا يمكن تعديلها — تُدار حصراً من قِبل الإدارة المركزية
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <LockedField label="اسم المنشأة" value={restaurant.name} />
+                <LockedField label="نوع المنشأة" value={kindLabel[restaurant.kind] ?? restaurant.kind} />
+                <LockedField label="المدينة" value={`رقم المدينة: ${restaurant.cityId}`} />
+              </div>
+              <LockedField
+                label="صورة السجل التجاري"
+                value="مستند ثابت — لا يُعدَّل إلا بطلب رسمي للإدارة"
+                icon={<ImageIcon className="h-4 w-4 text-amber-500" />}
+              />
+            </CardContent>
+          </Card>
+
+          {/* Editable Fields */}
           <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
             <CardHeader className="pb-4">
-              <CardTitle className="font-black text-xl">بيانات المطعم</CardTitle>
-              <CardDescription>هذه البيانات تظهر للعملاء في صفحة مطعمك</CardDescription>
+              <CardTitle className="font-black text-xl">البيانات القابلة للتعديل</CardTitle>
+              <CardDescription>هذه المعلومات تظهر للزوار في صفحة منشأتك — يمكنك تحديثها في أي وقت</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
               <div className="space-y-2">
-                <Label htmlFor="name" className="font-bold">اسم المطعم</Label>
-                <Input id="name" value={profileForm.name} onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })} className="rounded-xl h-12 border-2 focus-visible:ring-primary" />
+                <Label htmlFor="summary" className="font-bold">وصف قصير عن المنشأة</Label>
+                <Textarea
+                  id="summary"
+                  value={profileForm.summary}
+                  onChange={(e) => setProfileForm({ ...profileForm, summary: e.target.value })}
+                  className="rounded-xl resize-none min-h-[100px] border-2 focus-visible:ring-primary"
+                  placeholder="اكتب وصفاً جذاباً يُعرّف بمنشأتك..."
+                />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="summary" className="font-bold">وصف قصير</Label>
-                <Textarea id="summary" value={profileForm.summary} onChange={(e) => setProfileForm({ ...profileForm, summary: e.target.value })} className="rounded-xl resize-none min-h-[100px] border-2 focus-visible:ring-primary" />
+                <Label htmlFor="cuisineType" className="font-bold">نوع المطبخ / التخصص</Label>
+                <Input
+                  id="cuisineType"
+                  value={profileForm.cuisineType}
+                  onChange={(e) => setProfileForm({ ...profileForm, cuisineType: e.target.value })}
+                  className="rounded-xl h-12 border-2 focus-visible:ring-primary"
+                  placeholder="مثال: مشويات، مأكولات بحرية، قهوة مختصة..."
+                />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="phone" className="font-bold">رقم الهاتف للتواصل</Label>
-                  <Input id="phone" value={profileForm.phone} onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })} className="rounded-xl h-12 text-left border-2 focus-visible:ring-primary" dir="ltr" />
+                  <Label htmlFor="phone" className="font-bold">رقم التواصل (هاتف / واتساب)</Label>
+                  <Input
+                    id="phone"
+                    value={profileForm.phone}
+                    onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                    className="rounded-xl h-12 text-left border-2 focus-visible:ring-primary"
+                    dir="ltr"
+                    placeholder="+966 5X XXX XXXX"
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="map" className="font-bold">رابط خرائط جوجل</Label>
-                  <Input id="map" value={profileForm.googleMapsUrl} onChange={(e) => setProfileForm({ ...profileForm, googleMapsUrl: e.target.value })} className="rounded-xl h-12 text-left border-2 focus-visible:ring-primary" dir="ltr" />
+                  <Input
+                    id="map"
+                    value={profileForm.googleMapsUrl}
+                    onChange={(e) => setProfileForm({ ...profileForm, googleMapsUrl: e.target.value })}
+                    className="rounded-xl h-12 text-left border-2 focus-visible:ring-primary"
+                    dir="ltr"
+                    placeholder="https://maps.google.com/..."
+                  />
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="cuisineType" className="font-bold">نوع المطبخ</Label>
-                <Input id="cuisineType" value={profileForm.cuisineType} onChange={(e) => setProfileForm({ ...profileForm, cuisineType: e.target.value })} className="rounded-xl h-12 border-2 focus-visible:ring-primary" />
-              </div>
-              <Button onClick={handleProfileSave} disabled={updateProfile.isPending} className="rounded-2xl h-12 px-8 shadow-sm font-bold gap-2">
+              <Button
+                onClick={handleProfileSave}
+                disabled={updateProfile.isPending}
+                className="rounded-2xl h-12 px-8 shadow-sm font-bold gap-2"
+              >
                 {updateProfile.isPending ? "جاري الحفظ..." : <><Save className="ml-2 w-4 h-4" /> حفظ التغييرات</>}
               </Button>
             </CardContent>
@@ -240,9 +346,29 @@ export default function OwnerDashboard() {
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Locked Field Component                                               */
+/* ------------------------------------------------------------------ */
+function LockedField({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-xs font-bold text-amber-700">{label}</span>
+      <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-white/60 px-3 h-11 text-sm text-amber-900/70 select-none">
+        {icon ?? <Lock className="h-3.5 w-3.5 text-amber-400 shrink-0" />}
+        <span className="truncate">{value}</span>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Package Editor Component                                             */
+/* ------------------------------------------------------------------ */
 function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }) {
-  const [isActive, setIsActive] = useState(pkg.isActive);
-  const [price, setPrice] = useState(pkg.price);
+  const [isActive, setIsActive] = useState<boolean>(pkg.isActive);
+  const [price, setPrice] = useState<string>(String(pkg.price));
+  const [shortDescription, setShortDescription] = useState<string>(pkg.shortDescription || "");
+  const [imageUrl, setImageUrl] = useState<string>(pkg.imageUrl || "");
   const updatePackage = useUpdateMealPackage();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -263,16 +389,34 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
     coffee: "bg-amber-100 text-amber-800",
   };
 
+  const isDirty =
+    isActive !== pkg.isActive ||
+    Number(price) !== pkg.price ||
+    shortDescription !== (pkg.shortDescription || "") ||
+    imageUrl !== (pkg.imageUrl || "");
+
   const handleSave = () => {
     updatePackage.mutate(
-      { restaurantId, packageId: pkg.id, data: { isActive, price: Number(price) } },
+      {
+        restaurantId,
+        packageId: pkg.id,
+        data: {
+          isActive,
+          price: Number(price),
+          shortDescription,
+          imageUrl: imageUrl || undefined,
+        },
+      },
       {
         onSuccess: (data) => {
           queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: any) => {
             if (!old) return old;
             return { ...old, packages: old.packages.map((p: any) => (p.id === pkg.id ? data : p)) };
           });
-          toast({ title: "تم التحديث", description: "تم تحديث الباقة بنجاح" });
+          toast({ title: "تم التحديث ✓", description: "تم تحديث الباقة بنجاح" });
+        },
+        onError: () => {
+          toast({ variant: "destructive", title: "خطأ", description: "فشل تحديث الباقة" });
         },
       }
     );
@@ -280,9 +424,10 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
 
   return (
     <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden flex flex-col hover:shadow-lg transition-all duration-300">
+      {/* Image Preview */}
       <div className="h-36 bg-muted relative shrink-0 overflow-hidden">
-        {pkg.imageUrl ? (
-          <img src={pkg.imageUrl} alt={pkg.title} className="w-full h-full object-cover" />
+        {imageUrl ? (
+          <img src={imageUrl} alt={pkg.title} className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-muted-foreground">
             <ImageIcon className="w-10 h-10 opacity-20" />
@@ -297,28 +442,188 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
           </div>
         )}
       </div>
+
       <CardContent className="p-5 flex-1 flex flex-col gap-4">
         <div>
           <h3 className="font-black text-lg leading-tight">{pkg.title}</h3>
-          <p className="text-xs text-muted-foreground line-clamp-2 mt-1 leading-6">{pkg.shortDescription}</p>
         </div>
-        <div className="mt-auto space-y-4 pt-4 border-t border-border/60">
-          <div className="space-y-2">
-            <Label className="font-bold text-sm">السعر (ريال)</Label>
-            <Input type="number" value={price} onChange={(e) => setPrice(e.target.value)} className="rounded-xl font-bold border-2 h-11" />
+
+        <div className="mt-auto space-y-3 pt-3 border-t border-border/60">
+          {/* Description */}
+          <div className="space-y-1.5">
+            <Label className="font-bold text-xs text-muted-foreground">الوصف</Label>
+            <Textarea
+              value={shortDescription}
+              onChange={(e) => setShortDescription(e.target.value)}
+              className="rounded-xl resize-none text-sm border-2 min-h-[72px]"
+              placeholder="وصف مختصر للباقة..."
+            />
           </div>
+
+          {/* Image URL */}
+          <div className="space-y-1.5">
+            <Label className="font-bold text-xs text-muted-foreground">رابط صورة الباقة</Label>
+            <Input
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              className="rounded-xl h-10 text-left text-xs border-2"
+              dir="ltr"
+              placeholder="https://..."
+            />
+          </div>
+
+          {/* Price */}
+          <div className="space-y-1.5">
+            <Label className="font-bold text-sm">السعر (ريال)</Label>
+            <Input
+              type="number"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              className="rounded-xl font-bold border-2 h-11"
+            />
+          </div>
+
+          {/* Active toggle */}
           <div className="flex items-center justify-between py-1">
             <Label className="cursor-pointer font-bold text-sm">الباقة متاحة اليوم؟</Label>
             <Switch checked={isActive} onCheckedChange={setIsActive} />
           </div>
+
           <Button
             onClick={handleSave}
-            disabled={updatePackage.isPending || (isActive === pkg.isActive && Number(price) === pkg.price)}
+            disabled={updatePackage.isPending || !isDirty}
             className="w-full rounded-2xl h-11 font-bold"
           >
             {updatePackage.isPending ? "جاري الحفظ..." : "حفظ الباقة"}
           </Button>
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Venue Gallery Editor Component                                       */
+/* ------------------------------------------------------------------ */
+function VenueGalleryEditor({
+  restaurantId,
+  images,
+}: {
+  restaurantId: number;
+  images: { url: string; alt: string; sortOrder: number }[];
+}) {
+  const [gallery, setGallery] = useState(images.map((img) => ({ ...img })));
+  const [newUrl, setNewUrl] = useState("");
+  const replaceGallery = useReplaceRestaurantGallery();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const addImage = () => {
+    const trimmed = newUrl.trim();
+    if (!trimmed) return;
+    setGallery((prev) => [
+      ...prev,
+      { url: trimmed, alt: "", sortOrder: prev.length },
+    ]);
+    setNewUrl("");
+  };
+
+  const removeImage = (idx: number) => {
+    setGallery((prev) =>
+      prev.filter((_, i) => i !== idx).map((img, i) => ({ ...img, sortOrder: i }))
+    );
+  };
+
+  const handleSave = () => {
+    replaceGallery.mutate(
+      { restaurantId, data: { images: gallery } },
+      {
+        onSuccess: (data) => {
+          queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), data);
+          toast({ title: "تم الحفظ ✓", description: "تم تحديث معرض صور المكان" });
+        },
+        onError: () => {
+          toast({ variant: "destructive", title: "خطأ", description: "فشل تحديث الصور" });
+        },
+      }
+    );
+  };
+
+  return (
+    <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
+      <CardHeader className="pb-4">
+        <CardTitle className="font-black text-xl">صور المكان</CardTitle>
+        <CardDescription>
+          الصور التي تظهر في معرض منشأتك للزوار — يمكنك إضافتها وحذفها في أي وقت
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+
+        {/* Image Grid */}
+        {gallery.length > 0 ? (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            {gallery.map((img, idx) => (
+              <div key={idx} className="relative group rounded-2xl overflow-hidden aspect-square bg-muted">
+                <img
+                  src={img.url}
+                  alt={img.alt || "صورة المكان"}
+                  className="w-full h-full object-cover"
+                  onError={(e) => { (e.target as HTMLImageElement).src = ""; }}
+                />
+                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100">
+                  <button
+                    onClick={() => removeImage(idx)}
+                    className="w-9 h-9 rounded-full bg-destructive/90 text-white flex items-center justify-center shadow-lg hover:bg-destructive transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="absolute bottom-2 right-2 bg-black/50 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+                  {idx + 1}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-2xl border-2 border-dashed border-border/60 py-14 flex flex-col items-center gap-3 text-muted-foreground">
+            <ImageIcon className="w-10 h-10 opacity-20" />
+            <p className="font-bold text-sm">لا توجد صور بعد</p>
+            <p className="text-xs">أضف روابط الصور من خلال الحقل أدناه</p>
+          </div>
+        )}
+
+        {/* Add Image */}
+        <div className="space-y-2">
+          <Label className="font-bold">إضافة صورة جديدة (رابط URL)</Label>
+          <div className="flex gap-2">
+            <Input
+              value={newUrl}
+              onChange={(e) => setNewUrl(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addImage(); } }}
+              className="rounded-xl h-12 text-left border-2 focus-visible:ring-primary flex-1"
+              dir="ltr"
+              placeholder="https://example.com/image.jpg"
+            />
+            <Button
+              onClick={addImage}
+              disabled={!newUrl.trim()}
+              variant="outline"
+              className="rounded-xl h-12 px-4 font-bold gap-1.5 border-2"
+            >
+              <Plus className="w-4 h-4" />
+              إضافة
+            </Button>
+          </div>
+        </div>
+
+        {/* Save Button */}
+        <Button
+          onClick={handleSave}
+          disabled={replaceGallery.isPending}
+          className="rounded-2xl h-12 px-8 font-bold gap-2 shadow-sm"
+        >
+          {replaceGallery.isPending ? "جاري الحفظ..." : <><Save className="ml-2 w-4 h-4" /> حفظ صور المكان</>}
+        </Button>
       </CardContent>
     </Card>
   );

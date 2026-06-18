@@ -863,8 +863,6 @@ components:
     UpdateRestaurantProfileRequest:
       type: object
       properties:
-        name:
-          type: string
         logoUrl:
           type: string
         summary:
