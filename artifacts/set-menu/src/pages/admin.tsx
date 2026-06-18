@@ -48,6 +48,7 @@ import {
   Star,
   Phone,
 } from "lucide-react";
+import { ImageUploadButton } from "@/components/image-upload";
 
 const MEAL_ICONS: Record<string, typeof Sun> = { breakfast: Sun, lunch: UtensilsCrossed, dinner: Moon, evening: Coffee, coffee: Coffee };
 const MEAL_LABELS: Record<string, string> = { breakfast: "فطور", lunch: "غداء", dinner: "عشاء", evening: "قهوة مساء", coffee: "قهوة" };
@@ -647,12 +648,12 @@ export default function AdminDashboard() {
                     </Select>
                   </div>
                   <div className="space-y-1 md:col-span-2">
-                    <label className="text-xs font-bold text-muted-foreground">رابط صورة الإعلان *</label>
-                    <input
-                      className="w-full h-10 rounded-xl border bg-background px-3 text-sm"
-                      placeholder="https://..."
-                      value={adForm.imageUrl}
-                      onChange={(e) => setAdForm((p) => ({ ...p, imageUrl: e.target.value }))}
+                    <label className="text-xs font-bold text-muted-foreground">صورة الإعلان *</label>
+                    <ImageUploadButton
+                      existingUrl={adForm.imageUrl}
+                      onUploaded={(url) => setAdForm((p) => ({ ...p, imageUrl: url }))}
+                      onRemove={() => setAdForm((p) => ({ ...p, imageUrl: "" }))}
+                      label="رفع صورة الإعلان"
                     />
                   </div>
                   <div className="space-y-1">

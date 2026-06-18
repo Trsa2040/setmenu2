@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useUpload } from "@workspace/object-storage-web";
+import { ImageUploadButton } from "@/components/image-upload";
 
 export default function OwnerDashboard() {
   const { user, logout } = useAuth();
@@ -462,15 +463,14 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
             />
           </div>
 
-          {/* Image URL */}
+          {/* Package Image Upload */}
           <div className="space-y-1.5">
-            <Label className="font-bold text-xs text-muted-foreground">رابط صورة الباقة</Label>
-            <Input
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              className="rounded-xl h-10 text-left text-xs border-2"
-              dir="ltr"
-              placeholder="https://..."
+            <Label className="font-bold text-xs text-muted-foreground">صورة الباقة</Label>
+            <ImageUploadButton
+              existingUrl={imageUrl}
+              onUploaded={(url) => setImageUrl(url)}
+              onRemove={() => setImageUrl("")}
+              label="رفع صورة"
             />
           </div>
 
