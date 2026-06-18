@@ -33,8 +33,10 @@ import {
   Lock,
   Trash2,
   GalleryHorizontal,
+  Upload,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { useUpload } from "@workspace/object-storage-web";
 
 export default function OwnerDashboard() {
   const { user, logout } = useAuth();
@@ -513,19 +515,31 @@ function VenueGalleryEditor({
   images: { url: string; alt: string; sortOrder: number }[];
 }) {
   const [gallery, setGallery] = useState(images.map((img) => ({ ...img })));
-  const [newUrl, setNewUrl] = useState("");
   const replaceGallery = useReplaceRestaurantGallery();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const addImage = () => {
-    const trimmed = newUrl.trim();
-    if (!trimmed) return;
-    setGallery((prev) => [
-      ...prev,
-      { url: trimmed, alt: "", sortOrder: prev.length },
-    ]);
-    setNewUrl("");
+  const { uploadFile, isUploading } = useUpload({
+    onError: () => {
+      toast({ variant: "destructive", title: "خطأ في الرفع", description: "فشل رفع الصورة، حاول مجدداً" });
+    },
+  });
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+    for (const file of files) {
+      const result = await uploadFile(file);
+      if (result) {
+        const serveUrl = `/api/storage${result.objectPath}`;
+        setGallery((prev) => [
+          ...prev,
+          { url: serveUrl, alt: file.name, sortOrder: prev.length },
+        ]);
+      }
+    }
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const removeImage = (idx: number) => {
@@ -552,10 +566,41 @@ function VenueGalleryEditor({
   return (
     <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
       <CardHeader className="pb-4">
-        <CardTitle className="font-black text-xl">صور المكان</CardTitle>
-        <CardDescription>
-          الصور التي تظهر في معرض منشأتك للزوار — يمكنك إضافتها وحذفها في أي وقت
-        </CardDescription>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <CardTitle className="font-black text-xl">صور المكان</CardTitle>
+            <CardDescription className="mt-1">
+              الصور التي تظهر في معرض منشأتك للزوار — يمكنك إضافتها وحذفها في أي وقت
+            </CardDescription>
+          </div>
+          {/* Upload Button */}
+          <Button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isUploading}
+            variant="outline"
+            className="shrink-0 rounded-2xl h-11 px-5 font-bold gap-2 border-2 border-primary/30 text-primary hover:bg-primary/5"
+          >
+            {isUploading ? (
+              <>
+                <div className="w-4 h-4 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+                جاري الرفع...
+              </>
+            ) : (
+              <>
+                <Upload className="w-4 h-4" />
+                إضافة صورة
+              </>
+            )}
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={(e) => { void handleFileChange(e); }}
+          />
+        </div>
       </CardHeader>
       <CardContent className="space-y-6">
 
@@ -568,7 +613,6 @@ function VenueGalleryEditor({
                   src={img.url}
                   alt={img.alt || "صورة المكان"}
                   className="w-full h-full object-cover"
-                  onError={(e) => { (e.target as HTMLImageElement).src = ""; }}
                 />
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100">
                   <button
@@ -583,38 +627,35 @@ function VenueGalleryEditor({
                 </div>
               </div>
             ))}
+
+            {/* Upload placeholder tile */}
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+              className="rounded-2xl border-2 border-dashed border-primary/30 aspect-square flex flex-col items-center justify-center gap-2 text-primary/60 hover:bg-primary/5 hover:border-primary/50 transition-all disabled:opacity-50"
+            >
+              <Upload className="w-6 h-6" />
+              <span className="text-xs font-bold">إضافة</span>
+            </button>
           </div>
         ) : (
-          <div className="rounded-2xl border-2 border-dashed border-border/60 py-14 flex flex-col items-center gap-3 text-muted-foreground">
-            <ImageIcon className="w-10 h-10 opacity-20" />
-            <p className="font-bold text-sm">لا توجد صور بعد</p>
-            <p className="text-xs">أضف روابط الصور من خلال الحقل أدناه</p>
-          </div>
+          /* Empty state — full clickable upload zone */
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isUploading}
+            className="w-full rounded-2xl border-2 border-dashed border-primary/30 py-16 flex flex-col items-center gap-3 text-muted-foreground hover:bg-primary/5 hover:border-primary/50 transition-all disabled:opacity-50"
+          >
+            {isUploading ? (
+              <div className="w-10 h-10 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+            ) : (
+              <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center">
+                <Upload className="w-7 h-7 text-primary" />
+              </div>
+            )}
+            <p className="font-bold text-sm">{isUploading ? "جاري رفع الصور..." : "اضغط لإضافة صور المكان"}</p>
+            <p className="text-xs opacity-60">JPG, PNG, WEBP — يمكنك اختيار أكثر من صورة</p>
+          </button>
         )}
-
-        {/* Add Image */}
-        <div className="space-y-2">
-          <Label className="font-bold">إضافة صورة جديدة (رابط URL)</Label>
-          <div className="flex gap-2">
-            <Input
-              value={newUrl}
-              onChange={(e) => setNewUrl(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addImage(); } }}
-              className="rounded-xl h-12 text-left border-2 focus-visible:ring-primary flex-1"
-              dir="ltr"
-              placeholder="https://example.com/image.jpg"
-            />
-            <Button
-              onClick={addImage}
-              disabled={!newUrl.trim()}
-              variant="outline"
-              className="rounded-xl h-12 px-4 font-bold gap-1.5 border-2"
-            >
-              <Plus className="w-4 h-4" />
-              إضافة
-            </Button>
-          </div>
-        </div>
 
         {/* Save Button */}
         <Button
