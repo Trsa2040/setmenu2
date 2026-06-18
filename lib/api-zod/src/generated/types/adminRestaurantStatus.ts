@@ -18,6 +18,7 @@ export interface AdminRestaurantStatus {
   email?: string | null;
   commercialRegImageUrl?: string | null;
   approvalStatus: ApprovalStatus;
+  rejectionReason?: string | null;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: Date;
   analytics: AnalyticsSummary;

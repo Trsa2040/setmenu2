@@ -1,6 +1,7 @@
 import React from "react";
 import {
   useGetAdminOverview,
+  useGetRestaurant,
   useUpdateRestaurantApproval,
   useUpdateRestaurantSubscription,
   useListAdminAds,
@@ -39,13 +40,216 @@ import {
   CheckCircle,
   XCircle,
   PauseCircle,
+  X,
+  Sun,
+  Moon,
+  Coffee,
+  UtensilsCrossed,
+  Star,
+  Phone,
 } from "lucide-react";
+
+const MEAL_ICONS: Record<string, typeof Sun> = { breakfast: Sun, lunch: UtensilsCrossed, dinner: Moon, evening: Coffee, coffee: Coffee };
+const MEAL_LABELS: Record<string, string> = { breakfast: "فطور", lunch: "غداء", dinner: "عشاء", evening: "قهوة مساء", coffee: "قهوة" };
+
+function RestaurantPreviewModal({
+  restaurantId,
+  onClose,
+  onApprove,
+  onReject,
+  isPending,
+}: {
+  restaurantId: number;
+  onClose: () => void;
+  onApprove: () => void;
+  onReject: (reason: string) => void;
+  isPending: boolean;
+}) {
+  const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, {
+    query: { enabled: !!restaurantId, queryKey: ["admin-preview", restaurantId] },
+  });
+  const [showRejectField, setShowRejectField] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 backdrop-blur-sm" dir="rtl">
+      <div className="relative w-full max-w-lg md:max-w-2xl bg-background rounded-t-[2rem] md:rounded-[2rem] shadow-2xl flex flex-col max-h-[92dvh] md:max-h-[88vh]">
+
+        {/* Sticky header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b shrink-0">
+          <h2 className="font-black text-lg">{isLoading ? "جاري التحميل…" : (restaurant?.name ?? "معاينة المنشأة")}</h2>
+          <button onClick={onClose} className="w-9 h-9 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80 transition-colors">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Scrollable body */}
+        <div className="overflow-y-auto flex-1 pb-2">
+          {isLoading && (
+            <div className="flex items-center justify-center h-60">
+              <div className="w-10 h-10 rounded-full border-4 border-primary/30 border-t-primary animate-spin" />
+            </div>
+          )}
+          {restaurant && (
+            <div className="min-h-screen bg-[#f8f8f8]">
+              {/* Hero cover */}
+              <div className="relative w-full bg-gray-200 overflow-hidden" style={{ aspectRatio: "420/186" }}>
+                {restaurant.venueGallery?.[0] ? (
+                  <img src={restaurant.venueGallery[0].url} alt="Cover" className="w-full h-full object-cover" />
+                ) : restaurant.logoUrl ? (
+                  <img src={restaurant.logoUrl} alt="Cover" className="w-full h-full object-cover opacity-60 blur-sm scale-110" />
+                ) : <div className="w-full h-full bg-muted" />}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-black/20" />
+                <div className="absolute bottom-3 left-3 flex items-center gap-1 bg-white/95 rounded-full px-3 py-1.5 shadow-lg">
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                  <span className="font-black text-xs">{parseFloat(restaurant.rating).toFixed(1)}</span>
+                </div>
+              </div>
+
+              {/* Info card */}
+              <div className="bg-white mx-3 -mt-5 rounded-[1.25rem] shadow-md p-4 relative z-10">
+                <div className="flex items-start gap-3">
+                  <div className="w-14 h-14 rounded-xl overflow-hidden border-2 border-gray-100 shadow-sm shrink-0 bg-gray-100">
+                    {restaurant.logoUrl
+                      ? <img src={restaurant.logoUrl} alt={restaurant.name} className="w-full h-full object-cover" />
+                      : <div className="w-full h-full flex items-center justify-center bg-primary/10 text-primary font-black text-xl">{restaurant.name.charAt(0)}</div>}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h1 className="font-black text-xl tracking-tight">{restaurant.name}</h1>
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary mt-1 inline-block">
+                      {restaurant.cuisineType || (restaurant.kind === "cafe" ? "مقهى" : "مطعم")}
+                    </span>
+                  </div>
+                </div>
+                <p className="text-gray-500 text-sm leading-relaxed mt-2">{restaurant.summary}</p>
+                <div className="grid grid-cols-2 gap-2 mt-3">
+                  <a href={`tel:${restaurant.phone}`} className="flex items-center justify-center gap-2 h-11 rounded-xl bg-emerald-500 text-white font-black text-sm">
+                    <Phone className="h-4 w-4" /> {restaurant.phone}
+                  </a>
+                  <a href={restaurant.googleMapsUrl} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 h-11 rounded-xl bg-gray-100 text-gray-700 font-black text-sm">
+                    <MapPin className="h-4 w-4 text-primary" /> الموقع
+                  </a>
+                </div>
+              </div>
+
+              {/* Packages */}
+              <div className="px-3 pt-4 pb-3 space-y-3">
+                <h2 className="font-black text-base">الوجبات والعروض</h2>
+                {(restaurant.kind === "cafe" ? ["breakfast", "evening"] : ["breakfast", "lunch", "dinner"]).map((mealType) => {
+                  const Icon = MEAL_ICONS[mealType] ?? Sun;
+                  const pkgs = (restaurant.packages ?? []).filter((p) => p.mealType === mealType && p.isActive);
+                  return (
+                    <div key={mealType}>
+                      <p className="text-xs font-black text-muted-foreground mb-2 flex items-center gap-1.5">
+                        <Icon className="h-3.5 w-3.5" /> {MEAL_LABELS[mealType]}
+                      </p>
+                      {pkgs.length === 0
+                        ? <div className="bg-gray-50 rounded-xl p-3 text-center text-xs text-gray-400 border border-dashed">لا يوجد عروض</div>
+                        : <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
+                            {pkgs.map((pkg) => (
+                              <div key={pkg.id} className="shrink-0 w-52 bg-white rounded-xl overflow-hidden shadow-sm border border-gray-100">
+                                <div className="w-full bg-gray-100" style={{ aspectRatio: "420/283" }}>
+                                  {pkg.imageUrl && <img src={pkg.imageUrl} alt={pkg.title} className="w-full h-full object-cover" />}
+                                </div>
+                                <div className="p-2.5 space-y-1">
+                                  <div className="flex justify-between items-center gap-2">
+                                    <span className="font-black text-xs line-clamp-1">{pkg.title}</span>
+                                    <span className="text-xs font-black text-primary whitespace-nowrap shrink-0">{pkg.price} ر</span>
+                                  </div>
+                                  <p className="text-xs text-gray-500 line-clamp-2">{pkg.shortDescription}</p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                      }
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Venue gallery */}
+              {(restaurant.venueGallery ?? []).length > 1 && (
+                <div className="px-3 pb-4">
+                  <h2 className="font-black text-base mb-2">صور المكان</h2>
+                  <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
+                    {restaurant.venueGallery.slice(1).map((img) => (
+                      <img key={img.id} src={img.url} alt={img.alt} className="h-28 w-40 object-cover rounded-xl shrink-0" />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Commercial reg link */}
+              {(restaurant as any).commercialRegImageUrl && (
+                <div className="px-3 pb-4">
+                  <a href={(restaurant as any).commercialRegImageUrl} target="_blank" rel="noopener noreferrer"
+                    className="flex items-center gap-2 text-sm text-primary underline underline-offset-2 font-bold">
+                    📋 عرض صورة السجل التجاري
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Sticky action bar */}
+        <div className="border-t px-5 py-4 shrink-0 bg-background space-y-3">
+          {!showRejectField ? (
+            <div className="flex gap-3">
+              <button
+                onClick={onApprove}
+                disabled={isPending}
+                className="flex-1 h-12 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-2xl font-black flex items-center justify-center gap-2 transition-colors"
+              >
+                <CheckCircle className="h-5 w-5" /> قبول / اعتماد
+              </button>
+              <button
+                onClick={() => setShowRejectField(true)}
+                disabled={isPending}
+                className="flex-1 h-12 bg-red-500 hover:bg-red-600 disabled:opacity-60 text-white rounded-2xl font-black flex items-center justify-center gap-2 transition-colors"
+              >
+                <XCircle className="h-5 w-5" /> رفض
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <textarea
+                className="w-full rounded-xl border bg-muted/50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-300 resize-none"
+                rows={3}
+                placeholder="اكتب سبب الرفض لإرساله لصاحب المنشأة…"
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                autoFocus
+              />
+              <div className="flex gap-2">
+                <button
+                  onClick={() => onReject(rejectReason)}
+                  disabled={isPending || !rejectReason.trim()}
+                  className="flex-1 h-11 bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white rounded-xl font-black text-sm flex items-center justify-center gap-2 transition-colors"
+                >
+                  <XCircle className="h-4 w-4" /> تأكيد الرفض وإرسال السبب
+                </button>
+                <button
+                  onClick={() => { setShowRejectField(false); setRejectReason(""); }}
+                  className="h-11 px-4 rounded-xl bg-muted hover:bg-muted/80 text-sm font-bold transition-colors"
+                >
+                  إلغاء
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 type AdminTab = "restaurants" | "cafes" | "ads" | "invoices";
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState<AdminTab>("restaurants");
   const [showAdForm, setShowAdForm] = useState(false);
+  const [previewId, setPreviewId] = useState<number | null>(null);
 
   const [adForm, setAdForm] = useState({
     restaurantId: "",
@@ -80,10 +284,16 @@ export default function AdminDashboard() {
     queryClient.invalidateQueries({ queryKey: getListAdInvoicesQueryKey() });
   };
 
-  const handleApproval = (id: number, status: "approved" | "pending" | "hidden") => {
+  const handleApproval = (id: number, status: "approved" | "pending" | "hidden" | "rejected", rejectionReason?: string) => {
     updateApproval.mutate(
-      { restaurantId: id, data: { approvalStatus: status } },
-      { onSuccess: () => { queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); toast({ title: "تم التحديث" }); } }
+      { restaurantId: id, data: { approvalStatus: status, rejectionReason: rejectionReason ?? null } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
+          setPreviewId(null);
+          toast({ title: status === "approved" ? "✅ تم القبول والاعتماد" : status === "rejected" ? "❌ تم الرفض وإرسال السبب" : "تم التحديث" });
+        },
+      }
     );
   };
 
@@ -293,6 +503,10 @@ export default function AdminDashboard() {
                             <Badge variant="secondary" className="rounded-full px-3 gap-1">
                               <EyeOff className="w-3 h-3" /> مخفي
                             </Badge>
+                          ) : restaurant.approvalStatus === "rejected" ? (
+                            <Badge className="bg-red-100 text-red-700 hover:bg-red-100 border-none rounded-full px-3 gap-1">
+                              <XCircle className="w-3 h-3" /> مرفوض
+                            </Badge>
                           ) : (
                             <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 border-none rounded-full px-3">معلق</Badge>
                           )}
@@ -317,14 +531,17 @@ export default function AdminDashboard() {
                           <div className="flex flex-col gap-2">
                             {restaurant.approvalStatus === "pending" && (
                               <button
-                                onClick={() => handleApproval(restaurant.id, "approved")}
-                                className="h-8 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
+                                onClick={() => setPreviewId(restaurant.id)}
+                                className="h-8 px-3 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
                               >
-                                <CheckCircle className="h-3.5 w-3.5" /> قبول / اعتماد
+                                <Eye className="h-3.5 w-3.5" /> عرض الملف
                               </button>
                             )}
                             <div className="flex items-center gap-2">
-                              <Select onValueChange={(v: any) => handleApproval(restaurant.id, v)} defaultValue={restaurant.approvalStatus}>
+                              <Select
+                                onValueChange={(v: any) => handleApproval(restaurant.id, v)}
+                                value={restaurant.approvalStatus}
+                              >
                                 <SelectTrigger className="h-9 w-28 text-xs rounded-xl border-2">
                                   <SelectValue />
                                 </SelectTrigger>
@@ -332,6 +549,7 @@ export default function AdminDashboard() {
                                   <SelectItem value="approved">نشر</SelectItem>
                                   <SelectItem value="hidden">إخفاء</SelectItem>
                                   <SelectItem value="pending">تعليق</SelectItem>
+                                  <SelectItem value="rejected">مرفوض</SelectItem>
                                 </SelectContent>
                               </Select>
                               <Select onValueChange={(v: any) => handleSubscription(restaurant.id, v)} defaultValue={restaurant.subscriptionStatus}>
@@ -347,19 +565,12 @@ export default function AdminDashboard() {
                           </div>
                         </TableCell>
                       </TableRow>
-                      {restaurant.approvalStatus === "pending" && restaurant.commercialRegImageUrl && (
-                        <TableRow key={`${restaurant.id}-reg`} className="bg-amber-50/50">
+                      {restaurant.approvalStatus === "rejected" && restaurant.rejectionReason && (
+                        <TableRow key={`${restaurant.id}-rejected`} className="bg-red-50/60">
                           <TableCell colSpan={7} className="py-2 px-6">
-                            <div className="flex items-center gap-3 text-xs">
-                              <span className="text-amber-700 font-bold">📋 السجل التجاري:</span>
-                              <a
-                                href={restaurant.commercialRegImageUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-primary underline underline-offset-2 hover:text-primary/80"
-                              >
-                                عرض صورة السجل التجاري
-                              </a>
+                            <div className="flex items-start gap-2 text-xs">
+                              <span className="text-red-600 font-bold shrink-0">❌ سبب الرفض:</span>
+                              <span className="text-red-700">{restaurant.rejectionReason}</span>
                             </div>
                           </TableCell>
                         </TableRow>
@@ -699,6 +910,17 @@ export default function AdminDashboard() {
             )}
           </div>
         </Card>
+      )}
+
+      {/* ── Restaurant Preview Modal ── */}
+      {previewId !== null && (
+        <RestaurantPreviewModal
+          restaurantId={previewId}
+          onClose={() => setPreviewId(null)}
+          onApprove={() => handleApproval(previewId, "approved")}
+          onReject={(reason) => handleApproval(previewId, "rejected", reason)}
+          isPending={updateApproval.isPending}
+        />
       )}
     </div>
   );

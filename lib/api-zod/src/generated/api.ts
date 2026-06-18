@@ -96,7 +96,8 @@ export const ListRestaurantsResponseItem = zod.object({
   rating: zod.string(),
   ratingCount: zod.number(),
   cuisineType: zod.string().nullish(),
-  approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+  approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
+  rejectionReason: zod.string().nullish(),
   subscriptionStatus: zod.enum(["active", "expired"]),
   subscriptionEndsAt: zod.coerce.date(),
   packages: zod.array(
@@ -143,7 +144,8 @@ export const GetRestaurantResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
-    approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+    approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
+    rejectionReason: zod.string().nullish(),
     subscriptionStatus: zod.enum(["active", "expired"]),
     subscriptionEndsAt: zod.coerce.date(),
     packages: zod.array(
@@ -231,7 +233,8 @@ export const UpdateRestaurantProfileResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
-    approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+    approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
+    rejectionReason: zod.string().nullish(),
     subscriptionStatus: zod.enum(["active", "expired"]),
     subscriptionEndsAt: zod.coerce.date(),
     packages: zod.array(
@@ -321,7 +324,8 @@ export const ReplaceRestaurantGalleryResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
-    approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+    approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
+    rejectionReason: zod.string().nullish(),
     subscriptionStatus: zod.enum(["active", "expired"]),
     subscriptionEndsAt: zod.coerce.date(),
     packages: zod.array(
@@ -411,7 +415,8 @@ export const ReplaceMenuGalleryResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
-    approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+    approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
+    rejectionReason: zod.string().nullish(),
     subscriptionStatus: zod.enum(["active", "expired"]),
     subscriptionEndsAt: zod.coerce.date(),
     packages: zod.array(
@@ -693,7 +698,8 @@ export const GetAdminOverviewResponse = zod.object({
       cuisineType: zod.string().nullish(),
       email: zod.string().nullish(),
       commercialRegImageUrl: zod.string().nullish(),
-      approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+      approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
+      rejectionReason: zod.string().nullish(),
       subscriptionStatus: zod.enum(["active", "expired"]),
       subscriptionEndsAt: zod.coerce.date(),
       analytics: zod.object({
@@ -713,7 +719,8 @@ export const UpdateRestaurantApprovalParams = zod.object({
 });
 
 export const UpdateRestaurantApprovalBody = zod.object({
-  approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+  approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
+  rejectionReason: zod.string().nullish(),
 });
 
 export const UpdateRestaurantApprovalResponse = zod
@@ -731,7 +738,8 @@ export const UpdateRestaurantApprovalResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
-    approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+    approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
+    rejectionReason: zod.string().nullish(),
     subscriptionStatus: zod.enum(["active", "expired"]),
     subscriptionEndsAt: zod.coerce.date(),
     packages: zod.array(
@@ -837,7 +845,8 @@ export const UpdateRestaurantSubscriptionResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
-    approvalStatus: zod.enum(["pending", "approved", "hidden"]),
+    approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
+    rejectionReason: zod.string().nullish(),
     subscriptionStatus: zod.enum(["active", "expired"]),
     subscriptionEndsAt: zod.coerce.date(),
     packages: zod.array(

@@ -13,4 +13,5 @@ export const ApprovalStatus = {
   pending: "pending",
   approved: "approved",
   hidden: "hidden",
+  rejected: "rejected",
 } as const;

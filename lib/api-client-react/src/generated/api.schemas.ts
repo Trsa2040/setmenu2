@@ -79,6 +79,7 @@ export const ApprovalStatus = {
   pending: "pending",
   approved: "approved",
   hidden: "hidden",
+  rejected: "rejected",
 } as const;
 
 export interface MealPackage {
@@ -216,6 +217,7 @@ export interface RestaurantCard {
   ratingCount: number;
   cuisineType?: string | null;
   approvalStatus: ApprovalStatus;
+  rejectionReason?: string | null;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: string;
   packages: MealPackage[];
@@ -283,6 +285,7 @@ export interface RecordEventRequest {
 
 export interface UpdateApprovalRequest {
   approvalStatus: ApprovalStatus;
+  rejectionReason?: string | null;
 }
 
 export interface UpdateSubscriptionRequest {
@@ -299,6 +302,7 @@ export interface AdminRestaurantStatus {
   email?: string | null;
   commercialRegImageUrl?: string | null;
   approvalStatus: ApprovalStatus;
+  rejectionReason?: string | null;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: string;
   analytics: AnalyticsSummary;

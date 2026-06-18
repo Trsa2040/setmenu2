@@ -9,4 +9,5 @@ import type { ApprovalStatus } from "./approvalStatus";
 
 export interface UpdateApprovalRequest {
   approvalStatus: ApprovalStatus;
+  rejectionReason?: string | null;
 }

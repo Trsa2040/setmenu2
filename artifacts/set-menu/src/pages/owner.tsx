@@ -63,9 +63,28 @@ export default function OwnerDashboard() {
   }
 
   const isActive = restaurant.subscriptionStatus === "active";
+  const isRejected = restaurant.approvalStatus === "rejected";
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-20 md:pb-0">
+
+      {/* Rejection banner */}
+      {isRejected && (
+        <div className="rounded-[1.5rem] border border-red-200 bg-red-50 px-5 py-4 flex items-start gap-4">
+          <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0 mt-0.5">
+            <span className="text-red-600 text-lg">✕</span>
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-black text-red-700 text-base mb-1">طلبك مرفوض</p>
+            <p className="text-sm text-red-600 leading-relaxed">
+              {(restaurant as any).rejectionReason
+                ? (restaurant as any).rejectionReason
+                : "لم يتم تقديم سبب للرفض. يرجى التواصل مع الإدارة."}
+            </p>
+            <p className="text-xs text-red-400 mt-2">يمكنك تعديل بياناتك وإعادة التقديم أو التواصل مع فريق الدعم.</p>
+          </div>
+        </div>
+      )}
 
       {/* Header */}
       <div className="relative overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,hsl(var(--primary)/0.15),hsl(var(--primary)/0.06)_40%,hsl(var(--background))_100%)] border shadow-[0_16px_50px_-25px_hsl(var(--primary)/0.4)] p-6 md:p-8">

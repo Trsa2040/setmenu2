@@ -25,6 +25,7 @@ export interface RestaurantCard {
   ratingCount: number;
   cuisineType?: string | null;
   approvalStatus: ApprovalStatus;
+  rejectionReason?: string | null;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: Date;
   packages: MealPackage[];

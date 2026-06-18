@@ -30,6 +30,7 @@ export async function getRestaurantForAdmin(id: number) {
     phone: restaurant.phone,
     googleMapsUrl: restaurant.googleMapsUrl,
     approvalStatus: restaurant.approvalStatus,
+    rejectionReason: restaurant.rejectionReason ?? null,
     subscriptionStatus: restaurant.subscriptionStatus,
     subscriptionEndsAt: restaurant.subscriptionEndsAt,
     packages,

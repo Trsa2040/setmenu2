@@ -538,7 +538,7 @@ components:
       enum: [active, expired]
     ApprovalStatus:
       type: string
-      enum: [pending, approved, hidden]
+      enum: [pending, approved, hidden, rejected]
     MealPackage:
       type: object
       properties:
@@ -803,6 +803,9 @@ components:
           nullable: true
         approvalStatus:
           $ref: "#/components/schemas/ApprovalStatus"
+        rejectionReason:
+          type: string
+          nullable: true
         subscriptionStatus:
           $ref: "#/components/schemas/SubscriptionStatus"
         subscriptionEndsAt:
@@ -911,6 +914,9 @@ components:
       properties:
         approvalStatus:
           $ref: "#/components/schemas/ApprovalStatus"
+        rejectionReason:
+          type: string
+          nullable: true
       required: [approvalStatus]
     UpdateSubscriptionRequest:
       type: object
@@ -943,6 +949,9 @@ components:
           nullable: true
         approvalStatus:
           $ref: "#/components/schemas/ApprovalStatus"
+        rejectionReason:
+          type: string
+          nullable: true
         subscriptionStatus:
           $ref: "#/components/schemas/SubscriptionStatus"
         subscriptionEndsAt:
