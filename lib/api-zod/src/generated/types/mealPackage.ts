@@ -13,7 +13,6 @@ export interface MealPackage {
   mealType: MealType;
   title: string;
   imageUrl: string;
-  menuUrl?: string | null;
   price: number;
   shortDescription: string;
   isActive: boolean;

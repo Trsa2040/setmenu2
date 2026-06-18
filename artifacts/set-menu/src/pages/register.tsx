@@ -35,7 +35,6 @@ type MealKey = "breakfast" | "lunch" | "dinner" | "evening";
 
 interface PackageData {
   imageUrls: string[];
-  menuUrl: string;
   price: string;
   shortDescription: string;
   title: string;
@@ -156,80 +155,6 @@ function MultiImageUpload({
   );
 }
 
-function SingleFileUpload({
-  url,
-  onChange,
-  accept = "image/*",
-  placeholder = "ارفع ملفاً",
-}: {
-  url: string;
-  onChange: (url: string) => void;
-  accept?: string;
-  placeholder?: string;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const { uploadFile, isUploading, progress } = useUpload();
-  const { toast } = useToast();
-
-  const handleFile = async (file: File) => {
-    const res = await uploadFile(file);
-    if (res) onChange(`/api/storage/objects${res.objectPath.replace(/^\/objects/, "")}`);
-    else toast({ title: "فشل رفع الملف، حاول مرة أخرى", variant: "destructive" });
-  };
-
-  const isPdf = url && url.toLowerCase().endsWith(".pdf");
-  const isImage = url && !isPdf;
-
-  if (url) {
-    return (
-      <div className="flex items-center gap-3 rounded-xl border bg-muted/30 px-4 py-3">
-        {isImage ? (
-          <img src={url} alt="منيو" className="h-12 w-12 rounded-lg object-cover border shrink-0" />
-        ) : (
-          <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-            <span className="text-primary text-xs font-black">PDF</span>
-          </div>
-        )}
-        <div className="flex-1 min-w-0">
-          <p className="text-xs font-bold text-foreground truncate">{isPdf ? "ملف PDF" : "صورة المنيو"}</p>
-          <p className="text-[10px] text-muted-foreground mt-0.5">تم الرفع بنجاح</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => onChange("")}
-          className="w-7 h-7 rounded-full bg-red-100 text-red-600 flex items-center justify-center hover:bg-red-200 shrink-0"
-        >
-          <X className="h-3 w-3" />
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <>
-      <input
-        ref={inputRef}
-        type="file"
-        accept={accept}
-        className="hidden"
-        onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ""; }}
-      />
-      <button
-        type="button"
-        onClick={() => inputRef.current?.click()}
-        disabled={isUploading}
-        className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border/60 bg-muted/30 hover:border-primary/50 hover:bg-primary/5 transition-all h-12 disabled:opacity-60"
-      >
-        {isUploading ? (
-          <><Loader2 className="h-4 w-4 text-primary animate-spin" /><span className="text-xs text-muted-foreground">{progress}%</span></>
-        ) : (
-          <><Upload className="h-4 w-4 text-muted-foreground" /><span className="text-xs text-muted-foreground">{placeholder}</span></>
-        )}
-      </button>
-    </>
-  );
-}
-
 const inputCls = "w-full h-10 rounded-xl border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30";
 
 const Field = ({
@@ -288,7 +213,7 @@ export default function RegisterPage() {
 
   const mealTypes = kind === "restaurant" ? RESTAURANT_MEAL_TYPES : CAFE_MEAL_TYPES;
 
-  const emptyPkg = (): PackageData => ({ imageUrls: [], menuUrl: "", price: "", shortDescription: "", title: "" });
+  const emptyPkg = (): PackageData => ({ imageUrls: [], price: "", shortDescription: "", title: "" });
   const [packages, setPackages] = useState<Record<MealKey, PackageData>>({
     breakfast: emptyPkg(),
     lunch: emptyPkg(),
@@ -334,7 +259,6 @@ export default function RegisterPage() {
       mealType: mt.key,
       title: packages[mt.key].title || mt.label,
       imageUrls: packages[mt.key].imageUrls,
-      menuUrl: packages[mt.key].menuUrl || undefined,
       price: Number(packages[mt.key].price) || 0,
       shortDescription: packages[mt.key].shortDescription,
     }));
@@ -623,19 +547,6 @@ export default function RegisterPage() {
                   label={`صور ${mt.label}`}
                   required
                 />
-                {/* قائمة المنيو — اختيارية */}
-                <div className="space-y-1.5 pt-1">
-                  <label className="text-xs font-bold text-muted-foreground flex items-center gap-1">
-                    قائمة المنيو
-                    <span className="text-[10px] text-muted-foreground/60 font-normal">(اختياري — صورة أو PDF)</span>
-                  </label>
-                  <SingleFileUpload
-                    url={pkg.menuUrl ?? ""}
-                    onChange={(url) => updatePkg(mt.key, "menuUrl", url)}
-                    accept="image/*,application/pdf"
-                    placeholder="ارفع صورة المنيو أو ملف PDF"
-                  />
-                </div>
               </div>
             );
           })}

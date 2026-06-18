@@ -165,7 +165,6 @@ router.post("/restaurants", async (req, res): Promise<void> => {
       mealType: pkg.mealType,
       title: pkg.title,
       imageUrl: pkg.imageUrls[0],
-      menuUrl: pkg.menuUrl ?? null,
       price: pkg.price,
       shortDescription: pkg.shortDescription,
       isActive: true,
