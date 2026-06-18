@@ -245,12 +245,6 @@ export default function RegisterPage() {
     if (venueImages.length === 0) {
       toast({ title: "يرجى رفع صورة واحدة على الأقل لمكان المنشأة", variant: "destructive" }); return;
     }
-    for (const mt of mealTypes) {
-      const pkg = packages[mt.key];
-      if (pkg.imageUrls.length === 0 || !pkg.price || !pkg.shortDescription) {
-        toast({ title: `يرجى إكمال بيانات ${mt.label} (صورة + وصف + سعر)`, variant: "destructive" }); return;
-      }
-    }
     if (!termsAccepted) {
       toast({ title: "يرجى الموافقة على الشروط والأحكام", variant: "destructive" }); return;
     }
@@ -508,7 +502,7 @@ export default function RegisterPage() {
                     {mt.label.charAt(0)}
                   </span>
                   {mt.label}
-                  <span className="text-red-500 text-xs mr-1">* إجباري</span>
+                  <span className="text-muted-foreground text-xs mr-1">(اختياري)</span>
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
@@ -521,7 +515,7 @@ export default function RegisterPage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-muted-foreground">السعر (ريال) <span className="text-red-500">*</span></label>
+                    <label className="text-xs font-bold text-muted-foreground">السعر (ريال)</label>
                     <input
                       className={inputCls}
                       type="number"
@@ -531,7 +525,7 @@ export default function RegisterPage() {
                     />
                   </div>
                   <div className="space-y-1.5 md:col-span-2">
-                    <label className="text-xs font-bold text-muted-foreground">الوصف <span className="text-red-500">*</span></label>
+                    <label className="text-xs font-bold text-muted-foreground">الوصف</label>
                     <textarea
                       className="w-full rounded-xl border bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
                       rows={2}
@@ -544,8 +538,7 @@ export default function RegisterPage() {
                 <MultiImageUpload
                   urls={pkg.imageUrls}
                   onChange={(urls) => updatePkg(mt.key, "imageUrls", urls)}
-                  label={`صور ${mt.label}`}
-                  required
+                  label={`صور ${mt.label} (اختياري)`}
                 />
               </div>
             );
