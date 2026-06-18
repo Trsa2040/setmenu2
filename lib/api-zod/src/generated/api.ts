@@ -51,6 +51,8 @@ export const CreateRestaurantBody = zod.object({
   email: zod.string(),
   password: zod.string(),
   commercialRegImageUrl: zod.string(),
+  commercialRegName: zod.string(),
+  commercialRegNumber: zod.string(),
   venueImages: zod.array(zod.string()).min(1),
   packages: zod.array(
     zod.object({

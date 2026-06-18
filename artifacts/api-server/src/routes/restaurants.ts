@@ -133,6 +133,8 @@ router.post("/restaurants", async (req, res): Promise<void> => {
     email: body.data.email,
     passwordHash: body.data.password,
     commercialRegImageUrl: body.data.commercialRegImageUrl,
+    commercialRegName: body.data.commercialRegName,
+    commercialRegNumber: body.data.commercialRegNumber,
     approvalStatus: "pending",
     subscriptionStatus: "active",
     subscriptionEndsAt: endsAt.toISOString().slice(0, 10),

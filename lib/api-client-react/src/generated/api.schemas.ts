@@ -183,6 +183,8 @@ export interface CreateRestaurantRequest {
   email: string;
   password: string;
   commercialRegImageUrl: string;
+  commercialRegName: string;
+  commercialRegNumber: string;
   /** @minItems 1 */
   venueImages: string[];
   packages: RegisterPackageInput[];

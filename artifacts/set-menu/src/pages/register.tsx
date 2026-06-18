@@ -176,6 +176,8 @@ export default function RegisterPage() {
   const [kind, setKind] = useState<"restaurant" | "cafe">("restaurant");
   const [termsAccepted, setTermsAccepted] = useState(false);
 
+  const [showConfirm, setShowConfirm] = useState(false);
+
   const [form, setForm] = useState({
     cityId: "",
     name: "",
@@ -185,6 +187,9 @@ export default function RegisterPage() {
     cuisineType: "",
     email: "",
     password: "",
+    confirmPassword: "",
+    commercialRegName: "",
+    commercialRegNumber: "",
   });
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((p) => ({ ...p, [k]: e.target.value }));
@@ -211,6 +216,12 @@ export default function RegisterPage() {
     }
     if (!form.email || !form.password) {
       toast({ title: "يرجى إدخال البريد الإلكتروني وكلمة المرور", variant: "destructive" }); return;
+    }
+    if (form.password !== form.confirmPassword) {
+      toast({ title: "كلمة المرور وتأكيدها غير متطابقتين", variant: "destructive" }); return;
+    }
+    if (!form.commercialRegName || !form.commercialRegNumber) {
+      toast({ title: "يرجى إدخال اسم السجل التجاري ورقمه", variant: "destructive" }); return;
     }
     if (!commercialRegUrl) {
       toast({ title: "يرجى رفع صورة السجل التجاري", variant: "destructive" }); return;
@@ -253,6 +264,8 @@ export default function RegisterPage() {
           email: form.email,
           password: form.password,
           commercialRegImageUrl: commercialRegUrl,
+          commercialRegName: form.commercialRegName,
+          commercialRegNumber: form.commercialRegNumber,
           venueImages,
           packages: pkgsPayload,
         },
@@ -347,6 +360,9 @@ export default function RegisterPage() {
             <Field label="رابط خرائط Google" required col2>
               <input className={inputCls} placeholder="https://maps.google.com/..." value={form.googleMapsUrl} onChange={set("googleMapsUrl")} dir="ltr" />
             </Field>
+            <Field label="رقم التواصل (واتساب / هاتف)" required col2>
+              <input className={inputCls} placeholder="05xxxxxxxx" value={form.phone} onChange={set("phone")} dir="ltr" />
+            </Field>
             {kind === "restaurant" && (
               <Field label="نوع المطبخ">
                 <Select value={form.cuisineType} onValueChange={(v) => setForm((p) => ({ ...p, cuisineType: v }))}>
@@ -370,10 +386,7 @@ export default function RegisterPage() {
         </CardHeader>
         <CardContent className="p-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Field label="رقم الجوال / الواتساب" required>
-              <input className={inputCls} placeholder="05xxxxxxxx" value={form.phone} onChange={set("phone")} dir="ltr" />
-            </Field>
-            <Field label="البريد الإلكتروني" required>
+            <Field label="البريد الإلكتروني" required col2>
               <input className={inputCls} placeholder="you@example.com" type="email" value={form.email} onChange={set("email")} dir="ltr" />
             </Field>
             <Field label="كلمة المرور" required>
@@ -384,12 +397,43 @@ export default function RegisterPage() {
                 </button>
               </div>
             </Field>
-            <Field label="صورة السجل التجاري" required>
+            <Field label="تأكيد كلمة المرور" required>
+              <div className="relative">
+                <input
+                  className={cn(inputCls, "pl-10", form.confirmPassword && form.password !== form.confirmPassword && "border-red-400 focus:ring-red-300")}
+                  placeholder="••••••••"
+                  type={showConfirm ? "text" : "password"}
+                  value={form.confirmPassword}
+                  onChange={set("confirmPassword")}
+                  dir="ltr"
+                />
+                <button type="button" onClick={() => setShowConfirm(!showConfirm)} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
+                  {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              {form.confirmPassword && form.password !== form.confirmPassword && (
+                <p className="text-xs text-red-500 mt-1">كلمة المرور غير متطابقة</p>
+              )}
+            </Field>
+
+            <div className="md:col-span-2 border-t pt-4 mt-1">
+              <p className="text-xs font-black text-muted-foreground mb-3">بيانات السجل التجاري</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Field label="اسم السجل التجاري" required>
+                  <input className={inputCls} placeholder="الاسم المسجل تجارياً" value={form.commercialRegName} onChange={set("commercialRegName")} />
+                </Field>
+                <Field label="رقم السجل التجاري" required>
+                  <input className={inputCls} placeholder="1010xxxxxxx" value={form.commercialRegNumber} onChange={set("commercialRegNumber")} dir="ltr" />
+                </Field>
+              </div>
+            </div>
+
+            <Field label="صورة السجل التجاري" required col2>
               <ImageUploadButton
                 onUploaded={setCommercialRegUrl}
                 existingUrl={commercialRegUrl}
                 onRemove={() => setCommercialRegUrl("")}
-                label="ارفع السجل التجاري"
+                label="ارفع صورة السجل التجاري"
                 required
               />
             </Field>

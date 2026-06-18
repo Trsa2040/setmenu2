@@ -31,6 +31,8 @@ export const restaurantsTable = pgTable("set_menu_restaurants", {
   email: text("email"),
   passwordHash: text("password_hash"),
   commercialRegImageUrl: text("commercial_reg_image_url"),
+  commercialRegName: text("commercial_reg_name"),
+  commercialRegNumber: text("commercial_reg_number"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

@@ -737,6 +737,10 @@ components:
           type: string
         commercialRegImageUrl:
           type: string
+        commercialRegName:
+          type: string
+        commercialRegNumber:
+          type: string
         venueImages:
           type: array
           items:
@@ -746,7 +750,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RegisterPackageInput"
-      required: [cityId, kind, name, logoUrl, summary, phone, googleMapsUrl, email, password, commercialRegImageUrl, venueImages, packages]
+      required: [cityId, kind, name, logoUrl, summary, phone, googleMapsUrl, email, password, commercialRegImageUrl, commercialRegName, commercialRegNumber, venueImages, packages]
     UploadUrlRequest:
       type: object
       required: [name, size, contentType]
