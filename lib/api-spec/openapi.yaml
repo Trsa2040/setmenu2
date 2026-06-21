@@ -186,6 +186,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RestaurantDetail"
+  /restaurants/{restaurantId}/menu-items:
+    put:
+      operationId: replaceMenuItems
+      tags: [restaurants]
+      summary: Replace all menu items for a restaurant
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplaceMenuItemsRequest"
+      responses:
+        "200":
+          description: Updated restaurant detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestaurantDetail"
   /restaurants/{restaurantId}/packages/{packageId}:
     patch:
       operationId: updateMealPackage
@@ -750,7 +770,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RegisterPackageInput"
-      required: [cityId, kind, name, logoUrl, summary, phone, googleMapsUrl, email, password, commercialRegImageUrl, commercialRegName, commercialRegNumber, venueImages, packages]
+      required: [cityId, kind, name, phone, email, password, commercialRegImageUrl, commercialRegName, commercialRegNumber]
     UploadUrlRequest:
       type: object
       required: [name, size, contentType]
@@ -887,6 +907,24 @@ components:
                 type: integer
             required: [url, alt, sortOrder]
       required: [images]
+    ReplaceMenuItemsRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              category:
+                type: string
+              name:
+                type: string
+              price:
+                type: integer
+              sortOrder:
+                type: integer
+            required: [category, name, price, sortOrder]
+      required: [items]
     UpdateMealPackageRequest:
       type: object
       properties:

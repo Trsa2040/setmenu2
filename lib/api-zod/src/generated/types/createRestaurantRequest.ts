@@ -12,10 +12,10 @@ export interface CreateRestaurantRequest {
   cityId: number;
   kind: RestaurantKind;
   name: string;
-  logoUrl: string;
-  summary: string;
+  logoUrl?: string;
+  summary?: string;
   phone: string;
-  googleMapsUrl: string;
+  googleMapsUrl?: string;
   latitude?: string;
   longitude?: string;
   cuisineType?: string;
@@ -25,6 +25,6 @@ export interface CreateRestaurantRequest {
   commercialRegName: string;
   commercialRegNumber: string;
   /** @minItems 1 */
-  venueImages: string[];
-  packages: RegisterPackageInput[];
+  venueImages?: string[];
+  packages?: RegisterPackageInput[];
 }

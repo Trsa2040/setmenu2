@@ -34,6 +34,7 @@ import type {
   MealPackage,
   RecordEventRequest,
   ReplaceImagesRequest,
+  ReplaceMenuItemsRequest,
   RestaurantCard,
   RestaurantDetail,
   UpdateAdInvoiceRequest,
@@ -824,6 +825,93 @@ export const useReplaceMenuGallery = <
   TContext
 > => {
   return useMutation(getReplaceMenuGalleryMutationOptions(options));
+};
+
+/**
+ * @summary Replace all menu items for a restaurant
+ */
+export const getReplaceMenuItemsUrl = (restaurantId: number) => {
+  return `/api/restaurants/${restaurantId}/menu-items`;
+};
+
+export const replaceMenuItems = async (
+  restaurantId: number,
+  replaceMenuItemsRequest: ReplaceMenuItemsRequest,
+  options?: RequestInit,
+): Promise<RestaurantDetail> => {
+  return customFetch<RestaurantDetail>(getReplaceMenuItemsUrl(restaurantId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(replaceMenuItemsRequest),
+  });
+};
+
+export const getReplaceMenuItemsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof replaceMenuItems>>,
+    TError,
+    { restaurantId: number; data: BodyType<ReplaceMenuItemsRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof replaceMenuItems>>,
+  TError,
+  { restaurantId: number; data: BodyType<ReplaceMenuItemsRequest> },
+  TContext
+> => {
+  const mutationKey = ["replaceMenuItems"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof replaceMenuItems>>,
+    { restaurantId: number; data: BodyType<ReplaceMenuItemsRequest> }
+  > = (props) => {
+    const { restaurantId, data } = props ?? {};
+
+    return replaceMenuItems(restaurantId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReplaceMenuItemsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof replaceMenuItems>>
+>;
+export type ReplaceMenuItemsMutationBody = BodyType<ReplaceMenuItemsRequest>;
+export type ReplaceMenuItemsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Replace all menu items for a restaurant
+ */
+export const useReplaceMenuItems = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof replaceMenuItems>>,
+    TError,
+    { restaurantId: number; data: BodyType<ReplaceMenuItemsRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof replaceMenuItems>>,
+  TError,
+  { restaurantId: number; data: BodyType<ReplaceMenuItemsRequest> },
+  TContext
+> => {
+  return useMutation(getReplaceMenuItemsMutationOptions(options));
 };
 
 /**

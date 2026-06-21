@@ -33,6 +33,8 @@ export * from "./recordEventRequestEventType";
 export * from "./registerPackageInput";
 export * from "./replaceImagesRequest";
 export * from "./replaceImagesRequestImagesItem";
+export * from "./replaceMenuItemsRequest";
+export * from "./replaceMenuItemsRequestItemsItem";
 export * from "./restaurantCard";
 export * from "./restaurantDetail";
 export * from "./restaurantKind";

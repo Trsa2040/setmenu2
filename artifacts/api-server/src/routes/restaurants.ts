@@ -19,6 +19,9 @@ import {
   ReplaceMenuGalleryBody,
   ReplaceMenuGalleryParams,
   ReplaceMenuGalleryResponse,
+  ReplaceMenuItemsBody,
+  ReplaceMenuItemsParams,
+  ReplaceMenuItemsResponse,
   ReplaceRestaurantGalleryBody,
   ReplaceRestaurantGalleryParams,
   ReplaceRestaurantGalleryResponse,
@@ -119,22 +122,23 @@ router.post("/restaurants", async (req, res): Promise<void> => {
   const endsAt = new Date();
   endsAt.setDate(endsAt.getDate() + 30);
 
+  const kind = body.data.kind ?? "restaurant";
   const [created] = await db.insert(restaurantsTable).values({
     cityId: body.data.cityId,
-    kind: body.data.kind ?? "restaurant",
+    kind,
     name: body.data.name,
-    logoUrl: body.data.logoUrl,
-    summary: body.data.summary,
+    logoUrl: "",
+    summary: "",
     phone: body.data.phone,
-    googleMapsUrl: body.data.googleMapsUrl,
-    latitude: body.data.latitude ?? null,
-    longitude: body.data.longitude ?? null,
-    cuisineType: body.data.cuisineType ?? null,
+    googleMapsUrl: "",
+    latitude: null,
+    longitude: null,
+    cuisineType: null,
     email: body.data.email,
     passwordHash: body.data.password,
-    commercialRegImageUrl: body.data.commercialRegImageUrl,
-    commercialRegName: body.data.commercialRegName,
-    commercialRegNumber: body.data.commercialRegNumber,
+    commercialRegImageUrl: body.data.commercialRegImageUrl ?? null,
+    commercialRegName: body.data.commercialRegName ?? null,
+    commercialRegNumber: body.data.commercialRegNumber ?? null,
     approvalStatus: "pending",
     subscriptionStatus: "active",
     subscriptionEndsAt: endsAt.toISOString().slice(0, 10),
@@ -147,40 +151,30 @@ router.post("/restaurants", async (req, res): Promise<void> => {
 
   await db.insert(restaurantAnalyticsTable).values({ restaurantId: created.id });
 
-  if (body.data.venueImages.length > 0) {
-    await db.insert(restaurantImagesTable).values(
-      body.data.venueImages.map((url, idx) => ({
-        restaurantId: created.id,
-        imageType: "venue",
-        url,
-        alt: `صورة المكان ${idx + 1}`,
-        sortOrder: idx,
-      }))
-    );
-  }
-
-  for (const pkg of body.data.packages) {
-    await db.insert(mealPackagesTable).values({
+  // Auto-create empty package slots based on kind
+  const mealTypesByKind: Record<string, Array<{ key: string; label: string }>> = {
+    restaurant: [
+      { key: "breakfast", label: "الفطور" },
+      { key: "lunch", label: "الغداء" },
+      { key: "dinner", label: "العشاء" },
+    ],
+    cafe: [
+      { key: "breakfast", label: "الفطور" },
+      { key: "evening", label: "قهوة المساء" },
+    ],
+  };
+  const pkgSlots = mealTypesByKind[kind] ?? mealTypesByKind.restaurant;
+  await db.insert(mealPackagesTable).values(
+    pkgSlots.map((slot) => ({
       restaurantId: created.id,
-      mealType: pkg.mealType,
-      title: pkg.title,
-      imageUrl: pkg.imageUrls[0],
-      price: pkg.price,
-      shortDescription: pkg.shortDescription,
-      isActive: true,
-    });
-    if (pkg.imageUrls.length > 1) {
-      await db.insert(restaurantImagesTable).values(
-        pkg.imageUrls.slice(1).map((url, idx) => ({
-          restaurantId: created.id,
-          imageType: `${pkg.mealType}_gallery`,
-          url,
-          alt: `صورة ${pkg.title} ${idx + 2}`,
-          sortOrder: idx,
-        }))
-      );
-    }
-  }
+      mealType: slot.key,
+      title: slot.label,
+      imageUrl: "",
+      price: 0,
+      shortDescription: "",
+      isActive: false,
+    }))
+  );
 
   const detail = await getRestaurantDetail(created.id);
   res.status(201).json(GetRestaurantResponse.parse(detail));
@@ -268,6 +262,31 @@ router.patch("/restaurants/:restaurantId/packages/:packageId", async (req, res):
   }
 
   res.json(UpdateMealPackageResponse.parse(mealPackage));
+});
+
+router.put("/restaurants/:restaurantId/menu-items", async (req, res): Promise<void> => {
+  const params = ReplaceMenuItemsParams.safeParse(req.params);
+  const body = ReplaceMenuItemsBody.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: params.success ? body.error?.message ?? "Invalid body" : params.error.message });
+    return;
+  }
+
+  await db.delete(menuItemsTable).where(eq(menuItemsTable.restaurantId, params.data.restaurantId));
+  if (body.data.items.length > 0) {
+    await db.insert(menuItemsTable).values(
+      body.data.items.map((item) => ({
+        restaurantId: params.data.restaurantId,
+        category: item.category,
+        name: item.name,
+        price: item.price,
+        sortOrder: item.sortOrder,
+      }))
+    );
+  }
+
+  const detail = await getRestaurantDetail(params.data.restaurantId);
+  res.json(ReplaceMenuItemsResponse.parse(detail));
 });
 
 router.post("/restaurants/:restaurantId/events", async (req, res): Promise<void> => {

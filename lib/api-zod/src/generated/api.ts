@@ -41,10 +41,10 @@ export const CreateRestaurantBody = zod.object({
   cityId: zod.number(),
   kind: zod.enum(["restaurant", "cafe"]),
   name: zod.string(),
-  logoUrl: zod.string(),
-  summary: zod.string(),
+  logoUrl: zod.string().optional(),
+  summary: zod.string().optional(),
   phone: zod.string(),
-  googleMapsUrl: zod.string(),
+  googleMapsUrl: zod.string().optional(),
   latitude: zod.string().optional(),
   longitude: zod.string().optional(),
   cuisineType: zod.string().optional(),
@@ -53,23 +53,25 @@ export const CreateRestaurantBody = zod.object({
   commercialRegImageUrl: zod.string(),
   commercialRegName: zod.string(),
   commercialRegNumber: zod.string(),
-  venueImages: zod.array(zod.string()).min(1),
-  packages: zod.array(
-    zod.object({
-      mealType: zod.enum([
-        "breakfast",
-        "lunch",
-        "dinner",
-        "offer",
-        "coffee",
-        "evening",
-      ]),
-      title: zod.string(),
-      price: zod.number(),
-      shortDescription: zod.string(),
-      imageUrls: zod.array(zod.string()).min(1),
-    }),
-  ),
+  venueImages: zod.array(zod.string()).min(1).optional(),
+  packages: zod
+    .array(
+      zod.object({
+        mealType: zod.enum([
+          "breakfast",
+          "lunch",
+          "dinner",
+          "offer",
+          "coffee",
+          "evening",
+        ]),
+        title: zod.string(),
+        price: zod.number(),
+        shortDescription: zod.string(),
+        imageUrls: zod.array(zod.string()).min(1),
+      }),
+    )
+    .optional(),
 });
 
 /**
@@ -400,6 +402,98 @@ export const ReplaceMenuGalleryBody = zod.object({
 });
 
 export const ReplaceMenuGalleryResponse = zod
+  .object({
+    id: zod.number(),
+    cityId: zod.number(),
+    kind: zod.enum(["restaurant", "cafe"]),
+    name: zod.string(),
+    logoUrl: zod.string(),
+    summary: zod.string(),
+    phone: zod.string(),
+    googleMapsUrl: zod.string(),
+    latitude: zod.string().nullish(),
+    longitude: zod.string().nullish(),
+    rating: zod.string(),
+    ratingCount: zod.number(),
+    cuisineType: zod.string().nullish(),
+    approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
+    rejectionReason: zod.string().nullish(),
+    subscriptionStatus: zod.enum(["active", "expired"]),
+    subscriptionEndsAt: zod.coerce.date(),
+    packages: zod.array(
+      zod.object({
+        id: zod.number(),
+        restaurantId: zod.number(),
+        mealType: zod.enum([
+          "breakfast",
+          "lunch",
+          "dinner",
+          "offer",
+          "coffee",
+          "evening",
+        ]),
+        title: zod.string(),
+        imageUrl: zod.string(),
+        price: zod.number(),
+        shortDescription: zod.string(),
+        isActive: zod.boolean(),
+      }),
+    ),
+  })
+  .and(
+    zod.object({
+      venueGallery: zod.array(
+        zod.object({
+          id: zod.number(),
+          url: zod.string(),
+          alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      menuGallery: zod.array(
+        zod.object({
+          id: zod.number(),
+          url: zod.string(),
+          alt: zod.string(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      menuItems: zod.array(
+        zod.object({
+          id: zod.number(),
+          category: zod.string(),
+          name: zod.string(),
+          price: zod.number(),
+          sortOrder: zod.number(),
+        }),
+      ),
+      analytics: zod.object({
+        callClicks: zod.number(),
+        locationClicks: zod.number(),
+        shareClicks: zod.number(),
+      }),
+    }),
+  );
+
+/**
+ * @summary Replace all menu items for a restaurant
+ */
+export const ReplaceMenuItemsParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+export const ReplaceMenuItemsBody = zod.object({
+  items: zod.array(
+    zod.object({
+      category: zod.string(),
+      name: zod.string(),
+      price: zod.number(),
+      sortOrder: zod.number(),
+    }),
+  ),
+});
+
+export const ReplaceMenuItemsResponse = zod
   .object({
     id: zod.number(),
     cityId: zod.number(),
