@@ -170,6 +170,31 @@ export default function RestaurantDetail() {
         </div>
       </div>
 
+      {/* Venue Gallery Strip — all images, horizontal scroll */}
+      {(restaurant.venueGallery?.length ?? 0) > 1 && (
+        <div className="mt-4 mb-1">
+          <div
+            dir="ltr"
+            className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory px-4 pb-2 scroll-smooth"
+            style={{ scrollbarWidth: "none" }}
+          >
+            {restaurant.venueGallery!.map((img, idx) => (
+              <div
+                key={idx}
+                className="snap-start shrink-0 rounded-2xl overflow-hidden bg-gray-100 shadow-sm"
+                style={{ width: 148, height: 110 }}
+              >
+                <img
+                  src={img.url}
+                  alt={img.alt || `صورة ${idx + 1}`}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="px-4 py-6 space-y-6 max-w-4xl mx-auto">
 
         {/* Meal Packages */}
