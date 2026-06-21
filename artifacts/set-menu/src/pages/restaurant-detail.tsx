@@ -1,5 +1,6 @@
 import { useGetRestaurant, useRecordRestaurantEvent } from "@workspace/api-client-react";
 import { useParams, useLocation } from "wouter";
+import { useRef, useState } from "react";
 import { Heart, MapPin, Phone, Share2, CheckCircle2, Star, UtensilsCrossed, Sun, Moon, Coffee, BookOpen, ArrowRight, ChevronRight } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useToast } from "@/hooks/use-toast";
@@ -84,46 +85,22 @@ export default function RestaurantDetail() {
   return (
     <div className="min-h-screen bg-[#f8f8f8]" dir="rtl">
 
-      {/* Hero Cover — venue photo 420×186 ratio */}
-      <div className="relative w-full bg-gray-200 overflow-hidden" style={{ aspectRatio: "420/186" }}>
-        {restaurant.venueGallery?.[0] ? (
-          <img src={restaurant.venueGallery[0].url} alt="Cover" className="w-full h-full object-cover" />
-        ) : restaurant.logoUrl ? (
-          <img src={restaurant.logoUrl} alt="Cover fallback" className="w-full h-full object-cover opacity-60 blur-sm scale-110" />
-        ) : null}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-black/20" />
-
-        {/* Back button */}
-        <button
-          onClick={() => navigate("/")}
-          className="absolute top-4 right-4 w-10 h-10 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/50 transition-all"
-        >
-          <ChevronRight className="h-5 w-5" />
-        </button>
-
-        {/* Fav + Share */}
-        <div className="absolute top-4 left-4 flex gap-2">
-          <button
-            onClick={() => toggleFavorite(restaurant.id)}
-            className="w-10 h-10 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center hover:bg-black/50 transition-all"
-          >
-            <Heart className={cn("h-5 w-5", fav ? "fill-red-500 text-red-500" : "text-white")} />
-          </button>
-          <button
-            onClick={() => handleAction("share")}
-            className="w-10 h-10 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/50 transition-all"
-          >
-            <Share2 className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Rating badge */}
-        <div className="absolute bottom-4 left-4 flex items-center gap-1.5 bg-white/95 rounded-full px-3 py-1.5 shadow-lg">
-          <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-          <span className="font-black text-sm">{parseFloat(restaurant.rating).toFixed(1)}</span>
-          <span className="text-gray-400 text-xs">({restaurant.ratingCount})</span>
-        </div>
-      </div>
+      {/* Hero Cover — swipeable gallery carousel */}
+      <HeroCover
+        slides={
+          restaurant.venueGallery && restaurant.venueGallery.length > 0
+            ? restaurant.venueGallery
+            : restaurant.logoUrl
+              ? [{ url: restaurant.logoUrl, alt: restaurant.name, sortOrder: 0 }]
+              : []
+        }
+        rating={restaurant.rating}
+        ratingCount={restaurant.ratingCount}
+        isFav={fav}
+        onBack={() => navigate("/")}
+        onFav={() => toggleFavorite(restaurant.id)}
+        onShare={() => handleAction("share")}
+      />
 
       {/* Restaurant Info Card */}
       <div className="bg-white mx-4 -mt-6 rounded-[1.5rem] shadow-lg p-5 relative z-10">
@@ -169,31 +146,6 @@ export default function RestaurantDetail() {
           </button>
         </div>
       </div>
-
-      {/* Venue Gallery Strip — all images, horizontal scroll */}
-      {(restaurant.venueGallery?.length ?? 0) > 1 && (
-        <div className="mt-4 mb-1">
-          <div
-            dir="ltr"
-            className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory px-4 pb-2 scroll-smooth"
-            style={{ scrollbarWidth: "none" }}
-          >
-            {restaurant.venueGallery!.map((img, idx) => (
-              <div
-                key={idx}
-                className="snap-start shrink-0 rounded-2xl overflow-hidden bg-gray-100 shadow-sm"
-                style={{ width: 148, height: 110 }}
-              >
-                <img
-                  src={img.url}
-                  alt={img.alt || `صورة ${idx + 1}`}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       <div className="px-4 py-6 space-y-6 max-w-4xl mx-auto">
 
@@ -288,6 +240,101 @@ export default function RestaurantDetail() {
         {/* Bottom spacing */}
         <div className="h-8" />
       </div>
+    </div>
+  );
+}
+
+/* ── Hero Carousel ── */
+function HeroCover({
+  slides,
+  rating,
+  ratingCount,
+  isFav,
+  onBack,
+  onFav,
+  onShare,
+}: {
+  slides: { url: string; alt?: string; sortOrder?: number }[];
+  rating: string;
+  ratingCount: number;
+  isFav: boolean;
+  onBack: () => void;
+  onFav: () => void;
+  onShare: () => void;
+}) {
+  const [activeIdx, setActiveIdx] = useState(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const onScroll = () => {
+    if (!scrollRef.current) return;
+    const el = scrollRef.current;
+    const idx = Math.round(el.scrollLeft / el.offsetWidth);
+    setActiveIdx(idx);
+  };
+
+  return (
+    <div className="relative w-full bg-gray-200 overflow-hidden" style={{ aspectRatio: "420/186" }}>
+      {/* Scrollable slides */}
+      <div
+        ref={scrollRef}
+        dir="ltr"
+        onScroll={onScroll}
+        className="flex w-full h-full overflow-x-auto snap-x snap-mandatory scroll-smooth"
+        style={{ scrollbarWidth: "none" }}
+      >
+        {slides.length > 0 ? slides.map((img, idx) => (
+          <div key={idx} className="snap-start shrink-0 w-full h-full">
+            <img src={img.url} alt={img.alt || `صورة ${idx + 1}`} className="w-full h-full object-cover" />
+          </div>
+        )) : (
+          <div className="snap-start shrink-0 w-full h-full bg-gray-200" />
+        )}
+      </div>
+
+      {/* Gradient overlay */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-black/20 pointer-events-none" />
+
+      {/* Back button */}
+      <button onClick={onBack}
+        className="absolute top-4 right-4 w-10 h-10 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/50 transition-all z-10"
+      >
+        <ChevronRight className="h-5 w-5" />
+      </button>
+
+      {/* Fav + Share */}
+      <div className="absolute top-4 left-4 flex gap-2 z-10">
+        <button onClick={onFav}
+          className="w-10 h-10 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center hover:bg-black/50 transition-all"
+        >
+          <Heart className={cn("h-5 w-5", isFav ? "fill-red-500 text-red-500" : "text-white")} />
+        </button>
+        <button onClick={onShare}
+          className="w-10 h-10 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/50 transition-all"
+        >
+          <Share2 className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Rating badge */}
+      <div className="absolute bottom-4 left-4 flex items-center gap-1.5 bg-white/95 rounded-full px-3 py-1.5 shadow-lg z-10">
+        <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+        <span className="font-black text-sm">{parseFloat(rating).toFixed(1)}</span>
+        <span className="text-gray-400 text-xs">({ratingCount})</span>
+      </div>
+
+      {/* Dot indicators — only when multiple images */}
+      {slides.length > 1 && (
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+          {slides.map((_, idx) => (
+            <div key={idx}
+              className={cn(
+                "rounded-full transition-all duration-300",
+                idx === activeIdx ? "w-5 h-1.5 bg-white" : "w-1.5 h-1.5 bg-white/50"
+              )}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
