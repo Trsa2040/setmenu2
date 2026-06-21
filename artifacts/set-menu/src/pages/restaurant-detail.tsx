@@ -1,4 +1,4 @@
-import { useGetRestaurant, useRecordRestaurantEvent } from "@workspace/api-client-react";
+import { useGetRestaurant, useRecordRestaurantEvent, getGetRestaurantQueryKey } from "@workspace/api-client-react";
 import { useParams, useLocation } from "wouter";
 import { useRef, useState } from "react";
 import { Heart, MapPin, Phone, Share2, CheckCircle2, Star, UtensilsCrossed, Sun, Moon, Coffee, BookOpen, ArrowRight, ChevronRight } from "lucide-react";
@@ -18,7 +18,7 @@ export default function RestaurantDetail() {
   const { id } = useParams();
   const [, navigate] = useLocation();
   const restaurantId = parseInt(id || "0", 10);
-  const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, { query: { enabled: !!restaurantId, queryKey: ["restaurant", restaurantId] } });
+  const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, { query: { enabled: !!restaurantId, queryKey: getGetRestaurantQueryKey(restaurantId) } });
   const { toggleFavorite, isFavorite } = useFavorites();
   const recordEvent = useRecordRestaurantEvent();
   const { toast } = useToast();

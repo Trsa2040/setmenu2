@@ -49,7 +49,7 @@ export default function OwnerDashboard() {
   const restaurantId = user?.id ?? 0;
 
   const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, {
-    query: { enabled: restaurantId > 0, queryKey: ["restaurant", restaurantId] },
+    query: { enabled: restaurantId > 0, queryKey: getGetRestaurantQueryKey(restaurantId) },
   });
   const updateProfile = useUpdateRestaurantProfile();
   const queryClient = useQueryClient();
