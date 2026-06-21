@@ -191,7 +191,7 @@ export default function RestaurantDetail() {
                       style={{ scrollbarWidth: "none" }}
                     >
                       {packages.map((pkg) => (
-                        <PackageCard key={pkg.id} pkg={pkg} badgeClass={meta.badge} />
+                        <PackageCard key={pkg.id} pkg={pkg} />
                       ))}
                     </div>
                   )}
@@ -339,31 +339,58 @@ function HeroCover({
   );
 }
 
-function PackageCard({ pkg, badgeClass }: {
+function PackageCard({ pkg }: {
   pkg: { id: number; title: string; imageUrl: string; price: number; shortDescription: string };
-  badgeClass: string;
 }) {
   return (
-    <div className="snap-start shrink-0 w-64 bg-white rounded-[1.5rem] overflow-hidden shadow-sm hover:shadow-lg transition-all border border-gray-100">
-      {/* Meal image — 420×283 landscape ratio */}
-      <div className="relative w-full bg-gray-100 overflow-hidden" style={{ aspectRatio: "420/283" }}>
-        {pkg.imageUrl ? (
-          <img src={pkg.imageUrl} alt={pkg.title} className="w-full h-full object-cover" />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-gray-300 text-3xl">🍽️</div>
-        )}
+    <div
+      className="snap-start shrink-0 relative rounded-[1.5rem] overflow-hidden shadow-lg"
+      style={{ width: 200, aspectRatio: "3/4" }}
+    >
+      {/* Background food photo */}
+      {pkg.imageUrl ? (
+        <img
+          src={pkg.imageUrl}
+          alt={pkg.title}
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+      ) : (
+        <div className="absolute inset-0 bg-gray-200 flex items-center justify-center text-5xl">🍽️</div>
+      )}
+
+      {/* Bottom teal gradient overlay */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background: "linear-gradient(to top, #0d4040 0%, #0d404099 52%, transparent 78%)",
+        }}
+      />
+
+      {/* Text content */}
+      <div className="absolute bottom-0 left-0 right-0 px-4 pb-4 pt-10" dir="rtl">
+        <h4 className="font-black text-white text-base leading-snug">{pkg.title}</h4>
+        {pkg.shortDescription ? (
+          <p className="text-white/75 text-[11px] leading-relaxed mt-1 line-clamp-3">
+            {pkg.shortDescription}
+          </p>
+        ) : null}
       </div>
-      <div className="p-3.5 space-y-2">
-        <div className="flex justify-between items-start gap-2">
-          <h4 className="font-black text-sm line-clamp-1 leading-tight">{pkg.title}</h4>
-          <span className={cn("text-xs font-black px-2 py-0.5 rounded-full whitespace-nowrap shrink-0", badgeClass)}>
-            {pkg.price} ر
-          </span>
-        </div>
-        <p className="text-xs text-gray-500 line-clamp-2 leading-relaxed">{pkg.shortDescription}</p>
-        <div className="flex items-center gap-1 text-xs font-bold text-emerald-600 pt-0.5">
-          <CheckCircle2 className="w-3 h-3" /> متاح اليوم
-        </div>
+
+      {/* Starburst price badge — bottom-left */}
+      <div
+        className="absolute flex flex-col items-center justify-center text-white select-none"
+        style={{
+          bottom: 14,
+          left: 14,
+          width: 60,
+          height: 60,
+          background: "#1a8a7a",
+          clipPath:
+            "polygon(50% 0%,54% 18%,67% 5%,64% 23%,80% 14%,73% 31%,90% 26%,80% 40%,98% 39%,83% 50%,100% 55%,82% 58%,96% 68%,77% 67%,87% 80%,68% 74%,75% 90%,57% 80%,59% 97%,44% 83%,43% 99%,33% 83%,27% 95%,27% 77%,12% 87%,18% 70%,2% 76%,12% 60%,-2% 61%,13% 49%,-2% 43%,15% 37%,2% 27%,21% 28%,10% 13%,31% 21%,25% 3%,43% 17%)",
+        }}
+      >
+        <span className="font-black text-[15px] leading-none">{pkg.price}</span>
+        <span className="text-[9px] font-bold leading-none mt-0.5 opacity-90">ر.س</span>
       </div>
     </div>
   );
