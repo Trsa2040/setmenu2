@@ -9,6 +9,7 @@ import {
   restaurantsTable,
 } from "@workspace/db";
 import {
+  CreateMealPackageBody,
   CreateRestaurantBody,
   GetRestaurantParams,
   GetRestaurantResponse,
@@ -240,6 +241,39 @@ router.put("/restaurants/:restaurantId/menu-gallery", async (req, res): Promise<
 
   const detail = await replaceImages(params.data.restaurantId, "menu", body.data.images);
   res.json(ReplaceMenuGalleryResponse.parse(detail));
+});
+
+router.post("/restaurants/:restaurantId/packages", async (req, res): Promise<void> => {
+  const restaurantId = Number(req.params.restaurantId);
+  if (isNaN(restaurantId)) { res.status(400).json({ error: "Invalid restaurantId" }); return; }
+  const body = CreateMealPackageBody.safeParse(req.body);
+  if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
+
+  const [pkg] = await db.insert(mealPackagesTable).values({
+    restaurantId,
+    mealType: body.data.mealType,
+    title: body.data.title ?? "",
+    imageUrl: body.data.imageUrl ?? "",
+    price: body.data.price ?? 0,
+    shortDescription: body.data.shortDescription ?? "",
+    isActive: body.data.isActive ?? false,
+  }).returning();
+
+  res.status(201).json(UpdateMealPackageResponse.parse(pkg));
+});
+
+router.delete("/restaurants/:restaurantId/packages/:packageId", async (req, res): Promise<void> => {
+  const restaurantId = Number(req.params.restaurantId);
+  const packageId = Number(req.params.packageId);
+  if (isNaN(restaurantId) || isNaN(packageId)) { res.status(400).json({ error: "Invalid params" }); return; }
+
+  const [deleted] = await db
+    .delete(mealPackagesTable)
+    .where(and(eq(mealPackagesTable.id, packageId), eq(mealPackagesTable.restaurantId, restaurantId)))
+    .returning();
+
+  if (!deleted) { res.status(404).json({ error: "Package not found" }); return; }
+  res.status(204).send();
 });
 
 router.patch("/restaurants/:restaurantId/packages/:packageId", async (req, res): Promise<void> => {

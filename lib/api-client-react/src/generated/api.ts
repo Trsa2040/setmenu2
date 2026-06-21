@@ -26,6 +26,7 @@ import type {
   CreateAdInvoiceRequest,
   CreateAdRequest,
   CreateCityRequest,
+  CreateMealPackageRequest,
   CreateRestaurantRequest,
   DeleteAd200,
   HealthStatus,
@@ -915,6 +916,93 @@ export const useReplaceMenuItems = <
 };
 
 /**
+ * @summary Add a new package to a restaurant
+ */
+export const getCreateMealPackageUrl = (restaurantId: number) => {
+  return `/api/restaurants/${restaurantId}/packages`;
+};
+
+export const createMealPackage = async (
+  restaurantId: number,
+  createMealPackageRequest: CreateMealPackageRequest,
+  options?: RequestInit,
+): Promise<MealPackage> => {
+  return customFetch<MealPackage>(getCreateMealPackageUrl(restaurantId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createMealPackageRequest),
+  });
+};
+
+export const getCreateMealPackageMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createMealPackage>>,
+    TError,
+    { restaurantId: number; data: BodyType<CreateMealPackageRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createMealPackage>>,
+  TError,
+  { restaurantId: number; data: BodyType<CreateMealPackageRequest> },
+  TContext
+> => {
+  const mutationKey = ["createMealPackage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createMealPackage>>,
+    { restaurantId: number; data: BodyType<CreateMealPackageRequest> }
+  > = (props) => {
+    const { restaurantId, data } = props ?? {};
+
+    return createMealPackage(restaurantId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateMealPackageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createMealPackage>>
+>;
+export type CreateMealPackageMutationBody = BodyType<CreateMealPackageRequest>;
+export type CreateMealPackageMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Add a new package to a restaurant
+ */
+export const useCreateMealPackage = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createMealPackage>>,
+    TError,
+    { restaurantId: number; data: BodyType<CreateMealPackageRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createMealPackage>>,
+  TError,
+  { restaurantId: number; data: BodyType<CreateMealPackageRequest> },
+  TContext
+> => {
+  return useMutation(getCreateMealPackageMutationOptions(options));
+};
+
+/**
  * @summary Update a set menu package
  */
 export const getUpdateMealPackageUrl = (
@@ -1026,6 +1114,94 @@ export const useUpdateMealPackage = <
   TContext
 > => {
   return useMutation(getUpdateMealPackageMutationOptions(options));
+};
+
+/**
+ * @summary Delete a package from a restaurant
+ */
+export const getDeleteMealPackageUrl = (
+  restaurantId: number,
+  packageId: number,
+) => {
+  return `/api/restaurants/${restaurantId}/packages/${packageId}`;
+};
+
+export const deleteMealPackage = async (
+  restaurantId: number,
+  packageId: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteMealPackageUrl(restaurantId, packageId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteMealPackageMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteMealPackage>>,
+    TError,
+    { restaurantId: number; packageId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteMealPackage>>,
+  TError,
+  { restaurantId: number; packageId: number },
+  TContext
+> => {
+  const mutationKey = ["deleteMealPackage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteMealPackage>>,
+    { restaurantId: number; packageId: number }
+  > = (props) => {
+    const { restaurantId, packageId } = props ?? {};
+
+    return deleteMealPackage(restaurantId, packageId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteMealPackageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteMealPackage>>
+>;
+
+export type DeleteMealPackageMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a package from a restaurant
+ */
+export const useDeleteMealPackage = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteMealPackage>>,
+    TError,
+    { restaurantId: number; packageId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteMealPackage>>,
+  TError,
+  { restaurantId: number; packageId: number },
+  TContext
+> => {
+  return useMutation(getDeleteMealPackageMutationOptions(options));
 };
 
 /**

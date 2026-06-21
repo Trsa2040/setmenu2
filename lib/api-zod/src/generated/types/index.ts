@@ -19,6 +19,7 @@ export * from "./city";
 export * from "./createAdInvoiceRequest";
 export * from "./createAdRequest";
 export * from "./createCityRequest";
+export * from "./createMealPackageRequest";
 export * from "./createRestaurantRequest";
 export * from "./deleteAd200";
 export * from "./healthStatus";

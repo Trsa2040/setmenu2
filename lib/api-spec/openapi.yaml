@@ -206,6 +206,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RestaurantDetail"
+  /restaurants/{restaurantId}/packages:
+    post:
+      operationId: createMealPackage
+      tags: [restaurants]
+      summary: Add a new package to a restaurant
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMealPackageRequest"
+      responses:
+        "201":
+          description: Created package
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MealPackage"
   /restaurants/{restaurantId}/packages/{packageId}:
     patch:
       operationId: updateMealPackage
@@ -231,6 +251,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MealPackage"
+    delete:
+      operationId: deleteMealPackage
+      tags: [restaurants]
+      summary: Delete a package from a restaurant
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+        - in: path
+          name: packageId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
   /restaurants/{restaurantId}/events:
     post:
       operationId: recordRestaurantEvent
@@ -925,6 +959,22 @@ components:
                 type: integer
             required: [category, name, price, sortOrder]
       required: [items]
+    CreateMealPackageRequest:
+      type: object
+      properties:
+        mealType:
+          $ref: "#/components/schemas/MealType"
+        title:
+          type: string
+        imageUrl:
+          type: string
+        price:
+          type: integer
+        shortDescription:
+          type: string
+        isActive:
+          type: boolean
+      required: [mealType]
     UpdateMealPackageRequest:
       type: object
       properties:

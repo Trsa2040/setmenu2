@@ -4,6 +4,8 @@ import {
   useGetRestaurant,
   useUpdateRestaurantProfile,
   useUpdateMealPackage,
+  useCreateMealPackage,
+  useDeleteMealPackage,
   useReplaceMenuItems,
   useReplaceRestaurantGallery,
   getGetRestaurantQueryKey,
@@ -238,12 +240,8 @@ export default function OwnerDashboard() {
         </TabsContent>
 
         {/* ── Packages ── */}
-        <TabsContent value="packages" className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {restaurant.packages?.map((pkg) => (
-              <PackageEditor key={pkg.id} pkg={pkg} restaurantId={restaurantId} />
-            ))}
-          </div>
+        <TabsContent value="packages" className="space-y-8">
+          <PackagesTab restaurantId={restaurantId} packages={restaurant.packages ?? []} kind={restaurant.kind} />
         </TabsContent>
 
         {/* ── Detailed Menu ── */}
@@ -826,6 +824,94 @@ function LockedField({ label, value, icon }: { label: string; value: string; ico
 }
 
 /* ================================================================== */
+/* PACKAGES TAB — grouped by meal type with add/delete support         */
+/* ================================================================== */
+const MEAL_TYPES_BY_KIND: Record<string, string[]> = {
+  restaurant: ["breakfast", "lunch", "dinner"],
+  cafe:       ["breakfast", "evening"],
+};
+
+function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; packages: any[]; kind: string }) {
+  const queryClient = useQueryClient();
+  const createPackage = useCreateMealPackage();
+  const { toast } = useToast();
+
+  const mealTypes = MEAL_TYPES_BY_KIND[kind] ?? MEAL_TYPES_BY_KIND.restaurant;
+
+  const handleAdd = (mealType: string) => {
+    const meta = MEAL_TYPE_META[mealType] || { label: mealType };
+    createPackage.mutate(
+      { restaurantId, data: { mealType: mealType as any, title: meta.label, price: 0, shortDescription: "", imageUrl: "", isActive: false } },
+      {
+        onSuccess: (newPkg) => {
+          queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: any) => {
+            if (!old) return old;
+            return { ...old, packages: [...old.packages, newPkg] };
+          });
+          toast({ title: "تمت الإضافة ✓", description: `تمت إضافة بكيج ${meta.label} جديد` });
+        },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل إنشاء البكيج" }),
+      }
+    );
+  };
+
+  return (
+    <div className="space-y-8">
+      {mealTypes.map((mealType) => {
+        const meta = MEAL_TYPE_META[mealType] || { label: mealType, color: "bg-muted text-foreground" };
+        const group = packages.filter((p) => p.mealType === mealType);
+
+        return (
+          <div key={mealType} className="space-y-4">
+            {/* Group header */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className={cn("text-xs font-bold px-3 py-1.5 rounded-full", meta.color)}>{meta.label}</span>
+                <h3 className="font-black text-base">{meta.label}</h3>
+                <Badge variant="secondary" className="text-xs font-bold rounded-full">{group.length} بكيج</Badge>
+              </div>
+              <Button
+                variant="outline" size="sm"
+                onClick={() => handleAdd(mealType)}
+                disabled={createPackage.isPending}
+                className="rounded-xl gap-1.5 text-xs font-bold border-primary/30 text-primary hover:bg-primary/5"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                إضافة بكيج
+              </Button>
+            </div>
+
+            {/* Package cards */}
+            {group.length === 0 ? (
+              <button
+                onClick={() => handleAdd(mealType)}
+                disabled={createPackage.isPending}
+                className="w-full rounded-2xl border-2 border-dashed border-primary/20 py-10 flex flex-col items-center gap-3 text-muted-foreground hover:bg-primary/5 hover:border-primary/40 transition-all disabled:opacity-50"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-primary/8 flex items-center justify-center">
+                  <Plus className="h-6 w-6 text-primary/60" />
+                </div>
+                <p className="font-bold text-sm">لا يوجد بكيج {meta.label} بعد</p>
+                <p className="text-xs opacity-60">اضغط لإضافة أول بكيج</p>
+              </button>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {group.map((pkg) => (
+                  <PackageEditor key={pkg.id} pkg={pkg} restaurantId={restaurantId} />
+                ))}
+              </div>
+            )}
+
+            {/* Separator */}
+            <div className="border-b border-border/40" />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ================================================================== */
 /* PACKAGE EDITOR                                                       */
 /* ================================================================== */
 function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }) {
@@ -834,7 +920,9 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
   const [price,            setPrice]            = useState<string>(String(pkg.price));
   const [shortDescription, setShortDescription] = useState<string>(pkg.shortDescription || "");
   const [imageUrl,         setImageUrl]         = useState<string>(pkg.imageUrl || "");
+  const [confirmDelete,    setConfirmDelete]    = useState(false);
   const updatePackage = useUpdateMealPackage();
+  const deletePackage = useDeleteMealPackage();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -859,6 +947,22 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
           toast({ title: "تم التحديث ✓", description: "تم تحديث الباقة بنجاح" });
         },
         onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل تحديث الباقة" }),
+      }
+    );
+  };
+
+  const handleDelete = () => {
+    deletePackage.mutate(
+      { restaurantId, packageId: pkg.id },
+      {
+        onSuccess: () => {
+          queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: any) => {
+            if (!old) return old;
+            return { ...old, packages: old.packages.filter((p: any) => p.id !== pkg.id) };
+          });
+          toast({ title: "تم الحذف", description: "تم حذف الباقة بنجاح" });
+        },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل حذف الباقة" }),
       }
     );
   };
@@ -922,6 +1026,35 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
             className="w-full rounded-2xl h-11 font-bold">
             {updatePackage.isPending ? "جاري الحفظ..." : "حفظ الباقة"}
           </Button>
+
+          {/* Delete */}
+          {!confirmDelete ? (
+            <button
+              onClick={() => setConfirmDelete(true)}
+              className="w-full h-9 rounded-xl text-xs font-bold text-muted-foreground hover:text-destructive hover:bg-destructive/8 transition-colors flex items-center justify-center gap-1.5"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              حذف هذا البكيج
+            </button>
+          ) : (
+            <div className="flex gap-2">
+              <Button
+                variant="destructive" size="sm"
+                onClick={handleDelete}
+                disabled={deletePackage.isPending}
+                className="flex-1 rounded-xl h-9 text-xs font-bold"
+              >
+                {deletePackage.isPending ? "جاري الحذف..." : "تأكيد الحذف"}
+              </Button>
+              <Button
+                variant="outline" size="sm"
+                onClick={() => setConfirmDelete(false)}
+                className="flex-1 rounded-xl h-9 text-xs font-bold"
+              >
+                إلغاء
+              </Button>
+            </div>
+          )}
         </div>
       </CardContent>
     </Card>

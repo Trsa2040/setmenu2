@@ -272,6 +272,15 @@ export interface ReplaceMenuItemsRequest {
   items: ReplaceMenuItemsRequestItemsItem[];
 }
 
+export interface CreateMealPackageRequest {
+  mealType: MealType;
+  title?: string;
+  imageUrl?: string;
+  price?: number;
+  shortDescription?: string;
+  isActive?: boolean;
+}
+
 export interface UpdateMealPackageRequest {
   title?: string;
   imageUrl?: string;

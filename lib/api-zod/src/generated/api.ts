@@ -568,6 +568,29 @@ export const ReplaceMenuItemsResponse = zod
   );
 
 /**
+ * @summary Add a new package to a restaurant
+ */
+export const CreateMealPackageParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+export const CreateMealPackageBody = zod.object({
+  mealType: zod.enum([
+    "breakfast",
+    "lunch",
+    "dinner",
+    "offer",
+    "coffee",
+    "evening",
+  ]),
+  title: zod.string().optional(),
+  imageUrl: zod.string().optional(),
+  price: zod.number().optional(),
+  shortDescription: zod.string().optional(),
+  isActive: zod.boolean().optional(),
+});
+
+/**
  * @summary Update a set menu package
  */
 export const UpdateMealPackageParams = zod.object({
@@ -599,6 +622,14 @@ export const UpdateMealPackageResponse = zod.object({
   price: zod.number(),
   shortDescription: zod.string(),
   isActive: zod.boolean(),
+});
+
+/**
+ * @summary Delete a package from a restaurant
+ */
+export const DeleteMealPackageParams = zod.object({
+  restaurantId: zod.coerce.number(),
+  packageId: zod.coerce.number(),
 });
 
 /**
