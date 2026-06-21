@@ -843,11 +843,8 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
     createPackage.mutate(
       { restaurantId, data: { mealType: mealType as any, title: meta.label, price: 0, shortDescription: "", imageUrl: "", isActive: false } },
       {
-        onSuccess: (newPkg) => {
-          queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: any) => {
-            if (!old) return old;
-            return { ...old, packages: [...old.packages, newPkg] };
-          });
+        onSuccess: () => {
+          void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
           toast({ title: "تمت الإضافة ✓", description: `تمت إضافة بكيج ${meta.label} جديد` });
         },
         onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل إنشاء البكيج" }),
@@ -956,10 +953,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
       { restaurantId, packageId: pkg.id },
       {
         onSuccess: () => {
-          queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: any) => {
-            if (!old) return old;
-            return { ...old, packages: old.packages.filter((p: any) => p.id !== pkg.id) };
-          });
+          void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
           toast({ title: "تم الحذف", description: "تم حذف الباقة بنجاح" });
         },
         onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل حذف الباقة" }),
