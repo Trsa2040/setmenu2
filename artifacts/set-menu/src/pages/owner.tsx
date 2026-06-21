@@ -1040,13 +1040,12 @@ function VenueGalleryEditor({
 }
 
 /* ================================================================== */
-/* MENU EDITOR — detailed per-item classic menu                        */
+/* MENU EDITOR — flat list of items, no meal-time grouping             */
 /* ================================================================== */
 interface MenuItemDraft { id?: number; name: string; price: string; }
 
 function MenuEditor({
   restaurantId,
-  packages,
   menuItems,
 }: {
   restaurantId: number;
@@ -1057,51 +1056,40 @@ function MenuEditor({
   const queryClient = useQueryClient();
   const replaceItems = useReplaceMenuItems();
 
-  /* Build initial draft grouped by mealType */
-  const buildDraft = () => {
-    const draft: Record<string, MenuItemDraft[]> = {};
-    for (const pkg of packages) {
-      draft[pkg.mealType] = menuItems
-        .filter((i) => i.category === pkg.mealType)
-        .sort((a, b) => a.sortOrder - b.sortOrder)
-        .map((i) => ({ id: i.id, name: i.name, price: String(i.price) }));
-    }
-    return draft;
-  };
+  const buildDraft = (): MenuItemDraft[] =>
+    [...menuItems]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((i) => ({ id: i.id, name: i.name, price: String(i.price) }));
 
-  const [draft, setDraft] = useState<Record<string, MenuItemDraft[]>>(buildDraft);
+  const [items, setItems] = useState<MenuItemDraft[]>(buildDraft);
   const [isDirty, setIsDirty] = useState(false);
 
-  const addItem = (cat: string) => {
-    setDraft((prev) => ({ ...prev, [cat]: [...(prev[cat] ?? []), { name: "", price: "" }] }));
+  const addItem = () => {
+    setItems((prev) => [...prev, { name: "", price: "" }]);
     setIsDirty(true);
   };
 
-  const updateItem = (cat: string, idx: number, field: "name" | "price", val: string) => {
-    setDraft((prev) => {
-      const arr = [...(prev[cat] ?? [])];
+  const updateItem = (idx: number, field: "name" | "price", val: string) => {
+    setItems((prev) => {
+      const arr = [...prev];
       arr[idx] = { ...arr[idx], [field]: val };
-      return { ...prev, [cat]: arr };
+      return arr;
     });
     setIsDirty(true);
   };
 
-  const removeItem = (cat: string, idx: number) => {
-    setDraft((prev) => ({ ...prev, [cat]: (prev[cat] ?? []).filter((_, i) => i !== idx) }));
+  const removeItem = (idx: number) => {
+    setItems((prev) => prev.filter((_, i) => i !== idx));
     setIsDirty(true);
   };
 
   const handleSave = () => {
-    const items: { category: string; name: string; price: number; sortOrder: number }[] = [];
-    for (const [cat, rows] of Object.entries(draft)) {
-      rows.forEach((row, idx) => {
-        if (row.name.trim()) {
-          items.push({ category: cat, name: row.name.trim(), price: Number(row.price) || 0, sortOrder: idx });
-        }
-      });
-    }
+    const payload = items
+      .filter((r) => r.name.trim())
+      .map((r, idx) => ({ category: "general", name: r.name.trim(), price: Number(r.price) || 0, sortOrder: idx }));
+
     replaceItems.mutate(
-      { restaurantId, data: { items } },
+      { restaurantId, data: { items: payload } },
       {
         onSuccess: (data) => {
           queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), data);
@@ -1113,7 +1101,7 @@ function MenuEditor({
     );
   };
 
-  const totalItems = Object.values(draft).reduce((s, arr) => s + arr.filter((r) => r.name.trim()).length, 0);
+  const filledCount = items.filter((r) => r.name.trim()).length;
 
   return (
     <div className="space-y-6">
@@ -1127,112 +1115,99 @@ function MenuEditor({
           <div className="flex-1">
             <h2 className="font-black text-lg">المنيو التفصيلي للأصناف</h2>
             <p className="text-sm text-muted-foreground mt-0.5 leading-6">
-              أضف أصناف منشأتك مع أسعارها منظّمةً حسب وقت الوجبة. تظهر هذه القائمة للزوار في صفحة منشأتك.
+              أضف أصناف منشأتك مع أسعارها. تظهر هذه القائمة للزوار في صفحة منشأتك.
             </p>
           </div>
-          <div className="shrink-0 text-center">
-            <div className="text-2xl font-black text-primary">{totalItems}</div>
-            <div className="text-xs text-muted-foreground font-medium">صنف</div>
-          </div>
+          {filledCount > 0 && (
+            <div className="shrink-0 text-center">
+              <div className="text-2xl font-black text-primary">{filledCount}</div>
+              <div className="text-xs text-muted-foreground font-medium">صنف</div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* Per-category sections */}
-      {packages.map((pkg) => {
-        const meta = MEAL_TYPE_META[pkg.mealType] || { label: pkg.mealType, color: "bg-muted text-foreground" };
-        const items = draft[pkg.mealType] ?? [];
+      {/* Items card */}
+      <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
+        <CardHeader className="border-b px-6 py-4 bg-muted/30">
+          <div className="flex items-center justify-between">
+            <CardTitle className="font-black text-base flex items-center gap-2">
+              الأصناف
+              {filledCount > 0 && (
+                <Badge variant="secondary" className="text-xs font-bold rounded-full">{filledCount} صنف</Badge>
+              )}
+            </CardTitle>
+            <Button
+              variant="outline" size="sm"
+              onClick={addItem}
+              className="rounded-xl gap-1.5 text-xs font-bold border-primary/30 text-primary hover:bg-primary/5"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              إضافة صنف
+            </Button>
+          </div>
+        </CardHeader>
 
-        return (
-          <Card key={pkg.mealType} className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
-            <CardHeader className="border-b px-6 py-4 bg-muted/30">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <span className={cn("text-xs font-bold px-3 py-1.5 rounded-full", meta.color)}>
-                    {meta.label}
-                  </span>
-                  <CardTitle className="font-black text-base">{meta.label}</CardTitle>
-                  {items.filter((r) => r.name.trim()).length > 0 && (
-                    <Badge variant="secondary" className="text-xs font-bold rounded-full">
-                      {items.filter((r) => r.name.trim()).length} صنف
-                    </Badge>
-                  )}
-                </div>
-                <Button
-                  variant="outline" size="sm"
-                  onClick={() => addItem(pkg.mealType)}
-                  className="rounded-xl gap-1.5 text-xs font-bold border-primary/30 text-primary hover:bg-primary/5"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  إضافة صنف
-                </Button>
+        <CardContent className="p-6">
+          {items.length === 0 ? (
+            <button
+              onClick={addItem}
+              className="w-full rounded-2xl border-2 border-dashed border-primary/20 py-14 flex flex-col items-center gap-3 text-muted-foreground hover:bg-primary/5 hover:border-primary/40 transition-all"
+            >
+              <div className="w-14 h-14 rounded-2xl bg-primary/8 flex items-center justify-center">
+                <Plus className="h-7 w-7 text-primary/60" />
               </div>
-            </CardHeader>
+              <p className="font-bold text-sm">لا توجد أصناف بعد</p>
+              <p className="text-xs opacity-60">اضغط لإضافة أول صنف في منيوك</p>
+            </button>
+          ) : (
+            <div className="space-y-2">
+              {/* Column headers */}
+              <div className="grid grid-cols-[1fr_auto_auto] gap-3 px-1 pb-1">
+                <span className="text-xs font-bold text-muted-foreground">اسم الصنف</span>
+                <span className="text-xs font-bold text-muted-foreground w-28 text-center">السعر (ريال)</span>
+                <span className="w-9" />
+              </div>
 
-            <CardContent className="p-6">
-              {items.length === 0 ? (
-                /* Empty state */
-                <button
-                  onClick={() => addItem(pkg.mealType)}
-                  className="w-full rounded-2xl border-2 border-dashed border-primary/20 py-10 flex flex-col items-center gap-3 text-muted-foreground hover:bg-primary/5 hover:border-primary/40 transition-all"
-                >
-                  <div className="w-12 h-12 rounded-2xl bg-primary/8 flex items-center justify-center">
-                    <Plus className="h-6 w-6 text-primary/60" />
+              {items.map((item, idx) => (
+                <div key={idx} className="grid grid-cols-[1fr_auto_auto] gap-3 items-center group">
+                  <div className="relative">
+                    <Input
+                      value={item.name}
+                      onChange={(e) => updateItem(idx, "name", e.target.value)}
+                      className="rounded-xl h-11 border-2 text-sm pr-9 focus-visible:ring-primary"
+                      placeholder="مثال: حمص بالزيت، كبسة دجاج..."
+                    />
+                    <GripVertical className="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/30 group-hover:text-muted-foreground/60 transition-colors pointer-events-none" />
                   </div>
-                  <p className="font-bold text-sm">لا توجد أصناف بعد</p>
-                  <p className="text-xs opacity-60">اضغط لإضافة أول صنف في قسم {meta.label}</p>
-                </button>
-              ) : (
-                <div className="space-y-2">
-                  {/* Column headers */}
-                  <div className="grid grid-cols-[1fr_auto_auto] gap-3 px-1 pb-1">
-                    <span className="text-xs font-bold text-muted-foreground">اسم الصنف</span>
-                    <span className="text-xs font-bold text-muted-foreground w-28 text-center">السعر (ريال)</span>
-                    <span className="w-9" />
-                  </div>
-
-                  {/* Item rows */}
-                  {items.map((item, idx) => (
-                    <div key={idx} className="grid grid-cols-[1fr_auto_auto] gap-3 items-center group">
-                      <div className="relative">
-                        <Input
-                          value={item.name}
-                          onChange={(e) => updateItem(pkg.mealType, idx, "name", e.target.value)}
-                          className="rounded-xl h-11 border-2 text-sm pr-9 focus-visible:ring-primary"
-                          placeholder={`مثال: حمص بالزيت، كبسة دجاج...`}
-                        />
-                        <GripVertical className="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/30 group-hover:text-muted-foreground/60 transition-colors pointer-events-none" />
-                      </div>
-                      <Input
-                        type="number" min="0"
-                        value={item.price}
-                        onChange={(e) => updateItem(pkg.mealType, idx, "price", e.target.value)}
-                        className="rounded-xl h-11 border-2 text-sm font-bold text-left w-28 focus-visible:ring-primary"
-                        placeholder="0"
-                        dir="ltr"
-                      />
-                      <button
-                        onClick={() => removeItem(pkg.mealType, idx)}
-                        className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ))}
-
-                  {/* Add row button */}
+                  <Input
+                    type="number" min="0"
+                    value={item.price}
+                    onChange={(e) => updateItem(idx, "price", e.target.value)}
+                    className="rounded-xl h-11 border-2 text-sm font-bold text-left w-28 focus-visible:ring-primary"
+                    placeholder="0"
+                    dir="ltr"
+                  />
                   <button
-                    onClick={() => addItem(pkg.mealType)}
-                    className="w-full mt-1 h-10 rounded-xl border-2 border-dashed border-primary/20 text-xs font-bold text-primary/60 hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-all flex items-center justify-center gap-1.5"
+                    onClick={() => removeItem(idx)}
+                    className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0"
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    إضافة صنف آخر
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
-              )}
-            </CardContent>
-          </Card>
-        );
-      })}
+              ))}
+
+              <button
+                onClick={addItem}
+                className="w-full mt-1 h-10 rounded-xl border-2 border-dashed border-primary/20 text-xs font-bold text-primary/60 hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-all flex items-center justify-center gap-1.5"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                إضافة صنف آخر
+              </button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Save button */}
       <div className="flex items-center gap-4 sticky bottom-6">
@@ -1247,7 +1222,7 @@ function MenuEditor({
             <><Save className="h-4 w-4" /> حفظ المنيو</>
           )}
         </Button>
-        {!isDirty && totalItems > 0 && (
+        {!isDirty && filledCount > 0 && (
           <span className="text-sm text-emerald-600 font-bold flex items-center gap-1.5">
             <CheckCircle2 className="h-4 w-4" />
             المنيو محفوظ
