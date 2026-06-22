@@ -289,6 +289,19 @@ export interface UpdateMealPackageRequest {
   isActive?: boolean;
 }
 
+export interface RateRestaurantRequest {
+  /**
+   * @minimum 1
+   * @maximum 5
+   */
+  stars: number;
+}
+
+export interface RatingResult {
+  rating: string;
+  ratingCount: number;
+}
+
 export type RecordEventRequestEventType =
   (typeof RecordEventRequestEventType)[keyof typeof RecordEventRequestEventType];
 

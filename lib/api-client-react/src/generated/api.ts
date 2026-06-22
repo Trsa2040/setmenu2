@@ -33,6 +33,8 @@ import type {
   ListAdsParams,
   ListRestaurantsParams,
   MealPackage,
+  RateRestaurantRequest,
+  RatingResult,
   RecordEventRequest,
   ReplaceImagesRequest,
   ReplaceMenuItemsRequest,
@@ -1292,6 +1294,93 @@ export const useRecordRestaurantEvent = <
   TContext
 > => {
   return useMutation(getRecordRestaurantEventMutationOptions(options));
+};
+
+/**
+ * @summary Submit a star rating for a restaurant
+ */
+export const getRateRestaurantUrl = (restaurantId: number) => {
+  return `/api/restaurants/${restaurantId}/rate`;
+};
+
+export const rateRestaurant = async (
+  restaurantId: number,
+  rateRestaurantRequest: RateRestaurantRequest,
+  options?: RequestInit,
+): Promise<RatingResult> => {
+  return customFetch<RatingResult>(getRateRestaurantUrl(restaurantId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(rateRestaurantRequest),
+  });
+};
+
+export const getRateRestaurantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rateRestaurant>>,
+    TError,
+    { restaurantId: number; data: BodyType<RateRestaurantRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof rateRestaurant>>,
+  TError,
+  { restaurantId: number; data: BodyType<RateRestaurantRequest> },
+  TContext
+> => {
+  const mutationKey = ["rateRestaurant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof rateRestaurant>>,
+    { restaurantId: number; data: BodyType<RateRestaurantRequest> }
+  > = (props) => {
+    const { restaurantId, data } = props ?? {};
+
+    return rateRestaurant(restaurantId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RateRestaurantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof rateRestaurant>>
+>;
+export type RateRestaurantMutationBody = BodyType<RateRestaurantRequest>;
+export type RateRestaurantMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Submit a star rating for a restaurant
+ */
+export const useRateRestaurant = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rateRestaurant>>,
+    TError,
+    { restaurantId: number; data: BodyType<RateRestaurantRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof rateRestaurant>>,
+  TError,
+  { restaurantId: number; data: BodyType<RateRestaurantRequest> },
+  TContext
+> => {
+  return useMutation(getRateRestaurantMutationOptions(options));
 };
 
 /**

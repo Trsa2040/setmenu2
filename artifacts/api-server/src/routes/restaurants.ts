@@ -15,6 +15,8 @@ import {
   GetRestaurantResponse,
   ListRestaurantsQueryParams,
   ListRestaurantsResponse,
+  RateRestaurantBody,
+  RateRestaurantParams,
   RecordRestaurantEventBody,
   RecordRestaurantEventParams,
   ReplaceMenuGalleryBody,
@@ -321,6 +323,35 @@ router.put("/restaurants/:restaurantId/menu-items", async (req, res): Promise<vo
 
   const detail = await getRestaurantDetail(params.data.restaurantId);
   res.json(ReplaceMenuItemsResponse.parse(detail));
+});
+
+router.post("/restaurants/:restaurantId/rate", async (req, res): Promise<void> => {
+  const params = RateRestaurantParams.safeParse(req.params);
+  const body = RateRestaurantBody.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: params.success ? body.error?.message ?? "Invalid body" : params.error.message });
+    return;
+  }
+
+  const [existing] = await db.select({ rating: restaurantsTable.rating, ratingCount: restaurantsTable.ratingCount })
+    .from(restaurantsTable).where(eq(restaurantsTable.id, params.data.restaurantId));
+  if (!existing) {
+    res.status(404).json({ error: "Restaurant not found" });
+    return;
+  }
+
+  const oldCount = existing.ratingCount;
+  const oldRating = parseFloat(existing.rating);
+  const newCount = oldCount + 1;
+  const newRating = ((oldRating * oldCount) + body.data.stars) / newCount;
+
+  const [updated] = await db
+    .update(restaurantsTable)
+    .set({ rating: newRating.toFixed(1), ratingCount: newCount })
+    .where(eq(restaurantsTable.id, params.data.restaurantId))
+    .returning({ rating: restaurantsTable.rating, ratingCount: restaurantsTable.ratingCount });
+
+  res.json({ rating: updated.rating, ratingCount: updated.ratingCount });
 });
 
 router.post("/restaurants/:restaurantId/events", async (req, res): Promise<void> => {

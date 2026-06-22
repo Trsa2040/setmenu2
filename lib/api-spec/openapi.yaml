@@ -285,6 +285,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AnalyticsSummary"
+  /restaurants/{restaurantId}/rate:
+    post:
+      operationId: rateRestaurant
+      tags: [restaurants]
+      summary: Submit a star rating for a restaurant
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateRestaurantRequest"
+      responses:
+        "200":
+          description: Updated rating
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RatingResult"
   /ads:
     get:
       operationId: listAds
@@ -988,6 +1008,22 @@ components:
           type: string
         isActive:
           type: boolean
+    RateRestaurantRequest:
+      type: object
+      properties:
+        stars:
+          type: integer
+          minimum: 1
+          maximum: 5
+      required: [stars]
+    RatingResult:
+      type: object
+      properties:
+        rating:
+          type: string
+        ratingCount:
+          type: integer
+      required: [rating, ratingCount]
     RecordEventRequest:
       type: object
       properties:

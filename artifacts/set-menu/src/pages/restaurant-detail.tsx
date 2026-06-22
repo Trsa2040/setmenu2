@@ -1,4 +1,4 @@
-import { useGetRestaurant, useRecordRestaurantEvent, getGetRestaurantQueryKey } from "@workspace/api-client-react";
+import { useGetRestaurant, useRecordRestaurantEvent, useRateRestaurant, getGetRestaurantQueryKey } from "@workspace/api-client-react";
 import { useParams, useLocation } from "wouter";
 import { useRef, useState } from "react";
 import { Heart, MapPin, Phone, Share2, CheckCircle2, Star, UtensilsCrossed, Sun, Moon, Coffee, BookOpen, ArrowRight, ChevronRight } from "lucide-react";
@@ -21,7 +21,10 @@ export default function RestaurantDetail() {
   const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, { query: { enabled: !!restaurantId, queryKey: getGetRestaurantQueryKey(restaurantId) } });
   const { toggleFavorite, isFavorite } = useFavorites();
   const recordEvent = useRecordRestaurantEvent();
+  const rateRestaurant = useRateRestaurant();
   const { toast } = useToast();
+  const [ratingOpen, setRatingOpen] = useState(false);
+  const [hoverStar, setHoverStar] = useState(0);
 
   if (isLoading) {
     return (
@@ -100,6 +103,7 @@ export default function RestaurantDetail() {
         onBack={() => navigate("/")}
         onFav={() => toggleFavorite(restaurant.id)}
         onShare={() => handleAction("share")}
+        onRating={() => setRatingOpen(true)}
       />
 
       {/* Restaurant Info Card */}
@@ -249,6 +253,56 @@ export default function RestaurantDetail() {
         {/* Bottom spacing */}
         <div className="h-8" />
       </div>
+
+      {/* ── Rating Dialog ── */}
+      {ratingOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center"
+          onClick={() => setRatingOpen(false)}
+        >
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+          <div
+            className="relative bg-white w-full max-w-sm rounded-t-[2rem] px-6 pt-6 pb-10 shadow-2xl"
+            dir="rtl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-6" />
+            <h3 className="font-black text-lg text-center mb-1">قيّم المطعم</h3>
+            <p className="text-gray-400 text-sm text-center mb-6">اختر عدد النجوم</p>
+            <div className="flex justify-center gap-3 mb-8" dir="ltr">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  onMouseEnter={() => setHoverStar(n)}
+                  onMouseLeave={() => setHoverStar(0)}
+                  onClick={() => {
+                    rateRestaurant.mutate(
+                      { restaurantId, data: { stars: n } },
+                      {
+                        onSuccess: () => {
+                          setRatingOpen(false);
+                          toast({ title: "شكراً على تقييمك!", description: "تم إرسال تقييمك بنجاح" });
+                        },
+                        onError: () => {
+                          toast({ title: "حدث خطأ", description: "لم يتم إرسال التقييم، حاول مجدداً" });
+                        },
+                      }
+                    );
+                  }}
+                  className="transition-transform active:scale-90"
+                >
+                  <Star
+                    className={cn(
+                      "h-10 w-10 transition-colors",
+                      n <= (hoverStar || 0) ? "fill-amber-400 text-amber-400" : "text-gray-200 fill-gray-200"
+                    )}
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -262,6 +316,7 @@ function HeroCover({
   onBack,
   onFav,
   onShare,
+  onRating,
 }: {
   slides: { url: string; alt?: string; sortOrder?: number }[];
   rating: string;
@@ -270,6 +325,7 @@ function HeroCover({
   onBack: () => void;
   onFav: () => void;
   onShare: () => void;
+  onRating: () => void;
 }) {
   const [activeIdx, setActiveIdx] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -324,12 +380,15 @@ function HeroCover({
         </button>
       </div>
 
-      {/* Rating badge */}
-      <div className="absolute bottom-4 left-4 flex items-center gap-1.5 bg-white/95 rounded-full px-3 py-1.5 shadow-lg z-10">
+      {/* Rating badge — clickable */}
+      <button
+        onClick={onRating}
+        className="absolute bottom-4 left-4 flex items-center gap-1.5 bg-white/95 rounded-full px-3 py-1.5 shadow-lg z-10 active:scale-95 transition-transform"
+      >
         <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
         <span className="font-black text-sm">{parseFloat(rating).toFixed(1)}</span>
         <span className="text-gray-400 text-xs">({ratingCount})</span>
-      </div>
+      </button>
 
       {/* Dot indicators — only when multiple images */}
       {slides.length > 1 && (

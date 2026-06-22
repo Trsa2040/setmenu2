@@ -644,6 +644,24 @@ export const RecordRestaurantEventBody = zod.object({
 });
 
 /**
+ * @summary Submit a star rating for a restaurant
+ */
+export const RateRestaurantParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+export const rateRestaurantBodyStarsMax = 5;
+
+export const RateRestaurantBody = zod.object({
+  stars: zod.number().min(1).max(rateRestaurantBodyStarsMax),
+});
+
+export const RateRestaurantResponse = zod.object({
+  rating: zod.string(),
+  ratingCount: zod.number(),
+});
+
+/**
  * @summary List active ads filtered by city and kind
  */
 export const ListAdsQueryParams = zod.object({

@@ -29,6 +29,8 @@ export * from "./listRestaurantsParams";
 export * from "./mealPackage";
 export * from "./mealType";
 export * from "./menuItem";
+export * from "./rateRestaurantRequest";
+export * from "./ratingResult";
 export * from "./recordEventRequest";
 export * from "./recordEventRequestEventType";
 export * from "./registerPackageInput";
