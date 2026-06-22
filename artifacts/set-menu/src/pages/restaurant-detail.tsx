@@ -103,7 +103,7 @@ export default function RestaurantDetail() {
       />
 
       {/* Restaurant Info Card */}
-      <div className="bg-white mx-4 -mt-5 rounded-[1.25rem] shadow-md px-4 py-3.5 relative z-10">
+      <div className="bg-white mx-4 mt-2 rounded-[1.25rem] shadow-md px-4 py-3.5 relative z-10">
 
         {/* Row: logo + name/type + action icons */}
         <div className="flex items-center gap-3">
