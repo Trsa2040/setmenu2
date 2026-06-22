@@ -382,7 +382,7 @@ export default function Cafes() {
                               className="absolute inset-0 pointer-events-none"
                               style={{ background: "linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 45%, transparent 70%)" }}
                             />
-                            <div className="absolute bottom-0 left-0 right-0 px-3 pb-3" dir="rtl">
+                            <div className="absolute bottom-0 left-0 right-0 px-3 pb-1.5" dir="rtl">
                               <div className="flex items-end justify-between gap-1">
                                 <p className="font-black text-white text-sm leading-snug drop-shadow-md line-clamp-1">{CAFE_MEAL_LABELS[mealType]}</p>
                                 {pkg ? (
@@ -392,7 +392,7 @@ export default function Cafes() {
                                 )}
                               </div>
                               {pkg?.shortDescription && (
-                                <p className="text-white/75 text-[10px] leading-snug mt-0.5 line-clamp-1 drop-shadow">{pkg.shortDescription}</p>
+                                <p className="text-white/75 text-[10px] leading-snug mt-0 line-clamp-1 drop-shadow">{pkg.shortDescription}</p>
                               )}
                             </div>
                           </div>
