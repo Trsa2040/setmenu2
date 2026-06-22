@@ -103,48 +103,57 @@ export default function RestaurantDetail() {
       />
 
       {/* Restaurant Info Card */}
-      <div className="bg-white mx-4 -mt-6 rounded-[1.5rem] shadow-lg p-5 relative z-10">
-        <div className="flex items-start gap-4">
-          <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-gray-100 shadow-sm shrink-0 bg-gray-100">
+      <div className="bg-white mx-4 -mt-5 rounded-[1.25rem] shadow-md px-4 py-3.5 relative z-10">
+
+        {/* Row: logo + name/type + action icons */}
+        <div className="flex items-center gap-3">
+          {/* Logo */}
+          <div className="w-12 h-12 rounded-xl overflow-hidden border border-gray-100 shadow-sm shrink-0 bg-gray-100">
             {restaurant.logoUrl ? (
               <img src={restaurant.logoUrl} alt={restaurant.name} className="w-full h-full object-cover" />
             ) : (
-              <div className="w-full h-full flex items-center justify-center bg-primary/10 text-primary font-black text-xl">
+              <div className="w-full h-full flex items-center justify-center bg-primary/10 text-primary font-black text-lg">
                 {restaurant.name.charAt(0)}
               </div>
             )}
           </div>
+
+          {/* Name + cuisine */}
           <div className="flex-1 min-w-0">
-            <h1 className="font-black text-2xl tracking-tight leading-tight">{restaurant.name}</h1>
-            <div className="flex items-center gap-2 mt-1 flex-wrap">
-              <span className={cn(
-                "text-xs font-bold px-2.5 py-1 rounded-full",
-                isCafe ? "bg-amber-100 text-amber-700" : "bg-primary/10 text-primary"
-              )}>
-                {cuisineLabel}
-              </span>
-            </div>
+            <h1 className="font-black text-lg leading-tight truncate">{restaurant.name}</h1>
+            <span className={cn(
+              "text-[11px] font-bold px-2 py-0.5 rounded-full inline-block mt-0.5",
+              isCafe ? "bg-amber-100 text-amber-700" : "bg-primary/10 text-primary"
+            )}>
+              {cuisineLabel}
+            </span>
+          </div>
+
+          {/* Action icon buttons */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => handleAction("call")}
+              data-testid="button-detail-call"
+              className="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center shadow-sm shadow-emerald-200 hover:bg-emerald-600 active:scale-95 transition-all"
+              title="اتصال"
+            >
+              <Phone className="h-4 w-4 text-white" />
+            </button>
+            <button
+              onClick={() => handleAction("location")}
+              data-testid="button-detail-location"
+              className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all"
+              title="الموقع"
+            >
+              <MapPin className="h-4 w-4 text-primary" />
+            </button>
           </div>
         </div>
-        <p className="text-gray-500 text-sm leading-relaxed mt-3">{restaurant.summary}</p>
 
-        {/* Action Buttons */}
-        <div className="grid grid-cols-2 gap-3 mt-4">
-          <button
-            onClick={() => handleAction("call")}
-            className="flex items-center justify-center gap-2 h-12 rounded-2xl bg-emerald-500 text-white font-black text-sm shadow-sm shadow-emerald-200 hover:bg-emerald-600 transition-all active:scale-95"
-            data-testid="button-detail-call"
-          >
-            <Phone className="h-4 w-4" /> اتصال
-          </button>
-          <button
-            onClick={() => handleAction("location")}
-            className="flex items-center justify-center gap-2 h-12 rounded-2xl bg-gray-100 text-gray-700 font-black text-sm hover:bg-gray-200 transition-all active:scale-95"
-            data-testid="button-detail-location"
-          >
-            <MapPin className="h-4 w-4 text-primary" /> الموقع
-          </button>
-        </div>
+        {/* Description */}
+        {restaurant.summary ? (
+          <p className="text-gray-400 text-[11px] leading-relaxed mt-2.5 line-clamp-2">{restaurant.summary}</p>
+        ) : null}
       </div>
 
       <div className="px-4 py-6 space-y-6 max-w-4xl mx-auto">
