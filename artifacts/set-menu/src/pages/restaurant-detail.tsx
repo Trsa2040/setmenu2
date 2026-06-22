@@ -358,6 +358,9 @@ function PackageCard({ pkg }: {
         <div className="absolute inset-0 bg-gray-200 flex items-center justify-center text-5xl">🍽️</div>
       )}
 
+      {/* Subtle black gradient overlay */}
+      <div className="absolute inset-0 pointer-events-none" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 45%, transparent 70%)" }} />
+
       {/* Text content */}
       <div className="absolute bottom-0 left-0 right-0 px-4 pb-4 pt-10" dir="rtl">
         <h4 className="font-black text-white text-base leading-snug drop-shadow-md">{pkg.title}</h4>
