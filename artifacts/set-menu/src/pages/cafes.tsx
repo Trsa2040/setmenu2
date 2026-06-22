@@ -328,41 +328,43 @@ export default function Cafes() {
                       </button>
                     </div>
 
-                    {/* ── MEAL THUMBNAILS: horizontal scroll, landscape banner style ── */}
+                    {/* ── MEAL THUMBNAILS: portrait cards ── */}
                     <div
-                      className="flex gap-2 px-4 pb-4 overflow-x-auto snap-x snap-mandatory"
+                      className="flex gap-2.5 px-4 pb-4 overflow-x-auto snap-x snap-mandatory"
                       style={{ scrollbarWidth: "none" }}
                     >
                       {mealSlots.map((mealType) => {
                         const pkg = cafe.packages?.find((p) => p.mealType === mealType && p.isActive);
                         return (
-                          <div key={mealType} className="snap-start shrink-0 flex flex-col gap-1">
-                            {/* Meal image — landscape banner ratio, thumbnail size */}
-                            <div className="relative rounded-[1rem] overflow-hidden bg-amber-50" style={{ width: 148, aspectRatio: "3/2" }}>
-                              {pkg?.imageUrl ? (
-                                <img
-                                  src={pkg.imageUrl}
-                                  alt={CAFE_MEAL_LABELS[mealType]}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center">
-                                  <Store className="h-5 w-5 text-amber-200" />
-                                </div>
-                              )}
-                              {/* Price + label badge inside image */}
-                              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/65 to-transparent pt-4 pb-1.5 px-2">
-                                <p className="text-white text-[10px] font-bold leading-none opacity-80">{CAFE_MEAL_LABELS[mealType]}</p>
+                          <div
+                            key={mealType}
+                            className="snap-start shrink-0 relative rounded-[1.25rem] overflow-hidden"
+                            style={{ width: 200, aspectRatio: "3/4" }}
+                          >
+                            {pkg?.imageUrl ? (
+                              <img src={pkg.imageUrl} alt={CAFE_MEAL_LABELS[mealType]} className="absolute inset-0 w-full h-full object-cover" />
+                            ) : (
+                              <div className="absolute inset-0 bg-amber-50 flex items-center justify-center">
+                                <Store className="h-8 w-8 text-amber-200" />
+                              </div>
+                            )}
+                            <div
+                              className="absolute inset-0 pointer-events-none"
+                              style={{ background: "linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 45%, transparent 70%)" }}
+                            />
+                            <div className="absolute bottom-0 left-0 right-0 px-3 pb-3" dir="rtl">
+                              <div className="flex items-end justify-between gap-1">
+                                <p className="font-black text-white text-sm leading-snug drop-shadow-md line-clamp-1">{CAFE_MEAL_LABELS[mealType]}</p>
                                 {pkg ? (
-                                  <p className="text-white font-black text-[13px] leading-tight">{pkg.price} ريال</p>
+                                  <span className="font-black text-white text-xs drop-shadow whitespace-nowrap shrink-0">{pkg.price} ر.س</span>
                                 ) : (
-                                  <p className="text-white/60 text-[10px] font-bold">غير متاح</p>
+                                  <span className="text-white/50 text-[10px] font-bold whitespace-nowrap shrink-0">غير متاح</span>
                                 )}
                               </div>
+                              {pkg?.shortDescription && (
+                                <p className="text-white/75 text-[10px] leading-snug mt-0.5 line-clamp-1 drop-shadow">{pkg.shortDescription}</p>
+                              )}
                             </div>
-                            {pkg?.shortDescription && (
-                              <p className="text-[10px] text-gray-400 leading-snug px-0.5 line-clamp-1" style={{ width: 148 }}>{pkg.shortDescription}</p>
-                            )}
                           </div>
                         );
                       })}
