@@ -380,14 +380,13 @@ function HeroCover({
         </button>
       </div>
 
-      {/* Rating badge — clickable */}
+      {/* Rating badge — same style as fav/share */}
       <button
         onClick={onRating}
-        className="absolute bottom-4 left-4 flex items-center gap-1.5 bg-white/95 rounded-full px-3 py-1.5 shadow-lg z-10 active:scale-95 transition-transform"
+        className="absolute bottom-4 left-4 flex items-center gap-1 bg-black/30 backdrop-blur-sm rounded-full px-2.5 h-10 z-10 active:scale-95 transition-all hover:bg-black/50"
       >
         <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-        <span className="font-black text-sm">{parseFloat(rating).toFixed(1)}</span>
-        <span className="text-gray-400 text-xs">({ratingCount})</span>
+        <span className="font-black text-sm text-white">{parseFloat(rating).toFixed(1)}</span>
       </button>
 
       {/* Dot indicators — only when multiple images */}
