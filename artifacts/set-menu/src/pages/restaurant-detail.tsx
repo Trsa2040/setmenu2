@@ -363,7 +363,10 @@ function PackageCard({ pkg }: {
 
       {/* Text content */}
       <div className="absolute bottom-0 left-0 right-0 px-4 pb-4 pt-10" dir="rtl">
-        <h4 className="font-black text-white text-base leading-snug drop-shadow-md">{pkg.title}</h4>
+        <div className="flex items-end justify-between gap-2">
+          <h4 className="font-black text-white text-base leading-snug drop-shadow-md">{pkg.title}</h4>
+          <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{pkg.price} ر.س</span>
+        </div>
         {pkg.shortDescription ? (
           <p className="text-white/85 text-[11px] leading-relaxed mt-1 line-clamp-3 drop-shadow">
             {pkg.shortDescription}
