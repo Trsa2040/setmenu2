@@ -371,22 +371,6 @@ function PackageCard({ pkg }: {
         ) : null}
       </div>
 
-      {/* Starburst price badge — bottom-left */}
-      <div
-        className="absolute flex flex-col items-center justify-center text-white select-none"
-        style={{
-          bottom: 14,
-          left: 14,
-          width: 60,
-          height: 60,
-          background: "#1a8a7a",
-          clipPath:
-            "polygon(50% 0%,54% 18%,67% 5%,64% 23%,80% 14%,73% 31%,90% 26%,80% 40%,98% 39%,83% 50%,100% 55%,82% 58%,96% 68%,77% 67%,87% 80%,68% 74%,75% 90%,57% 80%,59% 97%,44% 83%,43% 99%,33% 83%,27% 95%,27% 77%,12% 87%,18% 70%,2% 76%,12% 60%,-2% 61%,13% 49%,-2% 43%,15% 37%,2% 27%,21% 28%,10% 13%,31% 21%,25% 3%,43% 17%)",
-        }}
-      >
-        <span className="font-black text-[15px] leading-none">{pkg.price}</span>
-        <span className="text-[9px] font-bold leading-none mt-0.5 opacity-90">ر.س</span>
-      </div>
     </div>
   );
 }
