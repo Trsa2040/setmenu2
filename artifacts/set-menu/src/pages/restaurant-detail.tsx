@@ -352,37 +352,29 @@ function PackageCard({ pkg }: {
   pkg: { id: number; title: string; imageUrl: string; price: number; shortDescription: string };
 }) {
   return (
-    <div
-      className="snap-start shrink-0 relative rounded-[1.5rem] overflow-hidden shadow-lg"
-      style={{ width: 200, aspectRatio: "3/4" }}
-    >
-      {/* Background food photo */}
-      {pkg.imageUrl ? (
-        <img
-          src={pkg.imageUrl}
-          alt={pkg.title}
-          className="absolute inset-0 w-full h-full object-cover"
-        />
-      ) : (
-        <div className="absolute inset-0 bg-gray-200 flex items-center justify-center text-5xl">🍽️</div>
-      )}
-
-      {/* Subtle black gradient overlay */}
-      <div className="absolute inset-0 pointer-events-none" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 45%, transparent 70%)" }} />
-
-      {/* Text content */}
-      <div className="absolute bottom-0 left-0 right-0 px-4 pb-4 pt-10" dir="rtl">
-        <div className="flex items-end justify-between gap-2">
-          <h4 className="font-black text-white text-base leading-snug drop-shadow-md">{pkg.title}</h4>
-          <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{pkg.price} ر.س</span>
+    <div className="snap-start shrink-0 flex flex-col gap-1">
+      {/* Image — landscape 3/2, exact match to home page thumbnails */}
+      <div
+        className="relative rounded-[1rem] overflow-hidden bg-gray-100"
+        style={{ width: 148, aspectRatio: "3/2" }}
+      >
+        {pkg.imageUrl ? (
+          <img src={pkg.imageUrl} alt={pkg.title} className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-gray-300 text-3xl">🍽️</div>
+        )}
+        {/* Gradient overlay — identical to home page */}
+        <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/65 to-transparent pt-4 pb-1.5 px-2" dir="rtl">
+          <p className="text-white text-[10px] font-bold leading-none opacity-80 line-clamp-1">{pkg.title}</p>
+          <p className="text-white font-black text-[13px] leading-tight">{pkg.price} ريال</p>
         </div>
-        {pkg.shortDescription ? (
-          <p className="text-white/85 text-[11px] leading-relaxed mt-1 line-clamp-3 drop-shadow">
-            {pkg.shortDescription}
-          </p>
-        ) : null}
       </div>
-
+      {/* Short description below image */}
+      {pkg.shortDescription ? (
+        <p className="text-[10px] text-gray-400 leading-snug px-0.5 line-clamp-1" style={{ width: 148 }}>
+          {pkg.shortDescription}
+        </p>
+      ) : null}
     </div>
   );
 }
