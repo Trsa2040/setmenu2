@@ -21,10 +21,17 @@ const MEAL_LABELS: Record<string, string> = {
   dinner: "عشاء",
 };
 
+const venueFilters = [
+  { value: "all", label: "الكل", emoji: "🍽️" },
+  { value: "standalone", label: "مطعم", emoji: "🏠" },
+  { value: "hotel", label: "فندق", emoji: "🏨" },
+] as const;
+
 export default function Home() {
   const [cityId, setCityId] = useState<number | undefined>(undefined);
   const [search, setSearch] = useState("");
   const [cuisine, setCuisine] = useState<(typeof cuisineCategories)[number]["value"]>("all");
+  const [venueFilter, setVenueFilter] = useState<(typeof venueFilters)[number]["value"]>("all");
   const [cityOpen, setCityOpen] = useState(false);
 
   const { data: cities } = useListCities();
@@ -33,6 +40,7 @@ export default function Home() {
   if (cityId) params.cityId = cityId;
   if (search) params.search = search;
   if (cuisine !== "all") params.cuisineType = cuisine;
+  if (venueFilter !== "all") params.venueType = venueFilter as "standalone" | "hotel";
 
   const { data: restaurants, isLoading } = useListRestaurants(params);
   const { data: ads } = useListAds({ cityId, kind: "restaurant" });
@@ -247,6 +255,28 @@ export default function Home() {
               );
             })}
           </div>
+        </div>
+
+        {/* Venue type filter */}
+        <div className="flex items-center gap-2">
+          {venueFilters.map((f) => {
+            const isActive = venueFilter === f.value;
+            return (
+              <button
+                key={f.value}
+                onClick={() => setVenueFilter(f.value)}
+                className={cn(
+                  "flex items-center gap-1.5 h-9 px-4 rounded-full text-xs font-bold border transition-all",
+                  isActive
+                    ? "bg-primary text-white border-primary shadow-sm shadow-primary/30"
+                    : "bg-white text-gray-600 border-gray-200 hover:border-gray-300"
+                )}
+              >
+                <span>{f.emoji}</span>
+                <span>{f.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Section title */}

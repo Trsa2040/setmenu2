@@ -103,6 +103,11 @@ paths:
           name: cuisineType
           schema:
             type: string
+        - in: query
+          name: venueType
+          schema:
+            type: string
+            enum: [standalone, hotel]
       responses:
         "200":
           description: Restaurants
@@ -875,6 +880,9 @@ components:
         cuisineType:
           type: string
           nullable: true
+        venueType:
+          type: string
+          enum: [standalone, hotel]
         approvalStatus:
           $ref: "#/components/schemas/ApprovalStatus"
         rejectionReason:
@@ -889,7 +897,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MealPackage"
-      required: [id, cityId, kind, name, logoUrl, summary, phone, googleMapsUrl, rating, ratingCount, approvalStatus, subscriptionStatus, subscriptionEndsAt, packages]
+      required: [id, cityId, kind, name, logoUrl, summary, phone, googleMapsUrl, rating, ratingCount, venueType, approvalStatus, subscriptionStatus, subscriptionEndsAt, packages]
     RestaurantDetail:
       allOf:
         - $ref: "#/components/schemas/RestaurantCard"
@@ -945,6 +953,11 @@ components:
           type: string
         googleMapsUrl:
           type: string
+        cuisineType:
+          type: string
+        venueType:
+          type: string
+          enum: [standalone, hotel]
     ReplaceImagesRequest:
       type: object
       properties:

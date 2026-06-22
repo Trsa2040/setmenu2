@@ -82,6 +82,7 @@ export const ListRestaurantsQueryParams = zod.object({
   search: zod.coerce.string().optional(),
   kind: zod.enum(["restaurant", "cafe"]).optional(),
   cuisineType: zod.coerce.string().optional(),
+  venueType: zod.enum(["standalone", "hotel"]).optional(),
 });
 
 export const ListRestaurantsResponseItem = zod.object({
@@ -98,6 +99,7 @@ export const ListRestaurantsResponseItem = zod.object({
   rating: zod.string(),
   ratingCount: zod.number(),
   cuisineType: zod.string().nullish(),
+  venueType: zod.enum(["standalone", "hotel"]),
   approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
   rejectionReason: zod.string().nullish(),
   subscriptionStatus: zod.enum(["active", "expired"]),
@@ -146,6 +148,7 @@ export const GetRestaurantResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
+    venueType: zod.enum(["standalone", "hotel"]),
     approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
     rejectionReason: zod.string().nullish(),
     subscriptionStatus: zod.enum(["active", "expired"]),
@@ -217,6 +220,8 @@ export const UpdateRestaurantProfileBody = zod.object({
   summary: zod.string().optional(),
   phone: zod.string().optional(),
   googleMapsUrl: zod.string().optional(),
+  cuisineType: zod.string().optional(),
+  venueType: zod.enum(["standalone", "hotel"]).optional(),
 });
 
 export const UpdateRestaurantProfileResponse = zod
@@ -234,6 +239,7 @@ export const UpdateRestaurantProfileResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
+    venueType: zod.enum(["standalone", "hotel"]),
     approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
     rejectionReason: zod.string().nullish(),
     subscriptionStatus: zod.enum(["active", "expired"]),
@@ -325,6 +331,7 @@ export const ReplaceRestaurantGalleryResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
+    venueType: zod.enum(["standalone", "hotel"]),
     approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
     rejectionReason: zod.string().nullish(),
     subscriptionStatus: zod.enum(["active", "expired"]),
@@ -416,6 +423,7 @@ export const ReplaceMenuGalleryResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
+    venueType: zod.enum(["standalone", "hotel"]),
     approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
     rejectionReason: zod.string().nullish(),
     subscriptionStatus: zod.enum(["active", "expired"]),
@@ -508,6 +516,7 @@ export const ReplaceMenuItemsResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
+    venueType: zod.enum(["standalone", "hotel"]),
     approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
     rejectionReason: zod.string().nullish(),
     subscriptionStatus: zod.enum(["active", "expired"]),
@@ -880,6 +889,7 @@ export const UpdateRestaurantApprovalResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
+    venueType: zod.enum(["standalone", "hotel"]),
     approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
     rejectionReason: zod.string().nullish(),
     subscriptionStatus: zod.enum(["active", "expired"]),
@@ -987,6 +997,7 @@ export const UpdateRestaurantSubscriptionResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
+    venueType: zod.enum(["standalone", "hotel"]),
     approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
     rejectionReason: zod.string().nullish(),
     subscriptionStatus: zod.enum(["active", "expired"]),

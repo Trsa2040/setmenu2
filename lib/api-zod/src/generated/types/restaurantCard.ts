@@ -7,6 +7,7 @@
  */
 import type { ApprovalStatus } from "./approvalStatus";
 import type { MealPackage } from "./mealPackage";
+import type { RestaurantCardVenueType } from "./restaurantCardVenueType";
 import type { RestaurantKind } from "./restaurantKind";
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
@@ -24,6 +25,7 @@ export interface RestaurantCard {
   rating: string;
   ratingCount: number;
   cuisineType?: string | null;
+  venueType: RestaurantCardVenueType;
   approvalStatus: ApprovalStatus;
   rejectionReason?: string | null;
   subscriptionStatus: SubscriptionStatus;

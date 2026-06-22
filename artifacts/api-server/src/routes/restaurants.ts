@@ -59,6 +59,7 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[]) {
     cityId: restaurant.cityId,
     kind: restaurant.kind,
     cuisineType: restaurant.cuisineType,
+    venueType: restaurant.venueType,
     name: restaurant.name,
     logoUrl: restaurant.logoUrl,
     summary: restaurant.summary,
@@ -108,6 +109,9 @@ router.get("/restaurants", async (req, res): Promise<void> => {
   }
   if (parsed.data.cuisineType) {
     filters.push(eq(restaurantsTable.cuisineType, parsed.data.cuisineType));
+  }
+  if (parsed.data.venueType) {
+    filters.push(eq(restaurantsTable.venueType, parsed.data.venueType));
   }
 
   const restaurants = await db.select().from(restaurantsTable).where(and(...filters)).orderBy(asc(restaurantsTable.id));

@@ -202,6 +202,14 @@ export interface UploadUrlResponse {
   objectPath: string;
 }
 
+export type RestaurantCardVenueType =
+  (typeof RestaurantCardVenueType)[keyof typeof RestaurantCardVenueType];
+
+export const RestaurantCardVenueType = {
+  standalone: "standalone",
+  hotel: "hotel",
+} as const;
+
 export interface RestaurantCard {
   id: number;
   cityId: number;
@@ -216,6 +224,7 @@ export interface RestaurantCard {
   rating: string;
   ratingCount: number;
   cuisineType?: string | null;
+  venueType: RestaurantCardVenueType;
   approvalStatus: ApprovalStatus;
   rejectionReason?: string | null;
   subscriptionStatus: SubscriptionStatus;
@@ -244,11 +253,21 @@ export type RestaurantDetail = RestaurantCard & {
   analytics: AnalyticsSummary;
 };
 
+export type UpdateRestaurantProfileRequestVenueType =
+  (typeof UpdateRestaurantProfileRequestVenueType)[keyof typeof UpdateRestaurantProfileRequestVenueType];
+
+export const UpdateRestaurantProfileRequestVenueType = {
+  standalone: "standalone",
+  hotel: "hotel",
+} as const;
+
 export interface UpdateRestaurantProfileRequest {
   logoUrl?: string;
   summary?: string;
   phone?: string;
   googleMapsUrl?: string;
+  cuisineType?: string;
+  venueType?: UpdateRestaurantProfileRequestVenueType;
 }
 
 export type ReplaceImagesRequestImagesItem = {
@@ -355,7 +374,16 @@ export type ListRestaurantsParams = {
   search?: string;
   kind?: RestaurantKind;
   cuisineType?: string;
+  venueType?: ListRestaurantsVenueType;
 };
+
+export type ListRestaurantsVenueType =
+  (typeof ListRestaurantsVenueType)[keyof typeof ListRestaurantsVenueType];
+
+export const ListRestaurantsVenueType = {
+  standalone: "standalone",
+  hotel: "hotel",
+} as const;
 
 export type ListAdsParams = {
   cityId?: number;

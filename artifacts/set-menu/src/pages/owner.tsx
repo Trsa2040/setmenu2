@@ -65,6 +65,7 @@ export default function OwnerDashboard() {
     phone: "",
     googleMapsUrl: "",
     cuisineType: "",
+    venueType: "standalone" as "standalone" | "hotel",
   });
   const [logoUrl, setLogoUrl] = useState("");
 
@@ -75,6 +76,7 @@ export default function OwnerDashboard() {
       phone: restaurant.phone || "",
       googleMapsUrl: restaurant.googleMapsUrl || "",
       cuisineType: (restaurant as any).cuisineType || "",
+      venueType: ((restaurant as any).venueType as "standalone" | "hotel") || "standalone",
     });
     setLogoUrl(restaurant.logoUrl || "");
     isInit.current = true;
@@ -82,7 +84,7 @@ export default function OwnerDashboard() {
 
   const handleProfileSave = () => {
     updateProfile.mutate(
-      { restaurantId, data: { summary: profileForm.summary, phone: profileForm.phone, googleMapsUrl: profileForm.googleMapsUrl, logoUrl: logoUrl || undefined } },
+      { restaurantId, data: { summary: profileForm.summary, phone: profileForm.phone, googleMapsUrl: profileForm.googleMapsUrl, logoUrl: logoUrl || undefined, cuisineType: profileForm.cuisineType || undefined, venueType: profileForm.venueType } },
       {
         onSuccess: (data) => {
           queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), data);
@@ -312,6 +314,33 @@ export default function OwnerDashboard() {
                   className="rounded-xl resize-none min-h-[100px] border-2 focus-visible:ring-primary"
                   placeholder="اكتب وصفاً جذاباً يُعرّف بمنشأتك..."
                 />
+              </div>
+              {/* Venue type — standalone or hotel */}
+              <div className="space-y-2">
+                <Label className="font-bold">
+                  {restaurant?.kind === "cafe" ? "تصنيف الكافيه" : "تصنيف المطعم"}
+                </Label>
+                <div className="grid grid-cols-2 gap-3">
+                  {(restaurant?.kind === "cafe"
+                    ? [{ value: "standalone", label: "كافيه مستقل", emoji: "☕" }, { value: "hotel", label: "كافيه داخل فندق", emoji: "🏨" }]
+                    : [{ value: "standalone", label: "مطعم مستقل", emoji: "🍽️" }, { value: "hotel", label: "مطعم داخل فندق", emoji: "🏨" }]
+                  ).map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setProfileForm({ ...profileForm, venueType: opt.value as "standalone" | "hotel" })}
+                      className={cn(
+                        "flex items-center gap-2 rounded-xl h-12 px-4 border-2 font-bold text-sm transition-all",
+                        profileForm.venueType === opt.value
+                          ? "border-primary bg-primary/5 text-primary"
+                          : "border-gray-200 text-gray-500 hover:border-gray-300"
+                      )}
+                    >
+                      <span>{opt.emoji}</span>
+                      <span>{opt.label}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="cuisineType" className="font-bold">نوع المطبخ / التخصص</Label>

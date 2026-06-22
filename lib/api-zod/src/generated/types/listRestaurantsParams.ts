@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ListRestaurantsVenueType } from "./listRestaurantsVenueType";
 import type { RestaurantKind } from "./restaurantKind";
 
 export type ListRestaurantsParams = {
@@ -12,4 +13,5 @@ export type ListRestaurantsParams = {
   search?: string;
   kind?: RestaurantKind;
   cuisineType?: string;
+  venueType?: ListRestaurantsVenueType;
 };
