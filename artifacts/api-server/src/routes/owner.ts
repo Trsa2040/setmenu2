@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, mealPackagesTable, ownerAccountsTable, restaurantAnalyticsTable, restaurantsTable } from "@workspace/db";
-import { CreateOwnerBranchBody, ListOwnerBranchesResponse } from "@workspace/api-zod";
+import { CreateOwnerBranchBody, ListOwnerBranchesResponse, RegisterOwnerAccountBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
@@ -16,6 +16,43 @@ const MEAL_TYPES_BY_KIND: Record<string, string[]> = {
   restaurant: ["breakfast", "lunch", "dinner"],
   cafe: ["breakfast", "evening"],
 };
+
+router.post("/owner/register", async (req, res): Promise<void> => {
+  const body = RegisterOwnerAccountBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+
+  // Check email uniqueness
+  const [existing] = await db
+    .select({ id: ownerAccountsTable.id })
+    .from(ownerAccountsTable)
+    .where(eq(ownerAccountsTable.email, body.data.email))
+    .limit(1);
+
+  if (existing) {
+    res.status(409).json({ error: "البريد الإلكتروني مسجّل مسبقاً" });
+    return;
+  }
+
+  const [owner] = await db
+    .insert(ownerAccountsTable)
+    .values({
+      name: body.data.companyName,
+      email: body.data.email,
+      passwordHash: body.data.password,
+      phone: body.data.phone,
+      commercialRegNumber: body.data.commercialRegNumber,
+      vatNumber: body.data.vatNumber ?? null,
+      commercialRegFileUrl: body.data.commercialRegFileUrl,
+    })
+    .returning();
+
+  req.session.ownerAccountId = owner.id;
+
+  res.status(201).json({ id: owner.id, name: owner.name, branches: [] });
+});
 
 router.get("/owner/branches", async (req, res): Promise<void> => {
   if (!req.session.ownerAccountId) {

@@ -35,9 +35,11 @@ import type {
   ListAdsParams,
   ListRestaurantsParams,
   MealPackage,
+  OwnerLoginResponse,
   RateRestaurantRequest,
   RatingResult,
   RecordEventRequest,
+  RegisterOwnerAccountRequest,
   ReplaceImagesRequest,
   ReplaceMenuItemsRequest,
   RestaurantCard,
@@ -1383,6 +1385,93 @@ export const useRateRestaurant = <
   TContext
 > => {
   return useMutation(getRateRestaurantMutationOptions(options));
+};
+
+/**
+ * @summary Register a new master owner account (Corporate Account Flow)
+ */
+export const getRegisterOwnerAccountUrl = () => {
+  return `/api/owner/register`;
+};
+
+export const registerOwnerAccount = async (
+  registerOwnerAccountRequest: RegisterOwnerAccountRequest,
+  options?: RequestInit,
+): Promise<OwnerLoginResponse> => {
+  return customFetch<OwnerLoginResponse>(getRegisterOwnerAccountUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(registerOwnerAccountRequest),
+  });
+};
+
+export const getRegisterOwnerAccountMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof registerOwnerAccount>>,
+    TError,
+    { data: BodyType<RegisterOwnerAccountRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof registerOwnerAccount>>,
+  TError,
+  { data: BodyType<RegisterOwnerAccountRequest> },
+  TContext
+> => {
+  const mutationKey = ["registerOwnerAccount"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof registerOwnerAccount>>,
+    { data: BodyType<RegisterOwnerAccountRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return registerOwnerAccount(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RegisterOwnerAccountMutationResult = NonNullable<
+  Awaited<ReturnType<typeof registerOwnerAccount>>
+>;
+export type RegisterOwnerAccountMutationBody =
+  BodyType<RegisterOwnerAccountRequest>;
+export type RegisterOwnerAccountMutationError = ErrorType<void>;
+
+/**
+ * @summary Register a new master owner account (Corporate Account Flow)
+ */
+export const useRegisterOwnerAccount = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof registerOwnerAccount>>,
+    TError,
+    { data: BodyType<RegisterOwnerAccountRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof registerOwnerAccount>>,
+  TError,
+  { data: BodyType<RegisterOwnerAccountRequest> },
+  TContext
+> => {
+  return useMutation(getRegisterOwnerAccountMutationOptions(options));
 };
 
 /**

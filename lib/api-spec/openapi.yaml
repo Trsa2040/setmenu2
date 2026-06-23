@@ -310,6 +310,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RatingResult"
+  /owner/register:
+    post:
+      operationId: registerOwnerAccount
+      tags: [restaurants]
+      summary: Register a new master owner account (Corporate Account Flow)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterOwnerAccountRequest"
+      responses:
+        "201":
+          description: Account created and session started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerLoginResponse"
+        "409":
+          description: Email already registered
   /owner/branches:
     get:
       operationId: listOwnerBranches
@@ -880,6 +900,37 @@ components:
           type: string
           format: date
       required: [id, name, kind, cityId, approvalStatus, subscriptionStatus, subscriptionEndsAt]
+    RegisterOwnerAccountRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        password:
+          type: string
+        companyName:
+          type: string
+        commercialRegNumber:
+          type: string
+        vatNumber:
+          type: string
+        commercialRegFileUrl:
+          type: string
+      required: [email, phone, password, companyName, commercialRegNumber, commercialRegFileUrl]
+    OwnerLoginResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchSummary"
+      required: [id, name, branches]
     CreateBranchRequest:
       type: object
       properties:

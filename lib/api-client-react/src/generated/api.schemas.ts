@@ -201,6 +201,22 @@ export interface BranchSummary {
   subscriptionEndsAt: string;
 }
 
+export interface RegisterOwnerAccountRequest {
+  email: string;
+  phone: string;
+  password: string;
+  companyName: string;
+  commercialRegNumber: string;
+  vatNumber?: string;
+  commercialRegFileUrl: string;
+}
+
+export interface OwnerLoginResponse {
+  id: number;
+  name: string;
+  branches: BranchSummary[];
+}
+
 export type CreateBranchRequestVenueType =
   (typeof CreateBranchRequestVenueType)[keyof typeof CreateBranchRequestVenueType];
 

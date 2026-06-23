@@ -7,6 +7,10 @@ export const ownerAccountsTable = pgTable("set_menu_owner_accounts", {
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
+  phone: text("phone"),
+  commercialRegNumber: text("commercial_reg_number"),
+  vatNumber: text("vat_number"),
+  commercialRegFileUrl: text("commercial_reg_file_url"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

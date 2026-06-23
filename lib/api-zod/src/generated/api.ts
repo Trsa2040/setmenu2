@@ -671,6 +671,19 @@ export const RateRestaurantResponse = zod.object({
 });
 
 /**
+ * @summary Register a new master owner account (Corporate Account Flow)
+ */
+export const RegisterOwnerAccountBody = zod.object({
+  email: zod.string().email(),
+  phone: zod.string(),
+  password: zod.string(),
+  companyName: zod.string(),
+  commercialRegNumber: zod.string(),
+  vatNumber: zod.string().optional(),
+  commercialRegFileUrl: zod.string(),
+});
+
+/**
  * @summary List all branches for the current owner
  */
 export const ListOwnerBranchesResponseItem = zod.object({

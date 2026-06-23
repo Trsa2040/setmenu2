@@ -208,17 +208,26 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
     kind: "restaurant" as "restaurant" | "cafe",
     phone: "",
     googleMapsUrl: "",
-    commercialRegName: "",
     commercialRegNumber: "",
     venueType: "standalone" as "standalone" | "hotel",
   });
+  const [crFileUrl, setCrFileUrl] = useState("");
   const { data: cities } = useListCities();
   const createBranch = useCreateOwnerBranch();
   const { toast } = useToast();
 
+  const resetForm = () => {
+    setForm({ name: "", cityId: "", kind: "restaurant", phone: "", googleMapsUrl: "", commercialRegNumber: "", venueType: "standalone" });
+    setCrFileUrl("");
+  };
+
   const handleSubmit = () => {
     if (!form.name || !form.cityId) {
       toast({ variant: "destructive", title: "خطأ", description: "اسم الفرع والمدينة مطلوبان" });
+      return;
+    }
+    if (!crFileUrl) {
+      toast({ variant: "destructive", title: "خطأ", description: "يرجى رفع السجل التجاري للفرع" });
       return;
     }
     createBranch.mutate(
@@ -229,7 +238,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
           kind: form.kind,
           phone: form.phone || undefined,
           googleMapsUrl: form.googleMapsUrl || undefined,
-          commercialRegName: form.commercialRegName || undefined,
+          commercialRegImageUrl: crFileUrl,
           commercialRegNumber: form.commercialRegNumber || undefined,
           venueType: form.venueType,
         },
@@ -238,7 +247,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
         onSuccess: () => {
           toast({ title: "تم إرسال طلب الفرع ✓", description: "سيتم مراجعته من قِبل الإدارة قريباً" });
           setOpen(false);
-          setForm({ name: "", cityId: "", kind: "restaurant", phone: "", googleMapsUrl: "", commercialRegName: "", commercialRegNumber: "", venueType: "standalone" });
+          resetForm();
           onSuccess?.();
         },
         onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إرسال طلب الفرع" }),
@@ -325,26 +334,28 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
               dir="ltr"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="font-bold text-sm">اسم السجل التجاري</Label>
-              <Input
-                placeholder="اسم الشركة"
-                value={form.commercialRegName}
-                onChange={(e) => setForm((f) => ({ ...f, commercialRegName: e.target.value }))}
-                className="rounded-xl h-11 border-2 focus-visible:ring-primary"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="font-bold text-sm">رقم السجل التجاري</Label>
-              <Input
-                placeholder="10XXXXXXXX"
-                value={form.commercialRegNumber}
-                onChange={(e) => setForm((f) => ({ ...f, commercialRegNumber: e.target.value }))}
-                className="rounded-xl h-11 border-2 focus-visible:ring-primary"
-                dir="ltr"
-              />
-            </div>
+          <div className="space-y-1.5">
+            <Label className="font-bold text-sm">رقم السجل التجاري</Label>
+            <Input
+              placeholder="10XXXXXXXX"
+              value={form.commercialRegNumber}
+              onChange={(e) => setForm((f) => ({ ...f, commercialRegNumber: e.target.value }))}
+              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
+              dir="ltr"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="font-bold text-sm flex items-center gap-1.5">
+              السجل التجاري للفرع <span className="text-destructive">*</span>
+            </Label>
+            <ImageUploadButton
+              onUploaded={setCrFileUrl}
+              existingUrl={crFileUrl}
+              onRemove={() => setCrFileUrl("")}
+              label="ارفع السجل التجاري (PDF أو صورة)"
+              required
+            />
+            <p className="text-[11px] text-muted-foreground/70 leading-4">إلزامي لتوثيق الفرع والتحقق من تبعيته قانونياً</p>
           </div>
           <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 flex items-start gap-2 text-sm text-amber-700">
             <Clock className="h-4 w-4 mt-0.5 shrink-0" />
