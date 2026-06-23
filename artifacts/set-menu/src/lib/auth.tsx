@@ -1,15 +1,28 @@
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 
-interface AuthUser {
+export interface Branch {
   id: number;
   name: string;
   kind: string;
+  cityId: number;
   approvalStatus: string;
+  subscriptionStatus: string;
+  subscriptionEndsAt: string;
 }
+
+interface AuthUser {
+  id: number;
+  name: string;
+  branches: Branch[];
+}
+
+const ACTIVE_BRANCH_KEY = "setmenu_active_branch_id";
 
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
+  activeBranchId: number | null;
+  setActiveBranchId: (id: number) => void;
   login: (email: string, password: string) => Promise<{ error?: string }>;
   logout: () => Promise<void>;
   refetch: () => Promise<void>;
@@ -20,6 +33,15 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [activeBranchId, setActiveBranchIdState] = useState<number | null>(() => {
+    const saved = localStorage.getItem(ACTIVE_BRANCH_KEY);
+    return saved ? parseInt(saved, 10) : null;
+  });
+
+  const setActiveBranchId = useCallback((id: number) => {
+    localStorage.setItem(ACTIVE_BRANCH_KEY, String(id));
+    setActiveBranchIdState(id);
+  }, []);
 
   const fetchMe = useCallback(async () => {
     try {
@@ -27,8 +49,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (res.ok) {
         const data = await res.json() as AuthUser;
         setUser(data);
+        // Auto-select branch if only one or saved one is valid
+        const saved = localStorage.getItem(ACTIVE_BRANCH_KEY);
+        const savedId = saved ? parseInt(saved, 10) : null;
+        const hasValid = savedId && data.branches.some((b) => b.id === savedId);
+        if (!hasValid && data.branches.length === 1) {
+          const id = data.branches[0].id;
+          localStorage.setItem(ACTIVE_BRANCH_KEY, String(id));
+          setActiveBranchIdState(id);
+        } else if (!hasValid) {
+          setActiveBranchIdState(null);
+        }
       } else {
         setUser(null);
+        setActiveBranchIdState(null);
       }
     } catch {
       setUser(null);
@@ -49,6 +83,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (res.ok) {
       const data = await res.json() as AuthUser;
       setUser(data);
+      // Auto-select if only one branch
+      if (data.branches.length === 1) {
+        const id = data.branches[0].id;
+        localStorage.setItem(ACTIVE_BRANCH_KEY, String(id));
+        setActiveBranchIdState(id);
+      } else {
+        setActiveBranchIdState(null);
+      }
       return {};
     }
     const err = await res.json() as { error: string };
@@ -58,10 +100,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
     setUser(null);
+    setActiveBranchIdState(null);
+    localStorage.removeItem(ACTIVE_BRANCH_KEY);
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refetch: fetchMe }}>
+    <AuthContext.Provider value={{ user, loading, activeBranchId, setActiveBranchId, login, logout, refetch: fetchMe }}>
       {children}
     </AuthContext.Provider>
   );

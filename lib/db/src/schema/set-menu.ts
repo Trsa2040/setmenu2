@@ -2,6 +2,14 @@ import { createInsertSchema } from "drizzle-zod";
 import { boolean, date, integer, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 
+export const ownerAccountsTable = pgTable("set_menu_owner_accounts", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const citiesTable = pgTable("set_menu_cities", {
   id: serial("id").primaryKey(),
   nameAr: text("name_ar").notNull(),
@@ -13,6 +21,7 @@ export const citiesTable = pgTable("set_menu_cities", {
 
 export const restaurantsTable = pgTable("set_menu_restaurants", {
   id: serial("id").primaryKey(),
+  ownerAccountId: integer("owner_account_id").references(() => ownerAccountsTable.id),
   cityId: integer("city_id").notNull().references(() => citiesTable.id),
   kind: text("kind").notNull().default("restaurant"),
   name: text("name").notNull(),
@@ -104,6 +113,7 @@ export const adInvoicesTable = pgTable("set_menu_ad_invoices", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const insertOwnerAccountSchema = createInsertSchema(ownerAccountsTable).omit({ id: true, createdAt: true });
 export const insertCitySchema = createInsertSchema(citiesTable).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertRestaurantSchema = createInsertSchema(restaurantsTable).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertRestaurantImageSchema = createInsertSchema(restaurantImagesTable).omit({ id: true });

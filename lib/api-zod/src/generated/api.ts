@@ -671,6 +671,37 @@ export const RateRestaurantResponse = zod.object({
 });
 
 /**
+ * @summary List all branches for the current owner
+ */
+export const ListOwnerBranchesResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  kind: zod.enum(["restaurant", "cafe"]),
+  cityId: zod.number(),
+  approvalStatus: zod.enum(["pending", "approved", "hidden", "rejected"]),
+  subscriptionStatus: zod.enum(["active", "expired"]),
+  subscriptionEndsAt: zod.coerce.date(),
+});
+export const ListOwnerBranchesResponse = zod.array(
+  ListOwnerBranchesResponseItem,
+);
+
+/**
+ * @summary Add a new branch (pending approval)
+ */
+export const CreateOwnerBranchBody = zod.object({
+  name: zod.string(),
+  cityId: zod.number(),
+  kind: zod.enum(["restaurant", "cafe"]).optional(),
+  phone: zod.string().optional(),
+  googleMapsUrl: zod.string().optional(),
+  commercialRegName: zod.string().optional(),
+  commercialRegNumber: zod.string().optional(),
+  commercialRegImageUrl: zod.string().optional(),
+  venueType: zod.enum(["standalone", "hotel"]).optional(),
+});
+
+/**
  * @summary List active ads filtered by city and kind
  */
 export const ListAdsQueryParams = zod.object({

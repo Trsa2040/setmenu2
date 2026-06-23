@@ -8,6 +8,8 @@ import {
   useDeleteMealPackage,
   useReplaceMenuItems,
   useReplaceRestaurantGallery,
+  useCreateOwnerBranch,
+  useListOwnerBranches,
   getGetRestaurantQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -19,14 +21,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
   Save, Image as ImageIcon, Plus, CheckCircle2, PhoneCall, MapPin,
   Share2, TrendingUp, LayoutDashboard, UtensilsCrossed, UserCog,
   LogOut, Lock, Trash2, GalleryHorizontal, Upload, ChevronLeft,
   ChevronRight, Sparkles, X, ClipboardList, GripVertical,
+  Building2, ChevronDown, GitBranch, Clock,
 } from "lucide-react";
-import { useAuth } from "@/lib/auth";
+import { useAuth, type Branch } from "@/lib/auth";
+import { useListCities } from "@workspace/api-client-react";
 import { useUpload } from "@workspace/object-storage-web";
 import { ImageUploadButton } from "@/components/image-upload";
 import { cn } from "@/lib/utils";
@@ -41,12 +47,333 @@ const MEAL_TYPE_META: Record<string, { label: string; color: string }> = {
 };
 
 /* ================================================================== */
+/* BRANCH SELECTOR PAGE                                                 */
+/* ================================================================== */
+function BranchSelectorPage({
+  branches,
+  onSelect,
+  ownerName,
+  onLogout,
+}: {
+  branches: Branch[];
+  onSelect: (id: number) => void;
+  ownerName: string;
+  onLogout: () => void;
+}) {
+  const { data: cities } = useListCities();
+  const cityName = (cityId: number) =>
+    cities?.find((c) => c.id === cityId)?.nameAr ?? `مدينة ${cityId}`;
+
+  const kindLabel: Record<string, string> = { restaurant: "مطعم", cafe: "كافيه" };
+  const statusColor = (s: string) =>
+    s === "approved" ? "text-emerald-600 bg-emerald-50 border-emerald-200"
+    : s === "rejected" ? "text-red-600 bg-red-50 border-red-200"
+    : "text-amber-600 bg-amber-50 border-amber-200";
+  const statusLabel = (s: string) =>
+    s === "approved" ? "معتمد" : s === "rejected" ? "مرفوض" : "قيد المراجعة";
+
+  return (
+    <div className="min-h-[70dvh] flex flex-col items-center justify-center gap-8 px-4 py-10" dir="rtl">
+      <div className="text-center space-y-2">
+        <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
+          <Building2 className="h-8 w-8 text-primary" />
+        </div>
+        <h1 className="text-2xl font-black">مرحباً، {ownerName}</h1>
+        <p className="text-muted-foreground">اختر الفرع الذي تريد إدارته</p>
+      </div>
+
+      <div className="w-full max-w-lg space-y-3">
+        {branches.map((branch) => (
+          <button
+            key={branch.id}
+            onClick={() => onSelect(branch.id)}
+            className="w-full text-right rounded-2xl border-2 border-border/60 bg-card hover:border-primary/40 hover:shadow-md hover:shadow-primary/10 transition-all p-5 flex items-center gap-4 group"
+          >
+            <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 group-hover:bg-primary/15 transition-colors">
+              <Building2 className="h-6 w-6 text-primary" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-black text-base">{branch.name}</span>
+                <span className="text-xs text-muted-foreground font-medium">{kindLabel[branch.kind] ?? branch.kind}</span>
+              </div>
+              <div className="flex items-center gap-2 mt-1 flex-wrap">
+                <span className="text-sm text-muted-foreground">{cityName(branch.cityId)}</span>
+                <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${statusColor(branch.approvalStatus)}`}>
+                  {statusLabel(branch.approvalStatus)}
+                </span>
+              </div>
+            </div>
+            <ChevronDown className="h-5 w-5 text-muted-foreground group-hover:text-primary rotate-[-90deg] transition-colors shrink-0" />
+          </button>
+        ))}
+
+        <AddBranchDialog
+          trigger={
+            <button className="w-full rounded-2xl border-2 border-dashed border-primary/30 bg-primary/5 hover:bg-primary/10 hover:border-primary/50 transition-all p-5 flex items-center justify-center gap-3 text-primary font-bold">
+              <Plus className="h-5 w-5" />
+              إضافة فرع جديد
+            </button>
+          }
+        />
+      </div>
+
+      <Button variant="ghost" size="sm" onClick={onLogout} className="gap-2 text-muted-foreground hover:text-destructive">
+        <LogOut className="h-4 w-4" /> تسجيل الخروج
+      </Button>
+    </div>
+  );
+}
+
+/* ================================================================== */
+/* BRANCH SWITCHER DROPDOWN                                             */
+/* ================================================================== */
+function BranchSwitcher({
+  branches,
+  activeBranchId,
+  onSelect,
+}: {
+  branches: Branch[];
+  activeBranchId: number;
+  onSelect: (id: number) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const active = branches.find((b) => b.id === activeBranchId);
+  const { refetch } = useAuth();
+
+  if (branches.length <= 1) return null;
+
+  return (
+    <div className="relative" dir="rtl">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-2 rounded-xl border border-border/60 bg-background px-3 py-2 text-sm font-bold hover:bg-muted/50 transition-colors"
+      >
+        <Building2 className="h-4 w-4 text-primary" />
+        <span className="max-w-[120px] truncate">{active?.name ?? "اختر فرع"}</span>
+        <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", open && "rotate-180")} />
+      </button>
+
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div className="absolute top-full mt-2 right-0 z-20 w-56 rounded-2xl border bg-card shadow-xl shadow-black/10 overflow-hidden">
+            <div className="p-1.5 space-y-0.5">
+              {branches.map((b) => (
+                <button
+                  key={b.id}
+                  onClick={() => { onSelect(b.id); setOpen(false); }}
+                  className={cn(
+                    "w-full text-right flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold transition-colors",
+                    b.id === activeBranchId
+                      ? "bg-primary text-primary-foreground"
+                      : "hover:bg-muted/60 text-foreground"
+                  )}
+                >
+                  <Building2 className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{b.name}</span>
+                  {b.approvalStatus === "pending" && <Clock className="h-3.5 w-3.5 shrink-0 opacity-70" />}
+                </button>
+              ))}
+            </div>
+            <div className="border-t p-1.5">
+              <AddBranchDialog
+                trigger={
+                  <button
+                    className="w-full text-right flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-primary hover:bg-primary/10 transition-colors"
+                    onClick={() => setOpen(false)}
+                  >
+                    <Plus className="h-4 w-4 shrink-0" />
+                    إضافة فرع جديد
+                  </button>
+                }
+                onSuccess={() => void refetch()}
+              />
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ================================================================== */
+/* ADD BRANCH DIALOG                                                    */
+/* ================================================================== */
+function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onSuccess?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({
+    name: "",
+    cityId: "",
+    kind: "restaurant" as "restaurant" | "cafe",
+    phone: "",
+    googleMapsUrl: "",
+    commercialRegName: "",
+    commercialRegNumber: "",
+    venueType: "standalone" as "standalone" | "hotel",
+  });
+  const { data: cities } = useListCities();
+  const createBranch = useCreateOwnerBranch();
+  const { toast } = useToast();
+
+  const handleSubmit = () => {
+    if (!form.name || !form.cityId) {
+      toast({ variant: "destructive", title: "خطأ", description: "اسم الفرع والمدينة مطلوبان" });
+      return;
+    }
+    createBranch.mutate(
+      {
+        data: {
+          name: form.name,
+          cityId: parseInt(form.cityId),
+          kind: form.kind,
+          phone: form.phone || undefined,
+          googleMapsUrl: form.googleMapsUrl || undefined,
+          commercialRegName: form.commercialRegName || undefined,
+          commercialRegNumber: form.commercialRegNumber || undefined,
+          venueType: form.venueType,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast({ title: "تم إرسال طلب الفرع ✓", description: "سيتم مراجعته من قِبل الإدارة قريباً" });
+          setOpen(false);
+          setForm({ name: "", cityId: "", kind: "restaurant", phone: "", googleMapsUrl: "", commercialRegName: "", commercialRegNumber: "", venueType: "standalone" });
+          onSuccess?.();
+        },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إرسال طلب الفرع" }),
+      }
+    );
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="rounded-[1.5rem] max-w-md" dir="rtl">
+        <DialogHeader>
+          <DialogTitle className="font-black text-xl flex items-center gap-2">
+            <GitBranch className="h-5 w-5 text-primary" />
+            إضافة فرع جديد
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 mt-2">
+          <div className="space-y-1.5">
+            <Label className="font-bold text-sm">اسم الفرع <span className="text-destructive">*</span></Label>
+            <Input
+              placeholder="مثال: فرع الرياض"
+              value={form.name}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label className="font-bold text-sm">المدينة <span className="text-destructive">*</span></Label>
+              <Select value={form.cityId} onValueChange={(v) => setForm((f) => ({ ...f, cityId: v }))}>
+                <SelectTrigger className="rounded-xl h-11 border-2 focus:ring-primary">
+                  <SelectValue placeholder="اختر المدينة" />
+                </SelectTrigger>
+                <SelectContent>
+                  {cities?.map((c) => (
+                    <SelectItem key={c.id} value={String(c.id)}>{c.nameAr}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="font-bold text-sm">نوع المنشأة</Label>
+              <Select value={form.kind} onValueChange={(v) => setForm((f) => ({ ...f, kind: v as "restaurant" | "cafe" }))}>
+                <SelectTrigger className="rounded-xl h-11 border-2 focus:ring-primary">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="restaurant">مطعم</SelectItem>
+                  <SelectItem value="cafe">كافيه</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label className="font-bold text-sm">نوع الموقع</Label>
+            <Select value={form.venueType} onValueChange={(v) => setForm((f) => ({ ...f, venueType: v as "standalone" | "hotel" }))}>
+              <SelectTrigger className="rounded-xl h-11 border-2 focus:ring-primary">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="standalone">مستقل</SelectItem>
+                <SelectItem value="hotel">داخل فندق</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label className="font-bold text-sm">رقم الجوال / واتساب</Label>
+            <Input
+              placeholder="05XXXXXXXX"
+              value={form.phone}
+              onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
+              dir="ltr"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="font-bold text-sm">رابط قوقل ماب</Label>
+            <Input
+              placeholder="https://maps.google.com/..."
+              value={form.googleMapsUrl}
+              onChange={(e) => setForm((f) => ({ ...f, googleMapsUrl: e.target.value }))}
+              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
+              dir="ltr"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label className="font-bold text-sm">اسم السجل التجاري</Label>
+              <Input
+                placeholder="اسم الشركة"
+                value={form.commercialRegName}
+                onChange={(e) => setForm((f) => ({ ...f, commercialRegName: e.target.value }))}
+                className="rounded-xl h-11 border-2 focus-visible:ring-primary"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="font-bold text-sm">رقم السجل التجاري</Label>
+              <Input
+                placeholder="10XXXXXXXX"
+                value={form.commercialRegNumber}
+                onChange={(e) => setForm((f) => ({ ...f, commercialRegNumber: e.target.value }))}
+                className="rounded-xl h-11 border-2 focus-visible:ring-primary"
+                dir="ltr"
+              />
+            </div>
+          </div>
+          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 flex items-start gap-2 text-sm text-amber-700">
+            <Clock className="h-4 w-4 mt-0.5 shrink-0" />
+            <span>سيُرسَل طلب الفرع للإدارة وسيكون قيد المراجعة حتى اعتماده.</span>
+          </div>
+          <Button
+            onClick={handleSubmit}
+            disabled={createBranch.isPending}
+            className="w-full h-12 rounded-xl font-bold text-base gap-2"
+          >
+            {createBranch.isPending ? (
+              <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الإرسال...</>
+            ) : (
+              <><Plus className="h-4 w-4" /> إرسال طلب الفرع</>
+            )}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ================================================================== */
 /* MAIN DASHBOARD                                                       */
 /* ================================================================== */
 export default function OwnerDashboard() {
-  const { user, logout } = useAuth();
+  const { user, logout, activeBranchId, setActiveBranchId, refetch } = useAuth();
   const [, navigate] = useLocation();
-  const restaurantId = user?.id ?? 0;
+  const restaurantId = activeBranchId ?? 0;
 
   const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, {
     query: { enabled: restaurantId > 0, queryKey: getGetRestaurantQueryKey(restaurantId) },
@@ -59,6 +386,18 @@ export default function OwnerDashboard() {
     await logout();
     navigate("/management/login");
   };
+
+  // Show branch selector if no branch selected
+  if (!activeBranchId && user) {
+    return (
+      <BranchSelectorPage
+        branches={user.branches}
+        onSelect={setActiveBranchId}
+        ownerName={user.name}
+        onLogout={() => { void handleLogout(); }}
+      />
+    );
+  }
 
   const [profileForm, setProfileForm] = useState({
     summary: "",
@@ -117,14 +456,35 @@ export default function OwnerDashboard() {
       <div className="absolute -top-10 left-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
       <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="space-y-2 flex-1">
-          <p className="text-sm text-muted-foreground font-medium">لوحة تحكم المنشأة</p>
+          <div className="flex items-center gap-3 flex-wrap">
+            <p className="text-sm text-muted-foreground font-medium">لوحة تحكم المنشأة</p>
+            {user && user.branches.length > 1 && (
+              <BranchSwitcher
+                branches={user.branches}
+                activeBranchId={restaurantId}
+                onSelect={setActiveBranchId}
+              />
+            )}
+          </div>
           <h1 className="text-3xl font-black tracking-tight">{restaurant.name}</h1>
           <p className="text-muted-foreground">أهلاً بك — إدارة عروضك اليومية وبيانات منشأتك من هنا</p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => { void handleLogout(); }}
-          className="shrink-0 gap-2 rounded-xl text-muted-foreground hover:text-destructive hover:border-destructive/40">
-          <LogOut className="h-4 w-4" /> خروج
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          {user && user.branches.length <= 1 && (
+            <AddBranchDialog
+              trigger={
+                <Button variant="outline" size="sm" className="gap-2 rounded-xl text-primary border-primary/30 hover:border-primary/60 hover:bg-primary/5">
+                  <Plus className="h-4 w-4" /> فرع جديد
+                </Button>
+              }
+              onSuccess={() => void refetch()}
+            />
+          )}
+          <Button variant="outline" size="sm" onClick={() => { void handleLogout(); }}
+            className="gap-2 rounded-xl text-muted-foreground hover:text-destructive hover:border-destructive/40">
+            <LogOut className="h-4 w-4" /> خروج
+          </Button>
+        </div>
         <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 bg-card/80 backdrop-blur shadow-sm shrink-0 ${isActive ? "border-emerald-200" : "border-destructive/20"}`}>
           <div className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${isActive ? "bg-emerald-100 text-emerald-600" : "bg-destructive/10 text-destructive"}`}>
             <CheckCircle2 className="w-6 h-6" />

@@ -4,6 +4,7 @@ import {
   db,
   mealPackagesTable,
   menuItemsTable,
+  ownerAccountsTable,
   restaurantAnalyticsTable,
   restaurantImagesTable,
   restaurantsTable,
@@ -130,7 +131,26 @@ router.post("/restaurants", async (req, res): Promise<void> => {
   endsAt.setDate(endsAt.getDate() + 30);
 
   const kind = body.data.kind ?? "restaurant";
+
+  // Find or create owner account for this email
+  let ownerAccountId: number;
+  const [existingOwner] = await db
+    .select()
+    .from(ownerAccountsTable)
+    .where(eq(ownerAccountsTable.email, body.data.email))
+    .limit(1);
+  if (existingOwner) {
+    ownerAccountId = existingOwner.id;
+  } else {
+    const [newOwner] = await db
+      .insert(ownerAccountsTable)
+      .values({ name: body.data.name, email: body.data.email, passwordHash: body.data.password })
+      .returning();
+    ownerAccountId = newOwner.id;
+  }
+
   const [created] = await db.insert(restaurantsTable).values({
+    ownerAccountId,
     cityId: body.data.cityId,
     kind,
     name: body.data.name,

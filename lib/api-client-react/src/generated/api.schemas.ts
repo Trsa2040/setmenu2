@@ -191,6 +191,36 @@ export interface CreateRestaurantRequest {
   packages?: RegisterPackageInput[];
 }
 
+export interface BranchSummary {
+  id: number;
+  name: string;
+  kind: RestaurantKind;
+  cityId: number;
+  approvalStatus: ApprovalStatus;
+  subscriptionStatus: SubscriptionStatus;
+  subscriptionEndsAt: string;
+}
+
+export type CreateBranchRequestVenueType =
+  (typeof CreateBranchRequestVenueType)[keyof typeof CreateBranchRequestVenueType];
+
+export const CreateBranchRequestVenueType = {
+  standalone: "standalone",
+  hotel: "hotel",
+} as const;
+
+export interface CreateBranchRequest {
+  name: string;
+  cityId: number;
+  kind?: RestaurantKind;
+  phone?: string;
+  googleMapsUrl?: string;
+  commercialRegName?: string;
+  commercialRegNumber?: string;
+  commercialRegImageUrl?: string;
+  venueType?: CreateBranchRequestVenueType;
+}
+
 export interface UploadUrlRequest {
   name: string;
   size: number;

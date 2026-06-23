@@ -310,6 +310,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RatingResult"
+  /owner/branches:
+    get:
+      operationId: listOwnerBranches
+      tags: [restaurants]
+      summary: List all branches for the current owner
+      responses:
+        "200":
+          description: Branches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BranchSummary"
+    post:
+      operationId: createOwnerBranch
+      tags: [restaurants]
+      summary: Add a new branch (pending approval)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBranchRequest"
+      responses:
+        "201":
+          description: Created branch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSummary"
   /ads:
     get:
       operationId: listAds
@@ -830,6 +861,48 @@ components:
           items:
             $ref: "#/components/schemas/RegisterPackageInput"
       required: [cityId, kind, name, phone, email, password, commercialRegImageUrl, commercialRegName, commercialRegNumber]
+    BranchSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/RestaurantKind"
+        cityId:
+          type: integer
+        approvalStatus:
+          $ref: "#/components/schemas/ApprovalStatus"
+        subscriptionStatus:
+          $ref: "#/components/schemas/SubscriptionStatus"
+        subscriptionEndsAt:
+          type: string
+          format: date
+      required: [id, name, kind, cityId, approvalStatus, subscriptionStatus, subscriptionEndsAt]
+    CreateBranchRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        cityId:
+          type: integer
+        kind:
+          $ref: "#/components/schemas/RestaurantKind"
+        phone:
+          type: string
+        googleMapsUrl:
+          type: string
+        commercialRegName:
+          type: string
+        commercialRegNumber:
+          type: string
+        commercialRegImageUrl:
+          type: string
+        venueType:
+          type: string
+          enum: [standalone, hotel]
+      required: [name, cityId]
     UploadUrlRequest:
       type: object
       required: [name, size, contentType]

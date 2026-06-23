@@ -1,0 +1,119 @@
+import { Router, type IRouter } from "express";
+import { eq } from "drizzle-orm";
+import { db, mealPackagesTable, ownerAccountsTable, restaurantAnalyticsTable, restaurantsTable } from "@workspace/db";
+import { CreateOwnerBranchBody, ListOwnerBranchesResponse } from "@workspace/api-zod";
+
+const router: IRouter = Router();
+
+const MEAL_LABELS: Record<string, string> = {
+  breakfast: "الفطور",
+  lunch: "الغداء",
+  dinner: "العشاء",
+  evening: "قهوة المساء",
+};
+
+const MEAL_TYPES_BY_KIND: Record<string, string[]> = {
+  restaurant: ["breakfast", "lunch", "dinner"],
+  cafe: ["breakfast", "evening"],
+};
+
+router.get("/owner/branches", async (req, res): Promise<void> => {
+  if (!req.session.ownerAccountId) {
+    res.status(401).json({ error: "غير مسجل الدخول" });
+    return;
+  }
+
+  const branches = await db
+    .select({
+      id: restaurantsTable.id,
+      name: restaurantsTable.name,
+      kind: restaurantsTable.kind,
+      cityId: restaurantsTable.cityId,
+      approvalStatus: restaurantsTable.approvalStatus,
+      subscriptionStatus: restaurantsTable.subscriptionStatus,
+      subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
+    })
+    .from(restaurantsTable)
+    .where(eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId));
+
+  res.json(ListOwnerBranchesResponse.parse(branches));
+});
+
+router.post("/owner/branches", async (req, res): Promise<void> => {
+  if (!req.session.ownerAccountId) {
+    res.status(401).json({ error: "غير مسجل الدخول" });
+    return;
+  }
+
+  const body = CreateOwnerBranchBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+
+  const [owner] = await db
+    .select()
+    .from(ownerAccountsTable)
+    .where(eq(ownerAccountsTable.id, req.session.ownerAccountId))
+    .limit(1);
+
+  if (!owner) {
+    res.status(401).json({ error: "حساب المالك غير موجود" });
+    return;
+  }
+
+  const endsAt = new Date();
+  endsAt.setDate(endsAt.getDate() + 30);
+
+  const kind = body.data.kind ?? "restaurant";
+
+  const [created] = await db
+    .insert(restaurantsTable)
+    .values({
+      ownerAccountId: req.session.ownerAccountId,
+      cityId: body.data.cityId,
+      kind,
+      name: body.data.name,
+      logoUrl: "",
+      summary: "",
+      phone: body.data.phone ?? "",
+      googleMapsUrl: body.data.googleMapsUrl ?? "",
+      venueType: body.data.venueType ?? "standalone",
+      commercialRegName: body.data.commercialRegName ?? null,
+      commercialRegNumber: body.data.commercialRegNumber ?? null,
+      commercialRegImageUrl: body.data.commercialRegImageUrl ?? null,
+      email: null,
+      passwordHash: null,
+      approvalStatus: "pending",
+      subscriptionStatus: "active",
+      subscriptionEndsAt: endsAt.toISOString().slice(0, 10),
+    })
+    .returning();
+
+  await db.insert(restaurantAnalyticsTable).values({ restaurantId: created.id });
+
+  const slots = MEAL_TYPES_BY_KIND[kind] ?? MEAL_TYPES_BY_KIND.restaurant;
+  await db.insert(mealPackagesTable).values(
+    slots.map((mealType) => ({
+      restaurantId: created.id,
+      mealType,
+      title: MEAL_LABELS[mealType] ?? mealType,
+      imageUrl: "",
+      price: 0,
+      shortDescription: "",
+      isActive: false,
+    }))
+  );
+
+  res.status(201).json({
+    id: created.id,
+    name: created.name,
+    kind: created.kind,
+    cityId: created.cityId,
+    approvalStatus: created.approvalStatus,
+    subscriptionStatus: created.subscriptionStatus,
+    subscriptionEndsAt: created.subscriptionEndsAt,
+  });
+});
+
+export default router;

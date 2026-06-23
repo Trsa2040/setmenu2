@@ -5,5 +5,6 @@ declare module "express-session" {
     restaurantId: number;
     restaurantKind: string;
     restaurantName: string;
+    ownerAccountId: number;
   }
 }

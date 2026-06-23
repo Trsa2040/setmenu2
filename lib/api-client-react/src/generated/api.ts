@@ -22,9 +22,11 @@ import type {
   AdWithRestaurant,
   AdminOverview,
   AnalyticsSummary,
+  BranchSummary,
   City,
   CreateAdInvoiceRequest,
   CreateAdRequest,
+  CreateBranchRequest,
   CreateCityRequest,
   CreateMealPackageRequest,
   CreateRestaurantRequest,
@@ -1381,6 +1383,167 @@ export const useRateRestaurant = <
   TContext
 > => {
   return useMutation(getRateRestaurantMutationOptions(options));
+};
+
+/**
+ * @summary List all branches for the current owner
+ */
+export const getListOwnerBranchesUrl = () => {
+  return `/api/owner/branches`;
+};
+
+export const listOwnerBranches = async (
+  options?: RequestInit,
+): Promise<BranchSummary[]> => {
+  return customFetch<BranchSummary[]>(getListOwnerBranchesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListOwnerBranchesQueryKey = () => {
+  return [`/api/owner/branches`] as const;
+};
+
+export const getListOwnerBranchesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listOwnerBranches>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listOwnerBranches>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListOwnerBranchesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listOwnerBranches>>
+  > = ({ signal }) => listOwnerBranches({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listOwnerBranches>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListOwnerBranchesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listOwnerBranches>>
+>;
+export type ListOwnerBranchesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all branches for the current owner
+ */
+
+export function useListOwnerBranches<
+  TData = Awaited<ReturnType<typeof listOwnerBranches>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listOwnerBranches>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListOwnerBranchesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Add a new branch (pending approval)
+ */
+export const getCreateOwnerBranchUrl = () => {
+  return `/api/owner/branches`;
+};
+
+export const createOwnerBranch = async (
+  createBranchRequest: CreateBranchRequest,
+  options?: RequestInit,
+): Promise<BranchSummary> => {
+  return customFetch<BranchSummary>(getCreateOwnerBranchUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createBranchRequest),
+  });
+};
+
+export const getCreateOwnerBranchMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createOwnerBranch>>,
+    TError,
+    { data: BodyType<CreateBranchRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createOwnerBranch>>,
+  TError,
+  { data: BodyType<CreateBranchRequest> },
+  TContext
+> => {
+  const mutationKey = ["createOwnerBranch"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createOwnerBranch>>,
+    { data: BodyType<CreateBranchRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createOwnerBranch(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateOwnerBranchMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createOwnerBranch>>
+>;
+export type CreateOwnerBranchMutationBody = BodyType<CreateBranchRequest>;
+export type CreateOwnerBranchMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Add a new branch (pending approval)
+ */
+export const useCreateOwnerBranch = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createOwnerBranch>>,
+    TError,
+    { data: BodyType<CreateBranchRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createOwnerBranch>>,
+  TError,
+  { data: BodyType<CreateBranchRequest> },
+  TContext
+> => {
+  return useMutation(getCreateOwnerBranchMutationOptions(options));
 };
 
 /**
