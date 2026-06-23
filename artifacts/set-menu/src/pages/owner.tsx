@@ -393,6 +393,17 @@ export default function OwnerDashboard() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  // All useState/useRef MUST be above any early returns (Rules of Hooks)
+  const [profileForm, setProfileForm] = useState({
+    summary: "",
+    phone: "",
+    googleMapsUrl: "",
+    cuisineType: "",
+    venueType: "standalone" as "standalone" | "hotel",
+  });
+  const [logoUrl, setLogoUrl] = useState("");
+  const isInit = useRef(false);
+
   const handleLogout = async () => {
     await logout();
     navigate("/management/login");
@@ -409,17 +420,6 @@ export default function OwnerDashboard() {
       />
     );
   }
-
-  const [profileForm, setProfileForm] = useState({
-    summary: "",
-    phone: "",
-    googleMapsUrl: "",
-    cuisineType: "",
-    venueType: "standalone" as "standalone" | "hotel",
-  });
-  const [logoUrl, setLogoUrl] = useState("");
-
-  const isInit = useRef(false);
   if (restaurant && !isInit.current) {
     setProfileForm({
       summary: restaurant.summary || "",
