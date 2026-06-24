@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, mealPackagesTable, ownerAccountsTable, restaurantAnalyticsTable, restaurantsTable } from "@workspace/db";
-import { CreateOwnerBranchBody, ListOwnerBranchesResponse, RegisterOwnerAccountBody } from "@workspace/api-zod";
+import { CreateOwnerBranchBody, ListOwnerBranchesResponse, RegisterOwnerAccountBody, UpdateOwnerProfileBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
@@ -52,6 +52,67 @@ router.post("/owner/register", async (req, res): Promise<void> => {
   req.session.ownerAccountId = owner.id;
 
   res.status(201).json({ id: owner.id, name: owner.name, branches: [] });
+});
+
+router.get("/owner/profile", async (req, res): Promise<void> => {
+  if (!req.session.ownerAccountId) {
+    res.status(401).json({ error: "غير مسجل الدخول" });
+    return;
+  }
+  const [owner] = await db
+    .select()
+    .from(ownerAccountsTable)
+    .where(eq(ownerAccountsTable.id, req.session.ownerAccountId))
+    .limit(1);
+  if (!owner) {
+    res.status(401).json({ error: "حساب غير موجود" });
+    return;
+  }
+  res.json({
+    id: owner.id,
+    name: owner.name,
+    email: owner.email,
+    phone: owner.phone ?? null,
+    commercialRegNumber: owner.commercialRegNumber ?? null,
+    vatNumber: owner.vatNumber ?? null,
+    commercialRegFileUrl: owner.commercialRegFileUrl ?? null,
+    createdAt: owner.createdAt,
+  });
+});
+
+router.patch("/owner/profile", async (req, res): Promise<void> => {
+  if (!req.session.ownerAccountId) {
+    res.status(401).json({ error: "غير مسجل الدخول" });
+    return;
+  }
+  const body = UpdateOwnerProfileBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+  const updates: Record<string, unknown> = {};
+  if (body.data.name !== undefined) updates.name = body.data.name;
+  if (body.data.phone !== undefined) updates.phone = body.data.phone;
+  if (body.data.vatNumber !== undefined) updates.vatNumber = body.data.vatNumber;
+  if (Object.keys(updates).length === 0) {
+    res.status(400).json({ error: "لا توجد بيانات للتحديث" });
+    return;
+  }
+  const [updated] = await db
+    .update(ownerAccountsTable)
+    .set(updates)
+    .where(eq(ownerAccountsTable.id, req.session.ownerAccountId))
+    .returning();
+  res.json({
+    id: updated.id,
+    name: updated.name,
+    email: updated.email,
+    phone: updated.phone ?? null,
+    commercialRegNumber: updated.commercialRegNumber ?? null,
+    vatNumber: updated.vatNumber ?? null,
+    commercialRegFileUrl: updated.commercialRegFileUrl ?? null,
+    createdAt: updated.createdAt,
+  });
 });
 
 router.get("/owner/branches", async (req, res): Promise<void> => {

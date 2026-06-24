@@ -671,6 +671,40 @@ export const RateRestaurantResponse = zod.object({
 });
 
 /**
+ * @summary Get the current owner's master account profile
+ */
+export const GetOwnerProfileResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  phone: zod.string().nullish(),
+  commercialRegNumber: zod.string().nullish(),
+  vatNumber: zod.string().nullish(),
+  commercialRegFileUrl: zod.string().nullish(),
+  createdAt: zod.string().optional(),
+});
+
+/**
+ * @summary Update the current owner's master account profile
+ */
+export const UpdateOwnerProfileBody = zod.object({
+  name: zod.string().optional(),
+  phone: zod.string().optional(),
+  vatNumber: zod.string().optional(),
+});
+
+export const UpdateOwnerProfileResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  phone: zod.string().nullish(),
+  commercialRegNumber: zod.string().nullish(),
+  vatNumber: zod.string().nullish(),
+  commercialRegFileUrl: zod.string().nullish(),
+  createdAt: zod.string().optional(),
+});
+
+/**
  * @summary Register a new master owner account (Corporate Account Flow)
  */
 export const RegisterOwnerAccountBody = zod.object({

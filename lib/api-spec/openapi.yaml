@@ -310,6 +310,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RatingResult"
+  /owner/profile:
+    get:
+      operationId: getOwnerProfile
+      tags: [restaurants]
+      summary: Get the current owner's master account profile
+      responses:
+        "200":
+          description: Owner profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerProfile"
+        "401":
+          description: Unauthorized
+    patch:
+      operationId: updateOwnerProfile
+      tags: [restaurants]
+      summary: Update the current owner's master account profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOwnerProfileRequest"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerProfile"
   /owner/register:
     post:
       operationId: registerOwnerAccount
@@ -900,6 +931,39 @@ components:
           type: string
           format: date
       required: [id, name, kind, cityId, approvalStatus, subscriptionStatus, subscriptionEndsAt]
+    OwnerProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        commercialRegNumber:
+          type: string
+          nullable: true
+        vatNumber:
+          type: string
+          nullable: true
+        commercialRegFileUrl:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required: [id, name, email]
+    UpdateOwnerProfileRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        vatNumber:
+          type: string
     RegisterOwnerAccountRequest:
       type: object
       properties:

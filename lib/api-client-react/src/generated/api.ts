@@ -36,6 +36,7 @@ import type {
   ListRestaurantsParams,
   MealPackage,
   OwnerLoginResponse,
+  OwnerProfile,
   RateRestaurantRequest,
   RatingResult,
   RecordEventRequest,
@@ -48,6 +49,7 @@ import type {
   UpdateAdRequest,
   UpdateApprovalRequest,
   UpdateMealPackageRequest,
+  UpdateOwnerProfileRequest,
   UpdateRestaurantProfileRequest,
   UpdateSubscriptionRequest,
   UploadUrlRequest,
@@ -1385,6 +1387,168 @@ export const useRateRestaurant = <
   TContext
 > => {
   return useMutation(getRateRestaurantMutationOptions(options));
+};
+
+/**
+ * @summary Get the current owner's master account profile
+ */
+export const getGetOwnerProfileUrl = () => {
+  return `/api/owner/profile`;
+};
+
+export const getOwnerProfile = async (
+  options?: RequestInit,
+): Promise<OwnerProfile> => {
+  return customFetch<OwnerProfile>(getGetOwnerProfileUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOwnerProfileQueryKey = () => {
+  return [`/api/owner/profile`] as const;
+};
+
+export const getGetOwnerProfileQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOwnerProfile>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOwnerProfile>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetOwnerProfileQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getOwnerProfile>>> = ({
+    signal,
+  }) => getOwnerProfile({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOwnerProfile>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetOwnerProfileQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOwnerProfile>>
+>;
+export type GetOwnerProfileQueryError = ErrorType<void>;
+
+/**
+ * @summary Get the current owner's master account profile
+ */
+
+export function useGetOwnerProfile<
+  TData = Awaited<ReturnType<typeof getOwnerProfile>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOwnerProfile>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOwnerProfileQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update the current owner's master account profile
+ */
+export const getUpdateOwnerProfileUrl = () => {
+  return `/api/owner/profile`;
+};
+
+export const updateOwnerProfile = async (
+  updateOwnerProfileRequest: UpdateOwnerProfileRequest,
+  options?: RequestInit,
+): Promise<OwnerProfile> => {
+  return customFetch<OwnerProfile>(getUpdateOwnerProfileUrl(), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateOwnerProfileRequest),
+  });
+};
+
+export const getUpdateOwnerProfileMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOwnerProfile>>,
+    TError,
+    { data: BodyType<UpdateOwnerProfileRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateOwnerProfile>>,
+  TError,
+  { data: BodyType<UpdateOwnerProfileRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateOwnerProfile"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateOwnerProfile>>,
+    { data: BodyType<UpdateOwnerProfileRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateOwnerProfile(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateOwnerProfileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateOwnerProfile>>
+>;
+export type UpdateOwnerProfileMutationBody =
+  BodyType<UpdateOwnerProfileRequest>;
+export type UpdateOwnerProfileMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update the current owner's master account profile
+ */
+export const useUpdateOwnerProfile = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOwnerProfile>>,
+    TError,
+    { data: BodyType<UpdateOwnerProfileRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateOwnerProfile>>,
+  TError,
+  { data: BodyType<UpdateOwnerProfileRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateOwnerProfileMutationOptions(options));
 };
 
 /**

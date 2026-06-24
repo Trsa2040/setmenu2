@@ -10,7 +10,10 @@ import {
   useReplaceRestaurantGallery,
   useCreateOwnerBranch,
   useListOwnerBranches,
+  useGetOwnerProfile,
+  useUpdateOwnerProfile,
   getGetRestaurantQueryKey,
+  useListCities,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -22,17 +25,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
   Save, Image as ImageIcon, Plus, CheckCircle2, PhoneCall, MapPin,
   Share2, TrendingUp, LayoutDashboard, UtensilsCrossed, UserCog,
   LogOut, Lock, Trash2, GalleryHorizontal, Upload, ChevronLeft,
   ChevronRight, Sparkles, X, ClipboardList, GripVertical,
-  Building2, ChevronDown, GitBranch, Clock,
+  Building2, ChevronDown, GitBranch, Clock, Mail, Phone,
+  Hash, Receipt, Edit3, ArrowLeft, ShieldCheck,
 } from "lucide-react";
 import { useAuth, type Branch } from "@/lib/auth";
-import { useListCities } from "@workspace/api-client-react";
 import { useUpload } from "@workspace/object-storage-web";
 import { ImageUploadButton } from "@/components/image-upload";
 import { cn } from "@/lib/utils";
@@ -47,23 +50,29 @@ const MEAL_TYPE_META: Record<string, { label: string; color: string }> = {
 };
 
 /* ================================================================== */
-/* BRANCH SELECTOR PAGE                                                 */
+/* MAIN ACCOUNT DASHBOARD                                               */
 /* ================================================================== */
-function BranchSelectorPage({
+function MainAccountDashboard({
   branches,
-  onSelect,
-  ownerName,
+  onManageBranch,
   onLogout,
+  onBranchAdded,
 }: {
   branches: Branch[];
-  onSelect: (id: number) => void;
-  ownerName: string;
+  onManageBranch: (id: number) => void;
   onLogout: () => void;
+  onBranchAdded: () => void;
 }) {
+  const { data: profile, refetch: refetchProfile } = useGetOwnerProfile();
+  const updateProfile = useUpdateOwnerProfile();
   const { data: cities } = useListCities();
+  const { toast } = useToast();
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState({ name: "", phone: "", vatNumber: "" });
+
   const cityName = (cityId: number) =>
     cities?.find((c) => c.id === cityId)?.nameAr ?? `مدينة ${cityId}`;
-
   const kindLabel: Record<string, string> = { restaurant: "مطعم", cafe: "كافيه" };
   const statusColor = (s: string) =>
     s === "approved" ? "text-emerald-600 bg-emerald-50 border-emerald-200"
@@ -72,55 +81,207 @@ function BranchSelectorPage({
   const statusLabel = (s: string) =>
     s === "approved" ? "معتمد" : s === "rejected" ? "مرفوض" : "قيد المراجعة";
 
+  const openEdit = () => {
+    setEditForm({
+      name: profile?.name ?? "",
+      phone: profile?.phone ?? "",
+      vatNumber: profile?.vatNumber ?? "",
+    });
+    setEditOpen(true);
+  };
+
+  const handleSaveProfile = () => {
+    updateProfile.mutate(
+      { data: { name: editForm.name || undefined, phone: editForm.phone || undefined, vatNumber: editForm.vatNumber || undefined } },
+      {
+        onSuccess: () => {
+          toast({ title: "تم الحفظ ✓" });
+          setEditOpen(false);
+          void refetchProfile();
+        },
+        onError: () => toast({ variant: "destructive", title: "خطأ في الحفظ" }),
+      }
+    );
+  };
+
   return (
-    <div className="min-h-[70dvh] flex flex-col items-center justify-center gap-8 px-4 py-10" dir="rtl">
-      <div className="text-center space-y-2">
-        <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
-          <Building2 className="h-8 w-8 text-primary" />
+    <div className="space-y-6 pb-24" dir="rtl">
+      {/* ── Header ── */}
+      <div className="relative overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,hsl(var(--primary)/0.15),hsl(var(--primary)/0.06)_40%,hsl(var(--background))_100%)] border shadow-[0_16px_50px_-25px_hsl(var(--primary)/0.35)] p-6 md:p-8">
+        <div className="absolute -top-10 left-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
+        <div className="relative flex flex-col md:flex-row md:items-start gap-5 justify-between">
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-16 rounded-2xl bg-primary/15 flex items-center justify-center shrink-0">
+              <Building2 className="h-8 w-8 text-primary" />
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground font-medium mb-0.5">لوحة الإدارة الرئيسية</p>
+              <h1 className="text-2xl font-black leading-tight">
+                {profile?.name ?? <span className="opacity-40">جاري التحميل...</span>}
+              </h1>
+              <p className="text-sm text-muted-foreground mt-0.5">{profile?.email}</p>
+            </div>
+          </div>
+          <div className="flex gap-2 shrink-0 flex-wrap">
+            <Button variant="outline" size="sm" onClick={openEdit}
+              className="gap-2 rounded-xl border-primary/30 text-primary hover:bg-primary/5">
+              <Edit3 className="h-3.5 w-3.5" /> تعديل الحساب
+            </Button>
+            <Button variant="outline" size="sm" onClick={onLogout}
+              className="gap-2 rounded-xl text-muted-foreground hover:text-destructive hover:border-destructive/40">
+              <LogOut className="h-4 w-4" /> خروج
+            </Button>
+          </div>
         </div>
-        <h1 className="text-2xl font-black">مرحباً، {ownerName}</h1>
-        <p className="text-muted-foreground">اختر الفرع الذي تريد إدارته</p>
       </div>
 
-      <div className="w-full max-w-lg space-y-3">
-        {branches.map((branch) => (
-          <button
-            key={branch.id}
-            onClick={() => onSelect(branch.id)}
-            className="w-full text-right rounded-2xl border-2 border-border/60 bg-card hover:border-primary/40 hover:shadow-md hover:shadow-primary/10 transition-all p-5 flex items-center gap-4 group"
-          >
-            <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 group-hover:bg-primary/15 transition-colors">
-              <Building2 className="h-6 w-6 text-primary" />
+      {/* ── Account Info Cards ── */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {[
+          { icon: Phone, label: "الجوال", value: profile?.phone ?? "—" },
+          { icon: Hash, label: "السجل التجاري", value: profile?.commercialRegNumber ?? "—" },
+          { icon: Receipt, label: "الرقم الضريبي", value: profile?.vatNumber ?? "—" },
+          { icon: ShieldCheck, label: "عدد الفروع", value: String(branches.length) },
+        ].map(({ icon: Icon, label, value }) => (
+          <div key={label} className="rounded-2xl border bg-card p-4 space-y-1.5">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <Icon className="h-3.5 w-3.5" />
+              <span className="text-xs font-bold">{label}</span>
             </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-black text-base">{branch.name}</span>
-                <span className="text-xs text-muted-foreground font-medium">{kindLabel[branch.kind] ?? branch.kind}</span>
-              </div>
-              <div className="flex items-center gap-2 mt-1 flex-wrap">
-                <span className="text-sm text-muted-foreground">{cityName(branch.cityId)}</span>
-                <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${statusColor(branch.approvalStatus)}`}>
-                  {statusLabel(branch.approvalStatus)}
-                </span>
-              </div>
-            </div>
-            <ChevronDown className="h-5 w-5 text-muted-foreground group-hover:text-primary rotate-[-90deg] transition-colors shrink-0" />
-          </button>
+            <p className="font-black text-sm truncate" dir="ltr">{value}</p>
+          </div>
         ))}
-
-        <AddBranchDialog
-          trigger={
-            <button className="w-full rounded-2xl border-2 border-dashed border-primary/30 bg-primary/5 hover:bg-primary/10 hover:border-primary/50 transition-all p-5 flex items-center justify-center gap-3 text-primary font-bold">
-              <Plus className="h-5 w-5" />
-              إضافة فرع جديد
-            </button>
-          }
-        />
       </div>
 
-      <Button variant="ghost" size="sm" onClick={onLogout} className="gap-2 text-muted-foreground hover:text-destructive">
-        <LogOut className="h-4 w-4" /> تسجيل الخروج
-      </Button>
+      {/* ── CR File ── */}
+      {profile?.commercialRegFileUrl && (
+        <div className="rounded-2xl border bg-card p-4 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+            <ShieldCheck className="h-5 w-5 text-primary" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs text-muted-foreground font-bold">ملف السجل التجاري</p>
+            <a href={profile.commercialRegFileUrl} target="_blank" rel="noopener noreferrer"
+              className="text-primary text-sm font-bold hover:underline truncate block">
+              عرض الملف ↗
+            </a>
+          </div>
+        </div>
+      )}
+
+      {/* ── Branches Section ── */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-black text-lg flex items-center gap-2">
+            <GitBranch className="h-5 w-5 text-primary" />
+            الفروع والمنشآت
+          </h2>
+          <AddBranchDialog
+            trigger={
+              <Button size="sm" variant="outline"
+                className="gap-2 rounded-xl border-primary/30 text-primary hover:bg-primary/5">
+                <Plus className="h-4 w-4" /> فرع جديد
+              </Button>
+            }
+            onSuccess={onBranchAdded}
+          />
+        </div>
+
+        {branches.length === 0 ? (
+          <div className="rounded-[1.5rem] border-2 border-dashed border-border/60 bg-muted/20 p-10 text-center space-y-3">
+            <Building2 className="h-10 w-10 text-muted-foreground/40 mx-auto" />
+            <p className="font-bold text-muted-foreground">لا توجد فروع بعد</p>
+            <p className="text-sm text-muted-foreground/70">أضف فرعك الأول للبدء في إدارة منشأتك</p>
+            <AddBranchDialog
+              trigger={
+                <Button className="gap-2 rounded-xl mx-auto mt-2">
+                  <Plus className="h-4 w-4" /> إضافة الفرع الأول
+                </Button>
+              }
+              onSuccess={onBranchAdded}
+            />
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {branches.map((branch) => (
+              <div key={branch.id}
+                className="rounded-2xl border-2 border-border/60 bg-card p-5 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                  <Building2 className="h-6 w-6 text-primary" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-black text-base">{branch.name}</span>
+                    <span className="text-xs text-muted-foreground font-medium">
+                      {kindLabel[branch.kind] ?? branch.kind}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                    <span className="text-sm text-muted-foreground">{cityName(branch.cityId)}</span>
+                    <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${statusColor(branch.approvalStatus)}`}>
+                      {statusLabel(branch.approvalStatus)}
+                    </span>
+                    {branch.approvalStatus === "approved" && (
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${branch.subscriptionStatus === "active" ? "text-emerald-600 bg-emerald-50 border-emerald-200" : "text-red-600 bg-red-50 border-red-200"}`}>
+                        {branch.subscriptionStatus === "active" ? "اشتراك نشط" : "الاشتراك منتهي"}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {branch.approvalStatus === "approved" ? (
+                  <Button size="sm" onClick={() => onManageBranch(branch.id)}
+                    className="gap-2 rounded-xl shrink-0 shadow-sm shadow-primary/20">
+                    <LayoutDashboard className="h-4 w-4" />
+                    إدارة الفرع
+                  </Button>
+                ) : (
+                  <div className="text-xs text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl font-bold shrink-0 flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5" />
+                    قيد المراجعة
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ── Edit Profile Dialog ── */}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="rounded-[1.5rem] max-w-md" dir="rtl">
+          <DialogHeader>
+            <DialogTitle className="font-black text-xl flex items-center gap-2">
+              <Edit3 className="h-5 w-5 text-primary" /> تعديل بيانات الحساب
+            </DialogTitle>
+            <DialogDescription className="text-muted-foreground text-sm">
+              يمكنك تعديل اسم الشركة ورقم الجوال والرقم الضريبي
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 mt-2">
+            <div className="space-y-1.5">
+              <Label className="font-bold text-sm">اسم الشركة / المؤسسة</Label>
+              <Input value={editForm.name} onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
+                className="rounded-xl h-11 border-2 focus-visible:ring-primary" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="font-bold text-sm">رقم الجوال الرئيسي</Label>
+              <Input value={editForm.phone} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
+                className="rounded-xl h-11 border-2 focus-visible:ring-primary" dir="ltr" placeholder="05XXXXXXXX" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="font-bold text-sm">الرقم الضريبي (VAT)</Label>
+              <Input value={editForm.vatNumber} onChange={(e) => setEditForm((f) => ({ ...f, vatNumber: e.target.value }))}
+                className="rounded-xl h-11 border-2 focus-visible:ring-primary" dir="ltr" placeholder="3XXXXXXXXXXX003" maxLength={15} />
+            </div>
+            <Button onClick={handleSaveProfile} disabled={updateProfile.isPending}
+              className="w-full h-11 rounded-xl font-bold gap-2">
+              {updateProfile.isPending
+                ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الحفظ...</>
+                : <><Save className="h-4 w-4" /> حفظ التغييرات</>}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -139,9 +300,7 @@ function BranchSwitcher({
 }) {
   const [open, setOpen] = useState(false);
   const active = branches.find((b) => b.id === activeBranchId);
-  const { refetch } = useAuth();
-
-  if (branches.length <= 1) return null;
+  const { refetch, clearActiveBranch } = useAuth();
 
   return (
     <div className="relative" dir="rtl">
@@ -159,6 +318,14 @@ function BranchSwitcher({
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div className="absolute top-full mt-2 right-0 z-20 w-56 rounded-2xl border bg-card shadow-xl shadow-black/10 overflow-hidden">
             <div className="p-1.5 space-y-0.5">
+              <button
+                onClick={() => { clearActiveBranch(); setOpen(false); }}
+                className="w-full text-right flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-muted-foreground hover:bg-muted/60 transition-colors"
+              >
+                <ArrowLeft className="h-4 w-4 shrink-0" />
+                <span>اللوحة الرئيسية</span>
+              </button>
+              <div className="border-t border-border/40 my-1" />
               {branches.map((b) => (
                 <button
                   key={b.id}
@@ -382,7 +549,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
 /* MAIN DASHBOARD                                                       */
 /* ================================================================== */
 export default function OwnerDashboard() {
-  const { user, logout, activeBranchId, setActiveBranchId, refetch } = useAuth();
+  const { user, logout, activeBranchId, setActiveBranchId, clearActiveBranch, refetch } = useAuth();
   const [, navigate] = useLocation();
   const restaurantId = activeBranchId ?? 0;
 
@@ -409,15 +576,17 @@ export default function OwnerDashboard() {
     navigate("/management/login");
   };
 
-  // Show branch selector if no branch selected
+  // Show main account dashboard if no branch is selected
   if (!activeBranchId && user) {
     return (
-      <BranchSelectorPage
-        branches={user.branches}
-        onSelect={setActiveBranchId}
-        ownerName={user.name}
-        onLogout={() => { void handleLogout(); }}
-      />
+      <div className="max-w-3xl mx-auto px-4 py-8">
+        <MainAccountDashboard
+          branches={user.branches}
+          onManageBranch={setActiveBranchId}
+          onLogout={() => { void handleLogout(); }}
+          onBranchAdded={() => void refetch()}
+        />
+      </div>
     );
   }
   if (restaurant && !isInit.current) {
@@ -468,8 +637,16 @@ export default function OwnerDashboard() {
       <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="space-y-2 flex-1">
           <div className="flex items-center gap-3 flex-wrap">
-            <p className="text-sm text-muted-foreground font-medium">لوحة تحكم المنشأة</p>
-            {user && user.branches.length > 1 && (
+            <button
+              onClick={clearActiveBranch}
+              className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground font-bold transition-colors group"
+            >
+              <ArrowLeft className="h-4 w-4 group-hover:-translate-x-0.5 transition-transform" />
+              اللوحة الرئيسية
+            </button>
+            <span className="text-border/60">•</span>
+            <p className="text-sm text-muted-foreground font-medium">إدارة الفرع</p>
+            {user && (
               <BranchSwitcher
                 branches={user.branches}
                 activeBranchId={restaurantId}

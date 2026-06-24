@@ -201,6 +201,23 @@ export interface BranchSummary {
   subscriptionEndsAt: string;
 }
 
+export interface OwnerProfile {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string | null;
+  commercialRegNumber?: string | null;
+  vatNumber?: string | null;
+  commercialRegFileUrl?: string | null;
+  createdAt?: string;
+}
+
+export interface UpdateOwnerProfileRequest {
+  name?: string;
+  phone?: string;
+  vatNumber?: string;
+}
+
 export interface RegisterOwnerAccountRequest {
   email: string;
   phone: string;

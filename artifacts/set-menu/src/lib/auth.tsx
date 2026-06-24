@@ -23,6 +23,7 @@ interface AuthContextValue {
   loading: boolean;
   activeBranchId: number | null;
   setActiveBranchId: (id: number) => void;
+  clearActiveBranch: () => void;
   login: (email: string, password: string) => Promise<{ error?: string }>;
   logout: () => Promise<void>;
   refetch: () => Promise<void>;
@@ -43,26 +44,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setActiveBranchIdState(id);
   }, []);
 
+  const clearActiveBranch = useCallback(() => {
+    localStorage.removeItem(ACTIVE_BRANCH_KEY);
+    setActiveBranchIdState(null);
+  }, []);
+
   const fetchMe = useCallback(async () => {
     try {
       const res = await fetch("/api/auth/me", { credentials: "include" });
       if (res.ok) {
         const data = await res.json() as AuthUser;
         setUser(data);
-        // Auto-select branch if only one or saved one is valid
+        // Validate saved branch still belongs to this account
         const saved = localStorage.getItem(ACTIVE_BRANCH_KEY);
         const savedId = saved ? parseInt(saved, 10) : null;
-        const hasValid = savedId && data.branches.some((b) => b.id === savedId);
-        if (!hasValid && data.branches.length === 1) {
-          const id = data.branches[0].id;
-          localStorage.setItem(ACTIVE_BRANCH_KEY, String(id));
-          setActiveBranchIdState(id);
-        } else if (!hasValid) {
+        const hasValid = savedId !== null && data.branches.some((b) => b.id === savedId);
+        if (!hasValid) {
+          localStorage.removeItem(ACTIVE_BRANCH_KEY);
           setActiveBranchIdState(null);
         }
       } else {
         setUser(null);
         setActiveBranchIdState(null);
+        localStorage.removeItem(ACTIVE_BRANCH_KEY);
       }
     } catch {
       setUser(null);
@@ -83,14 +87,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (res.ok) {
       const data = await res.json() as AuthUser;
       setUser(data);
-      // Auto-select if only one branch
-      if (data.branches.length === 1) {
-        const id = data.branches[0].id;
-        localStorage.setItem(ACTIVE_BRANCH_KEY, String(id));
-        setActiveBranchIdState(id);
-      } else {
-        setActiveBranchIdState(null);
-      }
+      // Always start at the main dashboard — never auto-select a branch
+      localStorage.removeItem(ACTIVE_BRANCH_KEY);
+      setActiveBranchIdState(null);
       return {};
     }
     const err = await res.json() as { error: string };
@@ -105,7 +104,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, activeBranchId, setActiveBranchId, login, logout, refetch: fetchMe }}>
+    <AuthContext.Provider value={{
+      user, loading, activeBranchId,
+      setActiveBranchId, clearActiveBranch,
+      login, logout, refetch: fetchMe,
+    }}>
       {children}
     </AuthContext.Provider>
   );
