@@ -182,7 +182,7 @@ router.post("/owner/branches", async (req, res): Promise<void> => {
       commercialRegImageUrl: body.data.commercialRegImageUrl ?? null,
       email: null,
       passwordHash: null,
-      approvalStatus: "pending",
+      approvalStatus: "draft",
       subscriptionStatus: "active",
       subscriptionEndsAt: endsAt.toISOString().slice(0, 10),
     })
@@ -211,6 +211,45 @@ router.post("/owner/branches", async (req, res): Promise<void> => {
     approvalStatus: created.approvalStatus,
     subscriptionStatus: created.subscriptionStatus,
     subscriptionEndsAt: created.subscriptionEndsAt,
+  });
+});
+
+router.post("/owner/branches/:branchId/request-approval", async (req, res): Promise<void> => {
+  if (!req.session.ownerAccountId) {
+    res.status(401).json({ error: "غير مسجل الدخول" });
+    return;
+  }
+  const branchId = parseInt(req.params.branchId, 10);
+  if (isNaN(branchId)) {
+    res.status(400).json({ error: "معرّف الفرع غير صالح" });
+    return;
+  }
+  const [branch] = await db
+    .select()
+    .from(restaurantsTable)
+    .where(eq(restaurantsTable.id, branchId))
+    .limit(1);
+  if (!branch || branch.ownerAccountId !== req.session.ownerAccountId) {
+    res.status(403).json({ error: "لا تملك صلاحية إدارة هذا الفرع" });
+    return;
+  }
+  if (branch.approvalStatus !== "draft") {
+    res.status(400).json({ error: "الفرع ليس في حالة مسودة" });
+    return;
+  }
+  const [updated] = await db
+    .update(restaurantsTable)
+    .set({ approvalStatus: "pending" })
+    .where(eq(restaurantsTable.id, branchId))
+    .returning();
+  res.json({
+    id: updated.id,
+    name: updated.name,
+    kind: updated.kind,
+    cityId: updated.cityId,
+    approvalStatus: updated.approvalStatus,
+    subscriptionStatus: updated.subscriptionStatus,
+    subscriptionEndsAt: updated.subscriptionEndsAt,
   });
 });
 

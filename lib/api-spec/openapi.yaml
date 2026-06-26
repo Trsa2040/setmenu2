@@ -378,7 +378,7 @@ paths:
     post:
       operationId: createOwnerBranch
       tags: [restaurants]
-      summary: Add a new branch (pending approval)
+      summary: Add a new branch as a draft
       requestBody:
         required: true
         content:
@@ -387,11 +387,33 @@ paths:
               $ref: "#/components/schemas/CreateBranchRequest"
       responses:
         "201":
-          description: Created branch
+          description: Created draft branch
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/BranchSummary"
+  /owner/branches/{branchId}/request-approval:
+    post:
+      operationId: requestBranchApproval
+      tags: [restaurants]
+      summary: Submit a draft branch for admin approval
+      parameters:
+        - in: path
+          name: branchId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Branch submitted for approval
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSummary"
+        "400":
+          description: Branch is not in draft status
+        "403":
+          description: Branch does not belong to this owner
   /ads:
     get:
       operationId: listAds
@@ -699,7 +721,7 @@ components:
       enum: [active, expired]
     ApprovalStatus:
       type: string
-      enum: [pending, approved, hidden, rejected]
+      enum: [draft, pending, approved, hidden, rejected]
     MealPackage:
       type: object
       properties:

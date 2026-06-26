@@ -12,6 +12,7 @@ import {
   useListOwnerBranches,
   useGetOwnerProfile,
   useUpdateOwnerProfile,
+  useRequestBranchApproval,
   getGetRestaurantQueryKey,
   useListCities,
 } from "@workspace/api-client-react";
@@ -56,12 +57,12 @@ function MainAccountDashboard({
   branches,
   onManageBranch,
   onLogout,
-  onBranchAdded,
+  onCreated,
 }: {
   branches: Branch[];
   onManageBranch: (id: number) => void;
   onLogout: () => void;
-  onBranchAdded: () => void;
+  onCreated: (branchId: number) => void;
 }) {
   const { data: profile, refetch: refetchProfile } = useGetOwnerProfile();
   const updateProfile = useUpdateOwnerProfile();
@@ -79,7 +80,7 @@ function MainAccountDashboard({
     : s === "rejected" ? "text-red-600 bg-red-50 border-red-200"
     : "text-amber-600 bg-amber-50 border-amber-200";
   const statusLabel = (s: string) =>
-    s === "approved" ? "معتمد" : s === "rejected" ? "مرفوض" : "قيد المراجعة";
+    s === "draft" ? "مسودة" : s === "approved" ? "معتمد" : s === "rejected" ? "مرفوض" : "قيد المراجعة";
 
   const openEdit = () => {
     setEditForm({
@@ -183,7 +184,7 @@ function MainAccountDashboard({
                 <Plus className="h-4 w-4" /> فرع جديد
               </Button>
             }
-            onSuccess={onBranchAdded}
+            onCreated={onCreated}
           />
         </div>
 
@@ -198,15 +199,23 @@ function MainAccountDashboard({
                   <Plus className="h-4 w-4" /> إضافة الفرع الأول
                 </Button>
               }
-              onSuccess={onBranchAdded}
+              onCreated={onCreated}
             />
           </div>
         ) : (
           <div className="space-y-3">
             {branches.map((branch) => (
               <div key={branch.id}
-                className="rounded-2xl border-2 border-border/60 bg-card p-5 flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                className={cn(
+                  "rounded-2xl border-2 bg-card p-5 flex items-center gap-4",
+                  branch.approvalStatus === "draft"
+                    ? "border-primary/20 bg-primary/5"
+                    : "border-border/60"
+                )}>
+                <div className={cn(
+                  "w-12 h-12 rounded-xl flex items-center justify-center shrink-0",
+                  branch.approvalStatus === "draft" ? "bg-primary/15" : "bg-primary/10"
+                )}>
                   <Building2 className="h-6 w-6 text-primary" />
                 </div>
                 <div className="flex-1 min-w-0">
@@ -228,7 +237,14 @@ function MainAccountDashboard({
                     )}
                   </div>
                 </div>
-                {branch.approvalStatus === "approved" ? (
+                {branch.approvalStatus === "draft" ? (
+                  <Button size="sm" onClick={() => onManageBranch(branch.id)}
+                    variant="outline"
+                    className="gap-2 rounded-xl shrink-0 border-primary/40 text-primary hover:bg-primary/5">
+                    <Edit3 className="h-4 w-4" />
+                    إكمال الإعداد
+                  </Button>
+                ) : branch.approvalStatus === "approved" ? (
                   <Button size="sm" onClick={() => onManageBranch(branch.id)}
                     className="gap-2 rounded-xl shrink-0 shadow-sm shadow-primary/20">
                     <LayoutDashboard className="h-4 w-4" />
@@ -354,7 +370,7 @@ function BranchSwitcher({
                     إضافة فرع جديد
                   </button>
                 }
-                onSuccess={() => void refetch()}
+                onCreated={(id) => { void refetch(); onSelect(id); setOpen(false); }}
               />
             </div>
           </div>
@@ -365,74 +381,59 @@ function BranchSwitcher({
 }
 
 /* ================================================================== */
-/* ADD BRANCH DIALOG                                                    */
+/* ADD BRANCH DIALOG — simplified (only basic info, no approval yet)    */
 /* ================================================================== */
-function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onSuccess?: () => void }) {
+function AddBranchDialog({
+  trigger,
+  onCreated,
+}: {
+  trigger: React.ReactNode;
+  onCreated?: (branchId: number) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     name: "",
     cityId: "",
     kind: "restaurant" as "restaurant" | "cafe",
-    phone: "",
-    googleMapsUrl: "",
-    commercialRegNumber: "",
-    venueType: "standalone" as "standalone" | "hotel",
   });
-  const [crFileUrl, setCrFileUrl] = useState("");
   const { data: cities } = useListCities();
   const createBranch = useCreateOwnerBranch();
   const { toast } = useToast();
 
-  const resetForm = () => {
-    setForm({ name: "", cityId: "", kind: "restaurant", phone: "", googleMapsUrl: "", commercialRegNumber: "", venueType: "standalone" });
-    setCrFileUrl("");
-  };
+  const resetForm = () => setForm({ name: "", cityId: "", kind: "restaurant" });
 
   const handleSubmit = () => {
-    if (!form.name || !form.cityId) {
+    if (!form.name.trim() || !form.cityId) {
       toast({ variant: "destructive", title: "خطأ", description: "اسم الفرع والمدينة مطلوبان" });
       return;
     }
-    if (!crFileUrl) {
-      toast({ variant: "destructive", title: "خطأ", description: "يرجى رفع السجل التجاري للفرع" });
-      return;
-    }
     createBranch.mutate(
+      { data: { name: form.name.trim(), cityId: parseInt(form.cityId), kind: form.kind } },
       {
-        data: {
-          name: form.name,
-          cityId: parseInt(form.cityId),
-          kind: form.kind,
-          phone: form.phone || undefined,
-          googleMapsUrl: form.googleMapsUrl || undefined,
-          commercialRegImageUrl: crFileUrl,
-          commercialRegNumber: form.commercialRegNumber || undefined,
-          venueType: form.venueType,
-        },
-      },
-      {
-        onSuccess: () => {
-          toast({ title: "تم إرسال طلب الفرع ✓", description: "سيتم مراجعته من قِبل الإدارة قريباً" });
+        onSuccess: (data) => {
           setOpen(false);
           resetForm();
-          onSuccess?.();
+          onCreated?.(data.id);
         },
-        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إرسال طلب الفرع" }),
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إنشاء الفرع" }),
       }
     );
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="rounded-[1.5rem] max-w-md" dir="rtl">
+      <DialogContent className="rounded-[1.5rem] max-w-sm" dir="rtl">
         <DialogHeader>
           <DialogTitle className="font-black text-xl flex items-center gap-2">
             <GitBranch className="h-5 w-5 text-primary" />
-            إضافة فرع جديد
+            فرع جديد
           </DialogTitle>
+          <DialogDescription className="text-muted-foreground text-sm leading-relaxed">
+            بعد الإنشاء ستكمل الهوية البصرية والباكيجات والمنيو، ثم ترسل طلب الاعتماد.
+          </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 mt-2">
+        <div className="space-y-4 mt-1">
           <div className="space-y-1.5">
             <Label className="font-bold text-sm">اسم الفرع <span className="text-destructive">*</span></Label>
             <Input
@@ -440,6 +441,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               className="rounded-xl h-11 border-2 focus-visible:ring-primary"
+              onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -447,7 +449,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
               <Label className="font-bold text-sm">المدينة <span className="text-destructive">*</span></Label>
               <Select value={form.cityId} onValueChange={(v) => setForm((f) => ({ ...f, cityId: v }))}>
                 <SelectTrigger className="rounded-xl h-11 border-2 focus:ring-primary">
-                  <SelectValue placeholder="اختر المدينة" />
+                  <SelectValue placeholder="اختر" />
                 </SelectTrigger>
                 <SelectContent>
                   {cities?.map((c) => (
@@ -457,7 +459,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="font-bold text-sm">نوع المنشأة</Label>
+              <Label className="font-bold text-sm">النوع</Label>
               <Select value={form.kind} onValueChange={(v) => setForm((f) => ({ ...f, kind: v as "restaurant" | "cafe" }))}>
                 <SelectTrigger className="rounded-xl h-11 border-2 focus:ring-primary">
                   <SelectValue />
@@ -469,75 +471,14 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
               </Select>
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm">نوع الموقع</Label>
-            <Select value={form.venueType} onValueChange={(v) => setForm((f) => ({ ...f, venueType: v as "standalone" | "hotel" }))}>
-              <SelectTrigger className="rounded-xl h-11 border-2 focus:ring-primary">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="standalone">مستقل</SelectItem>
-                <SelectItem value="hotel">داخل فندق</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm">رقم الجوال / واتساب</Label>
-            <Input
-              placeholder="05XXXXXXXX"
-              value={form.phone}
-              onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
-              dir="ltr"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm">رابط قوقل ماب</Label>
-            <Input
-              placeholder="https://maps.google.com/..."
-              value={form.googleMapsUrl}
-              onChange={(e) => setForm((f) => ({ ...f, googleMapsUrl: e.target.value }))}
-              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
-              dir="ltr"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm">رقم السجل التجاري</Label>
-            <Input
-              placeholder="10XXXXXXXX"
-              value={form.commercialRegNumber}
-              onChange={(e) => setForm((f) => ({ ...f, commercialRegNumber: e.target.value }))}
-              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
-              dir="ltr"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm flex items-center gap-1.5">
-              السجل التجاري للفرع <span className="text-destructive">*</span>
-            </Label>
-            <ImageUploadButton
-              onUploaded={setCrFileUrl}
-              existingUrl={crFileUrl}
-              onRemove={() => setCrFileUrl("")}
-              label="ارفع السجل التجاري (PDF أو صورة)"
-              required
-            />
-            <p className="text-[11px] text-muted-foreground/70 leading-4">إلزامي لتوثيق الفرع والتحقق من تبعيته قانونياً</p>
-          </div>
-          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 flex items-start gap-2 text-sm text-amber-700">
-            <Clock className="h-4 w-4 mt-0.5 shrink-0" />
-            <span>سيُرسَل طلب الفرع للإدارة وسيكون قيد المراجعة حتى اعتماده.</span>
-          </div>
           <Button
             onClick={handleSubmit}
             disabled={createBranch.isPending}
-            className="w-full h-12 rounded-xl font-bold text-base gap-2"
+            className="w-full h-11 rounded-xl font-bold gap-2"
           >
-            {createBranch.isPending ? (
-              <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الإرسال...</>
-            ) : (
-              <><Plus className="h-4 w-4" /> إرسال طلب الفرع</>
-            )}
+            {createBranch.isPending
+              ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الإنشاء...</>
+              : <><Plus className="h-4 w-4" /> إنشاء الفرع والبدء بالإعداد</>}
           </Button>
         </div>
       </DialogContent>
@@ -584,7 +525,7 @@ export default function OwnerDashboard() {
           branches={user.branches}
           onManageBranch={setActiveBranchId}
           onLogout={() => { void handleLogout(); }}
-          onBranchAdded={() => void refetch()}
+          onCreated={(id) => { setActiveBranchId(id); void refetch(); }}
         />
       </div>
     );
@@ -658,16 +599,14 @@ export default function OwnerDashboard() {
           <p className="text-muted-foreground">أهلاً بك — إدارة عروضك اليومية وبيانات منشأتك من هنا</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap shrink-0">
-          {user && user.branches.length <= 1 && (
-            <AddBranchDialog
-              trigger={
-                <Button variant="outline" size="sm" className="gap-2 rounded-xl text-primary border-primary/30 hover:border-primary/60 hover:bg-primary/5">
-                  <Plus className="h-4 w-4" /> فرع جديد
-                </Button>
-              }
-              onSuccess={() => void refetch()}
-            />
-          )}
+          <AddBranchDialog
+            trigger={
+              <Button variant="outline" size="sm" className="gap-2 rounded-xl text-primary border-primary/30 hover:border-primary/60 hover:bg-primary/5">
+                <Plus className="h-4 w-4" /> فرع جديد
+              </Button>
+            }
+            onCreated={(id) => { void refetch(); setActiveBranchId(id); }}
+          />
           <Button variant="outline" size="sm" onClick={() => { void handleLogout(); }}
             className="gap-2 rounded-xl text-muted-foreground hover:text-destructive hover:border-destructive/40">
             <LogOut className="h-4 w-4" /> خروج
@@ -692,6 +631,65 @@ export default function OwnerDashboard() {
     </div>
   );
 
+  const isDraft = restaurant.approvalStatus === "draft";
+  const hasLogo = !!restaurant.logoUrl;
+  const hasPackages = (restaurant as any).packages?.some((p: any) => p.isActive) ?? false;
+  const hasMenu = ((restaurant as any).menuItems?.length ?? 0) > 0;
+  const requestApproval = useRequestBranchApproval();
+
+  /* ── Draft setup checklist banner ── */
+  const draftBanner = isDraft && (
+    <div className="rounded-[1.5rem] border-2 border-primary/20 bg-primary/5 px-5 py-5 space-y-4">
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
+          <ClipboardList className="h-5 w-5 text-primary" />
+        </div>
+        <div>
+          <p className="font-black text-base text-primary">أكمل إعداد الفرع قبل إرسال طلب الاعتماد</p>
+          <p className="text-xs text-muted-foreground mt-0.5">أكمل الخطوات التالية ثم اضغط على "إرسال طلب الاعتماد"</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {[
+          { done: hasLogo, label: "الهوية البصرية (اللوغو)", tab: "profile" },
+          { done: hasPackages, label: "الباكيجات والعروض", tab: "packages" },
+          { done: hasMenu, label: "المنيو التفصيلي", tab: "menu" },
+        ].map(({ done, label }) => (
+          <div key={label} className={cn(
+            "flex items-center gap-2 rounded-xl px-3 py-2.5 border text-sm font-bold",
+            done
+              ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+              : "bg-background border-border/60 text-muted-foreground"
+          )}>
+            <CheckCircle2 className={cn("h-4 w-4 shrink-0", done ? "text-emerald-600" : "text-border")} />
+            {label}
+          </div>
+        ))}
+      </div>
+      <Button
+        onClick={() => {
+          requestApproval.mutate(
+            { branchId: restaurantId },
+            {
+              onSuccess: () => {
+                void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
+                void refetch();
+                toast({ title: "تم الإرسال ✓", description: "سيتم مراجعة طلبك من قِبل الإدارة قريباً" });
+              },
+              onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إرسال الطلب" }),
+            }
+          );
+        }}
+        disabled={requestApproval.isPending}
+        className="w-full sm:w-auto h-11 rounded-xl font-bold gap-2 shadow-md shadow-primary/20"
+      >
+        {requestApproval.isPending
+          ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الإرسال...</>
+          : <><ShieldCheck className="h-4 w-4" /> إرسال طلب الاعتماد</>}
+      </Button>
+    </div>
+  );
+
   /* ── Rejection banner ── */
   const rejectionBanner = isRejected && (
     <div className="rounded-[1.5rem] border border-red-200 bg-red-50 px-5 py-4 flex items-start gap-4">
@@ -712,6 +710,7 @@ export default function OwnerDashboard() {
   if (!isSetupComplete) {
     return (
       <div className="space-y-8 animate-in fade-in duration-500 pb-20">
+        {draftBanner}
         {rejectionBanner}
         {headerEl}
         <SetupWizard
@@ -731,6 +730,7 @@ export default function OwnerDashboard() {
   /* ── Normal dashboard ── */
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-20 md:pb-0">
+      {draftBanner}
       {rejectionBanner}
       {headerEl}
 

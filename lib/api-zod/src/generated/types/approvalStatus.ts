@@ -10,6 +10,7 @@ export type ApprovalStatus =
   (typeof ApprovalStatus)[keyof typeof ApprovalStatus];
 
 export const ApprovalStatus = {
+  draft: "draft",
   pending: "pending",
   approved: "approved",
   hidden: "hidden",

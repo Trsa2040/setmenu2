@@ -1714,7 +1714,7 @@ export function useListOwnerBranches<
 }
 
 /**
- * @summary Add a new branch (pending approval)
+ * @summary Add a new branch as a draft
  */
 export const getCreateOwnerBranchUrl = () => {
   return `/api/owner/branches`;
@@ -1777,7 +1777,7 @@ export type CreateOwnerBranchMutationBody = BodyType<CreateBranchRequest>;
 export type CreateOwnerBranchMutationError = ErrorType<unknown>;
 
 /**
- * @summary Add a new branch (pending approval)
+ * @summary Add a new branch as a draft
  */
 export const useCreateOwnerBranch = <
   TError = ErrorType<unknown>,
@@ -1797,6 +1797,90 @@ export const useCreateOwnerBranch = <
   TContext
 > => {
   return useMutation(getCreateOwnerBranchMutationOptions(options));
+};
+
+/**
+ * @summary Submit a draft branch for admin approval
+ */
+export const getRequestBranchApprovalUrl = (branchId: number) => {
+  return `/api/owner/branches/${branchId}/request-approval`;
+};
+
+export const requestBranchApproval = async (
+  branchId: number,
+  options?: RequestInit,
+): Promise<BranchSummary> => {
+  return customFetch<BranchSummary>(getRequestBranchApprovalUrl(branchId), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRequestBranchApprovalMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestBranchApproval>>,
+    TError,
+    { branchId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestBranchApproval>>,
+  TError,
+  { branchId: number },
+  TContext
+> => {
+  const mutationKey = ["requestBranchApproval"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestBranchApproval>>,
+    { branchId: number }
+  > = (props) => {
+    const { branchId } = props ?? {};
+
+    return requestBranchApproval(branchId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RequestBranchApprovalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof requestBranchApproval>>
+>;
+
+export type RequestBranchApprovalMutationError = ErrorType<void>;
+
+/**
+ * @summary Submit a draft branch for admin approval
+ */
+export const useRequestBranchApproval = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestBranchApproval>>,
+    TError,
+    { branchId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof requestBranchApproval>>,
+  TError,
+  { branchId: number },
+  TContext
+> => {
+  return useMutation(getRequestBranchApprovalMutationOptions(options));
 };
 
 /**
