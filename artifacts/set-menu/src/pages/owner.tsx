@@ -573,6 +573,7 @@ export default function OwnerDashboard() {
     query: { enabled: restaurantId > 0, queryKey: getGetRestaurantQueryKey(restaurantId) },
   });
   const updateProfile = useUpdateRestaurantProfile();
+  const requestApproval = useRequestBranchApproval();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -710,7 +711,6 @@ export default function OwnerDashboard() {
   const hasLogo = !!restaurant.logoUrl;
   const hasPackages = (restaurant as any).packages?.some((p: any) => p.isActive) ?? false;
   const hasMenu = ((restaurant as any).menuItems?.length ?? 0) > 0;
-  const requestApproval = useRequestBranchApproval();
 
   /* ── Draft setup checklist banner ── */
   const draftBanner = isDraft && (
