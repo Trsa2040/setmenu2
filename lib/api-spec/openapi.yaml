@@ -592,6 +592,22 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ArchivedRestaurantItem"
+  /admin/restaurants/{restaurantId}/full:
+    get:
+      operationId: getAdminRestaurantFull
+      tags: [admin]
+      summary: Full restaurant detail for admin (all fields)
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      responses:
+        "200":
+          description: Full restaurant detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRestaurantFull"
+        "404":
+          description: Not found
   /admin/restaurants/{restaurantId}/approval:
     patch:
       operationId: updateRestaurantApproval
@@ -1329,6 +1345,80 @@ components:
         analytics:
           $ref: "#/components/schemas/AnalyticsSummary"
       required: [id, name, cityNameAr, kind, approvalStatus, subscriptionStatus, subscriptionEndsAt, analytics]
+    AdminRestaurantFull:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+          nullable: true
+        phone:
+          type: string
+        cityId:
+          type: integer
+        cityNameAr:
+          type: string
+        kind:
+          type: string
+        venueType:
+          type: string
+        cuisineType:
+          type: string
+          nullable: true
+        summary:
+          type: string
+        googleMapsUrl:
+          type: string
+        logoUrl:
+          type: string
+        rating:
+          type: string
+        ratingCount:
+          type: integer
+        approvalStatus:
+          type: string
+        rejectionReason:
+          type: string
+          nullable: true
+        subscriptionStatus:
+          type: string
+        subscriptionEndsAt:
+          type: string
+          format: date
+        commercialRegImageUrl:
+          type: string
+          nullable: true
+        commercialRegNumber:
+          type: string
+          nullable: true
+        commercialRegName:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        packages:
+          type: array
+          items:
+            $ref: "#/components/schemas/MealPackage"
+        venueGallery:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImageItem"
+        menuGallery:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImageItem"
+        menuItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/MenuItem"
+        analytics:
+          $ref: "#/components/schemas/AnalyticsSummary"
+      required: [id, name, phone, cityId, cityNameAr, kind, venueType, summary, googleMapsUrl, logoUrl, rating, ratingCount, approvalStatus, subscriptionStatus, subscriptionEndsAt, packages, venueGallery, menuGallery, menuItems, analytics, createdAt]
     ArchivedRestaurantItem:
       type: object
       properties:

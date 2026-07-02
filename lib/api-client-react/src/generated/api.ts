@@ -21,6 +21,7 @@ import type {
   AdInvoiceWithDetails,
   AdWithRestaurant,
   AdminOverview,
+  AdminRestaurantFull,
   AnalyticsSummary,
   ArchivedRestaurantItem,
   BranchSummary,
@@ -2777,6 +2778,101 @@ export function useGetArchivedRestaurants<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetArchivedRestaurantsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Full restaurant detail for admin (all fields)
+ */
+export const getGetAdminRestaurantFullUrl = (restaurantId: number) => {
+  return `/api/admin/restaurants/${restaurantId}/full`;
+};
+
+export const getAdminRestaurantFull = async (
+  restaurantId: number,
+  options?: RequestInit,
+): Promise<AdminRestaurantFull> => {
+  return customFetch<AdminRestaurantFull>(
+    getGetAdminRestaurantFullUrl(restaurantId),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetAdminRestaurantFullQueryKey = (restaurantId: number) => {
+  return [`/api/admin/restaurants/${restaurantId}/full`] as const;
+};
+
+export const getGetAdminRestaurantFullQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminRestaurantFull>>,
+  TError = ErrorType<void>,
+>(
+  restaurantId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminRestaurantFull>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAdminRestaurantFullQueryKey(restaurantId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminRestaurantFull>>
+  > = ({ signal }) =>
+    getAdminRestaurantFull(restaurantId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!restaurantId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminRestaurantFull>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminRestaurantFullQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminRestaurantFull>>
+>;
+export type GetAdminRestaurantFullQueryError = ErrorType<void>;
+
+/**
+ * @summary Full restaurant detail for admin (all fields)
+ */
+
+export function useGetAdminRestaurantFull<
+  TData = Awaited<ReturnType<typeof getAdminRestaurantFull>>,
+  TError = ErrorType<void>,
+>(
+  restaurantId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminRestaurantFull>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminRestaurantFullQueryOptions(
+    restaurantId,
+    options,
+  );
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

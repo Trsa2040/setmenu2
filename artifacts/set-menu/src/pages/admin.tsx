@@ -2,6 +2,7 @@ import React from "react";
 import {
   useGetAdminOverview,
   useGetRestaurant,
+  useGetAdminRestaurantFull,
   useUpdateRestaurantApproval,
   useUpdateRestaurantSubscription,
   useDeleteRestaurant,
@@ -52,6 +53,16 @@ import {
   Phone,
   Archive,
   AlertTriangle,
+  Building2,
+  BarChart3,
+  Image,
+  ClipboardList,
+  Link,
+  Share2,
+  Hash,
+  User,
+  Globe,
+  Info,
 } from "lucide-react";
 import { ImageUploadButton } from "@/components/image-upload";
 
@@ -250,12 +261,403 @@ function RestaurantPreviewModal({
   );
 }
 
+type DetailTab = "overview" | "media" | "packages" | "admin";
+
+const APPROVAL_LABELS: Record<string, { label: string; color: string }> = {
+  approved: { label: "معتمد", color: "bg-emerald-100 text-emerald-700" },
+  pending:  { label: "معلق",  color: "bg-amber-100 text-amber-700" },
+  draft:    { label: "مسودة", color: "bg-gray-100 text-gray-600" },
+  rejected: { label: "مرفوض", color: "bg-red-100 text-red-700" },
+  hidden:   { label: "مخفي",  color: "bg-slate-100 text-slate-600" },
+};
+
+const SUB_LABELS: Record<string, { label: string; color: string }> = {
+  active:  { label: "نشط",   color: "bg-emerald-100 text-emerald-700" },
+  expired: { label: "منتهي", color: "bg-red-100 text-red-600" },
+};
+
+function InfoRow({ icon: Icon, label, value, href }: { icon: React.ElementType; label: string; value?: string | null; href?: string }) {
+  if (!value) return null;
+  return (
+    <div className="flex items-start gap-3 py-2.5 border-b last:border-0">
+      <div className="w-8 h-8 rounded-lg bg-primary/8 flex items-center justify-center shrink-0 mt-0.5">
+        <Icon className="h-4 w-4 text-primary" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-xs text-muted-foreground mb-0.5">{label}</p>
+        {href
+          ? <a href={href} target="_blank" rel="noopener noreferrer" className="text-sm font-bold text-primary underline underline-offset-2 break-all">{value}</a>
+          : <p className="text-sm font-bold break-all">{value}</p>}
+      </div>
+    </div>
+  );
+}
+
+function AdminRestaurantDetailPanel({
+  restaurantId,
+  onClose,
+  onApprovalChange,
+  onSubscriptionChange,
+}: {
+  restaurantId: number;
+  onClose: () => void;
+  onApprovalChange: (id: number, status: string, reason?: string) => void;
+  onSubscriptionChange: (id: number, status: "active" | "expired") => void;
+}) {
+  const { data: r, isLoading } = useGetAdminRestaurantFull(restaurantId, {
+    query: { enabled: !!restaurantId, queryKey: ["admin-full", restaurantId] },
+  });
+  const [detailTab, setDetailTab] = useState<DetailTab>("overview");
+  const [rejectReason, setRejectReason] = useState("");
+  const [showRejectField, setShowRejectField] = useState(false);
+
+  const kindLabel = r?.kind === "cafe" ? "مقهى" : "مطعم";
+  const venueLabel = r?.venueType === "hotel" ? "فندقي" : "مستقل";
+  const mealTypes = r?.kind === "cafe" ? ["breakfast", "evening"] : ["breakfast", "lunch", "dinner"];
+
+  const tabs: { id: DetailTab; label: string; icon: React.ElementType }[] = [
+    { id: "overview",  label: "نظرة عامة", icon: Info },
+    { id: "media",     label: "الوسائط",   icon: Image },
+    { id: "packages",  label: "العروض والمنيو", icon: ClipboardList },
+    { id: "admin",     label: "الإدارة",   icon: ShieldCheck },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 backdrop-blur-sm" dir="rtl">
+      <div className="relative w-full max-w-2xl bg-background rounded-t-[2rem] md:rounded-[2rem] shadow-2xl flex flex-col max-h-[96dvh] md:max-h-[90vh]">
+
+        {/* Header */}
+        <div className="flex items-center gap-3 px-5 py-4 border-b shrink-0">
+          {r?.logoUrl
+            ? <img src={r.logoUrl} alt="" className="w-10 h-10 rounded-xl object-cover border border-border" />
+            : <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center font-black text-primary text-lg">{r?.name?.charAt(0) ?? "?"}</div>}
+          <div className="flex-1 min-w-0">
+            <h2 className="font-black text-base leading-tight truncate">{isLoading ? "جاري التحميل…" : (r?.name ?? "—")}</h2>
+            {r && <p className="text-xs text-muted-foreground">{kindLabel} · {r.cityNameAr}</p>}
+          </div>
+          <button onClick={onClose} className="w-9 h-9 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80 transition-colors shrink-0">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Tab bar */}
+        <div className="flex border-b shrink-0 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
+          {tabs.map(t => (
+            <button
+              key={t.id}
+              onClick={() => setDetailTab(t.id)}
+              className={cn(
+                "flex items-center gap-1.5 px-4 py-3 text-xs font-bold whitespace-nowrap border-b-2 transition-colors shrink-0",
+                detailTab === t.id
+                  ? "border-primary text-primary"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <t.icon className="h-3.5 w-3.5" /> {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Body */}
+        <div className="overflow-y-auto flex-1">
+          {isLoading && (
+            <div className="flex items-center justify-center h-60">
+              <div className="w-10 h-10 rounded-full border-4 border-primary/30 border-t-primary animate-spin" />
+            </div>
+          )}
+
+          {r && detailTab === "overview" && (
+            <div className="p-5 space-y-5">
+              {/* Status badges */}
+              <div className="flex flex-wrap gap-2">
+                <span className={cn("text-xs font-black px-3 py-1.5 rounded-full", APPROVAL_LABELS[r.approvalStatus]?.color)}>
+                  {APPROVAL_LABELS[r.approvalStatus]?.label ?? r.approvalStatus}
+                </span>
+                <span className={cn("text-xs font-black px-3 py-1.5 rounded-full", SUB_LABELS[r.subscriptionStatus]?.color)}>
+                  اشتراك: {SUB_LABELS[r.subscriptionStatus]?.label ?? r.subscriptionStatus}
+                </span>
+                <span className="text-xs font-black px-3 py-1.5 rounded-full bg-blue-50 text-blue-700">
+                  {kindLabel} · {venueLabel}
+                </span>
+              </div>
+
+              {/* Basic info */}
+              <div className="bg-muted/30 rounded-2xl p-4">
+                <h3 className="font-black text-sm mb-3 flex items-center gap-2"><Building2 className="h-4 w-4 text-primary" /> البيانات الأساسية</h3>
+                <InfoRow icon={Hash}      label="رقم المنشأة (ID)"     value={String(r.id)} />
+                <InfoRow icon={Building2} label="الاسم التجاري"        value={r.name} />
+                <InfoRow icon={MapPin}    label="المدينة"               value={r.cityNameAr} />
+                <InfoRow icon={Info}      label="النوع"                 value={`${kindLabel} · ${venueLabel}`} />
+                <InfoRow icon={Star}      label="نوع المطبخ"            value={r.cuisineType ?? undefined} />
+                <InfoRow icon={FileText}  label="نبذة"                  value={r.summary} />
+                <InfoRow icon={Phone}     label="رقم الجوال"           value={r.phone} href={`tel:${r.phone}`} />
+                <InfoRow icon={User}      label="البريد الإلكتروني"    value={r.email ?? undefined} href={r.email ? `mailto:${r.email}` : undefined} />
+                <InfoRow icon={Globe}     label="رابط الموقع على الخريطة" value={r.googleMapsUrl} href={r.googleMapsUrl} />
+                <InfoRow icon={Star}      label="التقييم"               value={`${parseFloat(r.rating).toFixed(1)} ⭐ (${r.ratingCount} تقييم)`} />
+                <InfoRow icon={Calendar}  label="تاريخ التسجيل"         value={new Date(r.createdAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })} />
+                <InfoRow icon={Calendar}  label="انتهاء الاشتراك"       value={new Date(r.subscriptionEndsAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })} />
+              </div>
+
+              {/* Commercial reg */}
+              <div className="bg-muted/30 rounded-2xl p-4">
+                <h3 className="font-black text-sm mb-3 flex items-center gap-2"><FileText className="h-4 w-4 text-primary" /> السجل التجاري</h3>
+                {r.commercialRegNumber || r.commercialRegName || r.commercialRegImageUrl ? (
+                  <>
+                    <InfoRow icon={Hash}     label="رقم السجل التجاري"     value={r.commercialRegNumber ?? undefined} />
+                    <InfoRow icon={Building2} label="اسم السجل التجاري"    value={r.commercialRegName ?? undefined} />
+                    {r.commercialRegImageUrl && (
+                      <div className="mt-3">
+                        <a href={r.commercialRegImageUrl} target="_blank" rel="noopener noreferrer">
+                          <img src={r.commercialRegImageUrl} alt="صورة السجل التجاري" className="w-full max-h-48 object-contain rounded-xl border bg-white" />
+                        </a>
+                        <a href={r.commercialRegImageUrl} target="_blank" rel="noopener noreferrer"
+                          className="mt-2 flex items-center gap-1.5 text-xs text-primary font-bold underline underline-offset-2">
+                          <Link className="h-3.5 w-3.5" /> فتح صورة السجل في تبويب جديد
+                        </a>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">لم يتم إدخال بيانات السجل التجاري</p>
+                )}
+              </div>
+
+              {/* Rejection reason */}
+              {r.rejectionReason && (
+                <div className="bg-red-50 border border-red-200 rounded-2xl p-4">
+                  <h3 className="font-black text-sm text-red-700 mb-1 flex items-center gap-2"><XCircle className="h-4 w-4" /> سبب الرفض</h3>
+                  <p className="text-sm text-red-700">{r.rejectionReason}</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {r && detailTab === "media" && (
+            <div className="p-5 space-y-5">
+              {/* Logo */}
+              <div className="bg-muted/30 rounded-2xl p-4">
+                <h3 className="font-black text-sm mb-3 flex items-center gap-2"><Image className="h-4 w-4 text-primary" /> الشعار (Logo)</h3>
+                {r.logoUrl
+                  ? <img src={r.logoUrl} alt="logo" className="w-32 h-32 rounded-2xl object-cover border bg-white" />
+                  : <p className="text-sm text-muted-foreground">لا يوجد شعار</p>}
+              </div>
+
+              {/* Venue gallery */}
+              <div className="bg-muted/30 rounded-2xl p-4">
+                <h3 className="font-black text-sm mb-3 flex items-center gap-2"><Image className="h-4 w-4 text-primary" /> صور المكان ({r.venueGallery.length})</h3>
+                {r.venueGallery.length === 0
+                  ? <p className="text-sm text-muted-foreground">لا توجد صور</p>
+                  : <div className="grid grid-cols-2 gap-2">
+                      {r.venueGallery.map((img, i) => (
+                        <a key={img.id} href={img.url} target="_blank" rel="noopener noreferrer">
+                          <img src={img.url} alt={img.alt || `صورة ${i + 1}`} className="w-full aspect-video object-cover rounded-xl border" />
+                        </a>
+                      ))}
+                    </div>}
+              </div>
+
+              {/* Menu gallery */}
+              <div className="bg-muted/30 rounded-2xl p-4">
+                <h3 className="font-black text-sm mb-3 flex items-center gap-2"><FileText className="h-4 w-4 text-primary" /> صور المنيو ({r.menuGallery.length})</h3>
+                {r.menuGallery.length === 0
+                  ? <p className="text-sm text-muted-foreground">لا توجد صور</p>
+                  : <div className="grid grid-cols-2 gap-2">
+                      {r.menuGallery.map((img, i) => (
+                        <a key={img.id} href={img.url} target="_blank" rel="noopener noreferrer">
+                          <img src={img.url} alt={img.alt || `منيو ${i + 1}`} className="w-full aspect-video object-cover rounded-xl border" />
+                        </a>
+                      ))}
+                    </div>}
+              </div>
+            </div>
+          )}
+
+          {r && detailTab === "packages" && (
+            <div className="p-5 space-y-5">
+              {/* Meal packages */}
+              <div className="bg-muted/30 rounded-2xl p-4">
+                <h3 className="font-black text-sm mb-4 flex items-center gap-2"><UtensilsCrossed className="h-4 w-4 text-primary" /> عروض الوجبات ({r.packages.length})</h3>
+                {r.packages.length === 0
+                  ? <p className="text-sm text-muted-foreground">لا توجد عروض مضافة</p>
+                  : <div className="space-y-3">
+                      {mealTypes.map(mt => {
+                        const Icon = MEAL_ICONS[mt] ?? Sun;
+                        const pkgs = r.packages.filter(p => p.mealType === mt);
+                        return (
+                          <div key={mt}>
+                            <p className="text-xs font-black text-muted-foreground mb-2 flex items-center gap-1.5">
+                              <Icon className="h-3.5 w-3.5" /> {MEAL_LABELS[mt]} ({pkgs.length})
+                            </p>
+                            {pkgs.length === 0
+                              ? <div className="bg-white/70 border border-dashed rounded-xl p-2 text-center text-xs text-gray-400">لا يوجد</div>
+                              : pkgs.map(pkg => (
+                                  <div key={pkg.id} className="flex gap-3 bg-white rounded-xl p-3 border mb-2">
+                                    {pkg.imageUrl && (
+                                      <img src={pkg.imageUrl} alt={pkg.title} className="w-16 h-16 rounded-lg object-cover shrink-0" />
+                                    )}
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex justify-between items-start gap-2">
+                                        <p className="font-black text-sm">{pkg.title}</p>
+                                        <span className="text-primary font-black text-sm shrink-0">{pkg.price} ر</span>
+                                      </div>
+                                      <p className="text-xs text-muted-foreground mt-0.5">{pkg.shortDescription}</p>
+                                      <span className={cn("mt-1.5 inline-block text-xs font-bold px-2 py-0.5 rounded-full", pkg.isActive ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-500")}>
+                                        {pkg.isActive ? "نشط" : "معطّل"}
+                                      </span>
+                                    </div>
+                                  </div>
+                                ))}
+                          </div>
+                        );
+                      })}
+                    </div>}
+              </div>
+
+              {/* Menu items */}
+              <div className="bg-muted/30 rounded-2xl p-4">
+                <h3 className="font-black text-sm mb-4 flex items-center gap-2"><ClipboardList className="h-4 w-4 text-primary" /> قائمة المنيو ({r.menuItems.length} صنف)</h3>
+                {r.menuItems.length === 0
+                  ? <p className="text-sm text-muted-foreground">لا توجد أصناف مضافة</p>
+                  : (() => {
+                      const cats = [...new Set(r.menuItems.map(i => i.category))];
+                      return cats.map(cat => (
+                        <div key={cat} className="mb-4">
+                          <p className="text-xs font-black text-muted-foreground mb-2 border-b pb-1">{cat}</p>
+                          <div className="space-y-1">
+                            {r.menuItems.filter(i => i.category === cat).map(item => (
+                              <div key={item.id} className="flex justify-between items-center bg-white rounded-xl px-3 py-2 border">
+                                <span className="text-sm font-bold">{item.name}</span>
+                                <span className="text-sm font-black text-primary">{item.price} ر</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ));
+                    })()}
+              </div>
+            </div>
+          )}
+
+          {r && detailTab === "admin" && (
+            <div className="p-5 space-y-5">
+              {/* Analytics */}
+              <div className="bg-muted/30 rounded-2xl p-4">
+                <h3 className="font-black text-sm mb-4 flex items-center gap-2"><BarChart3 className="h-4 w-4 text-primary" /> الإحصائيات</h3>
+                <div className="grid grid-cols-3 gap-3">
+                  {[
+                    { icon: PhoneCall, label: "اتصالات", value: r.analytics.callClicks, color: "text-emerald-600 bg-emerald-50" },
+                    { icon: MapPin,    label: "موقع",    value: r.analytics.locationClicks, color: "text-indigo-600 bg-indigo-50" },
+                    { icon: Share2,   label: "مشاركة",  value: r.analytics.shareClicks, color: "text-amber-600 bg-amber-50" },
+                  ].map(({ icon: Icon, label, value, color }) => (
+                    <div key={label} className="bg-white rounded-2xl p-3 border text-center">
+                      <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center mx-auto mb-2", color)}>
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <p className="text-xl font-black">{value}</p>
+                      <p className="text-xs text-muted-foreground">{label}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Approval control */}
+              <div className="bg-muted/30 rounded-2xl p-4">
+                <h3 className="font-black text-sm mb-4 flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-primary" /> حالة الاعتماد</h3>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { v: "approved", label: "✅ اعتماد ونشر",   cls: "bg-emerald-600 hover:bg-emerald-700 text-white" },
+                    { v: "pending",  label: "⏸ تعليق",          cls: "bg-amber-500 hover:bg-amber-600 text-white" },
+                    { v: "hidden",   label: "🙈 إخفاء",          cls: "bg-slate-500 hover:bg-slate-600 text-white" },
+                  ].map(opt => (
+                    <button
+                      key={opt.v}
+                      onClick={() => { setShowRejectField(false); onApprovalChange(r.id, opt.v); }}
+                      className={cn("h-10 px-4 rounded-xl text-xs font-black transition-colors", opt.cls,
+                        r.approvalStatus === opt.v && "ring-2 ring-offset-1 ring-black/20")}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => setShowRejectField(v => !v)}
+                    className={cn("h-10 px-4 rounded-xl text-xs font-black bg-red-500 hover:bg-red-600 text-white transition-colors",
+                      r.approvalStatus === "rejected" && "ring-2 ring-offset-1 ring-black/20")}
+                  >
+                    ❌ رفض مع سبب
+                  </button>
+                </div>
+                {showRejectField && (
+                  <div className="mt-3 space-y-2">
+                    <textarea
+                      className="w-full rounded-xl border bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-300 resize-none"
+                      rows={3}
+                      placeholder="اكتب سبب الرفض لإرساله لصاحب المنشأة…"
+                      value={rejectReason}
+                      onChange={e => setRejectReason(e.target.value)}
+                      autoFocus
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => { onApprovalChange(r.id, "rejected", rejectReason); setShowRejectField(false); setRejectReason(""); }}
+                        disabled={!rejectReason.trim()}
+                        className="flex-1 h-10 bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white rounded-xl font-black text-sm transition-colors"
+                      >
+                        تأكيد الرفض
+                      </button>
+                      <button onClick={() => { setShowRejectField(false); setRejectReason(""); }}
+                        className="h-10 px-4 rounded-xl bg-muted hover:bg-muted/80 text-sm font-bold transition-colors">
+                        إلغاء
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Subscription control */}
+              <div className="bg-muted/30 rounded-2xl p-4">
+                <h3 className="font-black text-sm mb-4 flex items-center gap-2"><Calendar className="h-4 w-4 text-primary" /> الاشتراك</h3>
+                <div className="flex items-center justify-between bg-white rounded-xl p-3 border mb-3">
+                  <div>
+                    <p className="text-xs text-muted-foreground">الحالة</p>
+                    <span className={cn("text-sm font-black", r.subscriptionStatus === "active" ? "text-emerald-600" : "text-red-600")}>
+                      {SUB_LABELS[r.subscriptionStatus]?.label}
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">الانتهاء</p>
+                    <p className="text-sm font-black">{new Date(r.subscriptionEndsAt).toLocaleDateString("ar-SA")}</p>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => onSubscriptionChange(r.id, "active")}
+                    className="flex-1 h-10 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-colors"
+                  >
+                    ✅ تفعيل +30 يوم
+                  </button>
+                  <button
+                    onClick={() => onSubscriptionChange(r.id, "expired")}
+                    className="flex-1 h-10 bg-red-500 hover:bg-red-600 text-white rounded-xl text-xs font-black transition-colors"
+                  >
+                    ❌ إنهاء الاشتراك
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "archive";
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState<AdminTab>("restaurants");
   const [showAdForm, setShowAdForm] = useState(false);
   const [previewId, setPreviewId] = useState<number | null>(null);
+  const [adminDetailId, setAdminDetailId] = useState<number | null>(null);
 
   const [adForm, setAdForm] = useState({
     restaurantId: "",
@@ -316,9 +718,9 @@ export default function AdminDashboard() {
     );
   };
 
-  const handleApproval = (id: number, status: "approved" | "pending" | "hidden" | "rejected", rejectionReason?: string) => {
+  const handleApproval = (id: number, status: string, rejectionReason?: string) => {
     updateApproval.mutate(
-      { restaurantId: id, data: { approvalStatus: status, rejectionReason: rejectionReason ?? null } },
+      { restaurantId: id, data: { approvalStatus: status as any, rejectionReason: rejectionReason ?? null } },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
@@ -563,10 +965,10 @@ export default function AdminDashboard() {
                         <TableCell>
                           <div className="flex flex-col gap-2">
                             <button
-                              onClick={() => setPreviewId(restaurant.id)}
+                              onClick={() => setAdminDetailId(restaurant.id)}
                               className="h-8 px-3 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
                             >
-                              <Eye className="h-3.5 w-3.5" /> عرض الملف
+                              <Eye className="h-3.5 w-3.5" /> الملف الكامل
                             </button>
                             <div className="flex items-center gap-2">
                               <Select
@@ -1016,6 +1418,15 @@ export default function AdminDashboard() {
           onApprove={() => handleApproval(previewId, "approved")}
           onReject={(reason) => handleApproval(previewId, "rejected", reason)}
           isPending={updateApproval.isPending}
+        />
+      )}
+
+      {adminDetailId !== null && (
+        <AdminRestaurantDetailPanel
+          restaurantId={adminDetailId}
+          onClose={() => setAdminDetailId(null)}
+          onApprovalChange={(id, status, reason) => handleApproval(id, status, reason)}
+          onSubscriptionChange={(id, status) => handleSubscription(id, status)}
         />
       )}
 

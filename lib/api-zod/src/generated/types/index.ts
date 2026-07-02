@@ -10,6 +10,7 @@ export * from "./ad";
 export * from "./adInvoiceStatus";
 export * from "./adInvoiceWithDetails";
 export * from "./adminOverview";
+export * from "./adminRestaurantFull";
 export * from "./adminRestaurantStatus";
 export * from "./adStatus";
 export * from "./adWithRestaurant";

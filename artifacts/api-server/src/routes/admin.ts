@@ -4,12 +4,16 @@ import {
   adsTable,
   citiesTable,
   db,
+  mealPackagesTable,
+  menuItemsTable,
   restaurantAnalyticsTable,
+  restaurantImagesTable,
   restaurantsTable,
 } from "@workspace/db";
 import {
   DeleteRestaurantParams,
   GetAdminOverviewResponse,
+  GetAdminRestaurantFullResponse,
   GetArchivedRestaurantsResponse,
   UpdateRestaurantApprovalBody,
   UpdateRestaurantApprovalParams,
@@ -82,6 +86,58 @@ router.get("/admin/overview", async (_req, res): Promise<void> => {
   };
 
   res.json(GetAdminOverviewResponse.parse(overview));
+});
+
+router.get("/admin/restaurants/:restaurantId/full", async (req, res): Promise<void> => {
+  const params = DeleteRestaurantParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
+
+  const [row] = await db
+    .select({
+      id: restaurantsTable.id,
+      name: restaurantsTable.name,
+      email: restaurantsTable.email,
+      phone: restaurantsTable.phone,
+      cityId: restaurantsTable.cityId,
+      cityNameAr: citiesTable.nameAr,
+      kind: restaurantsTable.kind,
+      venueType: restaurantsTable.venueType,
+      cuisineType: restaurantsTable.cuisineType,
+      summary: restaurantsTable.summary,
+      googleMapsUrl: restaurantsTable.googleMapsUrl,
+      logoUrl: restaurantsTable.logoUrl,
+      rating: restaurantsTable.rating,
+      ratingCount: restaurantsTable.ratingCount,
+      approvalStatus: restaurantsTable.approvalStatus,
+      rejectionReason: restaurantsTable.rejectionReason,
+      subscriptionStatus: restaurantsTable.subscriptionStatus,
+      subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
+      commercialRegImageUrl: restaurantsTable.commercialRegImageUrl,
+      commercialRegNumber: restaurantsTable.commercialRegNumber,
+      commercialRegName: restaurantsTable.commercialRegName,
+      createdAt: restaurantsTable.createdAt,
+    })
+    .from(restaurantsTable)
+    .innerJoin(citiesTable, eq(citiesTable.id, restaurantsTable.cityId))
+    .where(eq(restaurantsTable.id, params.data.restaurantId));
+
+  if (!row) { res.status(404).json({ error: "not found" }); return; }
+
+  const [packages, images, analyticsRows, menuItemsRows] = await Promise.all([
+    db.select().from(mealPackagesTable).where(eq(mealPackagesTable.restaurantId, row.id)).orderBy(asc(mealPackagesTable.id)),
+    db.select().from(restaurantImagesTable).where(eq(restaurantImagesTable.restaurantId, row.id)).orderBy(asc(restaurantImagesTable.sortOrder)),
+    db.select().from(restaurantAnalyticsTable).where(eq(restaurantAnalyticsTable.restaurantId, row.id)),
+    db.select().from(menuItemsTable).where(eq(menuItemsTable.restaurantId, row.id)).orderBy(asc(menuItemsTable.sortOrder)),
+  ]);
+
+  res.json(GetAdminRestaurantFullResponse.parse({
+    ...row,
+    packages,
+    venueGallery: images.filter(i => i.imageType === "venue").map(({ imageType, restaurantId, ...img }) => img),
+    menuGallery: images.filter(i => i.imageType === "menu").map(({ imageType, restaurantId, ...img }) => img),
+    menuItems: menuItemsRows,
+    analytics: analyticsRows[0] ?? { callClicks: 0, locationClicks: 0, shareClicks: 0 },
+  }));
 });
 
 router.delete("/admin/restaurants/:restaurantId", async (req, res): Promise<void> => {

@@ -1034,6 +1034,87 @@ export const GetArchivedRestaurantsResponse = zod.array(
 );
 
 /**
+ * @summary Full restaurant detail for admin (all fields)
+ */
+export const GetAdminRestaurantFullParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+export const GetAdminRestaurantFullResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string().nullish(),
+  phone: zod.string(),
+  cityId: zod.number(),
+  cityNameAr: zod.string(),
+  kind: zod.string(),
+  venueType: zod.string(),
+  cuisineType: zod.string().nullish(),
+  summary: zod.string(),
+  googleMapsUrl: zod.string(),
+  logoUrl: zod.string(),
+  rating: zod.string(),
+  ratingCount: zod.number(),
+  approvalStatus: zod.string(),
+  rejectionReason: zod.string().nullish(),
+  subscriptionStatus: zod.string(),
+  subscriptionEndsAt: zod.coerce.date(),
+  commercialRegImageUrl: zod.string().nullish(),
+  commercialRegNumber: zod.string().nullish(),
+  commercialRegName: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  packages: zod.array(
+    zod.object({
+      id: zod.number(),
+      restaurantId: zod.number(),
+      mealType: zod.enum([
+        "breakfast",
+        "lunch",
+        "dinner",
+        "offer",
+        "coffee",
+        "evening",
+      ]),
+      title: zod.string(),
+      imageUrl: zod.string(),
+      price: zod.number(),
+      shortDescription: zod.string(),
+      isActive: zod.boolean(),
+    }),
+  ),
+  venueGallery: zod.array(
+    zod.object({
+      id: zod.number(),
+      url: zod.string(),
+      alt: zod.string(),
+      sortOrder: zod.number(),
+    }),
+  ),
+  menuGallery: zod.array(
+    zod.object({
+      id: zod.number(),
+      url: zod.string(),
+      alt: zod.string(),
+      sortOrder: zod.number(),
+    }),
+  ),
+  menuItems: zod.array(
+    zod.object({
+      id: zod.number(),
+      category: zod.string(),
+      name: zod.string(),
+      price: zod.number(),
+      sortOrder: zod.number(),
+    }),
+  ),
+  analytics: zod.object({
+    callClicks: zod.number(),
+    locationClicks: zod.number(),
+    shareClicks: zod.number(),
+  }),
+});
+
+/**
  * @summary Approve or hide a restaurant
  */
 export const UpdateRestaurantApprovalParams = zod.object({

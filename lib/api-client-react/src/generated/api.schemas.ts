@@ -423,6 +423,36 @@ export interface AdminRestaurantStatus {
   analytics: AnalyticsSummary;
 }
 
+export interface AdminRestaurantFull {
+  id: number;
+  name: string;
+  email?: string | null;
+  phone: string;
+  cityId: number;
+  cityNameAr: string;
+  kind: string;
+  venueType: string;
+  cuisineType?: string | null;
+  summary: string;
+  googleMapsUrl: string;
+  logoUrl: string;
+  rating: string;
+  ratingCount: number;
+  approvalStatus: string;
+  rejectionReason?: string | null;
+  subscriptionStatus: string;
+  subscriptionEndsAt: string;
+  commercialRegImageUrl?: string | null;
+  commercialRegNumber?: string | null;
+  commercialRegName?: string | null;
+  createdAt: string;
+  packages: MealPackage[];
+  venueGallery: ImageItem[];
+  menuGallery: ImageItem[];
+  menuItems: MenuItem[];
+  analytics: AnalyticsSummary;
+}
+
 export interface ArchivedRestaurantItem {
   id: number;
   name: string;
