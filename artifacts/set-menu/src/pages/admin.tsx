@@ -6,6 +6,7 @@ import {
   useUpdateRestaurantApproval,
   useUpdateRestaurantSubscription,
   useDeleteRestaurant,
+  usePermanentDeleteRestaurant,
   useGetArchivedRestaurants,
   useListAdminAds,
   useCreateAd,
@@ -681,6 +682,7 @@ export default function AdminDashboard() {
   const updateApproval = useUpdateRestaurantApproval();
   const updateSub = useUpdateRestaurantSubscription();
   const deleteRestaurant = useDeleteRestaurant();
+  const permanentDelete = usePermanentDeleteRestaurant();
   const createAd = useCreateAd();
   const updateAd = useUpdateAd();
   const deleteAd = useDeleteAd();
@@ -690,6 +692,8 @@ export default function AdminDashboard() {
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [confirmDeleteName, setConfirmDeleteName] = useState("");
+  const [permanentDeleteId, setPermanentDeleteId] = useState<number | null>(null);
+  const [permanentDeleteName, setPermanentDeleteName] = useState("");
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
@@ -701,6 +705,22 @@ export default function AdminDashboard() {
   const handleDeleteRestaurant = (id: number, name: string) => {
     setConfirmDeleteId(id);
     setConfirmDeleteName(name);
+  };
+
+  const confirmPermanentDelete = () => {
+    if (!permanentDeleteId) return;
+    permanentDelete.mutate(
+      { restaurantId: permanentDeleteId },
+      {
+        onSuccess: () => {
+          toast({ title: "🗑️ تم الحذف النهائي", description: `تم حذف "${permanentDeleteName}" بشكل نهائي` });
+          setPermanentDeleteId(null);
+          queryClient.invalidateQueries({ queryKey: getGetArchivedRestaurantsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
+        },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر الحذف النهائي" }),
+      }
+    );
   };
 
   const confirmDelete = () => {
@@ -1375,12 +1395,13 @@ export default function AdminDashboard() {
                     <TableHead className="text-right font-bold">المدينة</TableHead>
                     <TableHead className="text-right font-bold">النوع</TableHead>
                     <TableHead className="text-right font-bold">البريد</TableHead>
-                    <TableHead className="text-right font-bold">تاريخ الحذف</TableHead>
+                    <TableHead className="text-right font-bold">تاريخ الأرشفة</TableHead>
+                    <TableHead className="text-right font-bold">الإجراءات</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {(archivedRestaurants ?? []).map((r) => (
-                    <TableRow key={r.id} className="hover:bg-muted/20 transition-colors opacity-70">
+                    <TableRow key={r.id} className="hover:bg-muted/20 transition-colors opacity-80">
                       <TableCell className="text-muted-foreground text-xs font-mono">{r.id}</TableCell>
                       <TableCell className="font-bold">{r.name}</TableCell>
                       <TableCell className="text-muted-foreground">{r.cityNameAr}</TableCell>
@@ -1393,11 +1414,27 @@ export default function AdminDashboard() {
                       <TableCell className="text-xs text-red-500 font-bold whitespace-nowrap">
                         {new Date(r.deletedAt).toLocaleDateString("ar-SA", { year: "numeric", month: "short", day: "numeric" })}
                       </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => setAdminDetailId(r.id)}
+                            className="h-8 px-3 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                          >
+                            <Eye className="h-3.5 w-3.5" /> الملف الكامل
+                          </button>
+                          <button
+                            onClick={() => { setPermanentDeleteId(r.id); setPermanentDeleteName(r.name); }}
+                            className="h-8 px-3 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" /> حذف نهائي
+                          </button>
+                        </div>
+                      </TableCell>
                     </TableRow>
                   ))}
                   {(archivedRestaurants ?? []).length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                      <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
                         <Archive className="h-8 w-8 mx-auto mb-2 opacity-30" />
                         لا توجد منشآت مؤرشفة
                       </TableCell>
@@ -1458,6 +1495,45 @@ export default function AdminDashboard() {
               </button>
               <button
                 onClick={() => setConfirmDeleteId(null)}
+                className="flex-1 h-11 rounded-xl border-2 font-bold text-sm hover:bg-muted transition-colors"
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Permanent Delete Confirmation Dialog ── */}
+      {permanentDeleteId !== null && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
+          <div className="bg-background rounded-[1.5rem] border shadow-2xl max-w-sm w-full p-6 space-y-5 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center shrink-0">
+                <Trash2 className="h-6 w-6 text-red-600" />
+              </div>
+              <div>
+                <h3 className="font-black text-lg text-red-700">حذف نهائي</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">لا يمكن التراجع عن هذا الإجراء أبداً</p>
+              </div>
+            </div>
+            <div className="bg-red-50 border border-red-200 rounded-xl p-3">
+              <p className="text-sm text-red-700 leading-relaxed">
+                سيتم حذف <span className="font-black">"{permanentDeleteName}"</span> بشكل نهائي وكامل من قاعدة البيانات بما في ذلك جميع الصور والعروض والمنيو وبيانات الاشتراك. <strong>لا يمكن استرجاع هذه البيانات.</strong>
+              </p>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={confirmPermanentDelete}
+                disabled={permanentDelete.isPending}
+                className="flex-1 h-11 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+              >
+                {permanentDelete.isPending
+                  ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الحذف...</>
+                  : <><Trash2 className="h-4 w-4" /> تأكيد الحذف النهائي</>}
+              </button>
+              <button
+                onClick={() => setPermanentDeleteId(null)}
                 className="flex-1 h-11 rounded-xl border-2 font-bold text-sm hover:bg-muted transition-colors"
               >
                 إلغاء

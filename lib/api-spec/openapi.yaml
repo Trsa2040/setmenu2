@@ -592,6 +592,18 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ArchivedRestaurantItem"
+  /admin/restaurants/{restaurantId}/permanent:
+    delete:
+      operationId: permanentDeleteRestaurant
+      tags: [admin]
+      summary: Permanently delete an archived restaurant (hard delete)
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      responses:
+        "200":
+          description: Restaurant permanently deleted
+        "404":
+          description: Not found
   /admin/restaurants/{restaurantId}/full:
     get:
       operationId: getAdminRestaurantFull

@@ -1034,6 +1034,13 @@ export const GetArchivedRestaurantsResponse = zod.array(
 );
 
 /**
+ * @summary Permanently delete an archived restaurant (hard delete)
+ */
+export const PermanentDeleteRestaurantParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+/**
  * @summary Full restaurant detail for admin (all fields)
  */
 export const GetAdminRestaurantFullParams = zod.object({

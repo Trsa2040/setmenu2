@@ -2787,6 +2787,90 @@ export function useGetArchivedRestaurants<
 }
 
 /**
+ * @summary Permanently delete an archived restaurant (hard delete)
+ */
+export const getPermanentDeleteRestaurantUrl = (restaurantId: number) => {
+  return `/api/admin/restaurants/${restaurantId}/permanent`;
+};
+
+export const permanentDeleteRestaurant = async (
+  restaurantId: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getPermanentDeleteRestaurantUrl(restaurantId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getPermanentDeleteRestaurantMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof permanentDeleteRestaurant>>,
+    TError,
+    { restaurantId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof permanentDeleteRestaurant>>,
+  TError,
+  { restaurantId: number },
+  TContext
+> => {
+  const mutationKey = ["permanentDeleteRestaurant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof permanentDeleteRestaurant>>,
+    { restaurantId: number }
+  > = (props) => {
+    const { restaurantId } = props ?? {};
+
+    return permanentDeleteRestaurant(restaurantId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PermanentDeleteRestaurantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof permanentDeleteRestaurant>>
+>;
+
+export type PermanentDeleteRestaurantMutationError = ErrorType<void>;
+
+/**
+ * @summary Permanently delete an archived restaurant (hard delete)
+ */
+export const usePermanentDeleteRestaurant = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof permanentDeleteRestaurant>>,
+    TError,
+    { restaurantId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof permanentDeleteRestaurant>>,
+  TError,
+  { restaurantId: number },
+  TContext
+> => {
+  return useMutation(getPermanentDeleteRestaurantMutationOptions(options));
+};
+
+/**
  * @summary Full restaurant detail for admin (all fields)
  */
 export const getGetAdminRestaurantFullUrl = (restaurantId: number) => {

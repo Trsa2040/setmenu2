@@ -88,6 +88,19 @@ router.get("/admin/overview", async (_req, res): Promise<void> => {
   res.json(GetAdminOverviewResponse.parse(overview));
 });
 
+router.delete("/admin/restaurants/:restaurantId/permanent", async (req, res): Promise<void> => {
+  const params = DeleteRestaurantParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
+
+  const [row] = await db.select({ id: restaurantsTable.id }).from(restaurantsTable)
+    .where(eq(restaurantsTable.id, params.data.restaurantId));
+
+  if (!row) { res.status(404).json({ error: "not found" }); return; }
+
+  await db.delete(restaurantsTable).where(eq(restaurantsTable.id, params.data.restaurantId));
+  res.json({ ok: true });
+});
+
 router.get("/admin/restaurants/:restaurantId/full", async (req, res): Promise<void> => {
   const params = DeleteRestaurantParams.safeParse(req.params);
   if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
