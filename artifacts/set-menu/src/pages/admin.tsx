@@ -562,14 +562,12 @@ export default function AdminDashboard() {
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-col gap-2">
-                            {restaurant.approvalStatus === "pending" && (
-                              <button
-                                onClick={() => setPreviewId(restaurant.id)}
-                                className="h-8 px-3 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
-                              >
-                                <Eye className="h-3.5 w-3.5" /> عرض الملف
-                              </button>
-                            )}
+                            <button
+                              onClick={() => setPreviewId(restaurant.id)}
+                              className="h-8 px-3 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
+                            >
+                              <Eye className="h-3.5 w-3.5" /> عرض الملف
+                            </button>
                             <div className="flex items-center gap-2">
                               <Select
                                 onValueChange={(v: any) => handleApproval(restaurant.id, v)}
