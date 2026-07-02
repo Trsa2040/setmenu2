@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { asc, count, eq, isNull, isNotNull, sql } from "drizzle-orm";
 import {
+  adInvoicesTable,
   adsTable,
   citiesTable,
   db,
@@ -92,12 +93,25 @@ router.delete("/admin/restaurants/:restaurantId/permanent", async (req, res): Pr
   const params = DeleteRestaurantParams.safeParse(req.params);
   if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
 
+  const id = params.data.restaurantId;
+
   const [row] = await db.select({ id: restaurantsTable.id }).from(restaurantsTable)
-    .where(eq(restaurantsTable.id, params.data.restaurantId));
+    .where(eq(restaurantsTable.id, id));
 
   if (!row) { res.status(404).json({ error: "not found" }); return; }
 
-  await db.delete(restaurantsTable).where(eq(restaurantsTable.id, params.data.restaurantId));
+  // Delete child rows first (respecting FK order)
+  const adIds = (await db.select({ id: adsTable.id }).from(adsTable).where(eq(adsTable.restaurantId, id))).map(a => a.id);
+  if (adIds.length > 0) {
+    await db.delete(adInvoicesTable).where(eq(adInvoicesTable.restaurantId, id));
+  }
+  await db.delete(adsTable).where(eq(adsTable.restaurantId, id));
+  await db.delete(restaurantAnalyticsTable).where(eq(restaurantAnalyticsTable.restaurantId, id));
+  await db.delete(menuItemsTable).where(eq(menuItemsTable.restaurantId, id));
+  await db.delete(mealPackagesTable).where(eq(mealPackagesTable.restaurantId, id));
+  await db.delete(restaurantImagesTable).where(eq(restaurantImagesTable.restaurantId, id));
+  await db.delete(restaurantsTable).where(eq(restaurantsTable.id, id));
+
   res.json({ ok: true });
 });
 
