@@ -568,6 +568,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminOverview"
+  /admin/restaurants/{restaurantId}:
+    delete:
+      operationId: deleteRestaurant
+      tags: [admin]
+      summary: Soft-delete (archive) a restaurant
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      responses:
+        "204":
+          description: Restaurant archived successfully
+  /admin/restaurants/archived:
+    get:
+      operationId: getArchivedRestaurants
+      tags: [admin]
+      summary: List all archived (soft-deleted) restaurants
+      responses:
+        "200":
+          description: Archived restaurants
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ArchivedRestaurantItem"
   /admin/restaurants/{restaurantId}/approval:
     patch:
       operationId: updateRestaurantApproval
@@ -1305,6 +1329,24 @@ components:
         analytics:
           $ref: "#/components/schemas/AnalyticsSummary"
       required: [id, name, cityNameAr, kind, approvalStatus, subscriptionStatus, subscriptionEndsAt, analytics]
+    ArchivedRestaurantItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        cityNameAr:
+          type: string
+        kind:
+          type: string
+        email:
+          type: string
+          nullable: true
+        deletedAt:
+          type: string
+          format: date-time
+      required: [id, name, cityNameAr, kind, deletedAt]
     AdminOverview:
       type: object
       properties:

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { asc, count, eq, sql } from "drizzle-orm";
+import { asc, count, eq, isNull, isNotNull, sql } from "drizzle-orm";
 import {
   adsTable,
   citiesTable,
@@ -8,7 +8,9 @@ import {
   restaurantsTable,
 } from "@workspace/db";
 import {
+  DeleteRestaurantParams,
   GetAdminOverviewResponse,
+  GetArchivedRestaurantsResponse,
   UpdateRestaurantApprovalBody,
   UpdateRestaurantApprovalParams,
   UpdateRestaurantApprovalResponse,
@@ -42,6 +44,7 @@ router.get("/admin/overview", async (_req, res): Promise<void> => {
     .from(restaurantsTable)
     .innerJoin(citiesTable, eq(citiesTable.id, restaurantsTable.cityId))
     .innerJoin(restaurantAnalyticsTable, eq(restaurantAnalyticsTable.restaurantId, restaurantsTable.id))
+    .where(isNull(restaurantsTable.deletedAt))
     .orderBy(asc(restaurantsTable.id));
 
   const today = new Date().toISOString().split("T")[0];
@@ -79,6 +82,36 @@ router.get("/admin/overview", async (_req, res): Promise<void> => {
   };
 
   res.json(GetAdminOverviewResponse.parse(overview));
+});
+
+router.delete("/admin/restaurants/:restaurantId", async (req, res): Promise<void> => {
+  const params = DeleteRestaurantParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  await db.update(restaurantsTable)
+    .set({ deletedAt: new Date() })
+    .where(eq(restaurantsTable.id, params.data.restaurantId));
+  res.status(204).end();
+});
+
+router.get("/admin/restaurants/archived", async (_req, res): Promise<void> => {
+  const rows = await db
+    .select({
+      id: restaurantsTable.id,
+      name: restaurantsTable.name,
+      kind: restaurantsTable.kind,
+      email: restaurantsTable.email,
+      cityNameAr: citiesTable.nameAr,
+      deletedAt: restaurantsTable.deletedAt,
+    })
+    .from(restaurantsTable)
+    .innerJoin(citiesTable, eq(citiesTable.id, restaurantsTable.cityId))
+    .where(isNotNull(restaurantsTable.deletedAt))
+    .orderBy(asc(restaurantsTable.deletedAt));
+
+  res.json(GetArchivedRestaurantsResponse.parse(rows));
 });
 
 router.patch("/admin/restaurants/:restaurantId/approval", async (req, res): Promise<void> => {

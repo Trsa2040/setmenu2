@@ -22,6 +22,7 @@ import type {
   AdWithRestaurant,
   AdminOverview,
   AnalyticsSummary,
+  ArchivedRestaurantItem,
   BranchSummary,
   City,
   CreateAdInvoiceRequest,
@@ -2616,6 +2617,166 @@ export function useGetAdminOverview<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetAdminOverviewQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Soft-delete (archive) a restaurant
+ */
+export const getDeleteRestaurantUrl = (restaurantId: number) => {
+  return `/api/admin/restaurants/${restaurantId}`;
+};
+
+export const deleteRestaurant = async (
+  restaurantId: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteRestaurantUrl(restaurantId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteRestaurantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteRestaurant>>,
+    TError,
+    { restaurantId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteRestaurant>>,
+  TError,
+  { restaurantId: number },
+  TContext
+> => {
+  const mutationKey = ["deleteRestaurant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteRestaurant>>,
+    { restaurantId: number }
+  > = (props) => {
+    const { restaurantId } = props ?? {};
+
+    return deleteRestaurant(restaurantId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteRestaurantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteRestaurant>>
+>;
+
+export type DeleteRestaurantMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Soft-delete (archive) a restaurant
+ */
+export const useDeleteRestaurant = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteRestaurant>>,
+    TError,
+    { restaurantId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteRestaurant>>,
+  TError,
+  { restaurantId: number },
+  TContext
+> => {
+  return useMutation(getDeleteRestaurantMutationOptions(options));
+};
+
+/**
+ * @summary List all archived (soft-deleted) restaurants
+ */
+export const getGetArchivedRestaurantsUrl = () => {
+  return `/api/admin/restaurants/archived`;
+};
+
+export const getArchivedRestaurants = async (
+  options?: RequestInit,
+): Promise<ArchivedRestaurantItem[]> => {
+  return customFetch<ArchivedRestaurantItem[]>(getGetArchivedRestaurantsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetArchivedRestaurantsQueryKey = () => {
+  return [`/api/admin/restaurants/archived`] as const;
+};
+
+export const getGetArchivedRestaurantsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getArchivedRestaurants>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getArchivedRestaurants>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetArchivedRestaurantsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getArchivedRestaurants>>
+  > = ({ signal }) => getArchivedRestaurants({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getArchivedRestaurants>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetArchivedRestaurantsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getArchivedRestaurants>>
+>;
+export type GetArchivedRestaurantsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all archived (soft-deleted) restaurants
+ */
+
+export function useGetArchivedRestaurants<
+  TData = Awaited<ReturnType<typeof getArchivedRestaurants>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getArchivedRestaurants>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetArchivedRestaurantsQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

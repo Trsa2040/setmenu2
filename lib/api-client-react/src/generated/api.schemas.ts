@@ -423,6 +423,15 @@ export interface AdminRestaurantStatus {
   analytics: AnalyticsSummary;
 }
 
+export interface ArchivedRestaurantItem {
+  id: number;
+  name: string;
+  cityNameAr: string;
+  kind: string;
+  email?: string | null;
+  deletedAt: string;
+}
+
 export interface AdminOverview {
   totalRestaurants: number;
   activeSubscriptions: number;

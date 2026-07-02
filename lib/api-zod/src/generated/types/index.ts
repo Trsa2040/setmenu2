@@ -15,6 +15,7 @@ export * from "./adStatus";
 export * from "./adWithRestaurant";
 export * from "./analyticsSummary";
 export * from "./approvalStatus";
+export * from "./archivedRestaurantItem";
 export * from "./branchSummary";
 export * from "./city";
 export * from "./createAdInvoiceRequest";

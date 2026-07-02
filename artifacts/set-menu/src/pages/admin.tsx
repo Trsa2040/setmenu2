@@ -4,6 +4,8 @@ import {
   useGetRestaurant,
   useUpdateRestaurantApproval,
   useUpdateRestaurantSubscription,
+  useDeleteRestaurant,
+  useGetArchivedRestaurants,
   useListAdminAds,
   useCreateAd,
   useUpdateAd,
@@ -15,6 +17,7 @@ import {
   getGetAdminOverviewQueryKey,
   getListAdminAdsQueryKey,
   getListAdInvoicesQueryKey,
+  getGetArchivedRestaurantsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -47,6 +50,8 @@ import {
   UtensilsCrossed,
   Star,
   Phone,
+  Archive,
+  AlertTriangle,
 } from "lucide-react";
 import { ImageUploadButton } from "@/components/image-upload";
 
@@ -245,7 +250,7 @@ function RestaurantPreviewModal({
   );
 }
 
-type AdminTab = "restaurants" | "cafes" | "ads" | "invoices";
+type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "archive";
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState<AdminTab>("restaurants");
@@ -273,16 +278,42 @@ export default function AdminDashboard() {
 
   const updateApproval = useUpdateRestaurantApproval();
   const updateSub = useUpdateRestaurantSubscription();
+  const deleteRestaurant = useDeleteRestaurant();
   const createAd = useCreateAd();
   const updateAd = useUpdateAd();
   const deleteAd = useDeleteAd();
   const updateInvoice = useUpdateAdInvoice();
   const createInvoice = useCreateAdInvoice();
+  const { data: archivedRestaurants, isLoading: archivedLoading } = useGetArchivedRestaurants();
+
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [confirmDeleteName, setConfirmDeleteName] = useState("");
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListAdminAdsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListAdInvoicesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetArchivedRestaurantsQueryKey() });
+  };
+
+  const handleDeleteRestaurant = (id: number, name: string) => {
+    setConfirmDeleteId(id);
+    setConfirmDeleteName(name);
+  };
+
+  const confirmDelete = () => {
+    if (!confirmDeleteId) return;
+    deleteRestaurant.mutate(
+      { restaurantId: confirmDeleteId },
+      {
+        onSuccess: () => {
+          toast({ title: "تم الأرشفة ✓", description: `تم نقل "${confirmDeleteName}" إلى الأرشيف` });
+          setConfirmDeleteId(null);
+          invalidateAll();
+        },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر حذف المنشأة" }),
+      }
+    );
   };
 
   const handleApproval = (id: number, status: "approved" | "pending" | "hidden" | "rejected", rejectionReason?: string) => {
@@ -393,6 +424,7 @@ export default function AdminDashboard() {
     { key: "cafes", label: "الكفيهات", icon: Store },
     { key: "ads", label: "الإعلانات", icon: Megaphone },
     { key: "invoices", label: "فواتير الإعلانات", icon: FileText },
+    { key: "archive", label: "الأرشيف", icon: Archive },
   ];
 
   return (
@@ -562,6 +594,13 @@ export default function AdminDashboard() {
                                   <SelectItem value="expired">إنهاء الاشتراك</SelectItem>
                                 </SelectContent>
                               </Select>
+                              <button
+                                onClick={() => handleDeleteRestaurant(restaurant.id, restaurant.name)}
+                                className="h-9 w-9 flex items-center justify-center rounded-xl border-2 border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 hover:border-red-400 transition-colors shrink-0"
+                                title="أرشفة المنشأة"
+                              >
+                                <Archive className="h-3.5 w-3.5" />
+                              </button>
                             </div>
                           </div>
                         </TableCell>
@@ -913,6 +952,64 @@ export default function AdminDashboard() {
         </Card>
       )}
 
+      {/* ── TAB: Archive ── */}
+      {tab === "archive" && (
+        <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
+          <CardHeader className="bg-muted/30 border-b px-6 py-4">
+            <CardTitle className="font-black text-xl flex items-center gap-2">
+              <Archive className="h-5 w-5 text-muted-foreground" />
+              أرشيف المنشآت المحذوفة
+              <Badge variant="outline" className="rounded-full text-xs mr-2">{(archivedRestaurants ?? []).length}</Badge>
+            </CardTitle>
+            <p className="text-xs text-muted-foreground mt-1">المنشآت المحفوظة هنا للأغراض القانونية فقط — لا تظهر للمستخدمين</p>
+          </CardHeader>
+          <div className="overflow-x-auto">
+            {archivedLoading ? (
+              <div className="p-8 text-center text-muted-foreground">جاري التحميل...</div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/20">
+                    <TableHead className="text-right font-bold">#</TableHead>
+                    <TableHead className="text-right font-bold">المنشأة</TableHead>
+                    <TableHead className="text-right font-bold">المدينة</TableHead>
+                    <TableHead className="text-right font-bold">النوع</TableHead>
+                    <TableHead className="text-right font-bold">البريد</TableHead>
+                    <TableHead className="text-right font-bold">تاريخ الحذف</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(archivedRestaurants ?? []).map((r) => (
+                    <TableRow key={r.id} className="hover:bg-muted/20 transition-colors opacity-70">
+                      <TableCell className="text-muted-foreground text-xs font-mono">{r.id}</TableCell>
+                      <TableCell className="font-bold">{r.name}</TableCell>
+                      <TableCell className="text-muted-foreground">{r.cityNameAr}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="rounded-full text-xs">
+                          {r.kind === "cafe" ? "كفيه" : "مطعم"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground text-xs">{r.email ?? "—"}</TableCell>
+                      <TableCell className="text-xs text-red-500 font-bold whitespace-nowrap">
+                        {new Date(r.deletedAt).toLocaleDateString("ar-SA", { year: "numeric", month: "short", day: "numeric" })}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {(archivedRestaurants ?? []).length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                        <Archive className="h-8 w-8 mx-auto mb-2 opacity-30" />
+                        لا توجد منشآت مؤرشفة
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+        </Card>
+      )}
+
       {/* ── Restaurant Preview Modal ── */}
       {previewId !== null && (
         <RestaurantPreviewModal
@@ -922,6 +1019,43 @@ export default function AdminDashboard() {
           onReject={(reason) => handleApproval(previewId, "rejected", reason)}
           isPending={updateApproval.isPending}
         />
+      )}
+
+      {/* ── Delete Confirmation Dialog ── */}
+      {confirmDeleteId !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
+          <div className="bg-background rounded-[1.5rem] border shadow-2xl max-w-sm w-full p-6 space-y-5 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center shrink-0">
+                <AlertTriangle className="h-6 w-6 text-red-600" />
+              </div>
+              <div>
+                <h3 className="font-black text-lg">أرشفة المنشأة</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">هذا الإجراء لا يمكن التراجع عنه</p>
+              </div>
+            </div>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              سيتم نقل <span className="font-bold text-foreground">"{confirmDeleteName}"</span> إلى الأرشيف وإخفاؤها نهائياً عن المستخدمين. تبقى محفوظة للأغراض القانونية فقط.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={confirmDelete}
+                disabled={deleteRestaurant.isPending}
+                className="flex-1 h-11 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+              >
+                {deleteRestaurant.isPending
+                  ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري...</>
+                  : <><Archive className="h-4 w-4" /> تأكيد الأرشفة</>}
+              </button>
+              <button
+                onClick={() => setConfirmDeleteId(null)}
+                className="flex-1 h-11 rounded-xl border-2 font-bold text-sm hover:bg-muted transition-colors"
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

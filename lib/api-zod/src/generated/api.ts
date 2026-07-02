@@ -1012,6 +1012,28 @@ export const GetAdminOverviewResponse = zod.object({
 });
 
 /**
+ * @summary Soft-delete (archive) a restaurant
+ */
+export const DeleteRestaurantParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+/**
+ * @summary List all archived (soft-deleted) restaurants
+ */
+export const GetArchivedRestaurantsResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  cityNameAr: zod.string(),
+  kind: zod.string(),
+  email: zod.string().nullish(),
+  deletedAt: zod.coerce.date(),
+});
+export const GetArchivedRestaurantsResponse = zod.array(
+  GetArchivedRestaurantsResponseItem,
+);
+
+/**
  * @summary Approve or hide a restaurant
  */
 export const UpdateRestaurantApprovalParams = zod.object({
