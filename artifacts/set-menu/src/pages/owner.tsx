@@ -715,53 +715,58 @@ export default function OwnerDashboard() {
   /* ── Draft setup checklist banner ── */
   const draftBanner = isDraft && (
     <div className="rounded-[1.5rem] border-2 border-primary/20 bg-primary/5 px-5 py-5 space-y-4">
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
-          <ClipboardList className="h-5 w-5 text-primary" />
-        </div>
-        <div>
-          <p className="font-black text-base text-primary">أكمل إعداد الفرع قبل إرسال طلب الاعتماد</p>
-          <p className="text-xs text-muted-foreground mt-0.5">أكمل الخطوات التالية ثم اضغط على "إرسال طلب الاعتماد"</p>
-        </div>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        {[
-          { done: hasLogo, label: "الهوية البصرية (اللوغو)", tab: "profile" },
-          { done: hasPackages, label: "الباكيجات والعروض", tab: "packages" },
-          { done: hasMenu, label: "المنيو التفصيلي", tab: "menu" },
-        ].map(({ done, label }) => (
-          <div key={label} className={cn(
-            "flex items-center gap-2 rounded-xl px-3 py-2.5 border text-sm font-bold",
-            done
-              ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-              : "bg-background border-border/60 text-muted-foreground"
-          )}>
-            <CheckCircle2 className={cn("h-4 w-4 shrink-0", done ? "text-emerald-600" : "text-border")} />
-            {label}
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
+            <ShieldCheck className="h-5 w-5 text-primary" />
           </div>
-        ))}
+          <div>
+            <p className="font-black text-base text-primary">الفرع جاهز لطلب الاعتماد</p>
+            <p className="text-xs text-muted-foreground mt-0.5">يمكنك إرسال طلب الاعتماد الآن — البنود أدناه اختيارية ويمكن إكمالها لاحقاً</p>
+          </div>
+        </div>
+        <Button
+          onClick={() => {
+            requestApproval.mutate(
+              { branchId: restaurantId },
+              {
+                onSuccess: () => {
+                  void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
+                  void refetch();
+                  toast({ title: "تم الإرسال ✓", description: "سيتم مراجعة طلبك من قِبل الإدارة قريباً" });
+                },
+                onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إرسال الطلب" }),
+              }
+            );
+          }}
+          disabled={requestApproval.isPending}
+          className="h-11 rounded-xl font-bold gap-2 shadow-md shadow-primary/20 shrink-0"
+        >
+          {requestApproval.isPending
+            ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الإرسال...</>
+            : <><ShieldCheck className="h-4 w-4" /> إرسال طلب الاعتماد</>}
+        </Button>
       </div>
-      <Button
-        onClick={() => {
-          requestApproval.mutate(
-            { branchId: restaurantId },
-            {
-              onSuccess: () => {
-                void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
-                void refetch();
-                toast({ title: "تم الإرسال ✓", description: "سيتم مراجعة طلبك من قِبل الإدارة قريباً" });
-              },
-              onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إرسال الطلب" }),
-            }
-          );
-        }}
-        disabled={requestApproval.isPending}
-        className="w-full sm:w-auto h-11 rounded-xl font-bold gap-2 shadow-md shadow-primary/20"
-      >
-        {requestApproval.isPending
-          ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الإرسال...</>
-          : <><ShieldCheck className="h-4 w-4" /> إرسال طلب الاعتماد</>}
-      </Button>
+      <div className="space-y-1">
+        <p className="text-xs font-bold text-muted-foreground mb-2">بنود اختيارية — تحسّن فرص القبول:</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {[
+            { done: hasLogo, label: "الهوية البصرية (اللوغو)" },
+            { done: hasPackages, label: "الباكيجات والعروض" },
+            { done: hasMenu, label: "المنيو التفصيلي" },
+          ].map(({ done, label }) => (
+            <div key={label} className={cn(
+              "flex items-center gap-2 rounded-xl px-3 py-2.5 border text-sm font-bold",
+              done
+                ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                : "bg-background border-border/60 text-muted-foreground"
+            )}>
+              <CheckCircle2 className={cn("h-4 w-4 shrink-0", done ? "text-emerald-600" : "text-border")} />
+              {label}
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 
