@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 const features = [
   {
     icon: Store,
-    title: "لوحة صاحب المطعم",
+    title: "لوحة صاحب المنشأة",
     desc: "تعديل بيانات المطعم، الصور، بكيجات الفطور والغداء والعشاء، ومتابعة الاشتراك والإحصائيات.",
     color: "bg-primary/10 text-primary",
     href: "/management/owner",
