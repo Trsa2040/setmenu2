@@ -403,7 +403,7 @@ export default function AdminDashboard() {
         <div className="absolute -top-10 left-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
         <div className="relative space-y-1">
           <p className="text-sm text-muted-foreground font-medium">لوحة الإدارة المركزية</p>
-          <h1 className="text-3xl font-black tracking-tight">إدارة المطاعم والإعلانات</h1>
+          <h1 className="text-3xl font-black tracking-tight">إدارة المنشآة والإعلانات</h1>
           <p className="text-muted-foreground text-sm">نظرة شاملة على النظام والاشتراكات والإعلانات</p>
         </div>
       </div>
