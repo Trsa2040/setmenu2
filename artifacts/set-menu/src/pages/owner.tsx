@@ -518,7 +518,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="font-bold text-sm">رقم السجل التجاري</Label>
+            <Label className="font-bold text-sm">رخصة محل</Label>
             <Input
               placeholder="10XXXXXXXX"
               value={form.commercialRegNumber}
@@ -529,7 +529,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
           </div>
           <div className="space-y-1.5">
             <Label className="font-bold text-sm flex items-center gap-1.5">
-              السجل التجاري للفرع <span className="text-destructive">*</span>
+              رخصة محل للفرع <span className="text-destructive">*</span>
             </Label>
             <ImageUploadButton
               onUploaded={setCrFileUrl}
