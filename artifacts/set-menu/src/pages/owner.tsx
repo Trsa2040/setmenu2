@@ -41,6 +41,16 @@ import { useUpload } from "@workspace/object-storage-web";
 import { ImageUploadButton } from "@/components/image-upload";
 import { cn } from "@/lib/utils";
 
+/* ─── Cuisine type options ─── */
+const CUISINE_OPTIONS = [
+  "عالمي", "سعودي", "خليجي", "شامي", "يمني", "مصري", "مغربي", "لبناني",
+  "تركي", "إيراني", "هندي", "باكستاني", "آسيوي", "صيني", "ياباني",
+  "كوري", "تايلندي", "فيتنامي", "إندونيسي", "إيطالي", "فرنسي", "إسباني",
+  "يوناني", "أمريكي", "مكسيكي", "برازيلي", "بريطاني", "ألماني",
+  "مأكولات بحرية", "مشويات", "بيتزا", "برجر", "ستيك", "سوشي",
+  "حلويات", "معجنات", "قهوة مختصة", "فطور", "نباتي", "صحي",
+] as const;
+
 /* ─── Meal type metadata ─── */
 const MEAL_TYPE_META: Record<string, { label: string; color: string }> = {
   breakfast: { label: "فطور",       color: "bg-amber-100 text-amber-700" },
@@ -974,13 +984,19 @@ export default function OwnerDashboard() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="cuisineType" className="font-bold">نوع المطبخ / التخصص</Label>
-                <Input
-                  id="cuisineType"
+                <Select
                   value={profileForm.cuisineType}
-                  onChange={(e) => setProfileForm({ ...profileForm, cuisineType: e.target.value })}
-                  className="rounded-xl h-12 border-2 focus-visible:ring-primary"
-                  placeholder="مثال: مشويات، مأكولات بحرية، قهوة مختصة..."
-                />
+                  onValueChange={(value) => setProfileForm({ ...profileForm, cuisineType: value })}
+                >
+                  <SelectTrigger id="cuisineType" className="rounded-xl h-12 border-2 focus-visible:ring-primary">
+                    <SelectValue placeholder="اختر نوع المطبخ / التخصص" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CUISINE_OPTIONS.map((c) => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
