@@ -26,6 +26,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -34,7 +36,7 @@ import {
   LogOut, Lock, Trash2, GalleryHorizontal, Upload, ChevronLeft,
   ChevronRight, Sparkles, X, ClipboardList, GripVertical,
   Building2, ChevronDown, GitBranch, Clock, Mail, Phone,
-  Hash, Receipt, Edit3, ArrowLeft, ShieldCheck,
+  Hash, Receipt, Edit3, ArrowLeft, ShieldCheck, ChevronsUpDown, Check,
 } from "lucide-react";
 import { useAuth, type Branch } from "@/lib/auth";
 import { useUpload } from "@workspace/object-storage-web";
@@ -586,6 +588,7 @@ export default function OwnerDashboard() {
   const requestApproval = useRequestBranchApproval();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const [cuisinePopoverOpen, setCuisinePopoverOpen] = useState(false);
 
   // All useState/useRef MUST be above any early returns (Rules of Hooks)
   const [profileForm, setProfileForm] = useState({
@@ -984,19 +987,45 @@ export default function OwnerDashboard() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="cuisineType" className="font-bold">نوع المطبخ / التخصص</Label>
-                <Select
-                  value={profileForm.cuisineType}
-                  onValueChange={(value) => setProfileForm({ ...profileForm, cuisineType: value })}
-                >
-                  <SelectTrigger id="cuisineType" className="rounded-xl h-12 border-2 focus-visible:ring-primary">
-                    <SelectValue placeholder="اختر نوع المطبخ / التخصص" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CUISINE_OPTIONS.map((c) => (
-                      <SelectItem key={c} value={c}>{c}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Popover open={cuisinePopoverOpen} onOpenChange={setCuisinePopoverOpen}>
+                  <PopoverTrigger asChild>
+                    <button
+                      id="cuisineType"
+                      type="button"
+                      role="combobox"
+                      aria-expanded={cuisinePopoverOpen}
+                      className="w-full flex items-center justify-between rounded-xl h-12 px-3 border-2 text-sm focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                    >
+                      <span className={cn(!profileForm.cuisineType && "text-muted-foreground")}>
+                        {profileForm.cuisineType || "اختر نوع المطبخ / التخصص"}
+                      </span>
+                      <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                    <Command>
+                      <CommandInput placeholder="ابحث عن نوع المطبخ..." />
+                      <CommandList>
+                        <CommandEmpty>لا توجد نتائج</CommandEmpty>
+                        <CommandGroup>
+                          {CUISINE_OPTIONS.map((c) => (
+                            <CommandItem
+                              key={c}
+                              value={c}
+                              onSelect={(value) => {
+                                setProfileForm({ ...profileForm, cuisineType: value });
+                                setCuisinePopoverOpen(false);
+                              }}
+                            >
+                              <Check className={cn("h-4 w-4", profileForm.cuisineType === c ? "opacity-100" : "opacity-0")} />
+                              {c}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
