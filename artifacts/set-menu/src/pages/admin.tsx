@@ -277,6 +277,70 @@ const SUB_LABELS: Record<string, { label: string; color: string }> = {
   expired: { label: "منتهي", color: "bg-red-100 text-red-600" },
 };
 
+function SubscriptionActivationControl({ onActivate, onEnd }: { onActivate: (days: number) => void; onEnd: () => void }) {
+  const [days, setDays] = useState(30);
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        <input
+          type="number"
+          min={1}
+          max={31}
+          value={days}
+          onChange={(e) => setDays(Math.min(31, Math.max(1, Number(e.target.value) || 1)))}
+          className="h-10 w-16 rounded-xl border-2 border-border bg-white px-2 text-center text-sm font-black focus:outline-none focus:ring-2 focus:ring-primary/30"
+        />
+        <span className="text-xs text-muted-foreground font-bold">يوم (من يوم إلى شهر)</span>
+      </div>
+      <div className="flex gap-2">
+        <button
+          onClick={() => onActivate(days)}
+          className="flex-1 h-10 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-colors"
+        >
+          ✅ تفعيل {days} يوم
+        </button>
+        <button
+          onClick={onEnd}
+          className="flex-1 h-10 bg-red-500 hover:bg-red-600 text-white rounded-xl text-xs font-black transition-colors"
+        >
+          ❌ إنهاء الاشتراك
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CompactSubscriptionControl({ onActivate, onEnd }: { onActivate: (days: number) => void; onEnd: () => void }) {
+  const [days, setDays] = useState(30);
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <input
+        type="number"
+        min={1}
+        max={31}
+        value={days}
+        onChange={(e) => setDays(Math.min(31, Math.max(1, Number(e.target.value) || 1)))}
+        className="h-9 w-12 rounded-xl border-2 border-border bg-white px-1 text-center text-xs font-black focus:outline-none focus:ring-2 focus:ring-primary/30"
+        title="عدد الأيام (من يوم إلى شهر)"
+      />
+      <button
+        onClick={() => onActivate(days)}
+        className="h-9 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap"
+      >
+        تفعيل
+      </button>
+      <button
+        onClick={onEnd}
+        className="h-9 px-2.5 bg-red-500 hover:bg-red-600 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap"
+      >
+        إنهاء
+      </button>
+    </div>
+  );
+}
+
 function InfoRow({ icon: Icon, label, value, href }: { icon: React.ElementType; label: string; value?: string | null; href?: string }) {
   if (!value) return null;
   return (
@@ -303,7 +367,7 @@ function AdminRestaurantDetailPanel({
   restaurantId: number;
   onClose: () => void;
   onApprovalChange: (id: number, status: string, reason?: string) => void;
-  onSubscriptionChange: (id: number, status: "active" | "expired") => void;
+  onSubscriptionChange: (id: number, status: "active" | "expired", days?: number) => void;
 }) {
   const { data: r, isLoading } = useGetAdminRestaurantFull(restaurantId, {
     query: { enabled: !!restaurantId, queryKey: ["admin-full", restaurantId] },
@@ -646,20 +710,10 @@ function AdminRestaurantDetailPanel({
                     <p className="text-sm font-black">{new Date(r.subscriptionEndsAt).toLocaleDateString("ar-SA")}</p>
                   </div>
                 </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => onSubscriptionChange(r.id, "active")}
-                    className="flex-1 h-10 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-colors"
-                  >
-                    ✅ تفعيل +يوم
-                  </button>
-                  <button
-                    onClick={() => onSubscriptionChange(r.id, "expired")}
-                    className="flex-1 h-10 bg-red-500 hover:bg-red-600 text-white rounded-xl text-xs font-black transition-colors"
-                  >
-                    ❌ إنهاء الاشتراك
-                  </button>
-                </div>
+                <SubscriptionActivationControl
+                  onActivate={(days) => onSubscriptionChange(r.id, "active", days)}
+                  onEnd={() => onSubscriptionChange(r.id, "expired")}
+                />
               </div>
             </div>
           )}
@@ -768,9 +822,9 @@ export default function AdminDashboard() {
     );
   };
 
-  const handleSubscription = (id: number, status: "active" | "expired") => {
+  const handleSubscription = (id: number, status: "active" | "expired", days?: number) => {
     const end = new Date();
-    if (status === "active") end.setDate(end.getDate() + 1);
+    if (status === "active") end.setDate(end.getDate() + (days && days > 0 ? days : 30));
     updateSub.mutate(
       { restaurantId: id, data: { subscriptionStatus: status, subscriptionEndsAt: end.toISOString() } },
       { onSuccess: () => { queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); toast({ title: "تم التحديث" }); } }
@@ -1022,15 +1076,6 @@ export default function AdminDashboard() {
                                   <SelectItem value="rejected">مرفوض</SelectItem>
                                 </SelectContent>
                               </Select>
-                              <Select onValueChange={(v: any) => handleSubscription(restaurant.id, v)} defaultValue={restaurant.subscriptionStatus}>
-                                <SelectTrigger className="h-9 w-32 text-xs rounded-xl border-2">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="active">تفعيل +يوم</SelectItem>
-                                  <SelectItem value="expired">إنهاء الاشتراك</SelectItem>
-                                </SelectContent>
-                              </Select>
                               <button
                                 onClick={() => handleDeleteRestaurant(restaurant.id, restaurant.name)}
                                 className="h-9 w-9 flex items-center justify-center rounded-xl border-2 border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 hover:border-red-400 transition-colors shrink-0"
@@ -1039,6 +1084,10 @@ export default function AdminDashboard() {
                                 <Archive className="h-3.5 w-3.5" />
                               </button>
                             </div>
+                            <CompactSubscriptionControl
+                              onActivate={(days) => handleSubscription(restaurant.id, "active", days)}
+                              onEnd={() => handleSubscription(restaurant.id, "expired")}
+                            />
                           </div>
                         </TableCell>
                       </TableRow>
