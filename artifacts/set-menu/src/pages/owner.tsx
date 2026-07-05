@@ -986,7 +986,7 @@ export default function OwnerDashboard() {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="cuisineType" className="font-bold">نوع المطبخ / التخصص</Label>
+                <Label htmlFor="cuisineType" className="font-bold">نوع المطبخ</Label>
                 <Popover open={cuisinePopoverOpen} onOpenChange={setCuisinePopoverOpen}>
                   <PopoverTrigger asChild>
                     <button
