@@ -209,6 +209,7 @@ router.patch("/admin/restaurants/:restaurantId/approval", async (req, res): Prom
   await db.update(restaurantsTable).set({
     approvalStatus: body.data.approvalStatus,
     rejectionReason: body.data.approvalStatus === "rejected" ? (body.data.rejectionReason ?? null) : null,
+    ...(body.data.approvalStatus !== "approved" ? { subscriptionStatus: "expired" as const } : {}),
   }).where(eq(restaurantsTable.id, params.data.restaurantId));
   const detail = await getRestaurantForAdmin(params.data.restaurantId);
   res.json(UpdateRestaurantApprovalResponse.parse(detail));
