@@ -630,6 +630,25 @@ export default function OwnerDashboard() {
     navigate("/management/login");
   };
 
+  const handleSubscriptionError = (error: unknown) => {
+    const status = (error as { status?: number } | null)?.status;
+    if (status === 401) {
+      toast({
+        variant: "destructive",
+        title: "انتهت الجلسة",
+        description: "الرجاء تسجيل الدخول مرة أخرى",
+      });
+      void logout();
+      navigate("/management/login");
+      return;
+    }
+    if (status === 403) {
+      toast({ variant: "destructive", title: "خطأ", description: "لا تملك صلاحية إدارة هذا الفرع" });
+      return;
+    }
+    toast({ variant: "destructive", title: "خطأ", description: "تعذّر تحديث الاشتراك، حاول مرة أخرى" });
+  };
+
   // Show main account dashboard if no branch is selected
   if (!activeBranchId && user) {
     return (
@@ -758,7 +777,7 @@ export default function OwnerDashboard() {
                       void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
                       toast({ title: "تم التمديد ✓", description: `تم تمديد الاشتراك ${subscriptionDays} يوم` });
                     },
-                    onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر تمديد الاشتراك" }),
+                    onError: (error) => handleSubscriptionError(error),
                   }
                 );
               }}
@@ -776,7 +795,7 @@ export default function OwnerDashboard() {
                       void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
                       toast({ title: "تم الإيقاف", description: "تم إيقاف الاشتراك" });
                     },
-                    onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إيقاف الاشتراك" }),
+                    onError: (error) => handleSubscriptionError(error),
                   }
                 );
               }}
