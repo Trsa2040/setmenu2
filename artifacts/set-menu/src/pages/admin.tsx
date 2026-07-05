@@ -1057,9 +1057,9 @@ export default function AdminDashboard() {
                           <div className="flex flex-col gap-2">
                             <button
                               onClick={() => setAdminDetailId(restaurant.id)}
-                              className="h-8 px-3 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
+                              className="h-7 px-2 w-fit bg-primary hover:bg-primary/90 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors whitespace-nowrap"
                             >
-                              <Eye className="h-3.5 w-3.5" /> الملف الكامل
+                              <Eye className="h-3 w-3" /> الملف الكامل
                             </button>
                             <div className="flex items-center gap-2">
                               <Select
@@ -1484,9 +1484,9 @@ export default function AdminDashboard() {
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => setAdminDetailId(r.id)}
-                            className="h-8 px-3 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                            className="h-7 px-2 w-fit bg-primary hover:bg-primary/90 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors whitespace-nowrap"
                           >
-                            <Eye className="h-3.5 w-3.5" /> الملف الكامل
+                            <Eye className="h-3 w-3" /> الملف الكامل
                           </button>
                           <button
                             onClick={() => { setPermanentDeleteId(r.id); setPermanentDeleteName(r.name); }}
