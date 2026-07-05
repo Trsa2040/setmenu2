@@ -651,7 +651,7 @@ function AdminRestaurantDetailPanel({
                     onClick={() => onSubscriptionChange(r.id, "active")}
                     className="flex-1 h-10 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-colors"
                   >
-                    ✅ تفعيل +30 يوم
+                    ✅ تفعيل +يوم
                   </button>
                   <button
                     onClick={() => onSubscriptionChange(r.id, "expired")}
@@ -770,7 +770,7 @@ export default function AdminDashboard() {
 
   const handleSubscription = (id: number, status: "active" | "expired") => {
     const end = new Date();
-    if (status === "active") end.setDate(end.getDate() + 30);
+    if (status === "active") end.setDate(end.getDate() + 1);
     updateSub.mutate(
       { restaurantId: id, data: { subscriptionStatus: status, subscriptionEndsAt: end.toISOString() } },
       { onSuccess: () => { queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); toast({ title: "تم التحديث" }); } }
@@ -1027,7 +1027,7 @@ export default function AdminDashboard() {
                                   <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="active">تفعيل +30 يوم</SelectItem>
+                                  <SelectItem value="active">تفعيل +يوم</SelectItem>
                                   <SelectItem value="expired">إنهاء الاشتراك</SelectItem>
                                 </SelectContent>
                               </Select>
