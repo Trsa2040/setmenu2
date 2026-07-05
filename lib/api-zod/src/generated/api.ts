@@ -1010,6 +1010,58 @@ export const UpdateAdInvoiceResponse = zod.object({
 });
 
 /**
+ * @summary List all restaurant subscription invoices
+ */
+export const ListSubscriptionInvoicesResponseItem = zod.object({
+  id: zod.number(),
+  restaurantId: zod.number(),
+  restaurantName: zod.string(),
+  amount: zod.number(),
+  status: zod.enum(["pending", "paid", "cancelled"]),
+  dueDate: zod.coerce.date(),
+  paidAt: zod.string().nullish(),
+  notes: zod.string(),
+  createdAt: zod.string(),
+});
+export const ListSubscriptionInvoicesResponse = zod.array(
+  ListSubscriptionInvoicesResponseItem,
+);
+
+/**
+ * @summary Create a subscription invoice for a restaurant
+ */
+export const CreateSubscriptionInvoiceBody = zod.object({
+  restaurantId: zod.number(),
+  amount: zod.number(),
+  dueDate: zod.coerce.date(),
+  notes: zod.string().optional(),
+});
+
+/**
+ * @summary Update subscription invoice status (paid/cancelled)
+ */
+export const UpdateSubscriptionInvoiceParams = zod.object({
+  invoiceId: zod.coerce.number(),
+});
+
+export const UpdateSubscriptionInvoiceBody = zod.object({
+  status: zod.enum(["pending", "paid", "cancelled"]),
+  notes: zod.string().optional(),
+});
+
+export const UpdateSubscriptionInvoiceResponse = zod.object({
+  id: zod.number(),
+  restaurantId: zod.number(),
+  restaurantName: zod.string(),
+  amount: zod.number(),
+  status: zod.enum(["pending", "paid", "cancelled"]),
+  dueDate: zod.coerce.date(),
+  paidAt: zod.string().nullish(),
+  notes: zod.string(),
+  createdAt: zod.string(),
+});
+
+/**
  * @summary Admin overview metrics and restaurant statuses
  */
 export const GetAdminOverviewResponse = zod.object({

@@ -119,6 +119,17 @@ export const adInvoicesTable = pgTable("set_menu_ad_invoices", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const subscriptionInvoicesTable = pgTable("set_menu_subscription_invoices", {
+  id: serial("id").primaryKey(),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  amount: integer("amount").notNull(),
+  status: text("status").notNull().default("pending"),
+  dueDate: date("due_date").notNull(),
+  paidAt: timestamp("paid_at", { withTimezone: true }),
+  notes: text("notes").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const insertOwnerAccountSchema = createInsertSchema(ownerAccountsTable).omit({ id: true, createdAt: true });
 export const insertCitySchema = createInsertSchema(citiesTable).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertRestaurantSchema = createInsertSchema(restaurantsTable).omit({ id: true, createdAt: true, updatedAt: true });
@@ -128,6 +139,7 @@ export const insertMenuItemSchema = createInsertSchema(menuItemsTable).omit({ id
 export const insertRestaurantAnalyticsSchema = createInsertSchema(restaurantAnalyticsTable).omit({ id: true });
 export const insertAdSchema = createInsertSchema(adsTable).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertAdInvoiceSchema = createInsertSchema(adInvoicesTable).omit({ id: true, createdAt: true });
+export const insertSubscriptionInvoiceSchema = createInsertSchema(subscriptionInvoicesTable).omit({ id: true, createdAt: true });
 
 export type City = typeof citiesTable.$inferSelect;
 export type InsertCity = z.infer<typeof insertCitySchema>;
@@ -141,3 +153,5 @@ export type Ad = typeof adsTable.$inferSelect;
 export type InsertAd = z.infer<typeof insertAdSchema>;
 export type AdInvoice = typeof adInvoicesTable.$inferSelect;
 export type InsertAdInvoice = z.infer<typeof insertAdInvoiceSchema>;
+export type SubscriptionInvoice = typeof subscriptionInvoicesTable.$inferSelect;
+export type InsertSubscriptionInvoice = z.infer<typeof insertSubscriptionInvoiceSchema>;

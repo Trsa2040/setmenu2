@@ -15,10 +15,14 @@ import {
   useListAdInvoices,
   useCreateAdInvoice,
   useUpdateAdInvoice,
+  useListSubscriptionInvoices,
+  useCreateSubscriptionInvoice,
+  useUpdateSubscriptionInvoice,
   useListCities,
   getGetAdminOverviewQueryKey,
   getListAdminAdsQueryKey,
   getListAdInvoicesQueryKey,
+  getListSubscriptionInvoicesQueryKey,
   getGetArchivedRestaurantsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -739,7 +743,7 @@ function AdminRestaurantDetailPanel({
   );
 }
 
-type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "archive";
+type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "subscription-invoices" | "archive";
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState<AdminTab>("restaurants");
@@ -762,6 +766,7 @@ export default function AdminDashboard() {
   const { data: overview, isLoading } = useGetAdminOverview();
   const { data: allAds, isLoading: adsLoading } = useListAdminAds();
   const { data: invoices, isLoading: invoicesLoading } = useListAdInvoices();
+  const { data: subscriptionInvoices, isLoading: subscriptionInvoicesLoading } = useListSubscriptionInvoices();
   const { data: cities } = useListCities();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -775,17 +780,27 @@ export default function AdminDashboard() {
   const deleteAd = useDeleteAd();
   const updateInvoice = useUpdateAdInvoice();
   const createInvoice = useCreateAdInvoice();
+  const updateSubscriptionInvoice = useUpdateSubscriptionInvoice();
+  const createSubscriptionInvoice = useCreateSubscriptionInvoice();
   const { data: archivedRestaurants, isLoading: archivedLoading } = useGetArchivedRestaurants();
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [confirmDeleteName, setConfirmDeleteName] = useState("");
   const [permanentDeleteId, setPermanentDeleteId] = useState<number | null>(null);
   const [permanentDeleteName, setPermanentDeleteName] = useState("");
+  const [showSubscriptionInvoiceForm, setShowSubscriptionInvoiceForm] = useState(false);
+  const [subscriptionInvoiceForm, setSubscriptionInvoiceForm] = useState({
+    restaurantId: "",
+    amount: "",
+    dueDate: "",
+    notes: "",
+  });
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListAdminAdsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListAdInvoicesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getListSubscriptionInvoicesQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetArchivedRestaurantsQueryKey() });
   };
 
@@ -915,6 +930,40 @@ export default function AdminDashboard() {
     );
   };
 
+  const handleSubscriptionInvoiceStatus = (invoiceId: number, status: "paid" | "cancelled") => {
+    updateSubscriptionInvoice.mutate(
+      { invoiceId, data: { status } },
+      { onSuccess: () => { invalidateAll(); toast({ title: status === "paid" ? "تم تسجيل الدفع" : "تم إلغاء الفاتورة" }); } }
+    );
+  };
+
+  const handleCreateSubscriptionInvoice = () => {
+    const restaurantId = Number(subscriptionInvoiceForm.restaurantId);
+    const amount = Number(subscriptionInvoiceForm.amount);
+    if (!restaurantId || !amount || !subscriptionInvoiceForm.dueDate) {
+      toast({ title: "الرجاء تعبئة جميع الحقول المطلوبة", variant: "destructive" });
+      return;
+    }
+    createSubscriptionInvoice.mutate(
+      {
+        data: {
+          restaurantId,
+          amount,
+          dueDate: new Date(subscriptionInvoiceForm.dueDate).toISOString(),
+          notes: subscriptionInvoiceForm.notes,
+        },
+      },
+      {
+        onSuccess: () => {
+          invalidateAll();
+          toast({ title: "تم إصدار فاتورة الاشتراك" });
+          setShowSubscriptionInvoiceForm(false);
+          setSubscriptionInvoiceForm({ restaurantId: "", amount: "", dueDate: "", notes: "" });
+        },
+      }
+    );
+  };
+
   if (isLoading) {
     return (
       <div className="h-[60dvh] flex flex-col items-center justify-center gap-4">
@@ -933,6 +982,7 @@ export default function AdminDashboard() {
     { key: "cafes", label: "الكفيهات", icon: Store },
     { key: "ads", label: "الإعلانات", icon: Megaphone },
     { key: "invoices", label: "فواتير الإعلانات", icon: FileText },
+    { key: "subscription-invoices", label: "فواتير الاشتراكات", icon: FileText },
     { key: "archive", label: "الأرشيف", icon: Archive },
   ];
 
@@ -1449,6 +1499,158 @@ export default function AdminDashboard() {
                     <TableRow>
                       <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
                         لا توجد فواتير إعلانات بعد — أنشئ إعلاناً وأصدر له فاتورة
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {tab === "subscription-invoices" && (
+        <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
+          <CardHeader className="bg-muted/30 border-b px-6 py-4 flex flex-row items-center justify-between gap-4 flex-wrap">
+            <CardTitle className="font-black text-xl flex items-center gap-2">
+              <FileText className="h-5 w-5 text-primary" />
+              فواتير الاشتراكات
+            </CardTitle>
+            <button
+              onClick={() => setShowSubscriptionInvoiceForm((v) => !v)}
+              className="h-10 px-4 rounded-xl bg-primary text-primary-foreground font-black text-sm hover:opacity-90 transition-opacity"
+            >
+              {showSubscriptionInvoiceForm ? "إلغاء" : "+ إصدار فاتورة اشتراك"}
+            </button>
+          </CardHeader>
+
+          {showSubscriptionInvoiceForm && (
+            <div className="p-6 border-b bg-muted/10 grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div className="md:col-span-1">
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">المنشأة</label>
+                <Select
+                  value={subscriptionInvoiceForm.restaurantId}
+                  onValueChange={(v) => setSubscriptionInvoiceForm((f) => ({ ...f, restaurantId: v }))}
+                >
+                  <SelectTrigger className="rounded-xl h-10">
+                    <SelectValue placeholder="اختر المنشأة" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(overview?.restaurants ?? []).map((r) => (
+                      <SelectItem key={r.id} value={String(r.id)}>{r.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">المبلغ (ريال)</label>
+                <input
+                  type="number"
+                  value={subscriptionInvoiceForm.amount}
+                  onChange={(e) => setSubscriptionInvoiceForm((f) => ({ ...f, amount: e.target.value }))}
+                  className="w-full h-10 px-3 rounded-xl border bg-white text-sm"
+                  placeholder="500"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">تاريخ الاستحقاق</label>
+                <input
+                  type="date"
+                  value={subscriptionInvoiceForm.dueDate}
+                  onChange={(e) => setSubscriptionInvoiceForm((f) => ({ ...f, dueDate: e.target.value }))}
+                  className="w-full h-10 px-3 rounded-xl border bg-white text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">ملاحظات</label>
+                <input
+                  type="text"
+                  value={subscriptionInvoiceForm.notes}
+                  onChange={(e) => setSubscriptionInvoiceForm((f) => ({ ...f, notes: e.target.value }))}
+                  className="w-full h-10 px-3 rounded-xl border bg-white text-sm"
+                  placeholder="اختياري"
+                />
+              </div>
+              <div className="md:col-span-4 flex justify-end">
+                <button
+                  onClick={handleCreateSubscriptionInvoice}
+                  disabled={createSubscriptionInvoice.isPending}
+                  className="h-10 px-6 rounded-xl bg-primary text-primary-foreground font-black text-sm hover:opacity-90 disabled:opacity-50 transition-opacity"
+                >
+                  إصدار الفاتورة
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="overflow-x-auto">
+            {subscriptionInvoicesLoading ? (
+              <div className="p-8 text-center text-muted-foreground">جاري التحميل...</div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/20">
+                    <TableHead className="text-right font-bold">رقم الفاتورة</TableHead>
+                    <TableHead className="text-right font-bold">المنشأة</TableHead>
+                    <TableHead className="text-right font-bold">المبلغ</TableHead>
+                    <TableHead className="text-right font-bold">الاستحقاق</TableHead>
+                    <TableHead className="text-right font-bold">تاريخ الدفع</TableHead>
+                    <TableHead className="text-right font-bold">الملاحظات</TableHead>
+                    <TableHead className="text-right font-bold">الحالة</TableHead>
+                    <TableHead className="text-right font-bold">إجراءات</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(subscriptionInvoices ?? []).map((inv) => (
+                    <TableRow key={inv.id} className="hover:bg-muted/20 transition-colors">
+                      <TableCell className="font-black text-primary">#SUB-{String(inv.id).padStart(4, "0")}</TableCell>
+                      <TableCell className="font-bold whitespace-nowrap">{inv.restaurantName}</TableCell>
+                      <TableCell className="font-black whitespace-nowrap">{inv.amount} ريال</TableCell>
+                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                        {new Date(inv.dueDate).toLocaleDateString("ar-SA")}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                        {inv.paidAt ? new Date(inv.paidAt).toLocaleDateString("ar-SA") : "—"}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground max-w-[120px] truncate">{inv.notes || "—"}</TableCell>
+                      <TableCell>
+                        {inv.status === "paid" ? (
+                          <Badge className="bg-emerald-100 text-emerald-700 border-none rounded-full gap-1">
+                            <CheckCircle className="w-3 h-3" /> مدفوعة
+                          </Badge>
+                        ) : inv.status === "cancelled" ? (
+                          <Badge variant="secondary" className="rounded-full gap-1">
+                            <XCircle className="w-3 h-3" /> ملغاة
+                          </Badge>
+                        ) : (
+                          <Badge className="bg-amber-100 text-amber-700 border-none rounded-full">معلقة</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {inv.status === "pending" && (
+                          <div className="flex gap-1.5">
+                            <button
+                              onClick={() => handleSubscriptionInvoiceStatus(inv.id, "paid")}
+                              className="h-8 px-3 text-xs bg-emerald-50 text-emerald-600 rounded-xl font-bold border border-emerald-100 hover:bg-emerald-100 transition-colors whitespace-nowrap"
+                            >
+                              <CheckCircle className="h-3 w-3 inline ml-1" />
+                              دفع
+                            </button>
+                            <button
+                              onClick={() => handleSubscriptionInvoiceStatus(inv.id, "cancelled")}
+                              className="h-8 px-3 text-xs bg-red-50 text-red-500 rounded-xl font-bold border border-red-100 hover:bg-red-100 transition-colors whitespace-nowrap"
+                            >
+                              إلغاء
+                            </button>
+                          </div>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {(subscriptionInvoices ?? []).length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
+                        لا توجد فواتير اشتراكات بعد — أصدر فاتورة اشتراك لمنشأة
                       </TableCell>
                     </TableRow>
                   )}

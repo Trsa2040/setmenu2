@@ -1,21 +1,26 @@
 import { Router, type IRouter } from "express";
 import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
-import { adInvoicesTable, adsTable, citiesTable, db, restaurantsTable } from "@workspace/db";
+import { adInvoicesTable, adsTable, citiesTable, db, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import {
   CreateAdBody,
   CreateAdInvoiceBody,
+  CreateSubscriptionInvoiceBody,
   DeleteAdParams,
   DeleteAdResponse,
   ListAdInvoicesResponse,
   ListAdminAdsResponse,
   ListAdsQueryParams,
   ListAdsResponse,
+  ListSubscriptionInvoicesResponse,
   UpdateAdBody,
   UpdateAdInvoiceBody,
   UpdateAdInvoiceParams,
   UpdateAdInvoiceResponse,
   UpdateAdParams,
   UpdateAdResponse,
+  UpdateSubscriptionInvoiceBody,
+  UpdateSubscriptionInvoiceParams,
+  UpdateSubscriptionInvoiceResponse,
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
@@ -227,6 +232,108 @@ router.patch("/admin/ad-invoices/:invoiceId", async (req, res): Promise<void> =>
     .where(eq(adInvoicesTable.id, params.data.invoiceId));
 
   res.json(UpdateAdInvoiceResponse.parse({ ...row, createdAt: row?.createdAt instanceof Date ? row.createdAt.toISOString() : row?.createdAt }));
+});
+
+router.get("/admin/subscription-invoices", async (_req, res): Promise<void> => {
+  const rows = await db
+    .select({
+      id: subscriptionInvoicesTable.id,
+      restaurantId: subscriptionInvoicesTable.restaurantId,
+      amount: subscriptionInvoicesTable.amount,
+      status: subscriptionInvoicesTable.status,
+      dueDate: subscriptionInvoicesTable.dueDate,
+      paidAt: subscriptionInvoicesTable.paidAt,
+      notes: subscriptionInvoicesTable.notes,
+      createdAt: subscriptionInvoicesTable.createdAt,
+      restaurantName: restaurantsTable.name,
+    })
+    .from(subscriptionInvoicesTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, subscriptionInvoicesTable.restaurantId))
+    .orderBy(desc(subscriptionInvoicesTable.createdAt));
+
+  res.json(ListSubscriptionInvoicesResponse.parse(rows.map((r) => ({
+    ...r,
+    createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt,
+    paidAt: r.paidAt instanceof Date ? r.paidAt.toISOString() : r.paidAt,
+  }))));
+});
+
+router.post("/admin/subscription-invoices", async (req, res): Promise<void> => {
+  const body = CreateSubscriptionInvoiceBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+
+  const [invoice] = await db
+    .insert(subscriptionInvoicesTable)
+    .values({
+      restaurantId: body.data.restaurantId,
+      amount: body.data.amount,
+      dueDate: body.data.dueDate.toISOString(),
+      notes: body.data.notes ?? "",
+      status: "pending",
+    })
+    .returning();
+
+  const [row] = await db
+    .select({
+      id: subscriptionInvoicesTable.id,
+      restaurantId: subscriptionInvoicesTable.restaurantId,
+      amount: subscriptionInvoicesTable.amount,
+      status: subscriptionInvoicesTable.status,
+      dueDate: subscriptionInvoicesTable.dueDate,
+      paidAt: subscriptionInvoicesTable.paidAt,
+      notes: subscriptionInvoicesTable.notes,
+      createdAt: subscriptionInvoicesTable.createdAt,
+      restaurantName: restaurantsTable.name,
+    })
+    .from(subscriptionInvoicesTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, subscriptionInvoicesTable.restaurantId))
+    .where(eq(subscriptionInvoicesTable.id, invoice.id));
+
+  res.status(201).json(UpdateSubscriptionInvoiceResponse.parse({
+    ...row,
+    createdAt: row?.createdAt instanceof Date ? row.createdAt.toISOString() : row?.createdAt,
+    paidAt: row?.paidAt instanceof Date ? row.paidAt.toISOString() : row?.paidAt,
+  }));
+});
+
+router.patch("/admin/subscription-invoices/:invoiceId", async (req, res): Promise<void> => {
+  const params = UpdateSubscriptionInvoiceParams.safeParse(req.params);
+  const body = UpdateSubscriptionInvoiceBody.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: params.success ? body.error?.message : params.error.message });
+    return;
+  }
+
+  const updates: Record<string, unknown> = { status: body.data.status };
+  if (body.data.notes !== undefined) updates.notes = body.data.notes;
+  if (body.data.status === "paid") updates.paidAt = new Date();
+
+  await db.update(subscriptionInvoicesTable).set(updates).where(eq(subscriptionInvoicesTable.id, params.data.invoiceId));
+
+  const [row] = await db
+    .select({
+      id: subscriptionInvoicesTable.id,
+      restaurantId: subscriptionInvoicesTable.restaurantId,
+      amount: subscriptionInvoicesTable.amount,
+      status: subscriptionInvoicesTable.status,
+      dueDate: subscriptionInvoicesTable.dueDate,
+      paidAt: subscriptionInvoicesTable.paidAt,
+      notes: subscriptionInvoicesTable.notes,
+      createdAt: subscriptionInvoicesTable.createdAt,
+      restaurantName: restaurantsTable.name,
+    })
+    .from(subscriptionInvoicesTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, subscriptionInvoicesTable.restaurantId))
+    .where(eq(subscriptionInvoicesTable.id, params.data.invoiceId));
+
+  res.json(UpdateSubscriptionInvoiceResponse.parse({
+    ...row,
+    createdAt: row?.createdAt instanceof Date ? row.createdAt.toISOString() : row?.createdAt,
+    paidAt: row?.paidAt instanceof Date ? row.paidAt.toISOString() : row?.paidAt,
+  }));
 });
 
 export default router;

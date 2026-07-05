@@ -584,6 +584,57 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdInvoiceWithDetails"
+  /admin/subscription-invoices:
+    get:
+      operationId: listSubscriptionInvoices
+      tags: [admin]
+      summary: List all restaurant subscription invoices
+      responses:
+        "200":
+          description: Subscription invoices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SubscriptionInvoiceWithDetails"
+    post:
+      operationId: createSubscriptionInvoice
+      tags: [admin]
+      summary: Create a subscription invoice for a restaurant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSubscriptionInvoiceRequest"
+      responses:
+        "201":
+          description: Created invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubscriptionInvoiceWithDetails"
+  /admin/subscription-invoices/{invoiceId}:
+    patch:
+      operationId: updateSubscriptionInvoice
+      tags: [admin]
+      summary: Update subscription invoice status (paid/cancelled)
+      parameters:
+        - $ref: "#/components/parameters/InvoiceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSubscriptionInvoiceRequest"
+      responses:
+        "200":
+          description: Updated invoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubscriptionInvoiceWithDetails"
   /admin/overview:
     get:
       operationId: getAdminOverview
@@ -947,6 +998,51 @@ components:
           type: string
       required: [adId, restaurantId, amount, dueDate]
     UpdateAdInvoiceRequest:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/AdInvoiceStatus"
+        notes:
+          type: string
+      required: [status]
+    SubscriptionInvoiceWithDetails:
+      type: object
+      properties:
+        id:
+          type: integer
+        restaurantId:
+          type: integer
+        restaurantName:
+          type: string
+        amount:
+          type: integer
+        status:
+          $ref: "#/components/schemas/AdInvoiceStatus"
+        dueDate:
+          type: string
+          format: date
+        paidAt:
+          type: string
+          nullable: true
+        notes:
+          type: string
+        createdAt:
+          type: string
+      required: [id, restaurantId, restaurantName, amount, status, dueDate, notes, createdAt]
+    CreateSubscriptionInvoiceRequest:
+      type: object
+      properties:
+        restaurantId:
+          type: integer
+        amount:
+          type: integer
+        dueDate:
+          type: string
+          format: date
+        notes:
+          type: string
+      required: [restaurantId, amount, dueDate]
+    UpdateSubscriptionInvoiceRequest:
       type: object
       properties:
         status:

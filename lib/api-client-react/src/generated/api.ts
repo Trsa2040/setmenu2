@@ -32,6 +32,7 @@ import type {
   CreateCityRequest,
   CreateMealPackageRequest,
   CreateRestaurantRequest,
+  CreateSubscriptionInvoiceRequest,
   DeleteAd200,
   HealthStatus,
   ListAdsParams,
@@ -47,6 +48,7 @@ import type {
   ReplaceMenuItemsRequest,
   RestaurantCard,
   RestaurantDetail,
+  SubscriptionInvoiceWithDetails,
   UpdateAdInvoiceRequest,
   UpdateAdRequest,
   UpdateApprovalRequest,
@@ -54,6 +56,7 @@ import type {
   UpdateOwnBranchSubscriptionRequest,
   UpdateOwnerProfileRequest,
   UpdateRestaurantProfileRequest,
+  UpdateSubscriptionInvoiceRequest,
   UpdateSubscriptionRequest,
   UploadUrlRequest,
   UploadUrlResponse,
@@ -2641,6 +2644,266 @@ export const useUpdateAdInvoice = <
   TContext
 > => {
   return useMutation(getUpdateAdInvoiceMutationOptions(options));
+};
+
+/**
+ * @summary List all restaurant subscription invoices
+ */
+export const getListSubscriptionInvoicesUrl = () => {
+  return `/api/admin/subscription-invoices`;
+};
+
+export const listSubscriptionInvoices = async (
+  options?: RequestInit,
+): Promise<SubscriptionInvoiceWithDetails[]> => {
+  return customFetch<SubscriptionInvoiceWithDetails[]>(
+    getListSubscriptionInvoicesUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListSubscriptionInvoicesQueryKey = () => {
+  return [`/api/admin/subscription-invoices`] as const;
+};
+
+export const getListSubscriptionInvoicesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSubscriptionInvoices>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listSubscriptionInvoices>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListSubscriptionInvoicesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listSubscriptionInvoices>>
+  > = ({ signal }) => listSubscriptionInvoices({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listSubscriptionInvoices>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListSubscriptionInvoicesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listSubscriptionInvoices>>
+>;
+export type ListSubscriptionInvoicesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all restaurant subscription invoices
+ */
+
+export function useListSubscriptionInvoices<
+  TData = Awaited<ReturnType<typeof listSubscriptionInvoices>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listSubscriptionInvoices>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListSubscriptionInvoicesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a subscription invoice for a restaurant
+ */
+export const getCreateSubscriptionInvoiceUrl = () => {
+  return `/api/admin/subscription-invoices`;
+};
+
+export const createSubscriptionInvoice = async (
+  createSubscriptionInvoiceRequest: CreateSubscriptionInvoiceRequest,
+  options?: RequestInit,
+): Promise<SubscriptionInvoiceWithDetails> => {
+  return customFetch<SubscriptionInvoiceWithDetails>(
+    getCreateSubscriptionInvoiceUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(createSubscriptionInvoiceRequest),
+    },
+  );
+};
+
+export const getCreateSubscriptionInvoiceMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createSubscriptionInvoice>>,
+    TError,
+    { data: BodyType<CreateSubscriptionInvoiceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createSubscriptionInvoice>>,
+  TError,
+  { data: BodyType<CreateSubscriptionInvoiceRequest> },
+  TContext
+> => {
+  const mutationKey = ["createSubscriptionInvoice"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createSubscriptionInvoice>>,
+    { data: BodyType<CreateSubscriptionInvoiceRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createSubscriptionInvoice(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateSubscriptionInvoiceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createSubscriptionInvoice>>
+>;
+export type CreateSubscriptionInvoiceMutationBody =
+  BodyType<CreateSubscriptionInvoiceRequest>;
+export type CreateSubscriptionInvoiceMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a subscription invoice for a restaurant
+ */
+export const useCreateSubscriptionInvoice = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createSubscriptionInvoice>>,
+    TError,
+    { data: BodyType<CreateSubscriptionInvoiceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createSubscriptionInvoice>>,
+  TError,
+  { data: BodyType<CreateSubscriptionInvoiceRequest> },
+  TContext
+> => {
+  return useMutation(getCreateSubscriptionInvoiceMutationOptions(options));
+};
+
+/**
+ * @summary Update subscription invoice status (paid/cancelled)
+ */
+export const getUpdateSubscriptionInvoiceUrl = (invoiceId: number) => {
+  return `/api/admin/subscription-invoices/${invoiceId}`;
+};
+
+export const updateSubscriptionInvoice = async (
+  invoiceId: number,
+  updateSubscriptionInvoiceRequest: UpdateSubscriptionInvoiceRequest,
+  options?: RequestInit,
+): Promise<SubscriptionInvoiceWithDetails> => {
+  return customFetch<SubscriptionInvoiceWithDetails>(
+    getUpdateSubscriptionInvoiceUrl(invoiceId),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(updateSubscriptionInvoiceRequest),
+    },
+  );
+};
+
+export const getUpdateSubscriptionInvoiceMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateSubscriptionInvoice>>,
+    TError,
+    { invoiceId: number; data: BodyType<UpdateSubscriptionInvoiceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateSubscriptionInvoice>>,
+  TError,
+  { invoiceId: number; data: BodyType<UpdateSubscriptionInvoiceRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateSubscriptionInvoice"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateSubscriptionInvoice>>,
+    { invoiceId: number; data: BodyType<UpdateSubscriptionInvoiceRequest> }
+  > = (props) => {
+    const { invoiceId, data } = props ?? {};
+
+    return updateSubscriptionInvoice(invoiceId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateSubscriptionInvoiceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateSubscriptionInvoice>>
+>;
+export type UpdateSubscriptionInvoiceMutationBody =
+  BodyType<UpdateSubscriptionInvoiceRequest>;
+export type UpdateSubscriptionInvoiceMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update subscription invoice status (paid/cancelled)
+ */
+export const useUpdateSubscriptionInvoice = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateSubscriptionInvoice>>,
+    TError,
+    { invoiceId: number; data: BodyType<UpdateSubscriptionInvoiceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateSubscriptionInvoice>>,
+  TError,
+  { invoiceId: number; data: BodyType<UpdateSubscriptionInvoiceRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateSubscriptionInvoiceMutationOptions(options));
 };
 
 /**

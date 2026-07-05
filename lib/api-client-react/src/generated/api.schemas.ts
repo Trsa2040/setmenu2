@@ -162,6 +162,30 @@ export interface UpdateAdInvoiceRequest {
   notes?: string;
 }
 
+export interface SubscriptionInvoiceWithDetails {
+  id: number;
+  restaurantId: number;
+  restaurantName: string;
+  amount: number;
+  status: AdInvoiceStatus;
+  dueDate: string;
+  paidAt?: string | null;
+  notes: string;
+  createdAt: string;
+}
+
+export interface CreateSubscriptionInvoiceRequest {
+  restaurantId: number;
+  amount: number;
+  dueDate: string;
+  notes?: string;
+}
+
+export interface UpdateSubscriptionInvoiceRequest {
+  status: AdInvoiceStatus;
+  notes?: string;
+}
+
 export interface RegisterPackageInput {
   mealType: MealType;
   title: string;
