@@ -1021,9 +1021,13 @@ export default function AdminDashboard() {
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          {restaurant.approvalStatus === "approved" ? (
+                          {restaurant.approvalStatus === "approved" && restaurant.subscriptionStatus === "active" ? (
                             <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-none rounded-full px-3 gap-1">
                               <Eye className="w-3 h-3" /> منشور
+                            </Badge>
+                          ) : restaurant.approvalStatus === "approved" ? (
+                            <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 border-none rounded-full px-3 gap-1">
+                              <EyeOff className="w-3 h-3" /> بانتظار الاشتراك
                             </Badge>
                           ) : restaurant.approvalStatus === "hidden" ? (
                             <Badge variant="secondary" className="rounded-full px-3 gap-1">
