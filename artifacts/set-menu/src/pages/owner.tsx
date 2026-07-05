@@ -913,7 +913,7 @@ export default function OwnerDashboard() {
                 <LockedField label="المدينة" value={`رقم المدينة: ${restaurant.cityId}`} />
               </div>
               <LockedField
-                label="صورة رخصة محل"
+                label="صورة رخصة المحل"
                 value="مستند ثابت — لا يُعدَّل إلا بطلب رسمي للإدارة"
                 icon={<ImageIcon className="h-4 w-4 text-amber-500" />}
               />
