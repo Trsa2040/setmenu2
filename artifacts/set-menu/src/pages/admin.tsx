@@ -277,26 +277,33 @@ const SUB_LABELS: Record<string, { label: string; color: string }> = {
   expired: { label: "منتهي", color: "bg-red-100 text-red-600" },
 };
 
-function SubscriptionActivationControl({ onActivate, onEnd }: { onActivate: (days: number) => void; onEnd: () => void }) {
+function SubscriptionActivationControl({ onActivate, onEnd, isApproved }: { onActivate: (days: number) => void; onEnd: () => void; isApproved: boolean }) {
   const [days, setDays] = useState(30);
 
   return (
     <div className="space-y-2">
+      {!isApproved && (
+        <p className="text-xs text-amber-600 font-bold bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          لا يمكن تفعيل الاشتراك إلا بعد نشر المنشأة
+        </p>
+      )}
       <div className="flex items-center gap-2">
         <input
           type="number"
           min={1}
           max={31}
           value={days}
+          disabled={!isApproved}
           onChange={(e) => setDays(Math.min(31, Math.max(1, Number(e.target.value) || 1)))}
-          className="h-10 w-16 rounded-xl border-2 border-border bg-white px-2 text-center text-sm font-black focus:outline-none focus:ring-2 focus:ring-primary/30"
+          className="h-10 w-16 rounded-xl border-2 border-border bg-white px-2 text-center text-sm font-black focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50 disabled:cursor-not-allowed"
         />
         <span className="text-xs text-muted-foreground font-bold">يوم (من يوم إلى شهر)</span>
       </div>
       <div className="flex gap-2">
         <button
           onClick={() => onActivate(days)}
-          className="flex-1 h-10 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-colors"
+          disabled={!isApproved}
+          className="flex-1 h-10 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-600"
         >
           ✅ تفعيل {days} يوم
         </button>
@@ -311,32 +318,40 @@ function SubscriptionActivationControl({ onActivate, onEnd }: { onActivate: (day
   );
 }
 
-function CompactSubscriptionControl({ onActivate, onEnd }: { onActivate: (days: number) => void; onEnd: () => void }) {
+function CompactSubscriptionControl({ onActivate, onEnd, isApproved }: { onActivate: (days: number) => void; onEnd: () => void; isApproved: boolean }) {
   const [days, setDays] = useState(30);
 
   return (
-    <div className="flex items-center gap-1.5">
-      <input
-        type="number"
-        min={1}
-        max={31}
-        value={days}
-        onChange={(e) => setDays(Math.min(31, Math.max(1, Number(e.target.value) || 1)))}
-        className="h-9 w-12 rounded-xl border-2 border-border bg-white px-1 text-center text-xs font-black focus:outline-none focus:ring-2 focus:ring-primary/30"
-        title="عدد الأيام (من يوم إلى شهر)"
-      />
-      <button
-        onClick={() => onActivate(days)}
-        className="h-9 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap"
-      >
-        تفعيل
-      </button>
-      <button
-        onClick={onEnd}
-        className="h-9 px-2.5 bg-red-500 hover:bg-red-600 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap"
-      >
-        إنهاء
-      </button>
+    <div className="space-y-1">
+      <div className="flex items-center gap-1.5">
+        <input
+          type="number"
+          min={1}
+          max={31}
+          value={days}
+          disabled={!isApproved}
+          onChange={(e) => setDays(Math.min(31, Math.max(1, Number(e.target.value) || 1)))}
+          className="h-9 w-12 rounded-xl border-2 border-border bg-white px-1 text-center text-xs font-black focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50 disabled:cursor-not-allowed"
+          title="عدد الأيام (من يوم إلى شهر)"
+        />
+        <button
+          onClick={() => onActivate(days)}
+          disabled={!isApproved}
+          title={!isApproved ? "لا يمكن التفعيل إلا بعد النشر" : undefined}
+          className="h-9 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-600"
+        >
+          تفعيل
+        </button>
+        <button
+          onClick={onEnd}
+          className="h-9 px-2.5 bg-red-500 hover:bg-red-600 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap"
+        >
+          إنهاء
+        </button>
+      </div>
+      {!isApproved && (
+        <p className="text-[10px] text-amber-600 font-bold">التفعيل متاح بعد النشر فقط</p>
+      )}
     </div>
   );
 }
@@ -713,6 +728,7 @@ function AdminRestaurantDetailPanel({
                 <SubscriptionActivationControl
                   onActivate={(days) => onSubscriptionChange(r.id, "active", days)}
                   onEnd={() => onSubscriptionChange(r.id, "expired")}
+                  isApproved={r.approvalStatus === "approved"}
                 />
               </div>
             </div>
@@ -1091,6 +1107,7 @@ export default function AdminDashboard() {
                             <CompactSubscriptionControl
                               onActivate={(days) => handleSubscription(restaurant.id, "active", days)}
                               onEnd={() => handleSubscription(restaurant.id, "expired")}
+                              isApproved={restaurant.approvalStatus === "approved"}
                             />
                           </div>
                         </TableCell>
