@@ -816,6 +816,40 @@ export const RequestBranchApprovalResponse = zod.object({
 });
 
 /**
+ * @summary Owner extends or stops their own branch subscription
+ */
+export const UpdateOwnBranchSubscriptionParams = zod.object({
+  branchId: zod.coerce.number(),
+});
+
+export const updateOwnBranchSubscriptionBodyDaysMax = 31;
+
+export const UpdateOwnBranchSubscriptionBody = zod.object({
+  action: zod.enum(["extend", "stop"]),
+  days: zod
+    .number()
+    .min(1)
+    .max(updateOwnBranchSubscriptionBodyDaysMax)
+    .optional(),
+});
+
+export const UpdateOwnBranchSubscriptionResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  kind: zod.enum(["restaurant", "cafe"]),
+  cityId: zod.number(),
+  approvalStatus: zod.enum([
+    "draft",
+    "pending",
+    "approved",
+    "hidden",
+    "rejected",
+  ]),
+  subscriptionStatus: zod.enum(["active", "expired"]),
+  subscriptionEndsAt: zod.coerce.date(),
+});
+
+/**
  * @summary List active ads filtered by city and kind
  */
 export const ListAdsQueryParams = zod.object({

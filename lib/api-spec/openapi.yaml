@@ -414,6 +414,34 @@ paths:
           description: Branch is not in draft status
         "403":
           description: Branch does not belong to this owner
+  /owner/branches/{branchId}/subscription:
+    patch:
+      operationId: updateOwnBranchSubscription
+      tags: [restaurants]
+      summary: Owner extends or stops their own branch subscription
+      parameters:
+        - in: path
+          name: branchId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOwnBranchSubscriptionRequest"
+      responses:
+        "200":
+          description: Updated branch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSummary"
+        "400":
+          description: Invalid request
+        "403":
+          description: Branch does not belong to this owner
   /ads:
     get:
       operationId: listAds
@@ -1007,6 +1035,17 @@ components:
           type: string
           format: date
       required: [id, name, kind, cityId, approvalStatus, subscriptionStatus, subscriptionEndsAt]
+    UpdateOwnBranchSubscriptionRequest:
+      type: object
+      properties:
+        action:
+          type: string
+          enum: [extend, stop]
+        days:
+          type: integer
+          minimum: 1
+          maximum: 31
+      required: [action]
     OwnerProfile:
       type: object
       properties:

@@ -1,7 +1,13 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, mealPackagesTable, ownerAccountsTable, restaurantAnalyticsTable, restaurantsTable } from "@workspace/db";
-import { CreateOwnerBranchBody, ListOwnerBranchesResponse, RegisterOwnerAccountBody, UpdateOwnerProfileBody } from "@workspace/api-zod";
+import {
+  CreateOwnerBranchBody,
+  ListOwnerBranchesResponse,
+  RegisterOwnerAccountBody,
+  UpdateOwnBranchSubscriptionBody,
+  UpdateOwnerProfileBody,
+} from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
@@ -243,6 +249,61 @@ router.post("/owner/branches/:branchId/request-approval", async (req, res): Prom
     .set({ approvalStatus: "pending" })
     .where(eq(restaurantsTable.id, branchId))
     .returning();
+  res.json({
+    id: updated.id,
+    name: updated.name,
+    kind: updated.kind,
+    cityId: updated.cityId,
+    approvalStatus: updated.approvalStatus,
+    subscriptionStatus: updated.subscriptionStatus,
+    subscriptionEndsAt: updated.subscriptionEndsAt,
+  });
+});
+
+router.patch("/owner/branches/:branchId/subscription", async (req, res): Promise<void> => {
+  if (!req.session.ownerAccountId) {
+    res.status(401).json({ error: "غير مسجل الدخول" });
+    return;
+  }
+  const branchId = parseInt(req.params.branchId, 10);
+  if (isNaN(branchId)) {
+    res.status(400).json({ error: "معرّف الفرع غير صالح" });
+    return;
+  }
+  const body = UpdateOwnBranchSubscriptionBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+
+  const [branch] = await db
+    .select()
+    .from(restaurantsTable)
+    .where(eq(restaurantsTable.id, branchId))
+    .limit(1);
+  if (!branch || branch.ownerAccountId !== req.session.ownerAccountId) {
+    res.status(403).json({ error: "لا تملك صلاحية إدارة هذا الفرع" });
+    return;
+  }
+
+  let subscriptionStatus: "active" | "expired" = "expired";
+  let subscriptionEndsAt = new Date();
+  if (body.data.action === "extend") {
+    const days = body.data.days && body.data.days > 0 ? Math.min(body.data.days, 31) : 30;
+    const base = branch.subscriptionStatus === "active" && new Date(branch.subscriptionEndsAt) > new Date()
+      ? new Date(branch.subscriptionEndsAt)
+      : new Date();
+    base.setDate(base.getDate() + days);
+    subscriptionStatus = "active";
+    subscriptionEndsAt = base;
+  }
+
+  const [updated] = await db
+    .update(restaurantsTable)
+    .set({ subscriptionStatus, subscriptionEndsAt: subscriptionEndsAt.toISOString().slice(0, 10) })
+    .where(eq(restaurantsTable.id, branchId))
+    .returning();
+
   res.json({
     id: updated.id,
     name: updated.name,

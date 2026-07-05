@@ -13,6 +13,7 @@ import {
   useGetOwnerProfile,
   useUpdateOwnerProfile,
   useRequestBranchApproval,
+  useUpdateOwnBranchSubscription,
   getGetRestaurantQueryKey,
   useListCities,
 } from "@workspace/api-client-react";
@@ -607,9 +608,11 @@ export default function OwnerDashboard() {
   });
   const updateProfile = useUpdateRestaurantProfile();
   const requestApproval = useRequestBranchApproval();
+  const updateOwnSubscription = useUpdateOwnBranchSubscription();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [cuisinePopoverOpen, setCuisinePopoverOpen] = useState(false);
+  const [subscriptionDays, setSubscriptionDays] = useState(30);
 
   // All useState/useRef MUST be above any early returns (Rules of Hooks)
   const [profileForm, setProfileForm] = useState({
@@ -736,6 +739,53 @@ export default function OwnerDashboard() {
               <span className="font-bold text-foreground">{new Date(restaurant.subscriptionEndsAt).toLocaleDateString("ar-SA")}</span>
             </div>
           )}
+          <div className="flex items-center gap-1.5 border-r border-border pr-4 mr-1">
+            <input
+              type="number"
+              min={1}
+              max={31}
+              value={subscriptionDays}
+              onChange={(e) => setSubscriptionDays(Math.min(31, Math.max(1, Number(e.target.value) || 1)))}
+              className="h-9 w-12 rounded-xl border-2 border-border bg-white px-1 text-center text-xs font-black focus:outline-none focus:ring-2 focus:ring-primary/30"
+              title="عدد الأيام (من يوم إلى شهر)"
+            />
+            <button
+              onClick={() => {
+                updateOwnSubscription.mutate(
+                  { branchId: restaurantId, data: { action: "extend", days: subscriptionDays } },
+                  {
+                    onSuccess: () => {
+                      void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
+                      toast({ title: "تم التمديد ✓", description: `تم تمديد الاشتراك ${subscriptionDays} يوم` });
+                    },
+                    onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر تمديد الاشتراك" }),
+                  }
+                );
+              }}
+              disabled={updateOwnSubscription.isPending}
+              className="h-9 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50"
+            >
+              تمديد
+            </button>
+            <button
+              onClick={() => {
+                updateOwnSubscription.mutate(
+                  { branchId: restaurantId, data: { action: "stop" } },
+                  {
+                    onSuccess: () => {
+                      void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
+                      toast({ title: "تم الإيقاف", description: "تم إيقاف الاشتراك" });
+                    },
+                    onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إيقاف الاشتراك" }),
+                  }
+                );
+              }}
+              disabled={updateOwnSubscription.isPending || !isActive}
+              className="h-9 px-2.5 bg-red-500 hover:bg-red-600 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50"
+            >
+              إيقاف
+            </button>
+          </div>
         </div>
       </div>
     </div>

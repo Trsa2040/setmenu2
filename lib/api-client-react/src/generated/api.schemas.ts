@@ -203,6 +203,23 @@ export interface BranchSummary {
   subscriptionEndsAt: string;
 }
 
+export type UpdateOwnBranchSubscriptionRequestAction =
+  (typeof UpdateOwnBranchSubscriptionRequestAction)[keyof typeof UpdateOwnBranchSubscriptionRequestAction];
+
+export const UpdateOwnBranchSubscriptionRequestAction = {
+  extend: "extend",
+  stop: "stop",
+} as const;
+
+export interface UpdateOwnBranchSubscriptionRequest {
+  action: UpdateOwnBranchSubscriptionRequestAction;
+  /**
+   * @minimum 1
+   * @maximum 31
+   */
+  days?: number;
+}
+
 export interface OwnerProfile {
   id: number;
   name: string;

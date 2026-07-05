@@ -51,6 +51,7 @@ import type {
   UpdateAdRequest,
   UpdateApprovalRequest,
   UpdateMealPackageRequest,
+  UpdateOwnBranchSubscriptionRequest,
   UpdateOwnerProfileRequest,
   UpdateRestaurantProfileRequest,
   UpdateSubscriptionRequest,
@@ -1883,6 +1884,97 @@ export const useRequestBranchApproval = <
   TContext
 > => {
   return useMutation(getRequestBranchApprovalMutationOptions(options));
+};
+
+/**
+ * @summary Owner extends or stops their own branch subscription
+ */
+export const getUpdateOwnBranchSubscriptionUrl = (branchId: number) => {
+  return `/api/owner/branches/${branchId}/subscription`;
+};
+
+export const updateOwnBranchSubscription = async (
+  branchId: number,
+  updateOwnBranchSubscriptionRequest: UpdateOwnBranchSubscriptionRequest,
+  options?: RequestInit,
+): Promise<BranchSummary> => {
+  return customFetch<BranchSummary>(
+    getUpdateOwnBranchSubscriptionUrl(branchId),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(updateOwnBranchSubscriptionRequest),
+    },
+  );
+};
+
+export const getUpdateOwnBranchSubscriptionMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOwnBranchSubscription>>,
+    TError,
+    { branchId: number; data: BodyType<UpdateOwnBranchSubscriptionRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateOwnBranchSubscription>>,
+  TError,
+  { branchId: number; data: BodyType<UpdateOwnBranchSubscriptionRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateOwnBranchSubscription"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateOwnBranchSubscription>>,
+    { branchId: number; data: BodyType<UpdateOwnBranchSubscriptionRequest> }
+  > = (props) => {
+    const { branchId, data } = props ?? {};
+
+    return updateOwnBranchSubscription(branchId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateOwnBranchSubscriptionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateOwnBranchSubscription>>
+>;
+export type UpdateOwnBranchSubscriptionMutationBody =
+  BodyType<UpdateOwnBranchSubscriptionRequest>;
+export type UpdateOwnBranchSubscriptionMutationError = ErrorType<void>;
+
+/**
+ * @summary Owner extends or stops their own branch subscription
+ */
+export const useUpdateOwnBranchSubscription = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOwnBranchSubscription>>,
+    TError,
+    { branchId: number; data: BodyType<UpdateOwnBranchSubscriptionRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateOwnBranchSubscription>>,
+  TError,
+  { branchId: number; data: BodyType<UpdateOwnBranchSubscriptionRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateOwnBranchSubscriptionMutationOptions(options));
 };
 
 /**

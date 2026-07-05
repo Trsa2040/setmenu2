@@ -56,6 +56,8 @@ export * from "./updateAdInvoiceRequest";
 export * from "./updateAdRequest";
 export * from "./updateApprovalRequest";
 export * from "./updateMealPackageRequest";
+export * from "./updateOwnBranchSubscriptionRequest";
+export * from "./updateOwnBranchSubscriptionRequestAction";
 export * from "./updateOwnerProfileRequest";
 export * from "./updateRestaurantProfileRequest";
 export * from "./updateRestaurantProfileRequestVenueType";
