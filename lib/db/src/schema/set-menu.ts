@@ -47,6 +47,7 @@ export const restaurantsTable = pgTable("set_menu_restaurants", {
   commercialRegImageUrl: text("commercial_reg_image_url"),
   commercialRegName: text("commercial_reg_name"),
   commercialRegNumber: text("commercial_reg_number"),
+  shopLicenseImageUrl: text("shop_license_image_url"),
   rejectionReason: text("rejection_reason"),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

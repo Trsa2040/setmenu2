@@ -53,6 +53,7 @@ export const CreateRestaurantBody = zod.object({
   commercialRegImageUrl: zod.string(),
   commercialRegName: zod.string(),
   commercialRegNumber: zod.string(),
+  shopLicenseImageUrl: zod.string().optional(),
   venueImages: zod.array(zod.string()).min(1).optional(),
   packages: zod
     .array(
@@ -787,6 +788,7 @@ export const CreateOwnerBranchBody = zod.object({
   commercialRegName: zod.string().optional(),
   commercialRegNumber: zod.string().optional(),
   commercialRegImageUrl: zod.string().optional(),
+  shopLicenseImageUrl: zod.string().optional(),
   venueType: zod.enum(["standalone", "hotel"]).optional(),
 });
 
@@ -1069,6 +1071,7 @@ export const GetAdminRestaurantFullResponse = zod.object({
   commercialRegImageUrl: zod.string().nullish(),
   commercialRegNumber: zod.string().nullish(),
   commercialRegName: zod.string().nullish(),
+  shopLicenseImageUrl: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   packages: zod.array(
     zod.object({

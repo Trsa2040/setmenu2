@@ -180,6 +180,7 @@ router.post("/owner/branches", async (req, res): Promise<void> => {
       commercialRegName: body.data.commercialRegName ?? null,
       commercialRegNumber: body.data.commercialRegNumber ?? null,
       commercialRegImageUrl: body.data.commercialRegImageUrl ?? null,
+      shopLicenseImageUrl: body.data.shopLicenseImageUrl ?? null,
       email: null,
       passwordHash: null,
       approvalStatus: "draft",

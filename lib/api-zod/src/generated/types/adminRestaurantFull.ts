@@ -32,6 +32,7 @@ export interface AdminRestaurantFull {
   commercialRegImageUrl?: string | null;
   commercialRegNumber?: string | null;
   commercialRegName?: string | null;
+  shopLicenseImageUrl?: string | null;
   createdAt: Date;
   packages: MealPackage[];
   venueGallery: ImageItem[];

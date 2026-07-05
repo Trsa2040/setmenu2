@@ -976,6 +976,8 @@ components:
           type: string
         commercialRegNumber:
           type: string
+        shopLicenseImageUrl:
+          type: string
         venueImages:
           type: array
           items:
@@ -1087,6 +1089,8 @@ components:
         commercialRegNumber:
           type: string
         commercialRegImageUrl:
+          type: string
+        shopLicenseImageUrl:
           type: string
         venueType:
           type: string
@@ -1407,6 +1411,9 @@ components:
           type: string
           nullable: true
         commercialRegName:
+          type: string
+          nullable: true
+        shopLicenseImageUrl:
           type: string
           nullable: true
         createdAt:

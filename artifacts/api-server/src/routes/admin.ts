@@ -142,6 +142,7 @@ router.get("/admin/restaurants/:restaurantId/full", async (req, res): Promise<vo
       commercialRegImageUrl: restaurantsTable.commercialRegImageUrl,
       commercialRegNumber: restaurantsTable.commercialRegNumber,
       commercialRegName: restaurantsTable.commercialRegName,
+      shopLicenseImageUrl: restaurantsTable.shopLicenseImageUrl,
       createdAt: restaurantsTable.createdAt,
     })
     .from(restaurantsTable)

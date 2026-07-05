@@ -187,6 +187,7 @@ export interface CreateRestaurantRequest {
   commercialRegImageUrl: string;
   commercialRegName: string;
   commercialRegNumber: string;
+  shopLicenseImageUrl?: string;
   /** @minItems 1 */
   venueImages?: string[];
   packages?: RegisterPackageInput[];
@@ -252,6 +253,7 @@ export interface CreateBranchRequest {
   commercialRegName?: string;
   commercialRegNumber?: string;
   commercialRegImageUrl?: string;
+  shopLicenseImageUrl?: string;
   venueType?: CreateBranchRequestVenueType;
 }
 
@@ -445,6 +447,7 @@ export interface AdminRestaurantFull {
   commercialRegImageUrl?: string | null;
   commercialRegNumber?: string | null;
   commercialRegName?: string | null;
+  shopLicenseImageUrl?: string | null;
   createdAt: string;
   packages: MealPackage[];
   venueGallery: ImageItem[];

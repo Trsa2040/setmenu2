@@ -17,5 +17,6 @@ export interface CreateBranchRequest {
   commercialRegName?: string;
   commercialRegNumber?: string;
   commercialRegImageUrl?: string;
+  shopLicenseImageUrl?: string;
   venueType?: CreateBranchRequestVenueType;
 }

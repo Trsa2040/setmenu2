@@ -421,6 +421,23 @@ function AdminRestaurantDetailPanel({
                 ) : (
                   <p className="text-sm text-muted-foreground">لم يتم إدخال بيانات السجل التجاري</p>
                 )}
+
+                <div className="mt-4 pt-4 border-t border-border/60">
+                  <h4 className="font-black text-xs mb-2 flex items-center gap-1.5 text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5 text-primary" /> صورة رخصة المحل</h4>
+                  {(r as any).shopLicenseImageUrl ? (
+                    <div>
+                      <a href={(r as any).shopLicenseImageUrl} target="_blank" rel="noopener noreferrer">
+                        <img src={(r as any).shopLicenseImageUrl} alt="صورة رخصة المحل" className="w-full max-h-48 object-contain rounded-xl border bg-white" />
+                      </a>
+                      <a href={(r as any).shopLicenseImageUrl} target="_blank" rel="noopener noreferrer"
+                        className="mt-2 flex items-center gap-1.5 text-xs text-primary font-bold underline underline-offset-2">
+                        <Link className="h-3.5 w-3.5" /> فتح صورة الرخصة في تبويب جديد
+                      </a>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">لم يتم رفع صورة رخصة المحل</p>
+                  )}
+                </div>
               </div>
 
               {/* Rejection reason */}

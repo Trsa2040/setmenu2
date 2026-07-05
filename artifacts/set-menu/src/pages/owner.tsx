@@ -415,6 +415,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
     venueType: "standalone" as "standalone" | "hotel",
   });
   const [crFileUrl, setCrFileUrl] = useState("");
+  const [shopLicenseFileUrl, setShopLicenseFileUrl] = useState("");
   const { data: cities } = useListCities();
   const createBranch = useCreateOwnerBranch();
   const { toast } = useToast();
@@ -422,6 +423,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
   const resetForm = () => {
     setForm({ name: "", cityId: "", kind: "restaurant", phone: "", googleMapsUrl: "", commercialRegNumber: "", venueType: "standalone" });
     setCrFileUrl("");
+    setShopLicenseFileUrl("");
   };
 
   const handleSubmit = () => {
@@ -443,6 +445,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
           googleMapsUrl: form.googleMapsUrl || undefined,
           commercialRegImageUrl: crFileUrl,
           commercialRegNumber: form.commercialRegNumber || undefined,
+          shopLicenseImageUrl: shopLicenseFileUrl || undefined,
           venueType: form.venueType,
         },
       },
@@ -559,6 +562,16 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
               required
             />
             <p className="text-[11px] text-muted-foreground/70 leading-4">إلزامي لتوثيق الفرع والتحقق من تبعيته قانونياً</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label className="font-bold text-sm">صورة رخصة المحل</Label>
+            <ImageUploadButton
+              onUploaded={setShopLicenseFileUrl}
+              existingUrl={shopLicenseFileUrl}
+              onRemove={() => setShopLicenseFileUrl("")}
+              label="ارفع رخصة المحل (PDF أو صورة)"
+            />
+            <p className="text-[11px] text-muted-foreground/70 leading-4">اختياري — مستند رخصة النشاط التجاري الصادر عن البلدية</p>
           </div>
           <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 flex items-start gap-2 text-sm text-amber-700">
             <Clock className="h-4 w-4 mt-0.5 shrink-0" />

@@ -24,6 +24,7 @@ export interface CreateRestaurantRequest {
   commercialRegImageUrl: string;
   commercialRegName: string;
   commercialRegNumber: string;
+  shopLicenseImageUrl?: string;
   /** @minItems 1 */
   venueImages?: string[];
   packages?: RegisterPackageInput[];
