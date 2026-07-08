@@ -871,14 +871,6 @@ export default function OwnerDashboard() {
               </Button>
             }
           />
-          <AddBranchDialog
-            trigger={
-              <Button variant="outline" size="sm" className="gap-2 rounded-xl text-primary border-primary/30 hover:border-primary/60 hover:bg-primary/5">
-                <Plus className="h-4 w-4" /> فرع جديد
-              </Button>
-            }
-            onSuccess={() => void refetch()}
-          />
           <Button variant="outline" size="sm" onClick={() => { void handleLogout(); }}
             className="gap-2 rounded-xl text-muted-foreground hover:text-destructive hover:border-destructive/40">
             <LogOut className="h-4 w-4" /> خروج
