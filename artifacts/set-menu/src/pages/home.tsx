@@ -131,22 +131,37 @@ export default function Home() {
               data-testid="input-search"
             />
           </div>
-          <div className="flex items-center gap-2">
-            {[{ id: undefined, nameAr: "كل المدن" }, ...(cities ?? [])].map((city) => (
-              <button
-                key={city.id ?? "all"}
-                onClick={() => setCityId(city.id as number | undefined)}
-                className={cn(
-                  "h-10 px-4 rounded-xl text-sm font-bold transition-all border",
-                  cityId === city.id
-                    ? "bg-primary text-white border-primary"
-                    : "bg-white text-gray-600 border-gray-200 hover:border-primary/40"
-                )}
-                data-testid={city.id ? `menu-item-city-${city.id}` : undefined}
-              >
-                {city.nameAr}
-              </button>
-            ))}
+          <div className="relative">
+            <button
+              onClick={() => setCityOpen(!cityOpen)}
+              className={cn(
+                "h-10 px-4 rounded-xl text-sm font-bold transition-all border flex items-center gap-2",
+                cityId !== undefined
+                  ? "bg-primary text-white border-primary"
+                  : "bg-white text-gray-600 border-gray-200 hover:border-primary/40"
+              )}
+              data-testid="button-city-select"
+            >
+              <MapPin className="h-4 w-4" />
+              {selectedCity ? selectedCity.nameAr : "كل المدن"}
+              <ChevronLeft className={cn("h-4 w-4 transition-transform", cityOpen && "-rotate-90")} />
+            </button>
+
+            {cityOpen && (
+              <div className="absolute top-full right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-gray-100 z-50 overflow-hidden">
+                {[{ id: undefined, nameAr: "كل المدن" }, ...(cities ?? [])].map((city) => (
+                  <button
+                    key={city.id ?? "all"}
+                    onClick={() => { setCityId(city.id as number | undefined); setCityOpen(false); }}
+                    className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-0"
+                    data-testid={city.id ? `menu-item-city-${city.id}` : undefined}
+                  >
+                    <span className="font-bold text-sm">{city.nameAr}</span>
+                    {cityId === city.id && <Check className="h-4 w-4 text-primary" />}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <button
             onClick={() => (coords ? clearLocation() : requestLocation())}
