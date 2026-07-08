@@ -784,7 +784,7 @@ export const CreateOwnerBranchBody = zod.object({
   cityId: zod.number(),
   kind: zod.enum(["restaurant", "cafe"]).optional(),
   phone: zod.string(),
-  googleMapsUrl: zod.string(),
+  googleMapsUrl: zod.string().optional(),
   commercialRegName: zod.string().optional(),
   commercialRegNumber: zod.string(),
   commercialRegImageUrl: zod.string(),

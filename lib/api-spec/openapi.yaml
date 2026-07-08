@@ -1274,7 +1274,7 @@ components:
         venueType:
           type: string
           enum: [standalone, hotel]
-      required: [name, cityId, phone, googleMapsUrl, commercialRegNumber, commercialRegImageUrl, venueType]
+      required: [name, cityId, phone, commercialRegNumber, commercialRegImageUrl, venueType]
     UploadUrlRequest:
       type: object
       required: [name, size, contentType]

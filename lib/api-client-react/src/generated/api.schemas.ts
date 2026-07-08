@@ -298,7 +298,7 @@ export interface CreateBranchRequest {
   cityId: number;
   kind?: RestaurantKind;
   phone: string;
-  googleMapsUrl: string;
+  googleMapsUrl?: string;
   commercialRegName?: string;
   commercialRegNumber: string;
   commercialRegImageUrl: string;

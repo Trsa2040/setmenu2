@@ -413,7 +413,6 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
     cityId: "",
     kind: "restaurant" as "restaurant" | "cafe",
     phone: "",
-    googleMapsUrl: "",
     commercialRegNumber: "",
     venueType: "standalone" as "standalone" | "hotel",
   });
@@ -423,7 +422,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
   const { toast } = useToast();
 
   const resetForm = () => {
-    setForm({ name: "", cityId: "", kind: "restaurant", phone: "", googleMapsUrl: "", commercialRegNumber: "", venueType: "standalone" });
+    setForm({ name: "", cityId: "", kind: "restaurant", phone: "", commercialRegNumber: "", venueType: "standalone" });
     setCrFileUrl("");
   };
 
@@ -434,10 +433,6 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
     }
     if (!form.phone) {
       toast({ variant: "destructive", title: "خطأ", description: "رقم الجوال / واتساب مطلوب" });
-      return;
-    }
-    if (!form.googleMapsUrl) {
-      toast({ variant: "destructive", title: "خطأ", description: "رابط قوقل ماب مطلوب" });
       return;
     }
     if (!form.commercialRegNumber) {
@@ -455,7 +450,6 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
           cityId: parseInt(form.cityId),
           kind: form.kind,
           phone: form.phone,
-          googleMapsUrl: form.googleMapsUrl,
           commercialRegImageUrl: crFileUrl,
           commercialRegNumber: form.commercialRegNumber,
           venueType: form.venueType,
@@ -538,16 +532,6 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
               placeholder="05XXXXXXXX"
               value={form.phone}
               onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
-              dir="ltr"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm">رابط قوقل ماب <span className="text-destructive">*</span></Label>
-            <Input
-              placeholder="https://maps.google.com/..."
-              value={form.googleMapsUrl}
-              onChange={(e) => setForm((f) => ({ ...f, googleMapsUrl: e.target.value }))}
               className="rounded-xl h-11 border-2 focus-visible:ring-primary"
               dir="ltr"
             />
