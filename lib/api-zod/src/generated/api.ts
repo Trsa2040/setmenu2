@@ -850,6 +850,21 @@ export const UpdateOwnBranchSubscriptionResponse = zod.object({
 });
 
 /**
+ * @summary Owner submits a new ad request for their own branch
+ */
+export const CreateOwnerAdParams = zod.object({
+  branchId: zod.coerce.number(),
+});
+
+export const CreateOwnerAdBody = zod.object({
+  imageUrl: zod.string(),
+  title: zod.string(),
+  description: zod.string().optional(),
+  startDate: zod.coerce.date(),
+  endDate: zod.coerce.date(),
+});
+
+/**
  * @summary List active ads filtered by city and kind
  */
 export const ListAdsQueryParams = zod.object({

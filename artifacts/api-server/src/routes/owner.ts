@@ -1,10 +1,12 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
-import { db, mealPackagesTable, ownerAccountsTable, restaurantAnalyticsTable, restaurantsTable } from "@workspace/db";
+import { adsTable, db, mealPackagesTable, ownerAccountsTable, restaurantAnalyticsTable, restaurantsTable } from "@workspace/db";
 import {
+  CreateOwnerAdBody,
   CreateOwnerBranchBody,
   ListOwnerBranchesResponse,
   RegisterOwnerAccountBody,
+  UpdateAdResponse,
   UpdateOwnBranchSubscriptionBody,
   UpdateOwnerProfileBody,
 } from "@workspace/api-zod";
@@ -313,6 +315,51 @@ router.patch("/owner/branches/:branchId/subscription", async (req, res): Promise
     subscriptionStatus: updated.subscriptionStatus,
     subscriptionEndsAt: updated.subscriptionEndsAt,
   });
+});
+
+router.post("/owner/branches/:branchId/ads", async (req, res): Promise<void> => {
+  if (!req.session.ownerAccountId) {
+    res.status(401).json({ error: "غير مسجل الدخول" });
+    return;
+  }
+  const branchId = parseInt(req.params.branchId, 10);
+  if (isNaN(branchId)) {
+    res.status(400).json({ error: "معرّف الفرع غير صالح" });
+    return;
+  }
+  const body = CreateOwnerAdBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+
+  const [branch] = await db
+    .select()
+    .from(restaurantsTable)
+    .where(eq(restaurantsTable.id, branchId))
+    .limit(1);
+  if (!branch || branch.ownerAccountId !== req.session.ownerAccountId) {
+    res.status(403).json({ error: "لا تملك صلاحية إدارة هذا الفرع" });
+    return;
+  }
+
+  const [ad] = await db
+    .insert(adsTable)
+    .values({
+      restaurantId: branch.id,
+      cityId: branch.cityId,
+      kind: branch.kind,
+      imageUrl: body.data.imageUrl,
+      title: body.data.title,
+      description: body.data.description ?? "",
+      startDate: body.data.startDate.toISOString(),
+      endDate: body.data.endDate.toISOString(),
+      price: 0,
+      status: "paused",
+    })
+    .returning();
+
+  res.status(201).json(UpdateAdResponse.parse(ad));
 });
 
 export default router;

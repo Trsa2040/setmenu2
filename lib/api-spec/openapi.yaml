@@ -442,6 +442,34 @@ paths:
           description: Invalid request
         "403":
           description: Branch does not belong to this owner
+  /owner/branches/{branchId}/ads:
+    post:
+      operationId: createOwnerAd
+      tags: [restaurants]
+      summary: Owner submits a new ad request for their own branch
+      parameters:
+        - in: path
+          name: branchId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOwnerAdRequest"
+      responses:
+        "201":
+          description: Created ad (pending admin activation)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ad"
+        "400":
+          description: Invalid request
+        "403":
+          description: Branch does not belong to this owner
   /ads:
     get:
       operationId: listAds
@@ -935,6 +963,22 @@ components:
         price:
           type: integer
       required: [restaurantId, cityId, kind, imageUrl, title, startDate, endDate, price]
+    CreateOwnerAdRequest:
+      type: object
+      properties:
+        imageUrl:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+      required: [imageUrl, title, startDate, endDate]
     UpdateAdRequest:
       type: object
       properties:

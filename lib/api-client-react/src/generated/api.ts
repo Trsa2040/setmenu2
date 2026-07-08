@@ -31,6 +31,7 @@ import type {
   CreateBranchRequest,
   CreateCityRequest,
   CreateMealPackageRequest,
+  CreateOwnerAdRequest,
   CreateRestaurantRequest,
   CreateSubscriptionInvoiceRequest,
   DeleteAd200,
@@ -1978,6 +1979,93 @@ export const useUpdateOwnBranchSubscription = <
   TContext
 > => {
   return useMutation(getUpdateOwnBranchSubscriptionMutationOptions(options));
+};
+
+/**
+ * @summary Owner submits a new ad request for their own branch
+ */
+export const getCreateOwnerAdUrl = (branchId: number) => {
+  return `/api/owner/branches/${branchId}/ads`;
+};
+
+export const createOwnerAd = async (
+  branchId: number,
+  createOwnerAdRequest: CreateOwnerAdRequest,
+  options?: RequestInit,
+): Promise<Ad> => {
+  return customFetch<Ad>(getCreateOwnerAdUrl(branchId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createOwnerAdRequest),
+  });
+};
+
+export const getCreateOwnerAdMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createOwnerAd>>,
+    TError,
+    { branchId: number; data: BodyType<CreateOwnerAdRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createOwnerAd>>,
+  TError,
+  { branchId: number; data: BodyType<CreateOwnerAdRequest> },
+  TContext
+> => {
+  const mutationKey = ["createOwnerAd"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createOwnerAd>>,
+    { branchId: number; data: BodyType<CreateOwnerAdRequest> }
+  > = (props) => {
+    const { branchId, data } = props ?? {};
+
+    return createOwnerAd(branchId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateOwnerAdMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createOwnerAd>>
+>;
+export type CreateOwnerAdMutationBody = BodyType<CreateOwnerAdRequest>;
+export type CreateOwnerAdMutationError = ErrorType<void>;
+
+/**
+ * @summary Owner submits a new ad request for their own branch
+ */
+export const useCreateOwnerAd = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createOwnerAd>>,
+    TError,
+    { branchId: number; data: BodyType<CreateOwnerAdRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createOwnerAd>>,
+  TError,
+  { branchId: number; data: BodyType<CreateOwnerAdRequest> },
+  TContext
+> => {
+  return useMutation(getCreateOwnerAdMutationOptions(options));
 };
 
 /**

@@ -14,6 +14,7 @@ import {
   useUpdateOwnerProfile,
   useRequestBranchApproval,
   useUpdateOwnBranchSubscription,
+  useCreateOwnerAd,
   getGetRestaurantQueryKey,
   useListCities,
 } from "@workspace/api-client-react";
@@ -38,6 +39,7 @@ import {
   ChevronRight, Sparkles, X, ClipboardList, GripVertical,
   Building2, ChevronDown, GitBranch, Clock, Mail, Phone,
   Hash, Receipt, Edit3, ArrowLeft, ShieldCheck, ChevronsUpDown, Check,
+  Megaphone,
 } from "lucide-react";
 import { useAuth, type Branch } from "@/lib/auth";
 import { useUpload } from "@workspace/object-storage-web";
@@ -595,6 +597,136 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
   );
 }
 
+function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigger: React.ReactNode; onSuccess?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({
+    title: "",
+    description: "",
+    startDate: "",
+    endDate: "",
+  });
+  const [imageUrl, setImageUrl] = useState("");
+  const createAd = useCreateOwnerAd();
+  const { toast } = useToast();
+
+  const resetForm = () => {
+    setForm({ title: "", description: "", startDate: "", endDate: "" });
+    setImageUrl("");
+  };
+
+  const handleSubmit = () => {
+    if (!form.title || !form.startDate || !form.endDate) {
+      toast({ variant: "destructive", title: "خطأ", description: "عنوان الإعلان وتاريخي البداية والنهاية مطلوبة" });
+      return;
+    }
+    if (!imageUrl) {
+      toast({ variant: "destructive", title: "خطأ", description: "يرجى رفع صورة الإعلان" });
+      return;
+    }
+    createAd.mutate(
+      {
+        branchId,
+        data: {
+          imageUrl,
+          title: form.title,
+          description: form.description || undefined,
+          startDate: new Date(form.startDate).toISOString(),
+          endDate: new Date(form.endDate).toISOString(),
+        },
+      },
+      {
+        onSuccess: () => {
+          toast({ title: "تم إرسال الإعلان ✓", description: "سيظهر الإعلان بعد مراجعة الإدارة وتفعيله" });
+          setOpen(false);
+          resetForm();
+          onSuccess?.();
+        },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إرسال الإعلان" }),
+      }
+    );
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent className="rounded-[1.5rem] max-w-md" dir="rtl">
+        <DialogHeader>
+          <DialogTitle className="font-black text-xl flex items-center gap-2">
+            <Megaphone className="h-5 w-5 text-primary" />
+            إضافة إعلان
+          </DialogTitle>
+          <DialogDescription>سيتم مراجعة الإعلان من قبل الإدارة قبل ظهوره للزوار</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 mt-2">
+          <div className="space-y-1.5">
+            <Label className="font-bold text-sm">صورة الإعلان <span className="text-destructive">*</span></Label>
+            <ImageUploadButton
+              onUploaded={setImageUrl}
+              existingUrl={imageUrl}
+              onRemove={() => setImageUrl("")}
+              label="ارفع صورة الإعلان"
+              required
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="font-bold text-sm">عنوان الإعلان <span className="text-destructive">*</span></Label>
+            <Input
+              placeholder="مثال: عرض خاص لهذا الأسبوع"
+              value={form.title}
+              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="font-bold text-sm">وصف الإعلان</Label>
+            <Input
+              placeholder="تفاصيل إضافية عن الإعلان"
+              value={form.description}
+              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label className="font-bold text-sm">تاريخ البداية <span className="text-destructive">*</span></Label>
+              <Input
+                type="date"
+                value={form.startDate}
+                onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))}
+                className="rounded-xl h-11 border-2 focus-visible:ring-primary"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="font-bold text-sm">تاريخ النهاية <span className="text-destructive">*</span></Label>
+              <Input
+                type="date"
+                value={form.endDate}
+                onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))}
+                className="rounded-xl h-11 border-2 focus-visible:ring-primary"
+              />
+            </div>
+          </div>
+          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 flex items-start gap-2 text-sm text-amber-700">
+            <Clock className="h-4 w-4 mt-0.5 shrink-0" />
+            <span>سيُحفظ الإعلان كمعلّق حتى تفعيله من قبل الإدارة.</span>
+          </div>
+          <Button
+            onClick={handleSubmit}
+            disabled={createAd.isPending}
+            className="w-full h-12 rounded-xl font-bold text-base gap-2"
+          >
+            {createAd.isPending ? (
+              <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الإرسال...</>
+            ) : (
+              <><Megaphone className="h-4 w-4" /> إرسال الإعلان</>
+            )}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /* ================================================================== */
 /* MAIN DASHBOARD                                                       */
 /* ================================================================== */
@@ -731,6 +863,14 @@ export default function OwnerDashboard() {
           <p className="text-muted-foreground">أهلاً بك — إدارة عروضك اليومية وبيانات منشأتك من هنا</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <AddAdDialog
+            branchId={restaurantId}
+            trigger={
+              <Button variant="outline" size="sm" className="gap-2 rounded-xl text-primary border-primary/30 hover:border-primary/60 hover:bg-primary/5">
+                <Megaphone className="h-4 w-4" /> اضافة اعلان
+              </Button>
+            }
+          />
           <AddBranchDialog
             trigger={
               <Button variant="outline" size="sm" className="gap-2 rounded-xl text-primary border-primary/30 hover:border-primary/60 hover:bg-primary/5">

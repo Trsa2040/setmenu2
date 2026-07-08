@@ -125,6 +125,14 @@ export interface CreateAdRequest {
   price: number;
 }
 
+export interface CreateOwnerAdRequest {
+  imageUrl: string;
+  title: string;
+  description?: string;
+  startDate: string;
+  endDate: string;
+}
+
 export interface UpdateAdRequest {
   imageUrl?: string;
   title?: string;

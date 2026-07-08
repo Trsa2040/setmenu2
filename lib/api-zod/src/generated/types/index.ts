@@ -25,6 +25,7 @@ export * from "./createBranchRequest";
 export * from "./createBranchRequestVenueType";
 export * from "./createCityRequest";
 export * from "./createMealPackageRequest";
+export * from "./createOwnerAdRequest";
 export * from "./createRestaurantRequest";
 export * from "./createSubscriptionInvoiceRequest";
 export * from "./deleteAd200";
