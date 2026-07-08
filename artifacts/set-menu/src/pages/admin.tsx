@@ -787,6 +787,7 @@ export default function AdminDashboard() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [confirmDeleteName, setConfirmDeleteName] = useState("");
   const [permanentDeleteId, setPermanentDeleteId] = useState<number | null>(null);
+  const [previewAd, setPreviewAd] = useState<NonNullable<typeof allAds>[number] | null>(null);
   const [permanentDeleteName, setPermanentDeleteName] = useState("");
   const [showSubscriptionInvoiceForm, setShowSubscriptionInvoiceForm] = useState(false);
   const [subscriptionInvoiceForm, setSubscriptionInvoiceForm] = useState({
@@ -1340,9 +1341,17 @@ export default function AdminDashboard() {
                       <TableRow key={ad.id} className="hover:bg-muted/20 transition-colors">
                         <TableCell>
                           {ad.imageUrl && (
-                            <div className="w-20 rounded-lg overflow-hidden" style={{ aspectRatio: "406/136" }}>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewAd(ad)}
+                              className="w-20 rounded-lg overflow-hidden block relative group"
+                              style={{ aspectRatio: "406/136" }}
+                            >
                               <img src={ad.imageUrl} alt={ad.title} className="w-full h-full object-cover" />
-                            </div>
+                              <span className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center">
+                                <Eye className="h-4 w-4 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                              </span>
+                            </button>
                           )}
                         </TableCell>
                         <TableCell className="font-bold whitespace-nowrap max-w-[150px] truncate">{ad.title}</TableCell>
@@ -1375,6 +1384,13 @@ export default function AdminDashboard() {
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1.5">
+                            <button
+                              onClick={() => setPreviewAd(ad)}
+                              className="h-8 w-8 flex items-center justify-center rounded-xl bg-muted text-foreground hover:bg-muted/70 transition-colors border"
+                              title="معاينة الإعلان"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                            </button>
                             <Select onValueChange={(v: any) => handleAdStatus(ad.id, v)} defaultValue={ad.status}>
                               <SelectTrigger className="h-8 w-28 text-xs rounded-xl border-2">
                                 <SelectValue />
@@ -1827,6 +1843,79 @@ export default function AdminDashboard() {
               >
                 إلغاء
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Ad Preview Dialog ── */}
+      {previewAd && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
+          <div className="bg-background rounded-[1.5rem] border shadow-2xl max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="relative w-full bg-muted" style={{ aspectRatio: "406/136" }}>
+              <img src={previewAd.imageUrl} alt={previewAd.title} className="w-full h-full object-cover" />
+              <button
+                onClick={() => setPreviewAd(null)}
+                className="absolute top-2 left-2 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="font-black text-xl">{previewAd.title}</h3>
+                {previewAd.status === "active" ? (
+                  <Badge className="bg-emerald-100 text-emerald-700 border-none rounded-full gap-1 shrink-0">
+                    <CheckCircle className="w-3 h-3" /> نشط
+                  </Badge>
+                ) : previewAd.status === "paused" ? (
+                  <Badge className="bg-amber-100 text-amber-700 border-none rounded-full gap-1 shrink-0">
+                    <PauseCircle className="w-3 h-3" /> موقوف
+                  </Badge>
+                ) : (
+                  <Badge variant="secondary" className="rounded-full gap-1 shrink-0">
+                    <XCircle className="w-3 h-3" /> منتهي
+                  </Badge>
+                )}
+              </div>
+              {previewAd.description && (
+                <p className="text-sm text-muted-foreground leading-relaxed">{previewAd.description}</p>
+              )}
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="rounded-xl bg-muted/40 p-3">
+                  <div className="text-xs text-muted-foreground">المنشأة</div>
+                  <div className="font-bold">{previewAd.restaurantName}</div>
+                </div>
+                <div className="rounded-xl bg-muted/40 p-3">
+                  <div className="text-xs text-muted-foreground">المدينة</div>
+                  <div className="font-bold">{previewAd.cityNameAr}</div>
+                </div>
+                <div className="rounded-xl bg-muted/40 p-3">
+                  <div className="text-xs text-muted-foreground">الفترة</div>
+                  <div className="font-bold">
+                    {new Date(previewAd.startDate).toLocaleDateString("ar-SA")} ← {new Date(previewAd.endDate).toLocaleDateString("ar-SA")}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-muted/40 p-3">
+                  <div className="text-xs text-muted-foreground">التكلفة</div>
+                  <div className="font-black text-primary">{previewAd.price} ر</div>
+                </div>
+              </div>
+              <div className="flex gap-3 pt-1">
+                <button
+                  onClick={() => { handleAdStatus(previewAd.id, "active"); setPreviewAd(null); }}
+                  disabled={previewAd.status === "active" || updateAd.isPending}
+                  className="flex-1 h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                >
+                  <CheckCircle className="h-4 w-4" /> موافقة وتفعيل
+                </button>
+                <button
+                  onClick={() => setPreviewAd(null)}
+                  className="flex-1 h-11 rounded-xl border-2 font-bold text-sm hover:bg-muted transition-colors"
+                >
+                  إغلاق
+                </button>
+              </div>
             </div>
           </div>
         </div>
