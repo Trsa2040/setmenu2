@@ -165,20 +165,6 @@ export default function Home() {
       </div>
       <div className="max-w-7xl mx-auto px-4 md:px-8 py-5 space-y-5">
 
-        {/* Hero Banner — 3:1 ratio (406×136) */}
-
-        <div
-          className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-l from-primary via-orange-500 to-amber-400 text-white shadow-lg shadow-primary/30 flex items-center"
-          style={{ aspectRatio: "406/136" }}
-        >
-          <div className="absolute left-0 bottom-0 opacity-20" style={{ backgroundImage: "radial-gradient(circle, white 2px, transparent 2px)", backgroundSize: "24px 24px", width: "50%", height: "100%" }} />
-          <div className="absolute -left-8 -bottom-8 w-28 h-28 rounded-full bg-white/10" />
-          <div className="relative px-5 py-0">
-            <h1 className="text-xl md:text-3xl font-black leading-tight">اكتشف أشهى مطاعم مدينتك</h1>
-            <p className="text-white/80 text-[11px] leading-relaxed mt-0.5">فطور، غداء، وعشاء — أفضل العروض بأفضل الأسعار</p>
-          </div>
-        </div>
-
         {/* Ads Carousel — restaurant ads for selected city */}
         {ads && ads.length > 0 && (
           <div>
