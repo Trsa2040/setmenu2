@@ -297,13 +297,13 @@ export interface CreateBranchRequest {
   name: string;
   cityId: number;
   kind?: RestaurantKind;
-  phone?: string;
-  googleMapsUrl?: string;
+  phone: string;
+  googleMapsUrl: string;
   commercialRegName?: string;
-  commercialRegNumber?: string;
-  commercialRegImageUrl?: string;
+  commercialRegNumber: string;
+  commercialRegImageUrl: string;
   shopLicenseImageUrl?: string;
-  venueType?: CreateBranchRequestVenueType;
+  venueType: CreateBranchRequestVenueType;
 }
 
 export interface UploadUrlRequest {

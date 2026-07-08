@@ -432,6 +432,18 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
       toast({ variant: "destructive", title: "خطأ", description: "اسم الفرع والمدينة مطلوبان" });
       return;
     }
+    if (!form.phone) {
+      toast({ variant: "destructive", title: "خطأ", description: "رقم الجوال / واتساب مطلوب" });
+      return;
+    }
+    if (!form.googleMapsUrl) {
+      toast({ variant: "destructive", title: "خطأ", description: "رابط قوقل ماب مطلوب" });
+      return;
+    }
+    if (!form.commercialRegNumber) {
+      toast({ variant: "destructive", title: "خطأ", description: "رقم رخصة المحل مطلوب" });
+      return;
+    }
     if (!crFileUrl) {
       toast({ variant: "destructive", title: "خطأ", description: "يرجى رفع السجل التجاري للفرع" });
       return;
@@ -442,10 +454,10 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
           name: form.name,
           cityId: parseInt(form.cityId),
           kind: form.kind,
-          phone: form.phone || undefined,
-          googleMapsUrl: form.googleMapsUrl || undefined,
+          phone: form.phone,
+          googleMapsUrl: form.googleMapsUrl,
           commercialRegImageUrl: crFileUrl,
-          commercialRegNumber: form.commercialRegNumber || undefined,
+          commercialRegNumber: form.commercialRegNumber,
           venueType: form.venueType,
         },
       },
@@ -521,7 +533,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label className="font-bold text-sm">رقم الجوال / واتساب</Label>
+            <Label className="font-bold text-sm">رقم الجوال / واتساب <span className="text-destructive">*</span></Label>
             <Input
               placeholder="05XXXXXXXX"
               value={form.phone}
@@ -531,7 +543,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="font-bold text-sm">رابط قوقل ماب</Label>
+            <Label className="font-bold text-sm">رابط قوقل ماب <span className="text-destructive">*</span></Label>
             <Input
               placeholder="https://maps.google.com/..."
               value={form.googleMapsUrl}
@@ -541,7 +553,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="font-bold text-sm">رخصة محل</Label>
+            <Label className="font-bold text-sm">رخصة محل <span className="text-destructive">*</span></Label>
             <Input
               placeholder="10XXXXXXXX"
               value={form.commercialRegNumber}
