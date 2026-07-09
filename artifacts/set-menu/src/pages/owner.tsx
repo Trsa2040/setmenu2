@@ -1911,9 +1911,9 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
           </div>
           <div className="space-y-1.5">
             <Label className="font-bold text-xs text-muted-foreground">صورة الباقة</Label>
-            {imageUrl ? (
-              <div className="flex items-center gap-2">
-                <ImageUploadButton onUploaded={setImageUrl} compact label="تغيير" />
+            <div className="flex items-center gap-2">
+              <ImageUploadButton onUploaded={setImageUrl} compact label={imageUrl ? "تغيير" : "رفع صورة"} />
+              {imageUrl && (
                 <button
                   type="button"
                   onClick={() => setImageUrl("")}
@@ -1922,10 +1922,8 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
                   <X className="h-3 w-3" />
                   حذف الصورة
                 </button>
-              </div>
-            ) : (
-              <ImageUploadButton onUploaded={setImageUrl} label="رفع صورة" />
-            )}
+              )}
+            </div>
           </div>
           <div className="space-y-1.5">
             <Label className="font-bold text-sm">السعر (ريال)</Label>
