@@ -19,11 +19,14 @@ import {
   useCreateSubscriptionInvoice,
   useUpdateSubscriptionInvoice,
   useListCities,
+  useListAdminMessages,
+  useSendAdminMessage,
   getGetAdminOverviewQueryKey,
   getListAdminAdsQueryKey,
   getListAdInvoicesQueryKey,
   getListSubscriptionInvoicesQueryKey,
   getGetArchivedRestaurantsQueryKey,
+  getListAdminMessagesQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -68,6 +71,10 @@ import {
   User,
   Globe,
   Info,
+  MessageSquare,
+  Send,
+  Inbox,
+  Bell,
 } from "lucide-react";
 import { ImageUploadButton } from "@/components/image-upload";
 
@@ -743,7 +750,7 @@ function AdminRestaurantDetailPanel({
   );
 }
 
-type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "subscription-invoices" | "archive";
+type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "subscription-invoices" | "archive" | "messages";
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState<AdminTab>("restaurants");
@@ -783,6 +790,8 @@ export default function AdminDashboard() {
   const updateSubscriptionInvoice = useUpdateSubscriptionInvoice();
   const createSubscriptionInvoice = useCreateSubscriptionInvoice();
   const { data: archivedRestaurants, isLoading: archivedLoading } = useGetArchivedRestaurants();
+  const { data: adminMessages = [], refetch: refetchAdminMessages } = useListAdminMessages();
+  const sendMessage = useSendAdminMessage();
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [confirmDeleteName, setConfirmDeleteName] = useState("");
@@ -790,6 +799,8 @@ export default function AdminDashboard() {
   const [previewAd, setPreviewAd] = useState<NonNullable<typeof allAds>[number] | null>(null);
   const [permanentDeleteName, setPermanentDeleteName] = useState("");
   const [showSubscriptionInvoiceForm, setShowSubscriptionInvoiceForm] = useState(false);
+  const [showMsgForm, setShowMsgForm] = useState(false);
+  const [msgForm, setMsgForm] = useState({ restaurantId: "", subject: "", body: "" });
   const [subscriptionInvoiceForm, setSubscriptionInvoiceForm] = useState({
     restaurantId: "",
     amount: "",
@@ -803,6 +814,7 @@ export default function AdminDashboard() {
     queryClient.invalidateQueries({ queryKey: getListAdInvoicesQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListSubscriptionInvoicesQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetArchivedRestaurantsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getListAdminMessagesQueryKey() });
   };
 
   const handleDeleteRestaurant = (id: number, name: string) => {
@@ -985,6 +997,7 @@ export default function AdminDashboard() {
     { key: "invoices", label: "فواتير الإعلانات", icon: FileText },
     { key: "subscription-invoices", label: "فواتير الاشتراكات", icon: FileText },
     { key: "archive", label: "الأرشيف", icon: Archive },
+    { key: "messages", label: "المراسلات", icon: MessageSquare },
   ];
 
   return (
@@ -1753,6 +1766,127 @@ export default function AdminDashboard() {
             )}
           </div>
         </Card>
+      )}
+
+      {/* ── Messages Section ── */}
+      {tab === "messages" && (
+        <div className="space-y-4">
+          <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
+            <CardHeader className="bg-muted/30 border-b px-6 py-4">
+              <div className="flex items-center justify-between gap-3">
+                <CardTitle className="font-black text-xl flex items-center gap-2">
+                  <MessageSquare className="h-5 w-5 text-primary" />
+                  المراسلات مع المنشآت
+                  <Badge variant="outline" className="rounded-full text-xs mr-2">{adminMessages.length}</Badge>
+                </CardTitle>
+                <button
+                  onClick={() => setShowMsgForm(!showMsgForm)}
+                  className="flex items-center gap-1.5 h-9 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 transition-colors"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  رسالة جديدة
+                </button>
+              </div>
+            </CardHeader>
+            {showMsgForm && (
+              <div className="border-b bg-primary/5 p-5 space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <select
+                    value={msgForm.restaurantId}
+                    onChange={(e) => setMsgForm((f) => ({ ...f, restaurantId: e.target.value }))}
+                    className="h-10 rounded-xl border-2 bg-background px-3 text-sm font-medium focus:outline-none focus:border-primary md:col-span-1"
+                    dir="rtl"
+                  >
+                    <option value="">اختر المنشأة</option>
+                    {(overview?.restaurants ?? []).map((r) => (
+                      <option key={r.id} value={String(r.id)}>{r.name}</option>
+                    ))}
+                  </select>
+                  <input
+                    value={msgForm.subject}
+                    onChange={(e) => setMsgForm((f) => ({ ...f, subject: e.target.value }))}
+                    placeholder="موضوع الرسالة"
+                    className="h-10 rounded-xl border-2 bg-background px-3 text-sm font-medium focus:outline-none focus:border-primary md:col-span-2"
+                    dir="rtl"
+                  />
+                </div>
+                <textarea
+                  value={msgForm.body}
+                  onChange={(e) => setMsgForm((f) => ({ ...f, body: e.target.value }))}
+                  placeholder="نص الرسالة..."
+                  rows={3}
+                  className="w-full rounded-xl border-2 bg-background px-3 py-2 text-sm font-medium focus:outline-none focus:border-primary resize-none"
+                  dir="rtl"
+                />
+                <div className="flex gap-2 justify-end">
+                  <button
+                    onClick={() => { setShowMsgForm(false); setMsgForm({ restaurantId: "", subject: "", body: "" }); }}
+                    className="h-9 px-4 rounded-xl border text-sm font-bold hover:bg-muted transition-colors"
+                  >
+                    إلغاء
+                  </button>
+                  <button
+                    disabled={!msgForm.restaurantId || !msgForm.subject.trim() || !msgForm.body.trim() || sendMessage.isPending}
+                    onClick={() => {
+                      sendMessage.mutate(
+                        { data: { restaurantId: Number(msgForm.restaurantId), subject: msgForm.subject.trim(), body: msgForm.body.trim() } },
+                        {
+                          onSuccess: () => {
+                            toast({ title: "تم الإرسال ✓", description: "الرسالة وصلت للمنشأة" });
+                            setShowMsgForm(false);
+                            setMsgForm({ restaurantId: "", subject: "", body: "" });
+                            void refetchAdminMessages();
+                          },
+                          onError: () => toast({ variant: "destructive", title: "خطأ في الإرسال" }),
+                        }
+                      );
+                    }}
+                    className="h-9 px-5 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    {sendMessage.isPending
+                      ? <><div className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الإرسال...</>
+                      : <><Send className="h-3.5 w-3.5" /> إرسال</>}
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="divide-y">
+              {adminMessages.length === 0 ? (
+                <div className="text-center py-14 space-y-3">
+                  <Inbox className="h-10 w-10 text-muted-foreground/30 mx-auto" />
+                  <p className="text-muted-foreground font-bold">لا يوجد رسائل مرسلة بعد</p>
+                  <p className="text-xs text-muted-foreground/70">استخدم زر "رسالة جديدة" لمراسلة المنشآت</p>
+                </div>
+              ) : adminMessages.map((msg) => (
+                <div key={msg.id} className="px-6 py-4 hover:bg-muted/20 transition-colors">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-black text-sm">{msg.subject}</span>
+                        <Badge variant="outline" className="rounded-full text-[10px] font-bold">
+                          {msg.restaurantName}
+                        </Badge>
+                        {msg.isRead ? (
+                          <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-0.5">
+                            <CheckCircle className="h-3 w-3" /> مقروءة
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-bold text-amber-600 flex items-center gap-0.5">
+                            <Bell className="h-3 w-3" /> غير مقروءة
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-muted-foreground leading-relaxed">{msg.body}</p>
+                    </div>
+                    <span className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0 pt-0.5">
+                      {new Date(msg.createdAt).toLocaleDateString("ar-SA")}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
       )}
 
       {/* ── Restaurant Preview Modal ── */}

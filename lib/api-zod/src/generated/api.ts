@@ -1346,6 +1346,83 @@ export const GetStorageObjectParams = zod.object({
 });
 
 /**
+ * @summary List messages for the logged-in owner's branches
+ */
+export const ListOwnerMessagesResponseItem = zod.object({
+  id: zod.number(),
+  restaurantId: zod.number(),
+  restaurantName: zod.string(),
+  subject: zod.string(),
+  body: zod.string(),
+  isRead: zod.boolean(),
+  createdAt: zod.coerce.date(),
+});
+export const ListOwnerMessagesResponse = zod.array(
+  ListOwnerMessagesResponseItem,
+);
+
+/**
+ * @summary Mark a message as read
+ */
+export const MarkMessageReadParams = zod.object({
+  messageId: zod.coerce.number(),
+});
+
+export const MarkMessageReadResponse = zod.object({
+  id: zod.number(),
+  restaurantId: zod.number(),
+  restaurantName: zod.string(),
+  subject: zod.string(),
+  body: zod.string(),
+  isRead: zod.boolean(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary List all invoices (subscription + ad) for the owner's branches
+ */
+export const ListOwnerInvoicesResponseItem = zod.object({
+  id: zod.number(),
+  type: zod.enum(["subscription", "ad"]),
+  restaurantId: zod.number(),
+  restaurantName: zod.string(),
+  amount: zod.number(),
+  status: zod.string(),
+  dueDate: zod.string(),
+  paidAt: zod.coerce.date().nullish(),
+  notes: zod.string(),
+  createdAt: zod.coerce.date(),
+});
+export const ListOwnerInvoicesResponse = zod.array(
+  ListOwnerInvoicesResponseItem,
+);
+
+/**
+ * @summary List all branch messages
+ */
+export const ListAdminMessagesResponseItem = zod.object({
+  id: zod.number(),
+  restaurantId: zod.number(),
+  restaurantName: zod.string(),
+  subject: zod.string(),
+  body: zod.string(),
+  isRead: zod.boolean(),
+  createdAt: zod.coerce.date(),
+});
+export const ListAdminMessagesResponse = zod.array(
+  ListAdminMessagesResponseItem,
+);
+
+/**
+ * @summary Send a message to a restaurant branch
+ */
+export const SendAdminMessageBody = zod.object({
+  restaurantId: zod.number(),
+  subject: zod.string(),
+  body: zod.string(),
+});
+
+/**
  * @summary Update restaurant subscription
  */
 export const UpdateRestaurantSubscriptionParams = zod.object({

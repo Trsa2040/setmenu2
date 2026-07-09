@@ -130,6 +130,15 @@ export const subscriptionInvoicesTable = pgTable("set_menu_subscription_invoices
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const branchMessagesTable = pgTable("set_menu_branch_messages", {
+  id: serial("id").primaryKey(),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  isRead: boolean("is_read").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const insertOwnerAccountSchema = createInsertSchema(ownerAccountsTable).omit({ id: true, createdAt: true });
 export const insertCitySchema = createInsertSchema(citiesTable).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertRestaurantSchema = createInsertSchema(restaurantsTable).omit({ id: true, createdAt: true, updatedAt: true });
@@ -155,3 +164,6 @@ export type AdInvoice = typeof adInvoicesTable.$inferSelect;
 export type InsertAdInvoice = z.infer<typeof insertAdInvoiceSchema>;
 export type SubscriptionInvoice = typeof subscriptionInvoicesTable.$inferSelect;
 export type InsertSubscriptionInvoice = z.infer<typeof insertSubscriptionInvoiceSchema>;
+export const insertBranchMessageSchema = createInsertSchema(branchMessagesTable).omit({ id: true, createdAt: true });
+export type BranchMessage = typeof branchMessagesTable.$inferSelect;
+export type InsertBranchMessage = z.infer<typeof insertBranchMessageSchema>;

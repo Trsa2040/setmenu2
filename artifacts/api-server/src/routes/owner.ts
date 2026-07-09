@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
-import { adsTable, db, mealPackagesTable, ownerAccountsTable, restaurantAnalyticsTable, restaurantsTable } from "@workspace/db";
+import { and, desc, eq, inArray } from "drizzle-orm";
+import { adsTable, adInvoicesTable, branchMessagesTable, db, mealPackagesTable, ownerAccountsTable, restaurantAnalyticsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import {
   CreateOwnerAdBody,
   CreateOwnerBranchBody,
@@ -360,6 +360,125 @@ router.post("/owner/branches/:branchId/ads", async (req, res): Promise<void> => 
     .returning();
 
   res.status(201).json(UpdateAdResponse.parse(ad));
+});
+
+/* ── Messages ── */
+
+router.get("/owner/messages", async (req, res): Promise<void> => {
+  if (!req.session.ownerAccountId) { res.status(401).json({ error: "غير مسجل الدخول" }); return; }
+
+  const branches = await db
+    .select({ id: restaurantsTable.id, name: restaurantsTable.name })
+    .from(restaurantsTable)
+    .where(eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId));
+
+  if (branches.length === 0) { res.json([]); return; }
+  const branchIds = branches.map((b) => b.id);
+
+  const messages = await db
+    .select({
+      id: branchMessagesTable.id,
+      restaurantId: branchMessagesTable.restaurantId,
+      restaurantName: restaurantsTable.name,
+      subject: branchMessagesTable.subject,
+      body: branchMessagesTable.body,
+      isRead: branchMessagesTable.isRead,
+      createdAt: branchMessagesTable.createdAt,
+    })
+    .from(branchMessagesTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, branchMessagesTable.restaurantId))
+    .where(inArray(branchMessagesTable.restaurantId, branchIds))
+    .orderBy(desc(branchMessagesTable.createdAt));
+
+  res.json(messages);
+});
+
+router.patch("/owner/messages/:messageId/read", async (req, res): Promise<void> => {
+  if (!req.session.ownerAccountId) { res.status(401).json({ error: "غير مسجل الدخول" }); return; }
+
+  const messageId = parseInt(req.params.messageId, 10);
+  if (isNaN(messageId)) { res.status(400).json({ error: "معرّف غير صالح" }); return; }
+
+  const branches = await db
+    .select({ id: restaurantsTable.id })
+    .from(restaurantsTable)
+    .where(eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId));
+
+  if (branches.length === 0) { res.status(404).json({ error: "لا يوجد" }); return; }
+  const branchIds = branches.map((b) => b.id);
+
+  const [updated] = await db
+    .update(branchMessagesTable)
+    .set({ isRead: true })
+    .where(and(eq(branchMessagesTable.id, messageId), inArray(branchMessagesTable.restaurantId, branchIds)))
+    .returning();
+
+  if (!updated) { res.status(404).json({ error: "الرسالة غير موجودة" }); return; }
+
+  const [r] = await db
+    .select({ name: restaurantsTable.name })
+    .from(restaurantsTable)
+    .where(eq(restaurantsTable.id, updated.restaurantId))
+    .limit(1);
+
+  res.json({ ...updated, restaurantName: r?.name ?? "" });
+});
+
+/* ── Invoices (subscription + ad combined) ── */
+
+router.get("/owner/invoices", async (req, res): Promise<void> => {
+  if (!req.session.ownerAccountId) { res.status(401).json({ error: "غير مسجل الدخول" }); return; }
+
+  const branches = await db
+    .select({ id: restaurantsTable.id, name: restaurantsTable.name })
+    .from(restaurantsTable)
+    .where(eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId));
+
+  if (branches.length === 0) { res.json([]); return; }
+  const branchIds = branches.map((b) => b.id);
+  const nameMap: Record<number, string> = Object.fromEntries(branches.map((b) => [b.id, b.name]));
+
+  const [subInvoices, adInvs] = await Promise.all([
+    db
+      .select()
+      .from(subscriptionInvoicesTable)
+      .where(inArray(subscriptionInvoicesTable.restaurantId, branchIds))
+      .orderBy(desc(subscriptionInvoicesTable.createdAt)),
+    db
+      .select()
+      .from(adInvoicesTable)
+      .where(inArray(adInvoicesTable.restaurantId, branchIds))
+      .orderBy(desc(adInvoicesTable.createdAt)),
+  ]);
+
+  const result = [
+    ...subInvoices.map((i) => ({
+      id: i.id,
+      type: "subscription" as const,
+      restaurantId: i.restaurantId,
+      restaurantName: nameMap[i.restaurantId] ?? "",
+      amount: i.amount,
+      status: i.status,
+      dueDate: i.dueDate,
+      paidAt: i.paidAt ?? null,
+      notes: i.notes,
+      createdAt: i.createdAt,
+    })),
+    ...adInvs.map((i) => ({
+      id: i.id,
+      type: "ad" as const,
+      restaurantId: i.restaurantId,
+      restaurantName: nameMap[i.restaurantId] ?? "",
+      amount: i.amount,
+      status: i.status,
+      dueDate: i.dueDate,
+      paidAt: i.paidAt ?? null,
+      notes: i.notes,
+      createdAt: i.createdAt,
+    })),
+  ].sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
+
+  res.json(result);
 });
 
 export default router;

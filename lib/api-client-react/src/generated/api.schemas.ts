@@ -524,6 +524,43 @@ export interface AdminOverview {
   restaurants: AdminRestaurantStatus[];
 }
 
+export interface BranchMessage {
+  id: number;
+  restaurantId: number;
+  restaurantName: string;
+  subject: string;
+  body: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface SendMessageRequest {
+  restaurantId: number;
+  subject: string;
+  body: string;
+}
+
+export type OwnerInvoiceItemType =
+  (typeof OwnerInvoiceItemType)[keyof typeof OwnerInvoiceItemType];
+
+export const OwnerInvoiceItemType = {
+  subscription: "subscription",
+  ad: "ad",
+} as const;
+
+export interface OwnerInvoiceItem {
+  id: number;
+  type: OwnerInvoiceItemType;
+  restaurantId: number;
+  restaurantName: string;
+  amount: number;
+  status: string;
+  dueDate: string;
+  paidAt?: string | null;
+  notes: string;
+  createdAt: string;
+}
+
 export type ListRestaurantsParams = {
   cityId?: number;
   search?: string;

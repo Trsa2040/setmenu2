@@ -24,6 +24,7 @@ import type {
   AdminRestaurantFull,
   AnalyticsSummary,
   ArchivedRestaurantItem,
+  BranchMessage,
   BranchSummary,
   City,
   CreateAdInvoiceRequest,
@@ -39,6 +40,7 @@ import type {
   ListAdsParams,
   ListRestaurantsParams,
   MealPackage,
+  OwnerInvoiceItem,
   OwnerLoginResponse,
   OwnerProfile,
   RateRestaurantRequest,
@@ -49,6 +51,7 @@ import type {
   ReplaceMenuItemsRequest,
   RestaurantCard,
   RestaurantDetail,
+  SendMessageRequest,
   SubscriptionInvoiceWithDetails,
   UpdateAdInvoiceRequest,
   UpdateAdRequest,
@@ -3673,6 +3676,401 @@ export function useGetStorageObject<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary List messages for the logged-in owner's branches
+ */
+export const getListOwnerMessagesUrl = () => {
+  return `/api/owner/messages`;
+};
+
+export const listOwnerMessages = async (
+  options?: RequestInit,
+): Promise<BranchMessage[]> => {
+  return customFetch<BranchMessage[]>(getListOwnerMessagesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListOwnerMessagesQueryKey = () => {
+  return [`/api/owner/messages`] as const;
+};
+
+export const getListOwnerMessagesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listOwnerMessages>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listOwnerMessages>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListOwnerMessagesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listOwnerMessages>>
+  > = ({ signal }) => listOwnerMessages({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listOwnerMessages>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListOwnerMessagesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listOwnerMessages>>
+>;
+export type ListOwnerMessagesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List messages for the logged-in owner's branches
+ */
+
+export function useListOwnerMessages<
+  TData = Awaited<ReturnType<typeof listOwnerMessages>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listOwnerMessages>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListOwnerMessagesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Mark a message as read
+ */
+export const getMarkMessageReadUrl = (messageId: number) => {
+  return `/api/owner/messages/${messageId}/read`;
+};
+
+export const markMessageRead = async (
+  messageId: number,
+  options?: RequestInit,
+): Promise<BranchMessage> => {
+  return customFetch<BranchMessage>(getMarkMessageReadUrl(messageId), {
+    ...options,
+    method: "PATCH",
+  });
+};
+
+export const getMarkMessageReadMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markMessageRead>>,
+    TError,
+    { messageId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof markMessageRead>>,
+  TError,
+  { messageId: number },
+  TContext
+> => {
+  const mutationKey = ["markMessageRead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof markMessageRead>>,
+    { messageId: number }
+  > = (props) => {
+    const { messageId } = props ?? {};
+
+    return markMessageRead(messageId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarkMessageReadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof markMessageRead>>
+>;
+
+export type MarkMessageReadMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Mark a message as read
+ */
+export const useMarkMessageRead = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markMessageRead>>,
+    TError,
+    { messageId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof markMessageRead>>,
+  TError,
+  { messageId: number },
+  TContext
+> => {
+  return useMutation(getMarkMessageReadMutationOptions(options));
+};
+
+/**
+ * @summary List all invoices (subscription + ad) for the owner's branches
+ */
+export const getListOwnerInvoicesUrl = () => {
+  return `/api/owner/invoices`;
+};
+
+export const listOwnerInvoices = async (
+  options?: RequestInit,
+): Promise<OwnerInvoiceItem[]> => {
+  return customFetch<OwnerInvoiceItem[]>(getListOwnerInvoicesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListOwnerInvoicesQueryKey = () => {
+  return [`/api/owner/invoices`] as const;
+};
+
+export const getListOwnerInvoicesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listOwnerInvoices>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listOwnerInvoices>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListOwnerInvoicesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listOwnerInvoices>>
+  > = ({ signal }) => listOwnerInvoices({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listOwnerInvoices>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListOwnerInvoicesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listOwnerInvoices>>
+>;
+export type ListOwnerInvoicesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all invoices (subscription + ad) for the owner's branches
+ */
+
+export function useListOwnerInvoices<
+  TData = Awaited<ReturnType<typeof listOwnerInvoices>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listOwnerInvoices>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListOwnerInvoicesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List all branch messages
+ */
+export const getListAdminMessagesUrl = () => {
+  return `/api/admin/messages`;
+};
+
+export const listAdminMessages = async (
+  options?: RequestInit,
+): Promise<BranchMessage[]> => {
+  return customFetch<BranchMessage[]>(getListAdminMessagesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAdminMessagesQueryKey = () => {
+  return [`/api/admin/messages`] as const;
+};
+
+export const getListAdminMessagesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAdminMessages>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminMessages>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAdminMessagesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAdminMessages>>
+  > = ({ signal }) => listAdminMessages({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminMessages>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdminMessagesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAdminMessages>>
+>;
+export type ListAdminMessagesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all branch messages
+ */
+
+export function useListAdminMessages<
+  TData = Awaited<ReturnType<typeof listAdminMessages>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminMessages>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminMessagesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Send a message to a restaurant branch
+ */
+export const getSendAdminMessageUrl = () => {
+  return `/api/admin/messages`;
+};
+
+export const sendAdminMessage = async (
+  sendMessageRequest: SendMessageRequest,
+  options?: RequestInit,
+): Promise<BranchMessage> => {
+  return customFetch<BranchMessage>(getSendAdminMessageUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(sendMessageRequest),
+  });
+};
+
+export const getSendAdminMessageMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendAdminMessage>>,
+    TError,
+    { data: BodyType<SendMessageRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendAdminMessage>>,
+  TError,
+  { data: BodyType<SendMessageRequest> },
+  TContext
+> => {
+  const mutationKey = ["sendAdminMessage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendAdminMessage>>,
+    { data: BodyType<SendMessageRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendAdminMessage(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendAdminMessageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendAdminMessage>>
+>;
+export type SendAdminMessageMutationBody = BodyType<SendMessageRequest>;
+export type SendAdminMessageMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Send a message to a restaurant branch
+ */
+export const useSendAdminMessage = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendAdminMessage>>,
+    TError,
+    { data: BodyType<SendMessageRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendAdminMessage>>,
+  TError,
+  { data: BodyType<SendMessageRequest> },
+  TContext
+> => {
+  return useMutation(getSendAdminMessageMutationOptions(options));
+};
 
 /**
  * @summary Update restaurant subscription

@@ -18,6 +18,8 @@ tags:
     description: Advertisement management
   - name: admin
     description: Super admin operations
+  - name: owner
+    description: Restaurant owner operations
   - name: Storage
     description: Object storage upload and serving endpoints.
 paths:
@@ -784,6 +786,83 @@ paths:
               schema:
                 type: string
                 format: binary
+  /owner/messages:
+    get:
+      operationId: listOwnerMessages
+      tags: [owner]
+      summary: List messages for the logged-in owner's branches
+      responses:
+        "200":
+          description: Messages list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BranchMessage"
+  /owner/messages/{messageId}/read:
+    patch:
+      operationId: markMessageRead
+      tags: [owner]
+      summary: Mark a message as read
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchMessage"
+  /owner/invoices:
+    get:
+      operationId: listOwnerInvoices
+      tags: [owner]
+      summary: List all invoices (subscription + ad) for the owner's branches
+      responses:
+        "200":
+          description: Invoices list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OwnerInvoiceItem"
+  /admin/messages:
+    get:
+      operationId: listAdminMessages
+      tags: [admin]
+      summary: List all branch messages
+      responses:
+        "200":
+          description: Messages list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BranchMessage"
+    post:
+      operationId: sendAdminMessage
+      tags: [admin]
+      summary: Send a message to a restaurant branch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageRequest"
+      responses:
+        "201":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchMessage"
   /admin/restaurants/{restaurantId}/subscription:
     patch:
       operationId: updateRestaurantSubscription
@@ -1655,3 +1734,60 @@ components:
           items:
             $ref: "#/components/schemas/AdminRestaurantStatus"
       required: [totalRestaurants, activeSubscriptions, pendingApprovals, totalCallClicks, totalLocationClicks, totalActiveAds, restaurants]
+    BranchMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        restaurantId:
+          type: integer
+        restaurantName:
+          type: string
+        subject:
+          type: string
+        body:
+          type: string
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, restaurantId, restaurantName, subject, body, isRead, createdAt]
+    SendMessageRequest:
+      type: object
+      properties:
+        restaurantId:
+          type: integer
+        subject:
+          type: string
+        body:
+          type: string
+      required: [restaurantId, subject, body]
+    OwnerInvoiceItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [subscription, ad]
+        restaurantId:
+          type: integer
+        restaurantName:
+          type: string
+        amount:
+          type: integer
+        status:
+          type: string
+        dueDate:
+          type: string
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+        notes:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, type, restaurantId, restaurantName, amount, status, dueDate, notes, createdAt]

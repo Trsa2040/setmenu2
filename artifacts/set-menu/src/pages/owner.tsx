@@ -17,6 +17,10 @@ import {
   useCreateOwnerAd,
   getGetRestaurantQueryKey,
   useListCities,
+  useListOwnerMessages,
+  useMarkMessageRead,
+  useListOwnerInvoices,
+  getListOwnerMessagesQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -40,6 +44,7 @@ import {
   Building2, ChevronDown, GitBranch, Clock, Mail, Phone,
   Hash, Receipt, Edit3, ArrowLeft, ShieldCheck, ChevronsUpDown, Check,
   Megaphone, Camera, Loader2,
+  Bell, MessageSquare, FileCheck,
 } from "lucide-react";
 import { useAuth, type Branch } from "@/lib/auth";
 import { useUpload } from "@workspace/object-storage-web";
@@ -92,6 +97,14 @@ function MainAccountDashboard({
   const updateProfile = useUpdateOwnerProfile();
   const { data: cities } = useListCities();
   const { toast } = useToast();
+
+  const { data: messages = [], refetch: refetchMessages } = useListOwnerMessages();
+  const { data: ownerInvoices = [] } = useListOwnerInvoices();
+  const markRead = useMarkMessageRead();
+  const unreadCount = messages.filter((m) => !m.isRead).length;
+
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [inboxTab, setInboxTab] = useState<"messages" | "invoices">("messages");
 
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState({ name: "", phone: "", vatNumber: "" });
@@ -147,7 +160,19 @@ function MainAccountDashboard({
               <p className="text-sm text-muted-foreground mt-0.5">{profile?.email}</p>
             </div>
           </div>
-          <div className="flex gap-2 shrink-0 flex-wrap">
+          <div className="flex gap-2 shrink-0 flex-wrap items-center">
+            {/* Bell / Inbox */}
+            <button
+              onClick={() => setInboxOpen(true)}
+              className="relative w-10 h-10 rounded-xl border flex items-center justify-center hover:bg-muted transition-colors"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1.5 -left-1.5 min-w-[18px] h-[18px] rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center px-1 border-2 border-background">
+                  {unreadCount > 9 ? "٩+" : unreadCount}
+                </span>
+              )}
+            </button>
             <Button variant="outline" size="sm" onClick={openEdit}
               className="gap-2 rounded-xl border-primary/30 text-primary hover:bg-primary/5">
               <Edit3 className="h-3.5 w-3.5" /> تعديل الحساب
@@ -328,6 +353,146 @@ function MainAccountDashboard({
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* ── Inbox Dialog ── */}
+      {inboxOpen && (
+        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
+          <div className="relative w-full max-w-lg bg-background rounded-t-[2rem] md:rounded-[2rem] shadow-2xl flex flex-col max-h-[90dvh] animate-in slide-in-from-bottom-4 md:zoom-in-95 duration-200">
+            {/* Header */}
+            <div className="flex items-center justify-between px-5 py-4 border-b shrink-0">
+              <h2 className="font-black text-lg flex items-center gap-2">
+                <Bell className="h-5 w-5 text-primary" />
+                صندوق الوارد
+              </h2>
+              <button onClick={() => setInboxOpen(false)} className="w-9 h-9 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80 transition-colors">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {/* Tab Switcher */}
+            <div className="flex gap-2 px-5 pt-4 pb-3 shrink-0">
+              <button
+                onClick={() => setInboxTab("messages")}
+                className={cn("flex-1 h-9 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5",
+                  inboxTab === "messages" ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground hover:text-foreground")}
+              >
+                <MessageSquare className="h-3.5 w-3.5" />
+                الرسائل
+                {unreadCount > 0 && (
+                  <span className="w-5 h-5 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+              <button
+                onClick={() => setInboxTab("invoices")}
+                className={cn("flex-1 h-9 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5",
+                  inboxTab === "invoices" ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground hover:text-foreground")}
+              >
+                <FileCheck className="h-3.5 w-3.5" />
+                الفواتير
+                <span className={cn("w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center",
+                  inboxTab === "invoices" ? "bg-white/20 text-white" : "bg-muted-foreground/20 text-foreground/70")}>
+                  {ownerInvoices.length}
+                </span>
+              </button>
+            </div>
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto px-5 pb-6 space-y-3">
+              {inboxTab === "messages" ? (
+                messages.length === 0 ? (
+                  <div className="text-center py-12 space-y-2">
+                    <MessageSquare className="h-10 w-10 text-muted-foreground/30 mx-auto" />
+                    <p className="text-muted-foreground font-bold">لا يوجد رسائل بعد</p>
+                    <p className="text-xs text-muted-foreground/70">ستظهر هنا الرسائل من الإدارة</p>
+                  </div>
+                ) : messages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    onClick={() => {
+                      if (!msg.isRead) {
+                        markRead.mutate(
+                          { messageId: msg.id },
+                          { onSuccess: () => { void refetchMessages(); } }
+                        );
+                      }
+                    }}
+                    className={cn(
+                      "rounded-2xl border p-4 space-y-2 cursor-pointer transition-all hover:shadow-sm",
+                      msg.isRead ? "bg-card" : "bg-primary/5 border-primary/20"
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {!msg.isRead && <span className="w-2 h-2 rounded-full bg-primary shrink-0 mt-0.5" />}
+                        <span className="font-black text-sm truncate">{msg.subject}</span>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0">
+                        {new Date(msg.createdAt).toLocaleDateString("ar-SA")}
+                      </span>
+                    </div>
+                    <p className="text-sm text-muted-foreground leading-relaxed pr-4">{msg.body}</p>
+                    <div className="flex items-center gap-1 pr-4 pt-0.5">
+                      <Building2 className="h-3 w-3 text-muted-foreground/50" />
+                      <span className="text-xs text-muted-foreground">{msg.restaurantName}</span>
+                      {!msg.isRead && <span className="text-[10px] text-primary font-bold mr-auto">اضغط للقراءة</span>}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                ownerInvoices.length === 0 ? (
+                  <div className="text-center py-12 space-y-2">
+                    <Receipt className="h-10 w-10 text-muted-foreground/30 mx-auto" />
+                    <p className="text-muted-foreground font-bold">لا يوجد فواتير بعد</p>
+                    <p className="text-xs text-muted-foreground/70">ستظهر هنا فواتير الاشتراكات والإعلانات</p>
+                  </div>
+                ) : ownerInvoices.map((inv) => (
+                  <div key={`${inv.type}-${inv.id}`} className="rounded-2xl border bg-card p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className={cn(
+                            "text-[10px] font-black px-2 py-0.5 rounded-full",
+                            inv.type === "subscription" ? "bg-blue-100 text-blue-700" : "bg-rose-100 text-rose-700"
+                          )}>
+                            {inv.type === "subscription" ? "اشتراك" : "إعلان"}
+                          </span>
+                          <span className="text-xs text-muted-foreground truncate">{inv.restaurantName}</span>
+                        </div>
+                        <p className="font-bold text-sm">
+                          {inv.notes || (inv.type === "subscription" ? "فاتورة اشتراك" : "فاتورة إعلان")}
+                        </p>
+                      </div>
+                      <div className="text-left shrink-0">
+                        <p className="font-black text-lg">{inv.amount} <span className="text-xs font-bold">ر.س</span></p>
+                        <span className={cn(
+                          "text-[10px] font-bold px-2 py-0.5 rounded-full block text-center mt-0.5",
+                          inv.status === "paid" ? "bg-emerald-100 text-emerald-700"
+                          : inv.status === "cancelled" ? "bg-gray-100 text-gray-500"
+                          : "bg-amber-100 text-amber-700"
+                        )}>
+                          {inv.status === "paid" ? "مدفوعة" : inv.status === "cancelled" ? "ملغاة" : "معلقة"}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3 text-[11px] text-muted-foreground pt-1.5 border-t">
+                      <span className="flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        الاستحقاق: {new Date(inv.dueDate).toLocaleDateString("ar-SA")}
+                      </span>
+                      {inv.paidAt && (
+                        <span className="flex items-center gap-1 text-emerald-600">
+                          <CheckCircle2 className="h-3 w-3" />
+                          مدفوع {new Date(inv.paidAt).toLocaleDateString("ar-SA")}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

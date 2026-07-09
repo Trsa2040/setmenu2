@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
-import { asc, count, eq, isNull, isNotNull, sql } from "drizzle-orm";
+import { asc, count, desc, eq, isNull, isNotNull, sql } from "drizzle-orm";
 import {
   adInvoicesTable,
   adsTable,
+  branchMessagesTable,
   citiesTable,
   db,
   mealPackagesTable,
@@ -10,6 +11,7 @@ import {
   restaurantAnalyticsTable,
   restaurantImagesTable,
   restaurantsTable,
+  subscriptionInvoicesTable,
 } from "@workspace/db";
 import {
   DeleteRestaurantParams,
@@ -229,6 +231,49 @@ router.patch("/admin/restaurants/:restaurantId/subscription", async (req, res): 
     .where(eq(restaurantsTable.id, params.data.restaurantId));
   const detail = await getRestaurantForAdmin(params.data.restaurantId);
   res.json(UpdateRestaurantSubscriptionResponse.parse(detail));
+});
+
+/* ── Messages (admin → branch) ── */
+
+router.get("/admin/messages", async (_req, res): Promise<void> => {
+  const messages = await db
+    .select({
+      id: branchMessagesTable.id,
+      restaurantId: branchMessagesTable.restaurantId,
+      restaurantName: restaurantsTable.name,
+      subject: branchMessagesTable.subject,
+      body: branchMessagesTable.body,
+      isRead: branchMessagesTable.isRead,
+      createdAt: branchMessagesTable.createdAt,
+    })
+    .from(branchMessagesTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, branchMessagesTable.restaurantId))
+    .orderBy(desc(branchMessagesTable.createdAt));
+
+  res.json(messages);
+});
+
+router.post("/admin/messages", async (req, res): Promise<void> => {
+  const { restaurantId, subject, body: msgBody } = req.body as { restaurantId?: unknown; subject?: unknown; body?: unknown };
+  if (!restaurantId || typeof restaurantId !== "number" || !subject || typeof subject !== "string" || !msgBody || typeof msgBody !== "string") {
+    res.status(400).json({ error: "البيانات ناقصة أو غير صالحة" });
+    return;
+  }
+
+  const [restaurant] = await db
+    .select({ id: restaurantsTable.id, name: restaurantsTable.name })
+    .from(restaurantsTable)
+    .where(eq(restaurantsTable.id, restaurantId))
+    .limit(1);
+
+  if (!restaurant) { res.status(404).json({ error: "المنشأة غير موجودة" }); return; }
+
+  const [msg] = await db
+    .insert(branchMessagesTable)
+    .values({ restaurantId, subject: subject.trim(), body: msgBody.trim() })
+    .returning();
+
+  res.status(201).json({ ...msg, restaurantName: restaurant.name });
 });
 
 export default router;
