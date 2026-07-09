@@ -2032,7 +2032,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
           </div>
           <Button onClick={handleSave} disabled={updatePackage.isPending || !isDirty}
             className="w-full rounded-2xl h-11 font-bold">
-            {updatePackage.isPending ? "جاري الحفظ..." : "حفظ الباقة"}
+            {updatePackage.isPending ? "جاري النشر..." : "نشر الباقة"}
           </Button>
 
           {/* Delete */}
