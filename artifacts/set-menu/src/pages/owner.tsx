@@ -39,7 +39,7 @@ import {
   ChevronRight, Sparkles, X, ClipboardList, GripVertical,
   Building2, ChevronDown, GitBranch, Clock, Mail, Phone,
   Hash, Receipt, Edit3, ArrowLeft, ShieldCheck, ChevronsUpDown, Check,
-  Megaphone,
+  Megaphone, Camera, Loader2,
 } from "lucide-react";
 import { useAuth, type Branch } from "@/lib/auth";
 import { useUpload } from "@workspace/object-storage-web";
@@ -1827,10 +1827,22 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
   const [shortDescription, setShortDescription] = useState<string>(pkg.shortDescription || "");
   const [imageUrl,         setImageUrl]         = useState<string>(pkg.imageUrl || "");
   const [confirmDelete,    setConfirmDelete]    = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const { uploadFile, isUploading: isImageUploading } = useUpload();
   const updatePackage = useUpdateMealPackage();
   const deletePackage = useDeleteMealPackage();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
+  const handleImageFile = async (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      toast({ title: "يرجى رفع صورة فقط", variant: "destructive" });
+      return;
+    }
+    const res = await uploadFile(file);
+    if (res) setImageUrl(`/api/storage/objects${res.objectPath.replace(/^\/objects/, "")}`);
+    else toast({ title: "فشل رفع الصورة، حاول مرة أخرى", variant: "destructive" });
+  };
 
   const meta = MEAL_TYPE_META[pkg.mealType] || { label: pkg.mealType, color: "bg-muted text-foreground" };
 
@@ -1872,7 +1884,24 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
 
   return (
     <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden flex flex-col hover:shadow-lg transition-all duration-300">
-      <div className="h-36 bg-muted relative shrink-0 overflow-hidden">
+      {/* Clickable image header */}
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void handleImageFile(f);
+          e.target.value = "";
+        }}
+      />
+      <button
+        type="button"
+        onClick={() => imageInputRef.current?.click()}
+        disabled={isImageUploading}
+        className="h-36 bg-muted relative shrink-0 overflow-hidden group cursor-pointer w-full text-right"
+      >
         {imageUrl ? (
           <img src={imageUrl} alt={pkg.title} className="w-full h-full object-cover" />
         ) : (
@@ -1880,6 +1909,14 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
             <ImageIcon className="w-10 h-10 opacity-20" />
           </div>
         )}
+        {/* Upload overlay on hover */}
+        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+          {isImageUploading ? (
+            <Loader2 className="w-7 h-7 text-white animate-spin" />
+          ) : (
+            <Camera className="w-7 h-7 text-white" />
+          )}
+        </div>
         <div className={`absolute top-3 right-3 text-xs font-bold px-3 py-1 rounded-full ${meta.color}`}>
           {meta.label}
         </div>
@@ -1888,7 +1925,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
             <Badge variant="secondary" className="font-bold">غير متاح</Badge>
           </div>
         )}
-      </div>
+      </button>
 
       <CardContent className="p-5 flex-1 flex flex-col gap-4">
         <div className="space-y-1.5">
@@ -1908,22 +1945,6 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
               className="rounded-xl resize-none text-sm border-2 min-h-[72px]"
               placeholder="وصف مختصر للباقة..."
             />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-xs text-muted-foreground">صورة الباقة</Label>
-            <div className="flex items-center gap-2">
-              <ImageUploadButton onUploaded={setImageUrl} compact label={imageUrl ? "تغيير" : "رفع صورة"} />
-              {imageUrl && (
-                <button
-                  type="button"
-                  onClick={() => setImageUrl("")}
-                  className="text-xs text-muted-foreground hover:text-destructive flex items-center gap-1 transition-colors"
-                >
-                  <X className="h-3 w-3" />
-                  حذف الصورة
-                </button>
-              )}
-            </div>
           </div>
           <div className="space-y-1.5">
             <Label className="font-bold text-sm">السعر (ريال)</Label>
