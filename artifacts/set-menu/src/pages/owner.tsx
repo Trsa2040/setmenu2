@@ -1996,8 +1996,8 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
           {meta.label}
         </div>
         {!isActive && (
-          <div className="absolute inset-0 bg-background/60 backdrop-blur-sm flex items-center justify-center">
-            <Badge variant="secondary" className="font-bold">غير متاح</Badge>
+          <div className="absolute bottom-3 left-3">
+            <Badge variant="secondary" className="font-bold text-xs opacity-80">غير نشط</Badge>
           </div>
         )}
       </button>
