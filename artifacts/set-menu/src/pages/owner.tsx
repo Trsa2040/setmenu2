@@ -1878,28 +1878,6 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
 
   const meta = MEAL_TYPE_META[pkg.mealType] || { label: pkg.mealType, color: "bg-muted text-foreground" };
 
-  const isDirty =
-    isActive !== pkg.isActive ||
-    title !== (pkg.title || "") ||
-    Number(price) !== pkg.price ||
-    shortDescription !== (pkg.shortDescription || "") ||
-    imageUrl !== (pkg.imageUrl || "");
-
-  const handleSave = () => {
-    updatePackage.mutate(
-      { restaurantId, packageId: pkg.id, data: { isActive, title, price: Number(price), shortDescription, imageUrl: imageUrl || undefined } },
-      {
-        onSuccess: (data) => {
-          queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: any) => {
-            if (!old) return old;
-            return { ...old, packages: old.packages.map((p: any) => (p.id === pkg.id ? data : p)) };
-          });
-          toast({ title: "تم التحديث ✓", description: "تم تحديث الباقة بنجاح" });
-        },
-        onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل تحديث الباقة" }),
-      }
-    );
-  };
 
   const handleDelete = () => {
     deletePackage.mutate(
@@ -2027,13 +2005,27 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
               className="rounded-xl font-bold border-2 h-11" />
           </div>
           <div className="flex items-center justify-between py-1">
-            <Label className="cursor-pointer font-bold text-sm">الباقة متاحة اليوم؟</Label>
-            <Switch checked={isActive} onCheckedChange={setIsActive} />
+            <Label className="cursor-pointer font-bold text-sm">الباقة متاح اليوم</Label>
+            <Switch
+              checked={isActive}
+              disabled={updatePackage.isPending}
+              onCheckedChange={(val) => {
+                setIsActive(val);
+                updatePackage.mutate(
+                  { restaurantId, packageId: pkg.id, data: { isActive: val, title, price: Number(price), shortDescription, imageUrl: imageUrl || undefined } },
+                  {
+                    onSuccess: (data) => {
+                      queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: any) => {
+                        if (!old) return old;
+                        return { ...old, packages: old.packages.map((p: any) => (p.id === pkg.id ? data : p)) };
+                      });
+                    },
+                    onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل تحديث الباقة" }),
+                  }
+                );
+              }}
+            />
           </div>
-          <Button onClick={handleSave} disabled={updatePackage.isPending || !isDirty}
-            className="w-full rounded-2xl h-11 font-bold">
-            {updatePackage.isPending ? "جاري النشر..." : "نشر الباقة"}
-          </Button>
 
           {/* Delete */}
           {!confirmDelete ? (
