@@ -1903,7 +1903,10 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
         className="h-36 bg-muted relative shrink-0 overflow-hidden group cursor-pointer w-full text-right"
       >
         {imageUrl ? (
-          <img src={imageUrl} alt={pkg.title} className="w-full h-full object-contain" />
+          <>
+            <img src={imageUrl} aria-hidden className="absolute inset-0 w-full h-full object-cover scale-110 blur-md opacity-60" />
+            <img src={imageUrl} alt={pkg.title} className="relative w-full h-full object-contain" />
+          </>
         ) : (
           <div className="w-full h-full flex items-center justify-center text-muted-foreground">
             <ImageIcon className="w-10 h-10 opacity-20" />
