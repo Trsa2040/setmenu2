@@ -1979,8 +1979,9 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
             <img src={imageUrl} alt={pkg.title} className="relative w-full h-full object-contain" />
           </>
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-            <ImageIcon className="w-10 h-10 opacity-20" />
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-muted-foreground">
+            <span className="text-3xl">📤</span>
+            <span className="text-xs font-bold">رفع صورة هنا</span>
           </div>
         )}
         {/* Upload overlay on hover */}
