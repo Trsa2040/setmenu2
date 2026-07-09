@@ -1982,27 +1982,27 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
 
       <CardContent className="p-5 flex-1 flex flex-col gap-4">
         <div className="space-y-1.5">
-          <Label className="font-bold text-xs text-muted-foreground">اسم البكيج</Label>
+          <Label className="font-bold text-xs text-muted-foreground">اسم البكيج <span className="text-destructive">*</span></Label>
           <Input
             value={title} onChange={(e) => setTitle(e.target.value)}
-            className="rounded-xl h-10 border-2 text-sm font-bold"
+            className={`rounded-xl h-10 border-2 text-sm font-bold ${!title.trim() ? "border-destructive/50" : ""}`}
             placeholder={meta.label}
           />
         </div>
 
         <div className="mt-auto space-y-3 pt-3 border-t border-border/60">
           <div className="space-y-1.5">
-            <Label className="font-bold text-xs text-muted-foreground">الوصف</Label>
+            <Label className="font-bold text-xs text-muted-foreground">الوصف <span className="text-destructive">*</span></Label>
             <Textarea
               value={shortDescription} onChange={(e) => setShortDescription(e.target.value)}
-              className="rounded-xl resize-none text-sm border-2 min-h-[72px]"
+              className={`rounded-xl resize-none text-sm border-2 min-h-[72px] ${!shortDescription.trim() ? "border-destructive/50" : ""}`}
               placeholder="وصف مختصر للباقة..."
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="font-bold text-sm">السعر (ريال)</Label>
+            <Label className="font-bold text-sm">السعر (ريال) <span className="text-destructive">*</span></Label>
             <Input type="number" value={price} onChange={(e) => setPrice(e.target.value)}
-              className="rounded-xl font-bold border-2 h-11" />
+              className={`rounded-xl font-bold border-2 h-11 ${!price || Number(price) <= 0 ? "border-destructive/50" : ""}`} />
           </div>
           <div className="flex items-center justify-between py-1">
             <Label className="cursor-pointer font-bold text-sm">الباقة متاح اليوم</Label>
@@ -2010,6 +2010,17 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
               checked={isActive}
               disabled={updatePackage.isPending}
               onCheckedChange={(val) => {
+                if (val) {
+                  const missing = [];
+                  if (!title.trim()) missing.push("اسم البكيج");
+                  if (!shortDescription.trim()) missing.push("الوصف");
+                  if (!price || Number(price) <= 0) missing.push("السعر");
+                  if (!imageUrl) missing.push("صورة الباقة");
+                  if (missing.length > 0) {
+                    toast({ variant: "destructive", title: "يرجى إكمال الحقول الإلزامية", description: missing.join(" • ") });
+                    return;
+                  }
+                }
                 setIsActive(val);
                 updatePackage.mutate(
                   { restaurantId, packageId: pkg.id, data: { isActive: val, title, price: Number(price), shortDescription, imageUrl: imageUrl || undefined } },
