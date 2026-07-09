@@ -1,8 +1,9 @@
-import { useRef } from "react";
+import { useRef, useState, useCallback } from "react";
 import { useUpload } from "@workspace/object-storage-web";
 import { Upload, X, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { processImageForUpload } from "@/lib/image-process";
 
 export function ImageUploadButton({
   onUploaded,
@@ -11,6 +12,9 @@ export function ImageUploadButton({
   label,
   required,
   compact,
+  aspectRatio,
+  maxWidth = 1200,
+  maxHeight = 1200,
 }: {
   onUploaded: (url: string) => void;
   existingUrl?: string;
@@ -18,20 +22,42 @@ export function ImageUploadButton({
   label?: string;
   required?: boolean;
   compact?: boolean;
+  aspectRatio?: number;
+  maxWidth?: number;
+  maxHeight?: number;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const { uploadFile, isUploading, progress } = useUpload();
   const { toast } = useToast();
 
-  const handleFile = async (file: File) => {
-    if (!file.type.startsWith("image/")) {
-      toast({ title: "يرجى رفع صورة فقط", variant: "destructive" });
-      return;
-    }
-    const res = await uploadFile(file);
-    if (res) onUploaded(`/api/storage/objects${res.objectPath.replace(/^\/objects/, "")}`);
-    else toast({ title: "فشل رفع الصورة، حاول مرة أخرى", variant: "destructive" });
-  };
+  const handleFile = useCallback(
+    async (file: File) => {
+      if (!file.type.startsWith("image/")) {
+        toast({ title: "يرجى رفع صورة فقط", variant: "destructive" });
+        return;
+      }
+      try {
+        const processed = await processImageForUpload(file, { maxWidth, maxHeight, aspectRatio });
+        const res = await uploadFile(processed);
+        if (res) onUploaded(`/api/storage/objects${res.objectPath.replace(/^\/objects/, "")}`);
+        else toast({ title: "فشل رفع الصورة، حاول مرة أخرى", variant: "destructive" });
+      } catch {
+        toast({ title: "فشل معالجة الصورة", variant: "destructive" });
+      }
+    },
+    [uploadFile, onUploaded, toast, maxWidth, maxHeight, aspectRatio]
+  );
+
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      setIsDragging(false);
+      const file = e.dataTransfer.files?.[0];
+      if (file) void handleFile(file);
+    },
+    [handleFile]
+  );
 
   if (existingUrl) {
     return (
@@ -66,17 +92,38 @@ export function ImageUploadButton({
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
+        onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={handleDrop}
         disabled={isUploading}
         className={cn(
-          "flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed transition-all",
+          "relative flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed transition-all overflow-hidden",
           compact ? "h-24 w-24" : "w-full h-36",
-          "border-border/60 bg-muted/30 hover:border-primary/50 hover:bg-primary/5 disabled:opacity-60"
+          isDragging
+            ? "border-primary bg-primary/10 scale-[1.02]"
+            : "border-border/60 bg-muted/30 hover:border-primary/50 hover:bg-primary/5",
+          "disabled:opacity-60"
         )}
       >
+        {/* Progress bar */}
+        {isUploading && (
+          <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-primary/20">
+            <div
+              className="h-full bg-primary transition-all duration-500 ease-out"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        )}
+
         {isUploading ? (
           <>
             <Loader2 className="h-5 w-5 text-primary animate-spin" />
-            <span className="text-xs text-muted-foreground">{progress}%</span>
+            <span className="text-xs text-primary font-bold">{progress}%</span>
+          </>
+        ) : isDragging ? (
+          <>
+            <Upload className="h-6 w-6 text-primary" />
+            <span className="text-xs text-primary font-bold">أفلت الصورة هنا</span>
           </>
         ) : (
           <>
@@ -86,6 +133,9 @@ export function ImageUploadButton({
                 {label}
                 {required && " *"}
               </span>
+            )}
+            {!compact && (
+              <span className="text-[10px] text-muted-foreground/50">أو اسحب وأفلت</span>
             )}
           </>
         )}
@@ -99,11 +149,17 @@ export function MultiImageUpload({
   onChange,
   label,
   required,
+  aspectRatio,
+  maxWidth,
+  maxHeight,
 }: {
   urls: string[];
   onChange: (urls: string[]) => void;
   label?: string;
   required?: boolean;
+  aspectRatio?: number;
+  maxWidth?: number;
+  maxHeight?: number;
 }) {
   return (
     <div className="space-y-2">
@@ -120,12 +176,18 @@ export function MultiImageUpload({
             onUploaded={() => {}}
             onRemove={() => onChange(urls.filter((_, j) => j !== i))}
             compact
+            aspectRatio={aspectRatio}
+            maxWidth={maxWidth}
+            maxHeight={maxHeight}
           />
         ))}
         <ImageUploadButton
           onUploaded={(url) => onChange([...urls, url])}
           compact
           label="إضافة"
+          aspectRatio={aspectRatio}
+          maxWidth={maxWidth}
+          maxHeight={maxHeight}
         />
       </div>
       {urls.length === 0 && required && (

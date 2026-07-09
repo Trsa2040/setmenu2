@@ -44,6 +44,7 @@ import {
 import { useAuth, type Branch } from "@/lib/auth";
 import { useUpload } from "@workspace/object-storage-web";
 import { ImageUploadButton } from "@/components/image-upload";
+import { processImageForUpload } from "@/lib/image-process";
 import { cn } from "@/lib/utils";
 
 /* ─── Cuisine type options ─── */
@@ -1151,6 +1152,9 @@ export default function OwnerDashboard() {
                   existingUrl={logoUrl}
                   onRemove={() => setLogoUrl("")}
                   label="تغيير الشعار"
+                  aspectRatio={1}
+                  maxWidth={500}
+                  maxHeight={500}
                 />
               </div>
               <div className="space-y-2">
@@ -1479,6 +1483,9 @@ function SetupWizard({
                 onRemove={() => setLogoUrl("")}
                 label="ارفع شعار منشأتك"
                 required
+                aspectRatio={1}
+                maxWidth={500}
+                maxHeight={500}
               />
             </CardContent>
           </Card>
@@ -1607,6 +1614,9 @@ function SetupWizard({
                       existingUrl={edit.imageUrl}
                       onRemove={() => updatePkg(pkg.id, "imageUrl", "")}
                       label="ارفع صورة البكيج"
+                      aspectRatio={4 / 3}
+                      maxWidth={800}
+                      maxHeight={600}
                     />
                   </div>
 
@@ -1851,7 +1861,8 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
 
   const handleConfirmPreview = async () => {
     if (!previewFile) return;
-    const res = await uploadFile(previewFile);
+    const processed = await processImageForUpload(previewFile, { maxWidth: 800, maxHeight: 600, aspectRatio: 4 / 3 }).catch(() => previewFile);
+    const res = await uploadFile(processed);
     if (res) {
       setImageUrl(`/api/storage/objects${res.objectPath.replace(/^\/objects/, "")}`);
       toast({ title: "تم رفع الصورة ✓" });

@@ -1251,6 +1251,9 @@ export default function AdminDashboard() {
                       onUploaded={(url) => setAdForm((p) => ({ ...p, imageUrl: url }))}
                       onRemove={() => setAdForm((p) => ({ ...p, imageUrl: "" }))}
                       label="رفع صورة الإعلان"
+                      aspectRatio={3}
+                      maxWidth={1200}
+                      maxHeight={400}
                     />
                   </div>
                   <div className="space-y-1">
