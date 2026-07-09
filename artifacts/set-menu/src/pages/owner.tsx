@@ -255,9 +255,15 @@ function MainAccountDashboard({
                       {statusLabel(branch.approvalStatus)}
                     </span>
                     {branch.approvalStatus === "approved" && (
-                      <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${branch.subscriptionStatus === "active" ? "text-emerald-600 bg-emerald-50 border-emerald-200" : "text-red-600 bg-red-50 border-red-200"}`}>
-                        {branch.subscriptionStatus === "active" ? "اشتراك نشط" : "الاشتراك منتهي"}
-                      </span>
+                      <>
+                        <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${branch.subscriptionStatus === "active" ? "text-emerald-600 bg-emerald-50 border-emerald-200" : "text-red-600 bg-red-50 border-red-200"}`}>
+                          {branch.subscriptionStatus === "active" ? "اشتراك نشط" : "الاشتراك منتهي"}
+                        </span>
+                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          ينتهي {new Date(branch.subscriptionEndsAt).toLocaleDateString("ar-SA", { year: "numeric", month: "short", day: "numeric" })}
+                        </span>
+                      </>
                     )}
                   </div>
                 </div>
