@@ -1145,17 +1145,21 @@ export default function OwnerDashboard() {
               <CardDescription>هذه المعلومات تظهر للزوار في صفحة منشأتك — يمكنك تحديثها في أي وقت</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
-              <div className="space-y-2">
-                <Label className="font-bold">الشعار (Logo)</Label>
+              <div className="flex items-center gap-4">
                 <ImageUploadButton
                   onUploaded={(url) => setLogoUrl(url)}
                   existingUrl={logoUrl}
                   onRemove={() => setLogoUrl("")}
-                  label="تغيير الشعار"
+                  label="رفع"
+                  compact
                   aspectRatio={1}
                   maxWidth={500}
                   maxHeight={500}
                 />
+                <div>
+                  <p className="font-bold text-sm">الشعار</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">صورة مربّعة · PNG أو JPG</p>
+                </div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="summary" className="font-bold">وصف قصير عن المنشأة</Label>
