@@ -1827,6 +1827,9 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
   const [shortDescription, setShortDescription] = useState<string>(pkg.shortDescription || "");
   const [imageUrl,         setImageUrl]         = useState<string>(pkg.imageUrl || "");
   const [confirmDelete,    setConfirmDelete]    = useState(false);
+  const [previewFile,      setPreviewFile]      = useState<File | null>(null);
+  const [previewObjUrl,    setPreviewObjUrl]    = useState<string>("");
+  const [previewZoom,      setPreviewZoom]      = useState<number>(1);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const { uploadFile, isUploading: isImageUploading } = useUpload();
   const updatePackage = useUpdateMealPackage();
@@ -1834,14 +1837,34 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const handleImageFile = async (file: File) => {
+  const handleImageFile = (file: File) => {
     if (!file.type.startsWith("image/")) {
       toast({ title: "يرجى رفع صورة فقط", variant: "destructive" });
       return;
     }
-    const res = await uploadFile(file);
-    if (res) setImageUrl(`/api/storage/objects${res.objectPath.replace(/^\/objects/, "")}`);
-    else toast({ title: "فشل رفع الصورة، حاول مرة أخرى", variant: "destructive" });
+    setPreviewFile(file);
+    setPreviewObjUrl(URL.createObjectURL(file));
+    setPreviewZoom(1);
+  };
+
+  const handleConfirmPreview = async () => {
+    if (!previewFile) return;
+    const res = await uploadFile(previewFile);
+    if (res) {
+      setImageUrl(`/api/storage/objects${res.objectPath.replace(/^\/objects/, "")}`);
+      toast({ title: "تم رفع الصورة ✓" });
+    } else {
+      toast({ title: "فشل رفع الصورة، حاول مرة أخرى", variant: "destructive" });
+    }
+    URL.revokeObjectURL(previewObjUrl);
+    setPreviewFile(null);
+    setPreviewObjUrl("");
+  };
+
+  const handleCancelPreview = () => {
+    URL.revokeObjectURL(previewObjUrl);
+    setPreviewFile(null);
+    setPreviewObjUrl("");
   };
 
   const meta = MEAL_TYPE_META[pkg.mealType] || { label: pkg.mealType, color: "bg-muted text-foreground" };
@@ -1883,6 +1906,68 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
   };
 
   return (
+    <>
+    {/* ── Image preview dialog ── */}
+    <Dialog open={!!previewFile} onOpenChange={(open) => { if (!open) handleCancelPreview(); }}>
+      <DialogContent className="max-w-sm rounded-3xl" dir="rtl">
+        <DialogHeader>
+          <DialogTitle className="text-right font-black">معاينة الصورة</DialogTitle>
+        </DialogHeader>
+
+        {/* Preview area */}
+        <div className="rounded-2xl bg-muted overflow-hidden h-64 flex items-center justify-center relative">
+          <img
+            src={previewObjUrl}
+            alt="preview"
+            style={{ transform: `scale(${previewZoom})`, transition: "transform 0.15s ease" }}
+            className="max-w-full max-h-full object-contain"
+          />
+        </div>
+
+        {/* Zoom controls */}
+        <div className="flex items-center gap-3 px-1">
+          <button
+            type="button"
+            onClick={() => setPreviewZoom((z) => Math.max(0.5, parseFloat((z - 0.1).toFixed(1))))}
+            className="w-9 h-9 rounded-xl border-2 font-black text-lg flex items-center justify-center hover:bg-muted transition-colors"
+          >−</button>
+          <input
+            type="range" min={0.5} max={3} step={0.1}
+            value={previewZoom}
+            onChange={(e) => setPreviewZoom(Number(e.target.value))}
+            className="flex-1 accent-primary"
+          />
+          <button
+            type="button"
+            onClick={() => setPreviewZoom((z) => Math.min(3, parseFloat((z + 0.1).toFixed(1))))}
+            className="w-9 h-9 rounded-xl border-2 font-black text-lg flex items-center justify-center hover:bg-muted transition-colors"
+          >+</button>
+          <span className="text-xs text-muted-foreground w-10 text-center font-bold">
+            {Math.round(previewZoom * 100)}%
+          </span>
+        </div>
+
+        {/* Actions */}
+        <div className="flex gap-2">
+          <Button
+            onClick={handleConfirmPreview}
+            disabled={isImageUploading}
+            className="flex-1 rounded-2xl h-11 font-bold"
+          >
+            {isImageUploading ? <><Loader2 className="h-4 w-4 animate-spin ml-2" />جاري الرفع...</> : "اعتماد"}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handleCancelPreview}
+            disabled={isImageUploading}
+            className="flex-1 rounded-2xl h-11 font-bold"
+          >
+            إلغاء
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+
     <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden flex flex-col hover:shadow-lg transition-all duration-300">
       {/* Clickable image header */}
       <input
@@ -1892,7 +1977,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
-          if (f) void handleImageFile(f);
+          if (f) handleImageFile(f);
           e.target.value = "";
         }}
       />
@@ -1994,6 +2079,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
         </div>
       </CardContent>
     </Card>
+    </>
   );
 }
 
