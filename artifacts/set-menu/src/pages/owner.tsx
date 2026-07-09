@@ -1839,8 +1839,6 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
   const [confirmDelete,    setConfirmDelete]    = useState(false);
   const [previewFile,      setPreviewFile]      = useState<File | null>(null);
   const [previewObjUrl,    setPreviewObjUrl]    = useState<string>("");
-  const [previewZoom,      setPreviewZoom]      = useState<number>(1);
-  const [previewWidth,     setPreviewWidth]     = useState<number>(1);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const { uploadFile, isUploading: isImageUploading } = useUpload();
   const updatePackage = useUpdateMealPackage();
@@ -1855,8 +1853,6 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
     }
     setPreviewFile(file);
     setPreviewObjUrl(URL.createObjectURL(file));
-    setPreviewZoom(1);
-    setPreviewWidth(1);
   };
 
   const handleConfirmPreview = async () => {
@@ -1932,59 +1928,10 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
           <img
             src={previewObjUrl}
             alt="preview"
-            style={{ transform: `scale(${previewZoom}) scaleX(${previewWidth})`, transition: "transform 0.15s ease" }}
             className="max-w-full max-h-full object-contain"
           />
         </div>
 
-        {/* Zoom controls */}
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-muted-foreground w-14 shrink-0">التكبير</span>
-            <button
-              type="button"
-              onClick={() => setPreviewZoom((z) => Math.max(0.5, parseFloat((z - 0.1).toFixed(1))))}
-              className="w-8 h-8 rounded-xl border-2 font-black text-base flex items-center justify-center hover:bg-muted transition-colors shrink-0"
-            >−</button>
-            <input
-              type="range" min={0.5} max={3} step={0.1}
-              value={previewZoom}
-              onChange={(e) => setPreviewZoom(Number(e.target.value))}
-              className="flex-1 accent-primary"
-            />
-            <button
-              type="button"
-              onClick={() => setPreviewZoom((z) => Math.min(3, parseFloat((z + 0.1).toFixed(1))))}
-              className="w-8 h-8 rounded-xl border-2 font-black text-base flex items-center justify-center hover:bg-muted transition-colors shrink-0"
-            >+</button>
-            <span className="text-xs text-muted-foreground w-10 text-center font-bold shrink-0">
-              {Math.round(previewZoom * 100)}%
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-muted-foreground w-14 shrink-0">العرض</span>
-            <button
-              type="button"
-              onClick={() => setPreviewWidth((w) => Math.max(0.5, parseFloat((w - 0.1).toFixed(1))))}
-              className="w-8 h-8 rounded-xl border-2 font-black text-base flex items-center justify-center hover:bg-muted transition-colors shrink-0"
-            >−</button>
-            <input
-              type="range" min={0.5} max={2} step={0.05}
-              value={previewWidth}
-              onChange={(e) => setPreviewWidth(Number(e.target.value))}
-              className="flex-1 accent-primary"
-            />
-            <button
-              type="button"
-              onClick={() => setPreviewWidth((w) => Math.min(2, parseFloat((w + 0.1).toFixed(1))))}
-              className="w-8 h-8 rounded-xl border-2 font-black text-base flex items-center justify-center hover:bg-muted transition-colors shrink-0"
-            >+</button>
-            <span className="text-xs text-muted-foreground w-10 text-center font-bold shrink-0">
-              {Math.round(previewWidth * 100)}%
-            </span>
-          </div>
-        </div>
 
         {/* Actions */}
         <div className="flex gap-2">
