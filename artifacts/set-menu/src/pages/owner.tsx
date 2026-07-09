@@ -1911,10 +1911,21 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
           </div>
           <div className="space-y-1.5">
             <Label className="font-bold text-xs text-muted-foreground">صورة الباقة</Label>
-            <ImageUploadButton
-              existingUrl={imageUrl} onUploaded={setImageUrl} onRemove={() => setImageUrl("")}
-              label="رفع صورة"
-            />
+            {imageUrl ? (
+              <div className="flex items-center gap-2">
+                <ImageUploadButton onUploaded={setImageUrl} compact label="تغيير" />
+                <button
+                  type="button"
+                  onClick={() => setImageUrl("")}
+                  className="text-xs text-muted-foreground hover:text-destructive flex items-center gap-1 transition-colors"
+                >
+                  <X className="h-3 w-3" />
+                  حذف الصورة
+                </button>
+              </div>
+            ) : (
+              <ImageUploadButton onUploaded={setImageUrl} label="رفع صورة" />
+            )}
           </div>
           <div className="space-y-1.5">
             <Label className="font-bold text-sm">السعر (ريال)</Label>
