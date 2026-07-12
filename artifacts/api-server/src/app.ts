@@ -44,7 +44,6 @@ app.use(
     store: new PgSession({
       conString: databaseUrl,
       tableName: "session",
-      createTableIfMissing: true,
     }),
     secret: sessionSecret,
     resave: false,

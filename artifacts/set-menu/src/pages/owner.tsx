@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
 import {
   useGetRestaurant,
@@ -94,10 +94,17 @@ function MainAccountDashboard({
   onLogout: () => void;
   onBranchAdded: () => void;
 }) {
-  const { data: profile, refetch: refetchProfile } = useGetOwnerProfile();
+  const { data: profile, error: profileError, refetch: refetchProfile } = useGetOwnerProfile();
   const updateProfile = useUpdateOwnerProfile();
   const { data: cities } = useListCities();
   const { toast } = useToast();
+
+  useEffect(() => {
+    const err = profileError as { status?: number } | null;
+    if (err?.status === 401) {
+      onLogout();
+    }
+  }, [profileError, onLogout]);
 
   const { data: messages = [], refetch: refetchMessages } = useListOwnerMessages({
     query: { queryKey: getListOwnerMessagesQueryKey(), refetchInterval: 30_000, refetchOnWindowFocus: true },
