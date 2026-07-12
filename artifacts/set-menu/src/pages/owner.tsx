@@ -98,7 +98,9 @@ function MainAccountDashboard({
   const { data: cities } = useListCities();
   const { toast } = useToast();
 
-  const { data: messages = [], refetch: refetchMessages } = useListOwnerMessages();
+  const { data: messages = [], refetch: refetchMessages } = useListOwnerMessages({
+    query: { queryKey: getListOwnerMessagesQueryKey(), refetchInterval: 30_000, refetchOnWindowFocus: true },
+  });
   const { data: ownerInvoices = [] } = useListOwnerInvoices();
   const markRead = useMarkMessageRead();
   const unreadCount = messages.filter((m) => !m.isRead).length;
@@ -166,9 +168,9 @@ function MainAccountDashboard({
               onClick={() => setInboxOpen(true)}
               className="relative w-10 h-10 rounded-xl border flex items-center justify-center hover:bg-muted transition-colors"
             >
-              <Bell className="h-4 w-4" />
+              <Bell className={cn("h-4 w-4 transition-colors", unreadCount > 0 && "text-primary")} />
               {unreadCount > 0 && (
-                <span className="absolute -top-1.5 -left-1.5 min-w-[18px] h-[18px] rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center px-1 border-2 border-background">
+                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center px-1 border-2 border-background animate-pulse">
                   {unreadCount > 9 ? "٩+" : unreadCount}
                 </span>
               )}
