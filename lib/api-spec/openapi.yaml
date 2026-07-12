@@ -800,6 +800,23 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/BranchMessage"
+    post:
+      operationId: sendOwnerMessage
+      tags: [owner]
+      summary: Send a message from a branch to admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageRequest"
+      responses:
+        "201":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerToAdminMessage"
   /owner/messages/{messageId}/read:
     patch:
       operationId: markMessageRead
@@ -832,6 +849,38 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/OwnerInvoiceItem"
+  /admin/messages/inbox:
+    get:
+      operationId: listAdminInbox
+      tags: [admin]
+      summary: List messages sent by owners to admin
+      responses:
+        "200":
+          description: Inbox list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OwnerToAdminMessage"
+  /admin/messages/inbox/{messageId}/read:
+    patch:
+      operationId: markInboxMessageRead
+      tags: [admin]
+      summary: Mark an owner message as read
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerToAdminMessage"
   /admin/messages:
     get:
       operationId: listAdminMessages
@@ -1791,3 +1840,22 @@ components:
           type: string
           format: date-time
       required: [id, type, restaurantId, restaurantName, amount, status, dueDate, notes, createdAt]
+    OwnerToAdminMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        restaurantId:
+          type: integer
+        restaurantName:
+          type: string
+        subject:
+          type: string
+        body:
+          type: string
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, restaurantId, restaurantName, subject, body, isRead, createdAt]

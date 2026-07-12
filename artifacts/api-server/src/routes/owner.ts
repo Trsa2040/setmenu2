@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { adsTable, adInvoicesTable, branchMessagesTable, db, mealPackagesTable, ownerAccountsTable, restaurantAnalyticsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
+import { adsTable, adInvoicesTable, branchMessagesTable, db, mealPackagesTable, ownerAccountsTable, ownerToAdminMessagesTable, restaurantAnalyticsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import {
   CreateOwnerAdBody,
   CreateOwnerBranchBody,
@@ -479,6 +479,33 @@ router.get("/owner/invoices", async (req, res): Promise<void> => {
   ].sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
 
   res.json(result);
+});
+
+/* ── Messages (owner → admin) ── */
+
+router.post("/owner/messages", async (req, res): Promise<void> => {
+  const session = req.session as { ownerAccountId?: number };
+  if (!session.ownerAccountId) { res.status(401).json({ error: "غير مصرح" }); return; }
+
+  const { restaurantId, subject, body: msgBody } = req.body as { restaurantId?: unknown; subject?: unknown; body?: unknown };
+  if (!restaurantId || typeof restaurantId !== "number" || !subject || typeof subject !== "string" || !msgBody || typeof msgBody !== "string") {
+    res.status(400).json({ error: "البيانات ناقصة أو غير صالحة" }); return;
+  }
+
+  const [branch] = await db
+    .select({ id: restaurantsTable.id, name: restaurantsTable.name, ownerId: restaurantsTable.ownerAccountId })
+    .from(restaurantsTable)
+    .where(and(eq(restaurantsTable.id, restaurantId), eq(restaurantsTable.ownerAccountId, session.ownerAccountId)))
+    .limit(1);
+
+  if (!branch) { res.status(403).json({ error: "المنشأة غير موجودة أو غير مصرح" }); return; }
+
+  const [msg] = await db
+    .insert(ownerToAdminMessagesTable)
+    .values({ restaurantId, subject: subject.trim(), body: msgBody.trim() })
+    .returning();
+
+  res.status(201).json({ ...msg, restaurantName: branch.name });
 });
 
 export default router;

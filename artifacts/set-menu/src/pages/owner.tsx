@@ -20,6 +20,7 @@ import {
   useListOwnerMessages,
   useMarkMessageRead,
   useListOwnerInvoices,
+  useSendOwnerMessage,
   getListOwnerMessagesQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -44,7 +45,7 @@ import {
   Building2, ChevronDown, GitBranch, Clock, Mail, Phone,
   Hash, Receipt, Edit3, ArrowLeft, ShieldCheck, ChevronsUpDown, Check,
   Megaphone, Camera, Loader2,
-  Bell, MessageSquare, FileCheck,
+  Bell, MessageSquare, FileCheck, Send,
 } from "lucide-react";
 import { useAuth, type Branch } from "@/lib/auth";
 import { useUpload } from "@workspace/object-storage-web";
@@ -103,10 +104,13 @@ function MainAccountDashboard({
   });
   const { data: ownerInvoices = [] } = useListOwnerInvoices();
   const markRead = useMarkMessageRead();
+  const sendOwnerMessage = useSendOwnerMessage();
   const unreadCount = messages.filter((m) => !m.isRead).length;
 
   const [inboxOpen, setInboxOpen] = useState(false);
   const [inboxTab, setInboxTab] = useState<"messages" | "invoices">("messages");
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [composeForm, setComposeForm] = useState({ restaurantId: "", subject: "", body: "" });
 
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState({ name: "", phone: "", vatNumber: "" });
@@ -398,6 +402,80 @@ function MainAccountDashboard({
                 </span>
               </button>
             </div>
+
+            {/* Compose button (messages tab only) */}
+            {inboxTab === "messages" && (
+              <div className="px-5 pb-3 shrink-0">
+                <button
+                  onClick={() => setComposeOpen((v) => !v)}
+                  className="w-full h-9 rounded-xl border-2 border-dashed border-primary/40 text-primary text-sm font-bold flex items-center justify-center gap-1.5 hover:bg-primary/5 transition-colors"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  مراسلة الإدارة
+                </button>
+              </div>
+            )}
+
+            {/* Compose form */}
+            {inboxTab === "messages" && composeOpen && (
+              <div className="mx-5 mb-3 rounded-2xl border-2 border-primary/20 bg-primary/5 p-4 space-y-3 shrink-0">
+                <p className="text-xs font-black text-primary">رسالة جديدة للإدارة</p>
+                <select
+                  value={composeForm.restaurantId}
+                  onChange={(e) => setComposeForm((f) => ({ ...f, restaurantId: e.target.value }))}
+                  className="w-full h-9 rounded-xl border bg-background px-3 text-sm font-medium focus:outline-none focus:border-primary"
+                  dir="rtl"
+                >
+                  <option value="">اختر المنشأة</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={String(b.id)}>{b.name}</option>
+                  ))}
+                </select>
+                <input
+                  value={composeForm.subject}
+                  onChange={(e) => setComposeForm((f) => ({ ...f, subject: e.target.value }))}
+                  placeholder="الموضوع"
+                  className="w-full h-9 rounded-xl border bg-background px-3 text-sm font-medium focus:outline-none focus:border-primary"
+                  dir="rtl"
+                />
+                <textarea
+                  value={composeForm.body}
+                  onChange={(e) => setComposeForm((f) => ({ ...f, body: e.target.value }))}
+                  placeholder="نص الرسالة..."
+                  rows={3}
+                  className="w-full rounded-xl border bg-background px-3 py-2 text-sm font-medium focus:outline-none focus:border-primary resize-none"
+                  dir="rtl"
+                />
+                <div className="flex gap-2 justify-end">
+                  <button
+                    onClick={() => { setComposeOpen(false); setComposeForm({ restaurantId: "", subject: "", body: "" }); }}
+                    className="h-8 px-4 rounded-xl border text-xs font-bold hover:bg-muted transition-colors"
+                  >إلغاء</button>
+                  <button
+                    disabled={!composeForm.restaurantId || !composeForm.subject.trim() || !composeForm.body.trim() || sendOwnerMessage.isPending}
+                    onClick={() => {
+                      sendOwnerMessage.mutate(
+                        { data: { restaurantId: Number(composeForm.restaurantId), subject: composeForm.subject.trim(), body: composeForm.body.trim() } },
+                        {
+                          onSuccess: () => {
+                            toast({ title: "تم الإرسال ✓", description: "وصلت رسالتك للإدارة" });
+                            setComposeOpen(false);
+                            setComposeForm({ restaurantId: "", subject: "", body: "" });
+                          },
+                          onError: () => toast({ variant: "destructive", title: "خطأ في الإرسال" }),
+                        }
+                      );
+                    }}
+                    className="h-8 px-4 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                  >
+                    {sendOwnerMessage.isPending
+                      ? <><div className="w-3 h-3 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري...</>
+                      : <><Send className="h-3 w-3" /> إرسال</>}
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Body */}
             <div className="flex-1 overflow-y-auto px-5 pb-6 space-y-3">
               {inboxTab === "messages" ? (

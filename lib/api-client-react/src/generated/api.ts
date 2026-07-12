@@ -43,6 +43,7 @@ import type {
   OwnerInvoiceItem,
   OwnerLoginResponse,
   OwnerProfile,
+  OwnerToAdminMessage,
   RateRestaurantRequest,
   RatingResult,
   RecordEventRequest,
@@ -3753,6 +3754,92 @@ export function useListOwnerMessages<
 }
 
 /**
+ * @summary Send a message from a branch to admin
+ */
+export const getSendOwnerMessageUrl = () => {
+  return `/api/owner/messages`;
+};
+
+export const sendOwnerMessage = async (
+  sendMessageRequest: SendMessageRequest,
+  options?: RequestInit,
+): Promise<OwnerToAdminMessage> => {
+  return customFetch<OwnerToAdminMessage>(getSendOwnerMessageUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(sendMessageRequest),
+  });
+};
+
+export const getSendOwnerMessageMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendOwnerMessage>>,
+    TError,
+    { data: BodyType<SendMessageRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendOwnerMessage>>,
+  TError,
+  { data: BodyType<SendMessageRequest> },
+  TContext
+> => {
+  const mutationKey = ["sendOwnerMessage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendOwnerMessage>>,
+    { data: BodyType<SendMessageRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendOwnerMessage(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendOwnerMessageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendOwnerMessage>>
+>;
+export type SendOwnerMessageMutationBody = BodyType<SendMessageRequest>;
+export type SendOwnerMessageMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Send a message from a branch to admin
+ */
+export const useSendOwnerMessage = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendOwnerMessage>>,
+    TError,
+    { data: BodyType<SendMessageRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendOwnerMessage>>,
+  TError,
+  { data: BodyType<SendMessageRequest> },
+  TContext
+> => {
+  return useMutation(getSendOwnerMessageMutationOptions(options));
+};
+
+/**
  * @summary Mark a message as read
  */
 export const getMarkMessageReadUrl = (messageId: number) => {
@@ -3910,6 +3997,168 @@ export function useListOwnerInvoices<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary List messages sent by owners to admin
+ */
+export const getListAdminInboxUrl = () => {
+  return `/api/admin/messages/inbox`;
+};
+
+export const listAdminInbox = async (
+  options?: RequestInit,
+): Promise<OwnerToAdminMessage[]> => {
+  return customFetch<OwnerToAdminMessage[]>(getListAdminInboxUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAdminInboxQueryKey = () => {
+  return [`/api/admin/messages/inbox`] as const;
+};
+
+export const getListAdminInboxQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAdminInbox>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminInbox>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAdminInboxQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminInbox>>> = ({
+    signal,
+  }) => listAdminInbox({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminInbox>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdminInboxQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAdminInbox>>
+>;
+export type ListAdminInboxQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List messages sent by owners to admin
+ */
+
+export function useListAdminInbox<
+  TData = Awaited<ReturnType<typeof listAdminInbox>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminInbox>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminInboxQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Mark an owner message as read
+ */
+export const getMarkInboxMessageReadUrl = (messageId: number) => {
+  return `/api/admin/messages/inbox/${messageId}/read`;
+};
+
+export const markInboxMessageRead = async (
+  messageId: number,
+  options?: RequestInit,
+): Promise<OwnerToAdminMessage> => {
+  return customFetch<OwnerToAdminMessage>(
+    getMarkInboxMessageReadUrl(messageId),
+    {
+      ...options,
+      method: "PATCH",
+    },
+  );
+};
+
+export const getMarkInboxMessageReadMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markInboxMessageRead>>,
+    TError,
+    { messageId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof markInboxMessageRead>>,
+  TError,
+  { messageId: number },
+  TContext
+> => {
+  const mutationKey = ["markInboxMessageRead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof markInboxMessageRead>>,
+    { messageId: number }
+  > = (props) => {
+    const { messageId } = props ?? {};
+
+    return markInboxMessageRead(messageId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarkInboxMessageReadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof markInboxMessageRead>>
+>;
+
+export type MarkInboxMessageReadMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Mark an owner message as read
+ */
+export const useMarkInboxMessageRead = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markInboxMessageRead>>,
+    TError,
+    { messageId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof markInboxMessageRead>>,
+  TError,
+  { messageId: number },
+  TContext
+> => {
+  return useMutation(getMarkInboxMessageReadMutationOptions(options));
+};
 
 /**
  * @summary List all branch messages

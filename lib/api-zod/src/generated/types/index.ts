@@ -42,6 +42,7 @@ export * from "./ownerInvoiceItem";
 export * from "./ownerInvoiceItemType";
 export * from "./ownerLoginResponse";
 export * from "./ownerProfile";
+export * from "./ownerToAdminMessage";
 export * from "./rateRestaurantRequest";
 export * from "./ratingResult";
 export * from "./recordEventRequest";

@@ -8,6 +8,7 @@ import {
   db,
   mealPackagesTable,
   menuItemsTable,
+  ownerToAdminMessagesTable,
   restaurantAnalyticsTable,
   restaurantImagesTable,
   restaurantsTable,
@@ -231,6 +232,38 @@ router.patch("/admin/restaurants/:restaurantId/subscription", async (req, res): 
     .where(eq(restaurantsTable.id, params.data.restaurantId));
   const detail = await getRestaurantForAdmin(params.data.restaurantId);
   res.json(UpdateRestaurantSubscriptionResponse.parse(detail));
+});
+
+/* ── Messages (owner → admin inbox) ── */
+
+router.get("/admin/messages/inbox", async (_req, res): Promise<void> => {
+  const messages = await db
+    .select({
+      id: ownerToAdminMessagesTable.id,
+      restaurantId: ownerToAdminMessagesTable.restaurantId,
+      restaurantName: restaurantsTable.name,
+      subject: ownerToAdminMessagesTable.subject,
+      body: ownerToAdminMessagesTable.body,
+      isRead: ownerToAdminMessagesTable.isRead,
+      createdAt: ownerToAdminMessagesTable.createdAt,
+    })
+    .from(ownerToAdminMessagesTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, ownerToAdminMessagesTable.restaurantId))
+    .orderBy(desc(ownerToAdminMessagesTable.createdAt));
+  res.json(messages);
+});
+
+router.patch("/admin/messages/inbox/:messageId/read", async (req, res): Promise<void> => {
+  const id = Number(req.params.messageId);
+  if (!id) { res.status(400).json({ error: "معرّف غير صالح" }); return; }
+  const [msg] = await db
+    .update(ownerToAdminMessagesTable)
+    .set({ isRead: true })
+    .where(eq(ownerToAdminMessagesTable.id, id))
+    .returning();
+  if (!msg) { res.status(404).json({ error: "الرسالة غير موجودة" }); return; }
+  const [restaurant] = await db.select({ name: restaurantsTable.name }).from(restaurantsTable).where(eq(restaurantsTable.id, msg.restaurantId)).limit(1);
+  res.json({ ...msg, restaurantName: restaurant?.name ?? "" });
 });
 
 /* ── Messages (admin → branch) ── */

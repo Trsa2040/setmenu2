@@ -1362,6 +1362,15 @@ export const ListOwnerMessagesResponse = zod.array(
 );
 
 /**
+ * @summary Send a message from a branch to admin
+ */
+export const SendOwnerMessageBody = zod.object({
+  restaurantId: zod.number(),
+  subject: zod.string(),
+  body: zod.string(),
+});
+
+/**
  * @summary Mark a message as read
  */
 export const MarkMessageReadParams = zod.object({
@@ -1396,6 +1405,37 @@ export const ListOwnerInvoicesResponseItem = zod.object({
 export const ListOwnerInvoicesResponse = zod.array(
   ListOwnerInvoicesResponseItem,
 );
+
+/**
+ * @summary List messages sent by owners to admin
+ */
+export const ListAdminInboxResponseItem = zod.object({
+  id: zod.number(),
+  restaurantId: zod.number(),
+  restaurantName: zod.string(),
+  subject: zod.string(),
+  body: zod.string(),
+  isRead: zod.boolean(),
+  createdAt: zod.coerce.date(),
+});
+export const ListAdminInboxResponse = zod.array(ListAdminInboxResponseItem);
+
+/**
+ * @summary Mark an owner message as read
+ */
+export const MarkInboxMessageReadParams = zod.object({
+  messageId: zod.coerce.number(),
+});
+
+export const MarkInboxMessageReadResponse = zod.object({
+  id: zod.number(),
+  restaurantId: zod.number(),
+  restaurantName: zod.string(),
+  subject: zod.string(),
+  body: zod.string(),
+  isRead: zod.boolean(),
+  createdAt: zod.coerce.date(),
+});
 
 /**
  * @summary List all branch messages

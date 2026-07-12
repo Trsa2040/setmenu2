@@ -561,6 +561,16 @@ export interface OwnerInvoiceItem {
   createdAt: string;
 }
 
+export interface OwnerToAdminMessage {
+  id: number;
+  restaurantId: number;
+  restaurantName: string;
+  subject: string;
+  body: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
 export type ListRestaurantsParams = {
   cityId?: number;
   search?: string;

@@ -139,6 +139,15 @@ export const branchMessagesTable = pgTable("set_menu_branch_messages", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const ownerToAdminMessagesTable = pgTable("set_menu_owner_to_admin_messages", {
+  id: serial("id").primaryKey(),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  isRead: boolean("is_read").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const insertOwnerAccountSchema = createInsertSchema(ownerAccountsTable).omit({ id: true, createdAt: true });
 export const insertCitySchema = createInsertSchema(citiesTable).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertRestaurantSchema = createInsertSchema(restaurantsTable).omit({ id: true, createdAt: true, updatedAt: true });
@@ -167,3 +176,7 @@ export type InsertSubscriptionInvoice = z.infer<typeof insertSubscriptionInvoice
 export const insertBranchMessageSchema = createInsertSchema(branchMessagesTable).omit({ id: true, createdAt: true });
 export type BranchMessage = typeof branchMessagesTable.$inferSelect;
 export type InsertBranchMessage = z.infer<typeof insertBranchMessageSchema>;
+
+export const insertOwnerToAdminMessageSchema = createInsertSchema(ownerToAdminMessagesTable).omit({ id: true, createdAt: true });
+export type OwnerToAdminMessage = typeof ownerToAdminMessagesTable.$inferSelect;
+export type InsertOwnerToAdminMessage = z.infer<typeof insertOwnerToAdminMessageSchema>;
