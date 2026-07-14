@@ -988,7 +988,7 @@ export default function OwnerDashboard() {
   const [cuisinePopoverOpen, setCuisinePopoverOpen] = useState(false);
   const [subscriptionDays, setSubscriptionDays] = useState(30);
   const [confirmPending, setConfirmPending] = useState(false);
-  const [activationResult, setActivationResult] = useState<{ endsAt: string; days: number } | null>(null);
+  const [activationResult, setActivationResult] = useState<{ startsAt: string; endsAt: string; days: number } | null>(null);
 
   // All useState/useRef MUST be above any early returns (Rules of Hooks)
   const [profileForm, setProfileForm] = useState({
@@ -1181,9 +1181,20 @@ export default function OwnerDashboard() {
           </div>
           <div className="flex-1 min-w-0">
             <p className="font-black text-amber-800 text-base">تأكيد تفعيل الاشتراك</p>
-            <p className="text-sm text-amber-700 mt-1">
-              سيتم تفعيل الاشتراك لمدة <span className="font-black">{subscriptionDays} {subscriptionDays === 1 ? "يوم" : "أيام"}</span>
-            </p>
+            <div className="mt-2 space-y-1">
+              <div className="flex items-center gap-2 text-sm text-amber-700">
+                <span className="font-bold">المدة:</span>
+                <span>{subscriptionDays} {subscriptionDays === 1 ? "يوم" : "أيام"}</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-amber-700">
+                <span className="font-bold">من:</span>
+                <span>{new Date().toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-amber-700">
+                <span className="font-bold">إلى:</span>
+                <span>{new Date(Date.now() + subscriptionDays * 86400000).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
+              </div>
+            </div>
             <div className="flex gap-2 mt-3">
               <button
                 onClick={() => {
@@ -1194,7 +1205,7 @@ export default function OwnerDashboard() {
                         void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
                         const endsAt = (data as any)?.subscriptionEndsAt ?? restaurant.subscriptionEndsAt;
                         setConfirmPending(false);
-                        setActivationResult({ endsAt, days: subscriptionDays });
+                        setActivationResult({ startsAt: new Date().toISOString(), endsAt, days: subscriptionDays });
                       },
                       onError: (error) => { setConfirmPending(false); handleSubscriptionError(error); },
                     }
@@ -1227,11 +1238,15 @@ export default function OwnerDashboard() {
             <p className="font-black text-emerald-800 text-base">تم تفعيل الاشتراك بنجاح</p>
             <div className="mt-2 space-y-1">
               <div className="flex items-center gap-2 text-sm text-emerald-700">
-                <span className="font-bold">مدة التفعيل:</span>
+                <span className="font-bold">المدة:</span>
                 <span>{activationResult.days} {activationResult.days === 1 ? "يوم" : "أيام"}</span>
               </div>
               <div className="flex items-center gap-2 text-sm text-emerald-700">
-                <span className="font-bold">ينتهي في:</span>
+                <span className="font-bold">من:</span>
+                <span>{new Date(activationResult.startsAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-emerald-700">
+                <span className="font-bold">إلى:</span>
                 <span>{new Date(activationResult.endsAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
               </div>
             </div>
