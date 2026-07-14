@@ -292,9 +292,8 @@ router.patch("/owner/branches/:branchId/subscription", async (req, res): Promise
   let subscriptionEndsAt = new Date();
   if (body.data.action === "extend") {
     const days = body.data.days && body.data.days > 0 ? Math.min(body.data.days, 31) : 30;
-    const base = branch.subscriptionStatus === "active" && new Date(branch.subscriptionEndsAt) > new Date()
-      ? new Date(branch.subscriptionEndsAt)
-      : new Date();
+    // Always calculate from today — owner sets a new period, not an extension on top of existing
+    const base = new Date();
     base.setDate(base.getDate() + days);
     subscriptionStatus = "active";
     subscriptionEndsAt = base;
