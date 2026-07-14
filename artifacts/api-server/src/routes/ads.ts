@@ -307,11 +307,46 @@ router.patch("/admin/subscription-invoices/:invoiceId", async (req, res): Promis
     return;
   }
 
+  // Fetch invoice first to get restaurantId and notes for subscription activation
+  const [existing] = await db
+    .select({ restaurantId: subscriptionInvoicesTable.restaurantId, notes: subscriptionInvoicesTable.notes })
+    .from(subscriptionInvoicesTable)
+    .where(eq(subscriptionInvoicesTable.id, params.data.invoiceId))
+    .limit(1);
+
+  if (!existing) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
+
   const updates: Record<string, unknown> = { status: body.data.status };
   if (body.data.notes !== undefined) updates.notes = body.data.notes;
   if (body.data.status === "paid") updates.paidAt = new Date();
 
   await db.update(subscriptionInvoicesTable).set(updates).where(eq(subscriptionInvoicesTable.id, params.data.invoiceId));
+
+  // When marked as paid: activate the restaurant subscription
+  if (body.data.status === "paid") {
+    // Try to extract end date from auto-generated notes: "ينتهي: YYYY-MM-DD"
+    const notesStr = (body.data.notes ?? existing.notes) ?? "";
+    const endsMatch = notesStr.match(/ينتهي:\s*(\d{4}-\d{2}-\d{2})/);
+    let endsAt: string;
+    if (endsMatch) {
+      endsAt = endsMatch[1];
+    } else {
+      // Fallback: activate for 30 days from today
+      const d = new Date();
+      d.setDate(d.getDate() + 30);
+      endsAt = d.toISOString().slice(0, 10);
+    }
+    await db.update(restaurantsTable)
+      .set({ subscriptionStatus: "active", subscriptionEndsAt: endsAt })
+      .where(eq(restaurantsTable.id, existing.restaurantId));
+  }
+
+  // When cancelled: expire the subscription if it was pending
+  if (body.data.status === "cancelled") {
+    await db.update(restaurantsTable)
+      .set({ subscriptionStatus: "expired" })
+      .where(eq(restaurantsTable.id, existing.restaurantId));
+  }
 
   const [row] = await db
     .select({

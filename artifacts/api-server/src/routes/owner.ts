@@ -300,11 +300,26 @@ router.patch("/owner/branches/:branchId/subscription", async (req, res): Promise
     subscriptionEndsAt = base;
   }
 
+  const endsAtStr = subscriptionEndsAt.toISOString().slice(0, 10);
+  const todayStr = new Date().toISOString().slice(0, 10);
+
   const [updated] = await db
     .update(restaurantsTable)
-    .set({ subscriptionStatus, subscriptionEndsAt: subscriptionEndsAt.toISOString().slice(0, 10) })
+    .set({ subscriptionStatus, subscriptionEndsAt: endsAtStr })
     .where(eq(restaurantsTable.id, branchId))
     .returning();
+
+  // Auto-create subscription invoice so admin can track this activation
+  if (body.data.action === "extend") {
+    const days = body.data.days && body.data.days > 0 ? Math.min(body.data.days, 31) : 30;
+    await db.insert(subscriptionInvoicesTable).values({
+      restaurantId: branchId,
+      amount: 0,
+      dueDate: endsAtStr,
+      notes: `تفعيل ذاتي — ${days} يوم | يبدأ: ${todayStr} | ينتهي: ${endsAtStr}`,
+      status: "pending",
+    });
+  }
 
   res.json({
     id: updated.id,

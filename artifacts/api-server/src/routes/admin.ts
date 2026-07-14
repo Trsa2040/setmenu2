@@ -228,7 +228,7 @@ router.patch("/admin/restaurants/:restaurantId/subscription", async (req, res): 
 
   await db
     .update(restaurantsTable)
-    .set({ subscriptionStatus: body.data.subscriptionStatus, subscriptionEndsAt: body.data.subscriptionEndsAt.toISOString() })
+    .set({ subscriptionStatus: body.data.subscriptionStatus, subscriptionEndsAt: body.data.subscriptionEndsAt.toISOString().slice(0, 10) })
     .where(eq(restaurantsTable.id, params.data.restaurantId));
   const detail = await getRestaurantForAdmin(params.data.restaurantId);
   res.json(UpdateRestaurantSubscriptionResponse.parse(detail));
