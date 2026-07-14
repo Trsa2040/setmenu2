@@ -987,6 +987,7 @@ export default function OwnerDashboard() {
   const { toast } = useToast();
   const [cuisinePopoverOpen, setCuisinePopoverOpen] = useState(false);
   const [subscriptionDays, setSubscriptionDays] = useState(30);
+  const [confirmPending, setConfirmPending] = useState(false);
   const [activationResult, setActivationResult] = useState<{ endsAt: string; days: number } | null>(null);
 
   // All useState/useRef MUST be above any early returns (Rules of Hooks)
@@ -1144,24 +1145,11 @@ export default function OwnerDashboard() {
               title="عدد الأيام (من يوم إلى شهر)"
             />
             <button
-              onClick={() => {
-                updateOwnSubscription.mutate(
-                  { branchId: restaurantId, data: { action: "extend", days: subscriptionDays } },
-                  {
-                    onSuccess: (data) => {
-                      void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
-                      const endsAt = (data as any)?.subscriptionEndsAt ?? restaurant.subscriptionEndsAt;
-                      setActivationResult({ endsAt, days: subscriptionDays });
-                      toast({ title: "تم التفعيل ✓", description: `تم تفعيل الاشتراك لمدة ${subscriptionDays} يوم` });
-                    },
-                    onError: (error) => handleSubscriptionError(error),
-                  }
-                );
-              }}
+              onClick={() => { setConfirmPending(true); setActivationResult(null); }}
               disabled={updateOwnSubscription.isPending}
               className="h-9 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50"
             >
-              {updateOwnSubscription.isPending ? "جاري…" : "تفعيل"}
+              تفعيل
             </button>
             <button
               onClick={() => {
@@ -1185,7 +1173,51 @@ export default function OwnerDashboard() {
         </div>
       </div>
 
-      {/* ── Activation Confirmation Card ── */}
+      {/* ── Step 1: Confirm before activating ── */}
+      {confirmPending && !activationResult && (
+        <div className="rounded-2xl border-2 border-amber-200 bg-amber-50 p-5 flex items-start gap-4 animate-in fade-in slide-in-from-bottom-2 duration-300" dir="rtl">
+          <div className="w-11 h-11 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="h-5 w-5 text-amber-600" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-black text-amber-800 text-base">تأكيد تفعيل الاشتراك</p>
+            <p className="text-sm text-amber-700 mt-1">
+              سيتم تفعيل الاشتراك لمدة <span className="font-black">{subscriptionDays} {subscriptionDays === 1 ? "يوم" : "أيام"}</span>
+            </p>
+            <div className="flex gap-2 mt-3">
+              <button
+                onClick={() => {
+                  updateOwnSubscription.mutate(
+                    { branchId: restaurantId, data: { action: "extend", days: subscriptionDays } },
+                    {
+                      onSuccess: (data) => {
+                        void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
+                        const endsAt = (data as any)?.subscriptionEndsAt ?? restaurant.subscriptionEndsAt;
+                        setConfirmPending(false);
+                        setActivationResult({ endsAt, days: subscriptionDays });
+                      },
+                      onError: (error) => { setConfirmPending(false); handleSubscriptionError(error); },
+                    }
+                  );
+                }}
+                disabled={updateOwnSubscription.isPending}
+                className="h-9 px-4 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white rounded-xl text-xs font-black transition-colors"
+              >
+                {updateOwnSubscription.isPending ? "جاري التفعيل…" : "تأكيد"}
+              </button>
+              <button
+                onClick={() => setConfirmPending(false)}
+                disabled={updateOwnSubscription.isPending}
+                className="h-9 px-4 rounded-xl bg-white border text-xs font-bold text-muted-foreground hover:bg-muted transition-colors"
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Step 2: Success after confirmation ── */}
       {activationResult && (
         <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-5 flex items-start gap-4 animate-in fade-in slide-in-from-bottom-2 duration-300" dir="rtl">
           <div className="w-11 h-11 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
