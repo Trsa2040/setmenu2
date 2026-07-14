@@ -32,7 +32,7 @@ import {
   getListAdminInboxQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -81,6 +81,7 @@ import {
   Lock,
   ChevronRight,
   Printer,
+  Download,
 } from "lucide-react";
 import { ImageUploadButton } from "@/components/image-upload";
 
@@ -88,6 +89,123 @@ const MEAL_ICONS: Record<string, typeof Sun> = { breakfast: Sun, lunch: Utensils
 const MEAL_LABELS: Record<string, string> = { breakfast: "فطور", lunch: "غداء", dinner: "عشاء", evening: "قهوة مساء", coffee: "قهوة" };
 
 type SubInvoice = { id: number; restaurantId: number; restaurantName: string; amount: number; status: string; dueDate: string; paidAt: string | null; notes: string | null; createdAt: string };
+
+type InvoicePDFData = {
+  id: number;
+  restaurantId: number;
+  restaurantName: string;
+  amount: number;
+  status: string;
+  dueDate: string | Date;
+  paidAt?: string | null;
+  notes?: string | null;
+  createdAt: string;
+  type: "AD" | "SUB";
+};
+
+async function triggerInvoicePDFDownload(elementId: string, filename: string) {
+  const html2pdf = (await import("html2pdf.js")).default;
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  await html2pdf()
+    .set({
+      margin: [8, 8, 8, 8],
+      filename,
+      image: { type: "jpeg", quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, logging: false },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+    })
+    .from(el)
+    .save();
+}
+
+function HiddenInvoicePDF({ invoice, onDone }: { invoice: InvoicePDFData; onDone: () => void }) {
+  const prefix = invoice.type === "AD" ? "AD" : "SUB";
+  const elementId = `pdf-hidden-${prefix}-${invoice.id}`;
+  const invoiceNo = `${prefix}-${String(invoice.id).padStart(4, "0")}`;
+  const fmt = (d: string | Date) => new Date(d).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" });
+  const statusLabel = invoice.status === "paid" ? "مدفوعة" : invoice.status === "cancelled" ? "ملغاة" : "معلقة";
+  const statusBg = invoice.status === "paid" ? "#d1fae5" : invoice.status === "cancelled" ? "#f1f5f9" : "#fef3c7";
+  const statusClr = invoice.status === "paid" ? "#059669" : invoice.status === "cancelled" ? "#6b7280" : "#d97706";
+
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      await triggerInvoicePDFDownload(
+        elementId,
+        `فاتورة-${prefix}-${String(invoice.id).padStart(4, "0")}-${invoice.restaurantName}.pdf`
+      );
+      onDone();
+    }, 250);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const cell: React.CSSProperties = { padding: "16px 0", lineHeight: 1.6 };
+  const cellL: React.CSSProperties = { ...cell, textAlign: "left", fontWeight: 900, whiteSpace: "nowrap" };
+
+  return (
+    <div style={{ position: "fixed", left: "-9999px", top: 0, width: "794px", background: "white", direction: "rtl" }}>
+      <div id={elementId} style={{ padding: "32px", fontFamily: "system-ui, Arial, sans-serif", direction: "rtl", color: "#1e293b" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", paddingBottom: "24px", borderBottom: "2px solid #e2e8f0", marginBottom: "24px" }}>
+          <div>
+            <p style={{ fontSize: "28px", fontWeight: 900, color: "#f97316", margin: 0 }}>سيت منيو</p>
+            <p style={{ fontSize: "11px", color: "#94a3b8", marginTop: "4px", margin: "4px 0 0 0" }}>Set Menu — منصة اكتشاف المطاعم والمقاهي</p>
+          </div>
+          <div style={{ textAlign: "left" }}>
+            <p style={{ fontSize: "11px", color: "#94a3b8", margin: 0 }}>رقم الفاتورة</p>
+            <p style={{ fontSize: "22px", fontWeight: 900, margin: "4px 0" }}>#{invoiceNo}</p>
+            <span style={{ display: "inline-block", padding: "2px 12px", borderRadius: "999px", fontSize: "11px", fontWeight: 700, background: statusBg, color: statusClr }}>{statusLabel}</span>
+          </div>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "12px", marginBottom: "24px" }}>
+          {[
+            { label: "تاريخ الإصدار", val: fmt(invoice.createdAt) },
+            { label: "تاريخ الاستحقاق", val: fmt(invoice.dueDate) },
+            { label: "تاريخ الدفع", val: invoice.paidAt ? fmt(invoice.paidAt) : "—" },
+          ].map(({ label, val }) => (
+            <div key={label} style={{ background: "#f8fafc", borderRadius: "12px", padding: "12px" }}>
+              <p style={{ fontSize: "11px", color: "#94a3b8", margin: "0 0 4px 0" }}>{label}</p>
+              <p style={{ fontWeight: 700, fontSize: "13px", margin: 0 }}>{val}</p>
+            </div>
+          ))}
+        </div>
+        <div style={{ marginBottom: "24px" }}>
+          <p style={{ fontSize: "11px", fontWeight: 700, color: "#94a3b8", margin: "0 0 8px 0" }}>إلى</p>
+          <div style={{ background: "#f8fafc", borderRadius: "12px", padding: "16px" }}>
+            <p style={{ fontWeight: 900, fontSize: "18px", margin: 0 }}>{invoice.restaurantName}</p>
+            <p style={{ fontSize: "13px", color: "#94a3b8", margin: "4px 0 0 0" }}>رقم الحساب: #RST-{String(invoice.restaurantId).padStart(4, "0")}</p>
+          </div>
+        </div>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", marginBottom: "24px" }}>
+          <thead>
+            <tr style={{ borderBottom: "2px solid #e2e8f0" }}>
+              <th style={{ textAlign: "right", fontWeight: 700, color: "#94a3b8", paddingBottom: "8px", fontSize: "11px" }}>الوصف</th>
+              <th style={{ textAlign: "left", fontWeight: 700, color: "#94a3b8", paddingBottom: "8px", fontSize: "11px" }}>المبلغ</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
+              <td style={cell}>{invoice.notes || (invoice.type === "AD" ? "فاتورة إعلان" : "اشتراك في منصة سيت منيو")}</td>
+              <td style={cellL}>{invoice.amount > 0 ? `${invoice.amount} ريال` : "—"}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "24px" }}>
+          <div style={{ background: "#fff7ed", borderRadius: "12px", padding: "16px 24px", minWidth: "200px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "32px" }}>
+              <span style={{ fontWeight: 700, fontSize: "13px" }}>الإجمالي</span>
+              <span style={{ fontSize: "20px", fontWeight: 900, color: "#f97316" }}>{invoice.amount > 0 ? `${invoice.amount} ريال` : "—"}</span>
+            </div>
+          </div>
+        </div>
+        <div style={{ borderTop: "1px solid #e2e8f0", paddingTop: "20px", textAlign: "center", fontSize: "11px", color: "#94a3b8" }}>
+          <p style={{ fontWeight: 700, color: "#1e293b", margin: "0 0 4px 0" }}>سيت منيو — Set Menu</p>
+          <p style={{ margin: "0 0 4px 0" }}>منصة اكتشاف المطاعم والمقاهي في المملكة العربية السعودية</p>
+          <p style={{ fontSize: "10px", color: "#cbd5e1", margin: 0 }}>هذه الفاتورة صادرة إلكترونياً ولا تحتاج إلى توقيع</p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: () => void }) {
   const invoiceNo = `SUB-${String(invoice.id).padStart(4, "0")}`;
@@ -105,6 +223,17 @@ function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: 
           <div className="print-hide flex items-center justify-between px-6 py-4 border-b bg-muted/20 rounded-t-2xl">
             <span className="font-black text-lg">معاينة الفاتورة</span>
             <div className="flex gap-2">
+              <button
+                onClick={async () => {
+                  await triggerInvoicePDFDownload(
+                    "invoice-body",
+                    `فاتورة-SUB-${String(invoice.id).padStart(4, "0")}-${invoice.restaurantName}.pdf`
+                  );
+                }}
+                className="h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-black flex items-center gap-2 transition-colors"
+              >
+                <Download className="w-4 h-4" /> حفظ PDF
+              </button>
               <button onClick={() => window.print()} className="h-9 px-4 bg-primary text-primary-foreground rounded-xl text-sm font-black hover:opacity-90 flex items-center gap-2">
                 <Printer className="w-4 h-4" /> اطبع الآن
               </button>
@@ -915,6 +1044,7 @@ export default function AdminDashboard() {
   const [permanentDeleteName, setPermanentDeleteName] = useState("");
   const [showSubscriptionInvoiceForm, setShowSubscriptionInvoiceForm] = useState(false);
   const [printInvoice, setPrintInvoice] = useState<SubInvoice | null>(null);
+  const [pendingPDFInvoice, setPendingPDFInvoice] = useState<InvoicePDFData | null>(null);
   const [defaultAdPrice, setDefaultAdPrice] = useState<string>(() => localStorage.getItem("adDefaultPrice") ?? "");
   const [defaultAdPriceInput, setDefaultAdPriceInput] = useState<string>(() => localStorage.getItem("adDefaultPrice") ?? "");
   const [invoiceDialog, setInvoiceDialog] = useState<{ adId: number; restaurantId: number; title: string; amount: string } | null>(null);
@@ -1110,12 +1240,46 @@ export default function AdminDashboard() {
           if (markAsPaid && created?.id) {
             updateInvoice.mutate(
               { invoiceId: created.id, data: { status: "paid" } },
-              { onSuccess: () => { invalidateAll(); setInvoiceDialog(null); toast({ title: "تم التفعيل وتسجيل الدفع" }); } }
+              {
+                onSuccess: () => {
+                  invalidateAll();
+                  setInvoiceDialog(null);
+                  toast({ title: "تم التفعيل وتسجيل الدفع" });
+                  if (created) {
+                    setPendingPDFInvoice({
+                      id: created.id,
+                      restaurantId: created.restaurantId,
+                      restaurantName: created.restaurantName,
+                      amount: created.amount,
+                      status: "paid",
+                      dueDate: created.dueDate,
+                      paidAt: new Date().toISOString(),
+                      notes: created.notes,
+                      createdAt: created.createdAt,
+                      type: "AD",
+                    });
+                  }
+                },
+              }
             );
           } else {
             invalidateAll();
             setInvoiceDialog(null);
             toast({ title: "تم إصدار الفاتورة" });
+            if (created) {
+              setPendingPDFInvoice({
+                id: created.id,
+                restaurantId: created.restaurantId,
+                restaurantName: created.restaurantName,
+                amount: created.amount,
+                status: created.status,
+                dueDate: created.dueDate,
+                paidAt: created.paidAt ?? null,
+                notes: created.notes,
+                createdAt: created.createdAt,
+                type: "AD",
+              });
+            }
           }
         },
       }
@@ -1722,23 +1886,42 @@ export default function AdminDashboard() {
                         )}
                       </TableCell>
                       <TableCell>
-                        {inv.status === "pending" && (
-                          <div className="flex gap-1.5">
-                            <button
-                              onClick={() => handleInvoiceStatus(inv.id, "paid")}
-                              className="h-8 px-3 text-xs bg-emerald-50 text-emerald-600 rounded-xl font-bold border border-emerald-100 hover:bg-emerald-100 transition-colors whitespace-nowrap"
-                            >
-                              <CheckCircle className="h-3 w-3 inline ml-1" />
-                              دفع
-                            </button>
-                            <button
-                              onClick={() => handleInvoiceStatus(inv.id, "cancelled")}
-                              className="h-8 px-3 text-xs bg-red-50 text-red-500 rounded-xl font-bold border border-red-100 hover:bg-red-100 transition-colors whitespace-nowrap"
-                            >
-                              إلغاء
-                            </button>
-                          </div>
-                        )}
+                        <div className="flex gap-1.5 flex-wrap">
+                          {inv.status === "pending" && (
+                            <>
+                              <button
+                                onClick={() => handleInvoiceStatus(inv.id, "paid")}
+                                className="h-8 px-3 text-xs bg-emerald-50 text-emerald-600 rounded-xl font-bold border border-emerald-100 hover:bg-emerald-100 transition-colors whitespace-nowrap"
+                              >
+                                <CheckCircle className="h-3 w-3 inline ml-1" />
+                                دفع
+                              </button>
+                              <button
+                                onClick={() => handleInvoiceStatus(inv.id, "cancelled")}
+                                className="h-8 px-3 text-xs bg-red-50 text-red-500 rounded-xl font-bold border border-red-100 hover:bg-red-100 transition-colors whitespace-nowrap"
+                              >
+                                إلغاء
+                              </button>
+                            </>
+                          )}
+                          <button
+                            onClick={() => setPendingPDFInvoice({
+                              id: inv.id,
+                              restaurantId: inv.restaurantId,
+                              restaurantName: inv.restaurantName,
+                              amount: inv.amount,
+                              status: inv.status,
+                              dueDate: inv.dueDate,
+                              paidAt: inv.paidAt ?? null,
+                              notes: inv.notes,
+                              createdAt: inv.createdAt,
+                              type: "AD",
+                            })}
+                            className="h-8 px-3 text-xs bg-muted text-foreground rounded-xl font-bold border hover:bg-muted/80 transition-colors whitespace-nowrap flex items-center gap-1"
+                          >
+                            <Download className="h-3 w-3" /> PDF
+                          </button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -1892,6 +2075,23 @@ export default function AdminDashboard() {
                               </button>
                             </>
                           )}
+                          <button
+                            onClick={() => setPendingPDFInvoice({
+                              id: inv.id,
+                              restaurantId: inv.restaurantId,
+                              restaurantName: inv.restaurantName,
+                              amount: inv.amount,
+                              status: inv.status,
+                              dueDate: inv.dueDate,
+                              paidAt: inv.paidAt ?? null,
+                              notes: inv.notes ?? null,
+                              createdAt: inv.createdAt,
+                              type: "SUB",
+                            })}
+                            className="h-8 px-3 text-xs bg-muted text-foreground rounded-xl font-bold border hover:bg-muted/80 transition-colors whitespace-nowrap flex items-center gap-1"
+                          >
+                            <Download className="h-3 w-3" /> PDF
+                          </button>
                           <button
                             onClick={() => setPrintInvoice(inv as SubInvoice)}
                             className="h-8 px-3 text-xs bg-muted text-foreground rounded-xl font-bold border hover:bg-muted/80 transition-colors whitespace-nowrap flex items-center gap-1"
@@ -2427,6 +2627,12 @@ export default function AdminDashboard() {
       )}
 
       {printInvoice && <PrintableInvoice invoice={printInvoice} onClose={() => setPrintInvoice(null)} />}
+      {pendingPDFInvoice && (
+        <HiddenInvoicePDF
+          invoice={pendingPDFInvoice}
+          onDone={() => setPendingPDFInvoice(null)}
+        />
+      )}
     </div>
   );
 }
