@@ -1089,7 +1089,8 @@ export default function AdminDashboard() {
 
   const handleCreateInvoice = (adId: number, restaurantId: number, price: number, title: string) => {
     const due = new Date();
-    due.setDate(due.getDate() + 7);
+    due.setDate(1);
+    due.setMonth(due.getMonth() + 1);
     createInvoice.mutate(
       {
         data: {

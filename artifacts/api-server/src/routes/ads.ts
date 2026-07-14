@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { adInvoicesTable, adsTable, citiesTable, db, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
+import { firstOfNextMonth } from "../lib/billingCron";
 import {
   CreateAdBody,
   CreateAdInvoiceBody,
@@ -170,7 +171,7 @@ router.post("/admin/ad-invoices", async (req, res): Promise<void> => {
       adId: body.data.adId,
       restaurantId: body.data.restaurantId,
       amount: body.data.amount,
-      dueDate: body.data.dueDate.toISOString(),
+      dueDate: firstOfNextMonth(),
       notes: body.data.notes ?? "",
       status: "pending",
     })
