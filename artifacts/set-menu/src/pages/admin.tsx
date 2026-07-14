@@ -2335,27 +2335,21 @@ export default function AdminDashboard() {
                   </div>
                 </div>
               </div>
-              <div className="flex gap-2 pt-1 flex-wrap">
-                <button
-                  onClick={() => { handleAdStatus(previewAd.id, "active"); setPreviewAd(null); }}
-                  disabled={previewAd.status === "active" || updateAd.isPending}
-                  className="flex-1 h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-                >
-                  <CheckCircle className="h-4 w-4" /> موافقة وتفعيل
-                </button>
+              <div className="flex gap-3 pt-1">
                 <button
                   onClick={() => {
+                    handleAdStatus(previewAd.id, "active");
                     handleCreateInvoice(previewAd.id, previewAd.restaurantId, Number(previewAdAmount) || 0, previewAd.title);
                     setPreviewAd(null);
                   }}
-                  disabled={createInvoice.isPending}
-                  className="flex-1 h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                  disabled={previewAd.status === "active" || updateAd.isPending || createInvoice.isPending}
+                  className="flex-1 h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                 >
-                  <FileText className="h-4 w-4" /> إصدار فاتورة
+                  <CheckCircle className="h-4 w-4" /> موافقة وإصدار فاتورة
                 </button>
                 <button
                   onClick={() => setPreviewAd(null)}
-                  className="w-full h-10 rounded-xl border-2 font-bold text-sm hover:bg-muted transition-colors"
+                  className="flex-1 h-11 rounded-xl border-2 font-bold text-sm hover:bg-muted transition-colors"
                 >
                   إغلاق
                 </button>
