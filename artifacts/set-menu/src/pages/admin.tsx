@@ -1091,7 +1091,7 @@ export default function AdminDashboard() {
     );
   };
 
-  const handleCreateInvoice = (adId: number, restaurantId: number, amount: number, title: string) => {
+  const handleCreateInvoice = (adId: number, restaurantId: number, amount: number, title: string, markAsPaid = false) => {
     const due = new Date();
     due.setDate(1);
     due.setMonth(due.getMonth() + 1);
@@ -1105,7 +1105,20 @@ export default function AdminDashboard() {
           notes: `فاتورة إعلان: ${title}`,
         },
       },
-      { onSuccess: () => { invalidateAll(); setInvoiceDialog(null); toast({ title: "تم إصدار الفاتورة" }); } }
+      {
+        onSuccess: (created) => {
+          if (markAsPaid && created?.id) {
+            updateInvoice.mutate(
+              { invoiceId: created.id, data: { status: "paid" } },
+              { onSuccess: () => { invalidateAll(); setInvoiceDialog(null); toast({ title: "تم التفعيل وتسجيل الدفع" }); } }
+            );
+          } else {
+            invalidateAll();
+            setInvoiceDialog(null);
+            toast({ title: "تم إصدار الفاتورة" });
+          }
+        },
+      }
     );
   };
 
@@ -2339,7 +2352,7 @@ export default function AdminDashboard() {
                 <button
                   onClick={() => {
                     handleAdStatus(previewAd.id, "active");
-                    handleCreateInvoice(previewAd.id, previewAd.restaurantId, Number(previewAdAmount) || 0, previewAd.title);
+                    handleCreateInvoice(previewAd.id, previewAd.restaurantId, Number(previewAdAmount) || 0, previewAd.title, true);
                     setPreviewAd(null);
                   }}
                   disabled={previewAd.status === "active" || updateAd.isPending || createInvoice.isPending}
