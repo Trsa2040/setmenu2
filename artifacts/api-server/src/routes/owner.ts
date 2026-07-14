@@ -10,6 +10,7 @@ import {
   UpdateOwnBranchSubscriptionBody,
   UpdateOwnerProfileBody,
 } from "@workspace/api-zod";
+import { firstOfNextMonth } from "../lib/billingCron";
 
 const router: IRouter = Router();
 
@@ -314,7 +315,7 @@ router.patch("/owner/branches/:branchId/subscription", async (req, res): Promise
     await db.insert(subscriptionInvoicesTable).values({
       restaurantId: branchId,
       amount: 0,
-      dueDate: endsAtStr,
+      dueDate: firstOfNextMonth(),
       notes: `تفعيل ذاتي — ${days} يوم | يبدأ: ${todayStr} | ينتهي: ${endsAtStr}`,
       status: "pending",
     });
@@ -322,7 +323,7 @@ router.patch("/owner/branches/:branchId/subscription", async (req, res): Promise
     await db.insert(subscriptionInvoicesTable).values({
       restaurantId: branchId,
       amount: 0,
-      dueDate: todayStr,
+      dueDate: firstOfNextMonth(),
       notes: `إيقاف اشتراك بطلب المالك | تاريخ الإيقاف: ${todayStr}`,
       status: "cancelled",
     });

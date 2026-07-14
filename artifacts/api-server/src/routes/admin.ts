@@ -14,6 +14,7 @@ import {
   restaurantsTable,
   subscriptionInvoicesTable,
 } from "@workspace/db";
+import { firstOfNextMonth } from "../lib/billingCron";
 import {
   DeleteRestaurantParams,
   GetAdminOverviewResponse,
@@ -239,7 +240,7 @@ router.patch("/admin/restaurants/:restaurantId/subscription", async (req, res): 
   await db.insert(subscriptionInvoicesTable).values({
     restaurantId: params.data.restaurantId,
     amount: 0,
-    dueDate: endsAtStr,
+    dueDate: firstOfNextMonth(),
     notes: `${actionLabel} | تاريخ التعديل: ${todayStr} | ينتهي: ${endsAtStr}`,
     status: body.data.subscriptionStatus === "active" ? "paid" : "cancelled",
   });

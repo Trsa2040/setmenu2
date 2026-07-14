@@ -3,7 +3,7 @@ import { eq, and, isNull } from "drizzle-orm";
 import { db, restaurantsTable, subscriptionInvoicesTable, branchMessagesTable } from "@workspace/db";
 import { logger } from "./logger";
 
-function firstOfNextMonth(): string {
+export function firstOfNextMonth(): string {
   const d = new Date();
   d.setDate(1);
   d.setMonth(d.getMonth() + 1);
