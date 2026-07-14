@@ -291,12 +291,12 @@ router.patch("/owner/branches/:branchId/subscription", async (req, res): Promise
   let subscriptionStatus: "active" | "expired" = "expired";
   let subscriptionEndsAt = new Date();
   if (body.data.action === "extend") {
-    const days = body.data.days && body.data.days > 0 ? Math.min(body.data.days, 31) : 30;
-    // Always calculate from today — owner sets a new period, not an extension on top of existing
-    const base = new Date();
-    base.setDate(base.getDate() + days);
+    // Always expires on the 1st of next month (aligns with the monthly billing cycle)
+    const firstOfNextMonth = new Date();
+    firstOfNextMonth.setDate(1);
+    firstOfNextMonth.setMonth(firstOfNextMonth.getMonth() + 1);
     subscriptionStatus = "active";
-    subscriptionEndsAt = base;
+    subscriptionEndsAt = firstOfNextMonth;
   }
 
   const endsAtStr = subscriptionEndsAt.toISOString().slice(0, 10);
@@ -310,12 +310,11 @@ router.patch("/owner/branches/:branchId/subscription", async (req, res): Promise
 
   // Auto-create subscription invoice so admin can track this activation
   if (body.data.action === "extend") {
-    const days = body.data.days && body.data.days > 0 ? Math.min(body.data.days, 31) : 30;
     await db.insert(subscriptionInvoicesTable).values({
       restaurantId: branchId,
       amount: 0,
       dueDate: endsAtStr,
-      notes: `تفعيل ذاتي — ${days} يوم | يبدأ: ${todayStr} | ينتهي: ${endsAtStr}`,
+      notes: `تفعيل ذاتي | يبدأ: ${todayStr} | ينتهي: ${endsAtStr}`,
       status: "pending",
     });
   }

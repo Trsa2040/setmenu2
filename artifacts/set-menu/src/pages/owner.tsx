@@ -986,9 +986,9 @@ export default function OwnerDashboard() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [cuisinePopoverOpen, setCuisinePopoverOpen] = useState(false);
-  const [subscriptionDays, setSubscriptionDays] = useState(30);
   const [confirmPending, setConfirmPending] = useState(false);
-  const [activationResult, setActivationResult] = useState<{ startsAt: string; endsAt: string; days: number } | null>(null);
+  const [activationResult, setActivationResult] = useState<{ startsAt: string; endsAt: string } | null>(null);
+  const firstOfNextMonth = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + 1); return d; })();
 
   // All useState/useRef MUST be above any early returns (Rules of Hooks)
   const [profileForm, setProfileForm] = useState({
@@ -1135,15 +1135,6 @@ export default function OwnerDashboard() {
             </div>
           )}
           <div className="flex items-center gap-1.5 border-r border-border pr-4 mr-1">
-            <input
-              type="number"
-              min={1}
-              max={31}
-              value={subscriptionDays}
-              onChange={(e) => setSubscriptionDays(Math.min(31, Math.max(1, Number(e.target.value) || 1)))}
-              className="h-9 w-12 rounded-xl border-2 border-border bg-white px-1 text-center text-xs font-black focus:outline-none focus:ring-2 focus:ring-primary/30"
-              title="عدد الأيام (من يوم إلى شهر)"
-            />
             <button
               onClick={() => { setConfirmPending(true); setActivationResult(null); }}
               disabled={updateOwnSubscription.isPending}
@@ -1183,29 +1174,25 @@ export default function OwnerDashboard() {
             <p className="font-black text-amber-800 text-base">تأكيد تفعيل الاشتراك</p>
             <div className="mt-2 space-y-1">
               <div className="flex items-center gap-2 text-sm text-amber-700">
-                <span className="font-bold">المدة:</span>
-                <span>{subscriptionDays} {subscriptionDays === 1 ? "يوم" : "أيام"}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm text-amber-700">
                 <span className="font-bold">من:</span>
                 <span>{new Date().toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
               </div>
               <div className="flex items-center gap-2 text-sm text-amber-700">
-                <span className="font-bold">إلى:</span>
-                <span>{new Date(Date.now() + subscriptionDays * 86400000).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
+                <span className="font-bold">ينتهي في:</span>
+                <span>{firstOfNextMonth.toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
               </div>
             </div>
             <div className="flex gap-2 mt-3">
               <button
                 onClick={() => {
                   updateOwnSubscription.mutate(
-                    { branchId: restaurantId, data: { action: "extend", days: subscriptionDays } },
+                    { branchId: restaurantId, data: { action: "extend" } },
                     {
                       onSuccess: (data) => {
                         void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
                         const endsAt = (data as any)?.subscriptionEndsAt ?? restaurant.subscriptionEndsAt;
                         setConfirmPending(false);
-                        setActivationResult({ startsAt: new Date().toISOString(), endsAt, days: subscriptionDays });
+                        setActivationResult({ startsAt: new Date().toISOString(), endsAt });
                       },
                       onError: (error) => { setConfirmPending(false); handleSubscriptionError(error); },
                     }
@@ -1238,15 +1225,11 @@ export default function OwnerDashboard() {
             <p className="font-black text-emerald-800 text-base">تم تفعيل الاشتراك بنجاح</p>
             <div className="mt-2 space-y-1">
               <div className="flex items-center gap-2 text-sm text-emerald-700">
-                <span className="font-bold">المدة:</span>
-                <span>{activationResult.days} {activationResult.days === 1 ? "يوم" : "أيام"}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm text-emerald-700">
                 <span className="font-bold">من:</span>
                 <span>{new Date(activationResult.startsAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
               </div>
               <div className="flex items-center gap-2 text-sm text-emerald-700">
-                <span className="font-bold">إلى:</span>
+                <span className="font-bold">ينتهي في:</span>
                 <span>{new Date(activationResult.endsAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
               </div>
             </div>
