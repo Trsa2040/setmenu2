@@ -308,14 +308,23 @@ router.patch("/owner/branches/:branchId/subscription", async (req, res): Promise
     .where(eq(restaurantsTable.id, branchId))
     .returning();
 
-  // Auto-create subscription invoice so admin can track this activation
+  // Record every subscription action as an invoice entry for admin audit trail
   if (body.data.action === "extend") {
+    const days = body.data.days && body.data.days > 0 ? Math.min(body.data.days, 31) : 30;
     await db.insert(subscriptionInvoicesTable).values({
       restaurantId: branchId,
       amount: 0,
       dueDate: endsAtStr,
-      notes: `تفعيل ذاتي | يبدأ: ${todayStr} | ينتهي: ${endsAtStr}`,
+      notes: `تفعيل ذاتي — ${days} يوم | يبدأ: ${todayStr} | ينتهي: ${endsAtStr}`,
       status: "pending",
+    });
+  } else if (body.data.action === "stop") {
+    await db.insert(subscriptionInvoicesTable).values({
+      restaurantId: branchId,
+      amount: 0,
+      dueDate: todayStr,
+      notes: `إيقاف اشتراك بطلب المالك | تاريخ الإيقاف: ${todayStr}`,
+      status: "cancelled",
     });
   }
 

@@ -226,10 +226,24 @@ router.patch("/admin/restaurants/:restaurantId/subscription", async (req, res): 
     return;
   }
 
+  const endsAtStr = body.data.subscriptionEndsAt.toISOString().slice(0, 10);
+  const todayStr = new Date().toISOString().slice(0, 10);
+
   await db
     .update(restaurantsTable)
-    .set({ subscriptionStatus: body.data.subscriptionStatus, subscriptionEndsAt: body.data.subscriptionEndsAt.toISOString().slice(0, 10) })
+    .set({ subscriptionStatus: body.data.subscriptionStatus, subscriptionEndsAt: endsAtStr })
     .where(eq(restaurantsTable.id, params.data.restaurantId));
+
+  // Record every admin subscription change in the invoice audit trail
+  const actionLabel = body.data.subscriptionStatus === "active" ? "تفعيل إداري" : "إيقاف إداري";
+  await db.insert(subscriptionInvoicesTable).values({
+    restaurantId: params.data.restaurantId,
+    amount: 0,
+    dueDate: endsAtStr,
+    notes: `${actionLabel} | تاريخ التعديل: ${todayStr} | ينتهي: ${endsAtStr}`,
+    status: body.data.subscriptionStatus === "active" ? "paid" : "cancelled",
+  });
+
   const detail = await getRestaurantForAdmin(params.data.restaurantId);
   res.json(UpdateRestaurantSubscriptionResponse.parse(detail));
 });
