@@ -32,7 +32,7 @@ import {
   getListAdminInboxQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -78,6 +78,8 @@ import {
   Send,
   Inbox,
   Bell,
+  Lock,
+  ChevronRight,
 } from "lucide-react";
 import { ImageUploadButton } from "@/components/image-upload";
 
@@ -809,7 +811,50 @@ export default function AdminDashboard() {
   const [showMsgForm, setShowMsgForm] = useState(false);
   const [msgForm, setMsgForm] = useState({ restaurantId: "", subject: "", body: "" });
   const [msgTab, setMsgTab] = useState<"outbox" | "inbox">("inbox");
+  const [selectedConvId, setSelectedConvId] = useState<number | null>(null);
   const inboxUnread = adminInbox.filter((m) => !m.isRead).length;
+
+  // Per-account conversation data
+  const accountList = useMemo(() => {
+    const map = new Map<number, { id: number; name: string; unread: number; latestAt: string; latestPreview: string }>();
+    const allR = overview?.restaurants ?? [];
+    for (const r of allR) {
+      map.set(r.id, { id: r.id, name: r.name, unread: 0, latestAt: "", latestPreview: "" });
+    }
+    for (const m of adminInbox) {
+      const entry = map.get(m.restaurantId);
+      if (entry) {
+        if (!m.isRead) entry.unread++;
+        if (!entry.latestAt || m.createdAt > entry.latestAt) {
+          entry.latestAt = m.createdAt;
+          entry.latestPreview = m.body;
+        }
+      }
+    }
+    for (const m of adminMessages) {
+      const entry = map.get(m.restaurantId);
+      if (entry) {
+        if (!entry.latestAt || m.createdAt > entry.latestAt) {
+          entry.latestAt = m.createdAt;
+          entry.latestPreview = m.body;
+        }
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => {
+      if (b.unread !== a.unread) return b.unread - a.unread;
+      return b.latestAt.localeCompare(a.latestAt);
+    });
+  }, [overview, adminInbox, adminMessages]);
+
+  const convThread = useMemo(() => {
+    if (selectedConvId === null) return [];
+    type Msg = { id: number; from: "admin" | "owner"; subject: string; body: string; isRead: boolean; createdAt: string };
+    const msgs: Msg[] = [
+      ...adminMessages.filter((m) => m.restaurantId === selectedConvId).map((m) => ({ ...m, from: "admin" as const })),
+      ...adminInbox.filter((m) => m.restaurantId === selectedConvId).map((m) => ({ ...m, from: "owner" as const })),
+    ];
+    return msgs.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }, [selectedConvId, adminMessages, adminInbox]);
   const [subscriptionInvoiceForm, setSubscriptionInvoiceForm] = useState({
     restaurantId: "",
     amount: "",
@@ -1784,205 +1829,197 @@ export default function AdminDashboard() {
 
       {/* ── Messages Section ── */}
       {tab === "messages" && (
-        <div className="space-y-4">
-          <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
-            <CardHeader className="bg-muted/30 border-b px-6 py-4">
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <CardTitle className="font-black text-xl flex items-center gap-2">
-                  <MessageSquare className="h-5 w-5 text-primary" />
-                  المراسلات
-                  {inboxUnread > 0 && (
-                    <span className="flex items-center justify-center min-w-[22px] h-[22px] rounded-full bg-red-500 text-white text-[11px] font-black px-1 animate-pulse">
-                      {inboxUnread}
-                    </span>
-                  )}
-                </CardTitle>
-                {msgTab === "outbox" && (
-                  <button
-                    onClick={() => setShowMsgForm(!showMsgForm)}
-                    className="flex items-center gap-1.5 h-9 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 transition-colors"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    رسالة جديدة
-                  </button>
-                )}
-              </div>
-              {/* Sub-tabs */}
-              <div className="flex gap-2 mt-3">
-                <button
-                  onClick={() => setMsgTab("inbox")}
-                  className={cn("flex items-center gap-1.5 h-8 px-4 rounded-xl text-sm font-bold transition-all",
-                    msgTab === "inbox" ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground hover:text-foreground")}
-                >
-                  <Inbox className="h-3.5 w-3.5" />
-                  الواردة
-                  {inboxUnread > 0 && (
-                    <span className="w-5 h-5 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center">
-                      {inboxUnread}
-                    </span>
-                  )}
-                </button>
-                <button
-                  onClick={() => setMsgTab("outbox")}
-                  className={cn("flex items-center gap-1.5 h-8 px-4 rounded-xl text-sm font-bold transition-all",
-                    msgTab === "outbox" ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground hover:text-foreground")}
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  الصادرة
-                  <span className={cn("w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center",
-                    msgTab === "outbox" ? "bg-white/20 text-white" : "bg-muted-foreground/20 text-foreground/70")}>
-                    {adminMessages.length}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+
+          {/* ── Left: Accounts list ── */}
+          <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden md:col-span-1">
+            <CardHeader className="bg-muted/30 border-b px-5 py-4">
+              <CardTitle className="font-black text-base flex items-center gap-2">
+                <MessageSquare className="h-4 w-4 text-primary" />
+                صناديق الحسابات
+                {inboxUnread > 0 && (
+                  <span className="min-w-[20px] h-5 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center px-1">
+                    {inboxUnread}
                   </span>
-                </button>
-              </div>
+                )}
+              </CardTitle>
             </CardHeader>
+            <div className="divide-y max-h-[600px] overflow-y-auto">
+              {accountList.length === 0 ? (
+                <div className="text-center py-10">
+                  <p className="text-sm text-muted-foreground font-medium">لا يوجد حسابات</p>
+                </div>
+              ) : accountList.map((acc) => (
+                <button
+                  key={acc.id}
+                  onClick={() => {
+                    setSelectedConvId(acc.id);
+                    setShowMsgForm(false);
+                    setMsgForm((f) => ({ ...f, restaurantId: String(acc.id) }));
+                    // Mark unread inbox messages for this restaurant as read
+                    adminInbox
+                      .filter((m) => m.restaurantId === acc.id && !m.isRead)
+                      .forEach((m) => markInboxRead.mutate({ messageId: m.id }, { onSuccess: () => void refetchAdminInbox() }));
+                  }}
+                  className={cn(
+                    "w-full text-right px-5 py-3.5 transition-colors flex items-start gap-3",
+                    selectedConvId === acc.id ? "bg-primary/10" : "hover:bg-muted/30"
+                  )}
+                >
+                  <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                    <Store className="h-4 w-4 text-primary" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-black text-sm truncate">{acc.name}</span>
+                      {acc.unread > 0 && (
+                        <span className="min-w-[18px] h-[18px] rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center px-1 shrink-0">
+                          {acc.unread}
+                        </span>
+                      )}
+                    </div>
+                    {acc.latestPreview ? (
+                      <p className="text-xs text-muted-foreground truncate mt-0.5">{acc.latestPreview}</p>
+                    ) : (
+                      <p className="text-xs text-muted-foreground/50 mt-0.5">لا يوجد رسائل بعد</p>
+                    )}
+                    {acc.latestAt && (
+                      <p className="text-[10px] text-muted-foreground/60 mt-0.5">
+                        {new Date(acc.latestAt).toLocaleDateString("ar-SA")}
+                      </p>
+                    )}
+                  </div>
+                  {selectedConvId === acc.id && <ChevronRight className="h-4 w-4 text-primary shrink-0 mt-2.5" />}
+                </button>
+              ))}
+            </div>
+          </Card>
 
-            {/* Outbox compose form */}
-            {msgTab === "outbox" && showMsgForm && (
-              <div className="border-b bg-primary/5 p-5 space-y-3">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <select
-                    value={msgForm.restaurantId}
-                    onChange={(e) => setMsgForm((f) => ({ ...f, restaurantId: e.target.value }))}
-                    className="h-10 rounded-xl border-2 bg-background px-3 text-sm font-medium focus:outline-none focus:border-primary md:col-span-1"
-                    dir="rtl"
-                  >
-                    <option value="">اختر المنشأة</option>
-                    {(overview?.restaurants ?? []).map((r) => (
-                      <option key={r.id} value={String(r.id)}>{r.name}</option>
+          {/* ── Right: Conversation thread ── */}
+          <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden md:col-span-2">
+            {selectedConvId === null ? (
+              <div className="flex flex-col items-center justify-center py-24 gap-4">
+                <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center">
+                  <MessageSquare className="h-7 w-7 text-muted-foreground/40" />
+                </div>
+                <p className="text-muted-foreground font-bold">اختر حساباً لعرض المراسلات</p>
+                <p className="text-xs text-muted-foreground/60">كل حساب له صندوق مراسلات خاص</p>
+              </div>
+            ) : (() => {
+              const acc = accountList.find((a) => a.id === selectedConvId);
+              return (
+                <>
+                  {/* Thread header */}
+                  <CardHeader className="bg-muted/30 border-b px-6 py-4">
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
+                          <Store className="h-4 w-4 text-primary" />
+                        </div>
+                        <div>
+                          <p className="font-black text-base">{acc?.name}</p>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <Lock className="h-3 w-3 text-amber-600" />
+                            <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wide">أرشيف قانوني — محمي من الحذف</span>
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => setShowMsgForm((v) => !v)}
+                        className="flex items-center gap-1.5 h-9 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 transition-colors"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        {showMsgForm ? "إلغاء" : "رسالة جديدة"}
+                      </button>
+                    </div>
+                  </CardHeader>
+
+                  {/* Compose form */}
+                  {showMsgForm && (
+                    <div className="border-b bg-primary/5 px-6 py-4 space-y-3">
+                      <input
+                        value={msgForm.subject}
+                        onChange={(e) => setMsgForm((f) => ({ ...f, subject: e.target.value }))}
+                        placeholder="موضوع الرسالة"
+                        className="w-full h-10 rounded-xl border-2 bg-background px-3 text-sm font-medium focus:outline-none focus:border-primary"
+                        dir="rtl"
+                      />
+                      <textarea
+                        value={msgForm.body}
+                        onChange={(e) => setMsgForm((f) => ({ ...f, body: e.target.value }))}
+                        placeholder="نص الرسالة..."
+                        rows={3}
+                        className="w-full rounded-xl border-2 bg-background px-3 py-2 text-sm font-medium focus:outline-none focus:border-primary resize-none"
+                        dir="rtl"
+                      />
+                      <div className="flex justify-end">
+                        <button
+                          disabled={!msgForm.subject.trim() || !msgForm.body.trim() || sendMessage.isPending}
+                          onClick={() => {
+                            sendMessage.mutate(
+                              { data: { restaurantId: selectedConvId, subject: msgForm.subject.trim(), body: msgForm.body.trim() } },
+                              {
+                                onSuccess: () => {
+                                  toast({ title: "تم الإرسال ✓", description: "الرسالة وصلت للمنشأة" });
+                                  setShowMsgForm(false);
+                                  setMsgForm((f) => ({ ...f, subject: "", body: "" }));
+                                  void refetchAdminMessages();
+                                },
+                                onError: () => toast({ variant: "destructive", title: "خطأ في الإرسال" }),
+                              }
+                            );
+                          }}
+                          className="h-9 px-5 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                        >
+                          {sendMessage.isPending
+                            ? <><div className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الإرسال...</>
+                            : <><Send className="h-3.5 w-3.5" /> إرسال</>}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Thread messages */}
+                  <div className="p-5 space-y-4 max-h-[480px] overflow-y-auto flex flex-col" dir="rtl">
+                    {convThread.length === 0 ? (
+                      <div className="text-center py-16">
+                        <Inbox className="h-10 w-10 text-muted-foreground/20 mx-auto mb-3" />
+                        <p className="text-muted-foreground font-bold text-sm">لا يوجد رسائل بعد</p>
+                        <p className="text-xs text-muted-foreground/60 mt-1">ابدأ المراسلة بالضغط على "رسالة جديدة"</p>
+                      </div>
+                    ) : convThread.map((msg) => (
+                      <div key={`${msg.from}-${msg.id}`} className={cn("flex gap-3", msg.from === "admin" ? "flex-row-reverse" : "flex-row")}>
+                        <div className={cn("w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-1",
+                          msg.from === "admin" ? "bg-primary text-primary-foreground" : "bg-muted")}>
+                          {msg.from === "admin"
+                            ? <ShieldCheck className="h-3.5 w-3.5" />
+                            : <User className="h-3.5 w-3.5 text-muted-foreground" />}
+                        </div>
+                        <div className={cn("max-w-[75%] space-y-1", msg.from === "admin" ? "items-end" : "items-start")}>
+                          <div className={cn("rounded-2xl px-4 py-3 text-sm leading-relaxed",
+                            msg.from === "admin"
+                              ? "bg-primary text-primary-foreground rounded-tl-sm"
+                              : "bg-muted text-foreground rounded-tr-sm")}>
+                            <p className="font-bold text-xs opacity-70 mb-1">{msg.subject}</p>
+                            <p>{msg.body}</p>
+                          </div>
+                          <div className={cn("flex items-center gap-1.5 px-1", msg.from === "admin" ? "justify-end" : "justify-start")}>
+                            <span className="text-[10px] text-muted-foreground">
+                              {new Date(msg.createdAt).toLocaleDateString("ar-SA", { year: "numeric", month: "short", day: "numeric" })}
+                            </span>
+                            {msg.from === "admin" && (
+                              msg.isRead
+                                ? <CheckCircle className="h-3 w-3 text-emerald-500" />
+                                : <Bell className="h-3 w-3 text-amber-500" />
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     ))}
-                  </select>
-                  <input
-                    value={msgForm.subject}
-                    onChange={(e) => setMsgForm((f) => ({ ...f, subject: e.target.value }))}
-                    placeholder="موضوع الرسالة"
-                    className="h-10 rounded-xl border-2 bg-background px-3 text-sm font-medium focus:outline-none focus:border-primary md:col-span-2"
-                    dir="rtl"
-                  />
-                </div>
-                <textarea
-                  value={msgForm.body}
-                  onChange={(e) => setMsgForm((f) => ({ ...f, body: e.target.value }))}
-                  placeholder="نص الرسالة..."
-                  rows={3}
-                  className="w-full rounded-xl border-2 bg-background px-3 py-2 text-sm font-medium focus:outline-none focus:border-primary resize-none"
-                  dir="rtl"
-                />
-                <div className="flex gap-2 justify-end">
-                  <button
-                    onClick={() => { setShowMsgForm(false); setMsgForm({ restaurantId: "", subject: "", body: "" }); }}
-                    className="h-9 px-4 rounded-xl border text-sm font-bold hover:bg-muted transition-colors"
-                  >إلغاء</button>
-                  <button
-                    disabled={!msgForm.restaurantId || !msgForm.subject.trim() || !msgForm.body.trim() || sendMessage.isPending}
-                    onClick={() => {
-                      sendMessage.mutate(
-                        { data: { restaurantId: Number(msgForm.restaurantId), subject: msgForm.subject.trim(), body: msgForm.body.trim() } },
-                        {
-                          onSuccess: () => {
-                            toast({ title: "تم الإرسال ✓", description: "الرسالة وصلت للمنشأة" });
-                            setShowMsgForm(false);
-                            setMsgForm({ restaurantId: "", subject: "", body: "" });
-                            void refetchAdminMessages();
-                          },
-                          onError: () => toast({ variant: "destructive", title: "خطأ في الإرسال" }),
-                        }
-                      );
-                    }}
-                    className="h-9 px-5 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 transition-colors flex items-center gap-1.5 disabled:opacity-50"
-                  >
-                    {sendMessage.isPending
-                      ? <><div className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الإرسال...</>
-                      : <><Send className="h-3.5 w-3.5" /> إرسال</>}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Inbox — messages from owners */}
-            {msgTab === "inbox" && (
-              <div className="divide-y">
-                {adminInbox.length === 0 ? (
-                  <div className="text-center py-14 space-y-3">
-                    <Inbox className="h-10 w-10 text-muted-foreground/30 mx-auto" />
-                    <p className="text-muted-foreground font-bold">لا يوجد رسائل واردة بعد</p>
-                    <p className="text-xs text-muted-foreground/70">ستظهر هنا الرسائل المرسلة من أصحاب المنشآت</p>
                   </div>
-                ) : adminInbox.map((msg) => (
-                  <div
-                    key={msg.id}
-                    onClick={() => {
-                      if (!msg.isRead) {
-                        markInboxRead.mutate(
-                          { messageId: msg.id },
-                          { onSuccess: () => { void refetchAdminInbox(); } }
-                        );
-                      }
-                    }}
-                    className={cn("px-6 py-4 transition-colors cursor-pointer",
-                      msg.isRead ? "hover:bg-muted/20" : "bg-primary/5 hover:bg-primary/10")}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1 min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          {!msg.isRead && <span className="w-2 h-2 rounded-full bg-primary shrink-0" />}
-                          <span className="font-black text-sm">{msg.subject}</span>
-                          <Badge variant="outline" className="rounded-full text-[10px] font-bold">
-                            {msg.restaurantName}
-                          </Badge>
-                          {!msg.isRead && (
-                            <span className="text-[10px] font-bold text-primary mr-auto">اضغط للقراءة</span>
-                          )}
-                        </div>
-                        <p className="text-sm text-muted-foreground leading-relaxed">{msg.body}</p>
-                      </div>
-                      <span className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0 pt-0.5">
-                        {new Date(msg.createdAt).toLocaleDateString("ar-SA")}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Outbox — messages from admin to branches */}
-            {msgTab === "outbox" && (
-              <div className="divide-y">
-                {adminMessages.length === 0 ? (
-                  <div className="text-center py-14 space-y-3">
-                    <Send className="h-10 w-10 text-muted-foreground/30 mx-auto" />
-                    <p className="text-muted-foreground font-bold">لا يوجد رسائل مرسلة بعد</p>
-                    <p className="text-xs text-muted-foreground/70">استخدم زر "رسالة جديدة" لمراسلة المنشآت</p>
-                  </div>
-                ) : adminMessages.map((msg) => (
-                  <div key={msg.id} className="px-6 py-4 hover:bg-muted/20 transition-colors">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1 min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-black text-sm">{msg.subject}</span>
-                          <Badge variant="outline" className="rounded-full text-[10px] font-bold">
-                            {msg.restaurantName}
-                          </Badge>
-                          {msg.isRead ? (
-                            <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-0.5">
-                              <CheckCircle className="h-3 w-3" /> مقروءة
-                            </span>
-                          ) : (
-                            <span className="text-[10px] font-bold text-amber-600 flex items-center gap-0.5">
-                              <Bell className="h-3 w-3" /> غير مقروءة
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-sm text-muted-foreground leading-relaxed">{msg.body}</p>
-                      </div>
-                      <span className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0 pt-0.5">
-                        {new Date(msg.createdAt).toLocaleDateString("ar-SA")}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                </>
+              );
+            })()}
           </Card>
         </div>
       )}
