@@ -1055,12 +1055,17 @@ export default function AdminDashboard() {
             key={key}
             onClick={() => setTab(key)}
             className={cn(
-              "shrink-0 flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-sm font-bold transition-all whitespace-nowrap",
+              "relative shrink-0 flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-sm font-bold transition-all whitespace-nowrap",
               tab === key ? "bg-white shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
             )}
           >
             <Icon className="h-4 w-4" />
             {label}
+            {key === "messages" && inboxUnread > 0 && (
+              <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center px-1 shadow">
+                {inboxUnread > 99 ? "99+" : inboxUnread}
+              </span>
+            )}
           </button>
         ))}
       </div>
