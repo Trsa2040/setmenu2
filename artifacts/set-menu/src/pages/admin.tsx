@@ -80,11 +80,117 @@ import {
   Bell,
   Lock,
   ChevronRight,
+  Printer,
 } from "lucide-react";
 import { ImageUploadButton } from "@/components/image-upload";
 
 const MEAL_ICONS: Record<string, typeof Sun> = { breakfast: Sun, lunch: UtensilsCrossed, dinner: Moon, evening: Coffee, coffee: Coffee };
 const MEAL_LABELS: Record<string, string> = { breakfast: "فطور", lunch: "غداء", dinner: "عشاء", evening: "قهوة مساء", coffee: "قهوة" };
+
+type SubInvoice = { id: number; restaurantId: number; restaurantName: string; amount: number; status: string; dueDate: string; paidAt: string | null; notes: string | null; createdAt: string };
+
+function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: () => void }) {
+  const invoiceNo = `SUB-${String(invoice.id).padStart(4, "0")}`;
+  const statusLabel = invoice.status === "paid" ? "مدفوعة" : invoice.status === "cancelled" ? "ملغاة" : "معلقة";
+  const statusColor = invoice.status === "paid" ? "#059669" : invoice.status === "cancelled" ? "#6b7280" : "#d97706";
+  const fmt = (d: string) => new Date(d).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" });
+
+  return (
+    <>
+      <style>{`@media print{body>*{display:none!important}.print-root{display:flex!important;position:static!important;background:white!important}.print-hide{display:none!important}}`}</style>
+      <div className="print-root fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto" dir="rtl">
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl">
+
+          {/* toolbar — hidden on print */}
+          <div className="print-hide flex items-center justify-between px-6 py-4 border-b bg-muted/20 rounded-t-2xl">
+            <span className="font-black text-lg">معاينة الفاتورة</span>
+            <div className="flex gap-2">
+              <button onClick={() => window.print()} className="h-9 px-4 bg-primary text-primary-foreground rounded-xl text-sm font-black hover:opacity-90 flex items-center gap-2">
+                <Printer className="w-4 h-4" /> اطبع الآن
+              </button>
+              <button onClick={onClose} className="h-9 w-9 rounded-xl bg-muted hover:bg-muted/80 flex items-center justify-center">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* invoice body */}
+          <div className="p-8 space-y-6" id="invoice-body">
+
+            {/* header */}
+            <div className="flex justify-between items-start pb-6 border-b-2">
+              <div>
+                <p className="text-3xl font-black text-primary tracking-tight">سيت منيو</p>
+                <p className="text-xs text-muted-foreground mt-1">Set Menu — منصة اكتشاف المطاعم والمقاهي</p>
+              </div>
+              <div className="text-left">
+                <p className="text-xs text-muted-foreground">رقم الفاتورة</p>
+                <p className="text-2xl font-black">#{invoiceNo}</p>
+                <span className="inline-block mt-1 px-3 py-0.5 rounded-full text-xs font-black" style={{ background: `${statusColor}18`, color: statusColor }}>{statusLabel}</span>
+              </div>
+            </div>
+
+            {/* dates */}
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                { label: "تاريخ الإصدار", val: fmt(invoice.createdAt) },
+                { label: "تاريخ الاستحقاق", val: fmt(invoice.dueDate) },
+                { label: "تاريخ الدفع", val: invoice.paidAt ? fmt(invoice.paidAt) : "—" },
+              ].map(({ label, val }) => (
+                <div key={label} className="bg-muted/30 rounded-xl p-3">
+                  <p className="text-xs text-muted-foreground mb-1">{label}</p>
+                  <p className="font-bold text-sm">{val}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* bill to */}
+            <div>
+              <p className="text-xs font-bold text-muted-foreground mb-2">إلى</p>
+              <div className="bg-muted/20 rounded-xl p-4">
+                <p className="font-black text-lg">{invoice.restaurantName}</p>
+                <p className="text-sm text-muted-foreground">رقم الحساب: #RST-{String(invoice.restaurantId).padStart(4, "0")}</p>
+              </div>
+            </div>
+
+            {/* line items */}
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b-2">
+                  <th className="text-right font-bold text-muted-foreground pb-2 text-xs">الوصف</th>
+                  <th className="text-left font-bold text-muted-foreground pb-2 text-xs">المبلغ</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="border-b">
+                  <td className="py-4 leading-relaxed text-sm max-w-xs">{invoice.notes || "اشتراك في منصة سيت منيو"}</td>
+                  <td className="py-4 text-left font-black whitespace-nowrap">{invoice.amount > 0 ? `${invoice.amount} ريال` : "—"}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            {/* total */}
+            <div className="flex justify-end">
+              <div className="bg-primary/5 rounded-xl px-6 py-4 min-w-52">
+                <div className="flex justify-between items-center gap-8">
+                  <span className="font-bold text-sm">الإجمالي</span>
+                  <span className="text-xl font-black text-primary">{invoice.amount > 0 ? `${invoice.amount} ريال` : "—"}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* footer */}
+            <div className="border-t pt-5 text-center text-xs text-muted-foreground space-y-1">
+              <p className="font-bold text-foreground">سيت منيو — Set Menu</p>
+              <p>منصة اكتشاف المطاعم والمقاهي في المملكة العربية السعودية</p>
+              <p className="text-[10px] mt-2 text-muted-foreground/60">هذه الفاتورة صادرة إلكترونياً ولا تحتاج إلى توقيع</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
 
 function RestaurantPreviewModal({
   restaurantId,
@@ -808,6 +914,7 @@ export default function AdminDashboard() {
   const [previewAd, setPreviewAd] = useState<NonNullable<typeof allAds>[number] | null>(null);
   const [permanentDeleteName, setPermanentDeleteName] = useState("");
   const [showSubscriptionInvoiceForm, setShowSubscriptionInvoiceForm] = useState(false);
+  const [printInvoice, setPrintInvoice] = useState<SubInvoice | null>(null);
   const [showMsgForm, setShowMsgForm] = useState(false);
   const [msgForm, setMsgForm] = useState({ restaurantId: "", subject: "", body: "" });
   const [msgTab, setMsgTab] = useState<"outbox" | "inbox">("inbox");
@@ -1718,23 +1825,32 @@ export default function AdminDashboard() {
                         )}
                       </TableCell>
                       <TableCell>
-                        {inv.status === "pending" && (
-                          <div className="flex gap-1.5">
-                            <button
-                              onClick={() => handleSubscriptionInvoiceStatus(inv.id, "paid")}
-                              className="h-8 px-3 text-xs bg-emerald-50 text-emerald-600 rounded-xl font-bold border border-emerald-100 hover:bg-emerald-100 transition-colors whitespace-nowrap"
-                            >
-                              <CheckCircle className="h-3 w-3 inline ml-1" />
-                              دفع
-                            </button>
-                            <button
-                              onClick={() => handleSubscriptionInvoiceStatus(inv.id, "cancelled")}
-                              className="h-8 px-3 text-xs bg-red-50 text-red-500 rounded-xl font-bold border border-red-100 hover:bg-red-100 transition-colors whitespace-nowrap"
-                            >
-                              إلغاء
-                            </button>
-                          </div>
-                        )}
+                        <div className="flex gap-1.5 flex-wrap">
+                          {inv.status === "pending" && (
+                            <>
+                              <button
+                                onClick={() => handleSubscriptionInvoiceStatus(inv.id, "paid")}
+                                className="h-8 px-3 text-xs bg-emerald-50 text-emerald-600 rounded-xl font-bold border border-emerald-100 hover:bg-emerald-100 transition-colors whitespace-nowrap"
+                              >
+                                <CheckCircle className="h-3 w-3 inline ml-1" />
+                                دفع
+                              </button>
+                              <button
+                                onClick={() => handleSubscriptionInvoiceStatus(inv.id, "cancelled")}
+                                className="h-8 px-3 text-xs bg-red-50 text-red-500 rounded-xl font-bold border border-red-100 hover:bg-red-100 transition-colors whitespace-nowrap"
+                              >
+                                إلغاء
+                              </button>
+                            </>
+                          )}
+                          <button
+                            onClick={() => setPrintInvoice(inv as SubInvoice)}
+                            className="h-8 px-3 text-xs bg-muted text-foreground rounded-xl font-bold border hover:bg-muted/80 transition-colors whitespace-nowrap flex items-center gap-1"
+                          >
+                            <Printer className="h-3 w-3" />
+                            طباعة
+                          </button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -2192,6 +2308,8 @@ export default function AdminDashboard() {
           </div>
         </div>
       )}
+
+      {printInvoice && <PrintableInvoice invoice={printInvoice} onClose={() => setPrintInvoice(null)} />}
     </div>
   );
 }
