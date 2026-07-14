@@ -987,6 +987,7 @@ export default function OwnerDashboard() {
   const { toast } = useToast();
   const [cuisinePopoverOpen, setCuisinePopoverOpen] = useState(false);
   const [subscriptionDays, setSubscriptionDays] = useState(30);
+  const [activationResult, setActivationResult] = useState<{ endsAt: string; days: number } | null>(null);
 
   // All useState/useRef MUST be above any early returns (Rules of Hooks)
   const [profileForm, setProfileForm] = useState({
@@ -1147,9 +1148,11 @@ export default function OwnerDashboard() {
                 updateOwnSubscription.mutate(
                   { branchId: restaurantId, data: { action: "extend", days: subscriptionDays } },
                   {
-                    onSuccess: () => {
+                    onSuccess: (data) => {
                       void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
-                      toast({ title: "تم التمديد ✓", description: `تم تمديد الاشتراك ${subscriptionDays} يوم` });
+                      const endsAt = (data as any)?.subscriptionEndsAt ?? restaurant.subscriptionEndsAt;
+                      setActivationResult({ endsAt, days: subscriptionDays });
+                      toast({ title: "تم التفعيل ✓", description: `تم تفعيل الاشتراك لمدة ${subscriptionDays} يوم` });
                     },
                     onError: (error) => handleSubscriptionError(error),
                   }
@@ -1158,7 +1161,7 @@ export default function OwnerDashboard() {
               disabled={updateOwnSubscription.isPending}
               className="h-9 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50"
             >
-              تمديد
+              {updateOwnSubscription.isPending ? "جاري…" : "تفعيل"}
             </button>
             <button
               onClick={() => {
@@ -1181,6 +1184,34 @@ export default function OwnerDashboard() {
           </div>
         </div>
       </div>
+
+      {/* ── Activation Confirmation Card ── */}
+      {activationResult && (
+        <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-5 flex items-start gap-4 animate-in fade-in slide-in-from-bottom-2 duration-300" dir="rtl">
+          <div className="w-11 h-11 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-black text-emerald-800 text-base">تم تفعيل الاشتراك بنجاح</p>
+            <div className="mt-2 space-y-1">
+              <div className="flex items-center gap-2 text-sm text-emerald-700">
+                <span className="font-bold">مدة التفعيل:</span>
+                <span>{activationResult.days} {activationResult.days === 1 ? "يوم" : "أيام"}</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-emerald-700">
+                <span className="font-bold">ينتهي في:</span>
+                <span>{new Date(activationResult.endsAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={() => setActivationResult(null)}
+            className="w-7 h-7 rounded-full bg-emerald-100 hover:bg-emerald-200 flex items-center justify-center transition-colors shrink-0"
+          >
+            <X className="h-3.5 w-3.5 text-emerald-600" />
+          </button>
+        </div>
+      )}
     </div>
   );
 
