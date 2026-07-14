@@ -915,6 +915,10 @@ export default function AdminDashboard() {
   const [permanentDeleteName, setPermanentDeleteName] = useState("");
   const [showSubscriptionInvoiceForm, setShowSubscriptionInvoiceForm] = useState(false);
   const [printInvoice, setPrintInvoice] = useState<SubInvoice | null>(null);
+  const [defaultAdPrice, setDefaultAdPrice] = useState<string>(() => localStorage.getItem("adDefaultPrice") ?? "");
+  const [defaultAdPriceInput, setDefaultAdPriceInput] = useState<string>(() => localStorage.getItem("adDefaultPrice") ?? "");
+  const [invoiceDialog, setInvoiceDialog] = useState<{ adId: number; restaurantId: number; title: string; amount: string } | null>(null);
+  const [previewAdAmount, setPreviewAdAmount] = useState<string>("");
   const [showMsgForm, setShowMsgForm] = useState(false);
   const [msgForm, setMsgForm] = useState({ restaurantId: "", subject: "", body: "" });
   const [msgTab, setMsgTab] = useState<"outbox" | "inbox">("inbox");
@@ -1087,7 +1091,7 @@ export default function AdminDashboard() {
     );
   };
 
-  const handleCreateInvoice = (adId: number, restaurantId: number, price: number, title: string) => {
+  const handleCreateInvoice = (adId: number, restaurantId: number, amount: number, title: string) => {
     const due = new Date();
     due.setDate(1);
     due.setMonth(due.getMonth() + 1);
@@ -1096,12 +1100,12 @@ export default function AdminDashboard() {
         data: {
           adId,
           restaurantId,
-          amount: price,
+          amount,
           dueDate: due.toISOString(),
           notes: `فاتورة إعلان: ${title}`,
         },
       },
-      { onSuccess: () => { invalidateAll(); toast({ title: "تم إصدار الفاتورة" }); } }
+      { onSuccess: () => { invalidateAll(); setInvoiceDialog(null); toast({ title: "تم إصدار الفاتورة" }); } }
     );
   };
 
@@ -1378,18 +1382,44 @@ export default function AdminDashboard() {
           {/* Create Ad Form */}
           <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
             <CardHeader className="border-b px-6 py-4 bg-muted/30">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between flex-wrap gap-3">
                 <CardTitle className="font-black text-xl flex items-center gap-2">
                   <Megaphone className="h-5 w-5 text-primary" />
                   إدارة الإعلانات
                 </CardTitle>
-                <button
-                  onClick={() => setShowAdForm(!showAdForm)}
-                  className="flex items-center gap-2 h-9 px-4 bg-primary text-white rounded-xl text-sm font-bold hover:bg-primary/90 transition-all"
-                >
-                  <Plus className="h-4 w-4" />
-                  إعلان جديد
-                </button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {/* Default price setting */}
+                  <div className="flex items-center gap-1.5 bg-amber-50 border border-amber-200 rounded-xl px-3 h-9">
+                    <span className="text-xs font-bold text-amber-700 whitespace-nowrap">السعر الافتراضي:</span>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="0"
+                      value={defaultAdPriceInput}
+                      onChange={(e) => setDefaultAdPriceInput(e.target.value)}
+                      className="w-20 bg-transparent text-sm font-black text-amber-800 outline-none text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    />
+                    <span className="text-xs text-amber-600">ر</span>
+                    <button
+                      onClick={() => {
+                        const v = defaultAdPriceInput.trim();
+                        setDefaultAdPrice(v);
+                        localStorage.setItem("adDefaultPrice", v);
+                        toast({ title: `تم حفظ السعر الافتراضي: ${v} ريال` });
+                      }}
+                      className="h-6 px-2 bg-amber-500 text-white rounded-lg text-[10px] font-black hover:bg-amber-600 transition-colors"
+                    >
+                      حفظ
+                    </button>
+                  </div>
+                  <button
+                    onClick={() => setShowAdForm(!showAdForm)}
+                    className="flex items-center gap-2 h-9 px-4 bg-primary text-white rounded-xl text-sm font-bold hover:bg-primary/90 transition-all"
+                  >
+                    <Plus className="h-4 w-4" />
+                    إعلان جديد
+                  </button>
+                </div>
               </div>
             </CardHeader>
 
@@ -1531,7 +1561,7 @@ export default function AdminDashboard() {
                           {ad.imageUrl && (
                             <button
                               type="button"
-                              onClick={() => setPreviewAd(ad)}
+                              onClick={() => { setPreviewAd(ad); setPreviewAdAmount(defaultAdPrice || String(ad.price)); }}
                               className="w-20 rounded-lg overflow-hidden block relative group"
                               style={{ aspectRatio: "406/136" }}
                             >
@@ -1573,7 +1603,7 @@ export default function AdminDashboard() {
                         <TableCell>
                           <div className="flex items-center gap-1.5">
                             <button
-                              onClick={() => setPreviewAd(ad)}
+                              onClick={() => { setPreviewAd(ad); setPreviewAdAmount(defaultAdPrice || String(ad.price)); }}
                               className="h-8 w-8 flex items-center justify-center rounded-xl bg-muted text-foreground hover:bg-muted/70 transition-colors border"
                               title="معاينة الإعلان"
                             >
@@ -1590,7 +1620,7 @@ export default function AdminDashboard() {
                               </SelectContent>
                             </Select>
                             <button
-                              onClick={() => handleCreateInvoice(ad.id, ad.restaurantId, ad.price, ad.title)}
+                              onClick={() => setInvoiceDialog({ adId: ad.id, restaurantId: ad.restaurantId, title: ad.title, amount: defaultAdPrice || String(ad.price) })}
                               className="h-8 px-2 text-xs bg-blue-50 text-blue-600 rounded-xl font-bold border border-blue-100 hover:bg-blue-100 transition-colors whitespace-nowrap"
                             >
                               <FileText className="h-3 w-3 inline ml-1" />
@@ -2291,11 +2321,21 @@ export default function AdminDashboard() {
                   </div>
                 </div>
                 <div className="rounded-xl bg-muted/40 p-3">
-                  <div className="text-xs text-muted-foreground">التكلفة</div>
-                  <div className="font-black text-primary">{previewAd.price} ر</div>
+                  <div className="text-xs text-muted-foreground mb-1">التكلفة (ريال)</div>
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      min="0"
+                      value={previewAdAmount}
+                      onChange={(e) => setPreviewAdAmount(e.target.value)}
+                      className="w-full bg-transparent font-black text-primary text-base outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      placeholder="0"
+                    />
+                    <span className="text-xs text-muted-foreground shrink-0">ر</span>
+                  </div>
                 </div>
               </div>
-              <div className="flex gap-3 pt-1">
+              <div className="flex gap-2 pt-1 flex-wrap">
                 <button
                   onClick={() => { handleAdStatus(previewAd.id, "active"); setPreviewAd(null); }}
                   disabled={previewAd.status === "active" || updateAd.isPending}
@@ -2304,12 +2344,76 @@ export default function AdminDashboard() {
                   <CheckCircle className="h-4 w-4" /> موافقة وتفعيل
                 </button>
                 <button
+                  onClick={() => {
+                    handleCreateInvoice(previewAd.id, previewAd.restaurantId, Number(previewAdAmount) || 0, previewAd.title);
+                    setPreviewAd(null);
+                  }}
+                  disabled={createInvoice.isPending}
+                  className="flex-1 h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                >
+                  <FileText className="h-4 w-4" /> إصدار فاتورة
+                </button>
+                <button
                   onClick={() => setPreviewAd(null)}
-                  className="flex-1 h-11 rounded-xl border-2 font-bold text-sm hover:bg-muted transition-colors"
+                  className="w-full h-10 rounded-xl border-2 font-bold text-sm hover:bg-muted transition-colors"
                 >
                   إغلاق
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Invoice confirm dialog (from table "فاتورة" button) */}
+      {invoiceDialog && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
+          <div className="bg-background rounded-[1.5rem] border shadow-2xl max-w-sm w-full p-6 space-y-5 animate-in zoom-in-95 duration-200">
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="font-black text-lg">إصدار فاتورة إعلان</h3>
+              <button onClick={() => setInvoiceDialog(null)} className="h-8 w-8 rounded-xl bg-muted hover:bg-muted/80 flex items-center justify-center shrink-0">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-sm text-muted-foreground">{invoiceDialog.title}</p>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-muted-foreground">المبلغ (ريال)</label>
+              <div className="flex items-center gap-2 border-2 rounded-xl px-4 h-12 focus-within:border-primary transition-colors">
+                <input
+                  type="number"
+                  min="0"
+                  value={invoiceDialog.amount}
+                  onChange={(e) => setInvoiceDialog((d) => d ? { ...d, amount: e.target.value } : d)}
+                  className="flex-1 bg-transparent text-xl font-black outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  placeholder="0"
+                  autoFocus
+                />
+                <span className="text-sm text-muted-foreground">ريال</span>
+              </div>
+              {defaultAdPrice && (
+                <p className="text-xs text-amber-600 font-medium">
+                  السعر الافتراضي: {defaultAdPrice} ريال
+                  {invoiceDialog.amount !== defaultAdPrice && (
+                    <button onClick={() => setInvoiceDialog((d) => d ? { ...d, amount: defaultAdPrice } : d)} className="mr-2 underline">إعادة تعيين</button>
+                  )}
+                </p>
+              )}
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={() => handleCreateInvoice(invoiceDialog.adId, invoiceDialog.restaurantId, Number(invoiceDialog.amount) || 0, invoiceDialog.title)}
+                disabled={createInvoice.isPending}
+                className="flex-1 h-11 rounded-xl bg-primary text-primary-foreground font-black text-sm flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-60 transition-opacity"
+              >
+                <FileText className="h-4 w-4" />
+                {createInvoice.isPending ? "جاري الإصدار..." : "إصدار الفاتورة"}
+              </button>
+              <button
+                onClick={() => setInvoiceDialog(null)}
+                className="h-11 px-5 rounded-xl border-2 font-bold text-sm hover:bg-muted transition-colors"
+              >
+                إلغاء
+              </button>
             </div>
           </div>
         </div>
