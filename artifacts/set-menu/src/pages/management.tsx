@@ -61,19 +61,6 @@ export default function ManagementHome() {
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3">
-            <Link href="/management/owner">
-              <Button size="lg" className="rounded-2xl w-full sm:w-auto h-14 px-8 text-base font-bold shadow-lg shadow-primary/25 gap-2">
-                دخول صاحب المطعم
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-            </Link>
-            <Link href="/management/admin">
-              <Button size="lg" variant="outline" className="rounded-2xl w-full sm:w-auto h-14 px-8 text-base font-bold border-2">
-                دخول الإدارة الكبرى
-              </Button>
-            </Link>
-          </div>
 
         </div>
 
