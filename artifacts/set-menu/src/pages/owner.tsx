@@ -1203,7 +1203,7 @@ export default function OwnerDashboard() {
               </div>
               <div className="flex items-center gap-2 text-sm text-amber-700">
                 <span className="font-bold">إلى:</span>
-                <span>{endOfMonthDate.toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
+                <span>{new Date(tomorrow.getTime() + subscriptionDays * 86400000).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
               </div>
               <div className="mt-2 pt-2 border-t border-amber-200 space-y-1">
                 <div className="flex items-center gap-2 text-sm text-amber-700">
