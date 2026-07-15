@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Store, Heart, ShieldCheck, Home, UtensilsCrossed, Coffee, User } from "lucide-react";
+import { Heart, UtensilsCrossed, Coffee, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface LayoutProps {
@@ -17,11 +17,7 @@ export function Layout({ children }: LayoutProps) {
     { href: "/management", icon: User, label: "الإدارة" },
   ];
 
-  const managementNavItems = [
-    { href: "/management", icon: Home, label: "الرئيسية" },
-    { href: "/management/owner", icon: Store, label: "مطعمي" },
-    { href: "/management/admin", icon: ShieldCheck, label: "الإدارة" },
-  ];
+  const managementNavItems: typeof appNavItems = [];
 
   const navItems = isManagement ? managementNavItems : appNavItems;
 
