@@ -210,12 +210,36 @@ router.patch("/admin/restaurants/:restaurantId/approval", async (req, res): Prom
     return;
   }
 
+  const restaurantId = params.data.restaurantId;
+  const isApproving = body.data.approvalStatus === "approved";
+
   await db.update(restaurantsTable).set({
     approvalStatus: body.data.approvalStatus,
     rejectionReason: body.data.approvalStatus === "rejected" ? (body.data.rejectionReason ?? null) : null,
-    ...(body.data.approvalStatus !== "approved" ? { subscriptionStatus: "expired" as const } : {}),
-  }).where(eq(restaurantsTable.id, params.data.restaurantId));
-  const detail = await getRestaurantForAdmin(params.data.restaurantId);
+    ...(!isApproving ? { subscriptionStatus: "expired" as const } : {}),
+  }).where(eq(restaurantsTable.id, restaurantId));
+
+  // Auto-create a pending subscription invoice on first approval
+  if (isApproving) {
+    const existing = await db
+      .select({ id: subscriptionInvoicesTable.id })
+      .from(subscriptionInvoicesTable)
+      .where(eq(subscriptionInvoicesTable.restaurantId, restaurantId))
+      .limit(1);
+
+    if (existing.length === 0) {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      await db.insert(subscriptionInvoicesTable).values({
+        restaurantId,
+        amount: 0,
+        dueDate: firstOfNextMonth(),
+        status: "pending",
+        notes: `فاتورة تلقائية عند الاعتماد | تاريخ الاعتماد: ${todayStr}`,
+      });
+    }
+  }
+
+  const detail = await getRestaurantForAdmin(restaurantId);
   res.json(UpdateRestaurantApprovalResponse.parse(detail));
 });
 
