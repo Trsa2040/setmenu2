@@ -189,22 +189,23 @@ export default function Cafes() {
               style={{ scrollbarWidth: "none" }}
             >
               {ads.map((ad) => (
-                <div
+                <Link
                   key={ad.id}
-                  className="snap-start shrink-0 w-[calc(100%-2rem)] rounded-[1.25rem] overflow-hidden shadow-sm"
+                  href={`/restaurant/${ad.restaurantId}`}
+                  className="snap-start shrink-0 w-[calc(100%-2rem)] rounded-[1.25rem] overflow-hidden shadow-sm block cursor-pointer"
                   style={{ aspectRatio: "406/136" }}
                 >
                   {ad.imageUrl ? (
-                    <img src={ad.imageUrl} alt={ad.title} className="w-full h-full object-cover" />
+                    <img src={ad.imageUrl} alt={ad.title} className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-300" />
                   ) : (
-                    <div className="w-full h-full bg-gradient-to-l from-amber-600/80 to-amber-400 flex items-center px-5">
+                    <div className="w-full h-full bg-gradient-to-l from-amber-600/80 to-amber-400 flex items-center px-5 hover:opacity-95 transition-opacity">
                       <div>
                         <p className="text-white font-black text-base leading-tight">{ad.title}</p>
                         {ad.description && <p className="text-white/80 text-xs mt-0.5">{ad.description}</p>}
                       </div>
                     </div>
                   )}
-                </div>
+                </Link>
               ))}
             </div>
           </div>
