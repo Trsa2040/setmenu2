@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { asc, count, desc, eq, isNull, isNotNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, isNotNull, sql } from "drizzle-orm";
 import {
   adInvoicesTable,
   adsTable,
@@ -219,12 +219,20 @@ router.patch("/admin/restaurants/:restaurantId/approval", async (req, res): Prom
     ...(!isApproving ? { subscriptionStatus: "expired" as const } : {}),
   }).where(eq(restaurantsTable.id, restaurantId));
 
-  // Auto-create a pending subscription invoice on first approval
+  // Auto-create a pending subscription invoice when approving,
+  // unless one already exists as pending for the current billing period.
   if (isApproving) {
+    const dueDate = firstOfNextMonth();
     const existing = await db
       .select({ id: subscriptionInvoicesTable.id })
       .from(subscriptionInvoicesTable)
-      .where(eq(subscriptionInvoicesTable.restaurantId, restaurantId))
+      .where(
+        and(
+          eq(subscriptionInvoicesTable.restaurantId, restaurantId),
+          eq(subscriptionInvoicesTable.status, "pending"),
+          eq(subscriptionInvoicesTable.dueDate, dueDate),
+        )
+      )
       .limit(1);
 
     if (existing.length === 0) {
@@ -232,7 +240,7 @@ router.patch("/admin/restaurants/:restaurantId/approval", async (req, res): Prom
       await db.insert(subscriptionInvoicesTable).values({
         restaurantId,
         amount: 0,
-        dueDate: firstOfNextMonth(),
+        dueDate,
         status: "pending",
         notes: `فاتورة تلقائية عند الاعتماد | تاريخ الاعتماد: ${todayStr}`,
       });
