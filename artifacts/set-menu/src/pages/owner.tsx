@@ -1158,9 +1158,9 @@ export default function OwnerDashboard() {
             <button
               onClick={() => { setConfirmPending(true); setActivationResult(null); }}
               disabled={updateOwnSubscription.isPending}
-              className="h-9 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50"
+              className="h-9 px-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50 flex items-center gap-1"
             >
-              تفعيل
+              <Bell className="h-3 w-3" /> طلب اشتراك
             </button>
             <button
               onClick={() => {
@@ -1184,17 +1184,18 @@ export default function OwnerDashboard() {
         </div>
       </div>
 
-      {/* ── Step 1: Confirm before activating ── */}
+      {/* ── Step 1: Confirm subscription request ── */}
       {confirmPending && !activationResult && (
         <div className="rounded-2xl border-2 border-amber-200 bg-amber-50 p-5 flex items-start gap-4 animate-in fade-in slide-in-from-bottom-2 duration-300" dir="rtl">
           <div className="w-11 h-11 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
-            <CheckCircle2 className="h-5 w-5 text-amber-600" />
+            <Bell className="h-5 w-5 text-amber-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-black text-amber-800 text-base">تأكيد تفعيل الاشتراك</p>
-            <div className="mt-2 space-y-1">
+            <p className="font-black text-amber-800 text-base">تأكيد إرسال طلب الاشتراك</p>
+            <p className="text-xs text-amber-700 mt-1 leading-relaxed">سيُرسَل طلبك للإدارة المركزية وسيُفعَّل الاشتراك بعد موافقتهم</p>
+            <div className="mt-3 space-y-1">
               <div className="flex items-center gap-2 text-sm text-amber-700">
-                <span className="font-bold">المدة:</span>
+                <span className="font-bold">المدة المطلوبة:</span>
                 <span>{subscriptionDays} {subscriptionDays === 1 ? "يوم" : "أيام"}</span>
               </div>
               <div className="flex items-center gap-2 text-sm text-amber-700">
@@ -1231,20 +1232,21 @@ export default function OwnerDashboard() {
                   updateOwnSubscription.mutate(
                     { branchId: restaurantId, data: { action: "extend", days: subscriptionDays } },
                     {
-                      onSuccess: (data) => {
+                      onSuccess: () => {
                         void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
-                        const endsAt = (data as any)?.subscriptionEndsAt ?? restaurant.subscriptionEndsAt;
                         setConfirmPending(false);
-                        setActivationResult({ startsAt: new Date().toISOString(), endsAt, days: subscriptionDays });
+                        setActivationResult({ startsAt: new Date().toISOString(), endsAt: new Date(tomorrow.getTime() + subscriptionDays * 86400000).toISOString(), days: subscriptionDays });
                       },
                       onError: (error) => { setConfirmPending(false); handleSubscriptionError(error); },
                     }
                   );
                 }}
                 disabled={updateOwnSubscription.isPending}
-                className="h-9 px-4 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white rounded-xl text-xs font-black transition-colors"
+                className="h-9 px-4 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white rounded-xl text-xs font-black transition-colors flex items-center gap-1.5"
               >
-                {updateOwnSubscription.isPending ? "جاري التفعيل…" : "تأكيد"}
+                {updateOwnSubscription.isPending
+                  ? <><div className="w-3 h-3 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الإرسال…</>
+                  : <><Send className="h-3 w-3" /> إرسال الطلب</>}
               </button>
               <button
                 onClick={() => setConfirmPending(false)}
@@ -1258,17 +1260,18 @@ export default function OwnerDashboard() {
         </div>
       )}
 
-      {/* ── Step 2: Success after confirmation ── */}
+      {/* ── Step 2: Request sent successfully ── */}
       {activationResult && (
         <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-5 flex items-start gap-4 animate-in fade-in slide-in-from-bottom-2 duration-300" dir="rtl">
           <div className="w-11 h-11 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
             <CheckCircle2 className="h-5 w-5 text-emerald-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-black text-emerald-800 text-base">تم تفعيل الاشتراك بنجاح</p>
+            <p className="font-black text-emerald-800 text-base">تم إرسال طلب الاشتراك ✓</p>
+            <p className="text-xs text-emerald-700 mt-1 leading-relaxed">تم إرسال طلبك للإدارة المركزية — سيتم مراجعته وتفعيل الاشتراك قريباً</p>
             <div className="mt-2 space-y-1">
               <div className="flex items-center gap-2 text-sm text-emerald-700">
-                <span className="font-bold">المدة:</span>
+                <span className="font-bold">المدة المطلوبة:</span>
                 <span>{activationResult.days} {activationResult.days === 1 ? "يوم" : "أيام"}</span>
               </div>
               <div className="flex items-center gap-2 text-sm text-emerald-700">

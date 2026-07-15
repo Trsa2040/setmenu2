@@ -1335,6 +1335,16 @@ export default function AdminDashboard() {
     return <div className="p-8 text-center">لا يوجد بيانات.</div>;
   }
 
+  // Count pending subscription requests per kind (فواتير ذاتية من صاحب الفرع بانتظار موافقة الإدارة)
+  const pendingSubRequests = (subscriptionInvoices ?? []).filter((inv) => inv.status === "pending");
+  const pendingSubRestaurantIds = new Set(pendingSubRequests.map((inv) => inv.restaurantId));
+  const pendingRestaurantSubCount = (overview?.restaurants ?? []).filter(
+    (r) => r.kind !== "cafe" && pendingSubRestaurantIds.has(r.id)
+  ).length;
+  const pendingCafeSubCount = (overview?.restaurants ?? []).filter(
+    (r) => r.kind === "cafe" && pendingSubRestaurantIds.has(r.id)
+  ).length;
+
   const tabs: { key: AdminTab; label: string; icon: typeof Store }[] = [
     { key: "restaurants", label: "المطاعم", icon: Store },
     { key: "cafes", label: "الكفيهات", icon: Store },
@@ -1397,6 +1407,16 @@ export default function AdminDashboard() {
           >
             <Icon className="h-4 w-4" />
             {label}
+            {key === "restaurants" && pendingRestaurantSubCount > 0 && (
+              <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] rounded-full bg-amber-500 text-white text-[10px] font-black flex items-center justify-center px-1 shadow">
+                {pendingRestaurantSubCount > 99 ? "99+" : pendingRestaurantSubCount}
+              </span>
+            )}
+            {key === "cafes" && pendingCafeSubCount > 0 && (
+              <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] rounded-full bg-amber-500 text-white text-[10px] font-black flex items-center justify-center px-1 shadow">
+                {pendingCafeSubCount > 99 ? "99+" : pendingCafeSubCount}
+              </span>
+            )}
             {key === "ads" && (() => { const n = (allAds ?? []).filter((a) => a.status === "paused").length; return n > 0 ? (
               <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] rounded-full bg-amber-500 text-white text-[10px] font-black flex items-center justify-center px-1 shadow">
                 {n > 99 ? "99+" : n}
@@ -1541,6 +1561,47 @@ export default function AdminDashboard() {
                           </TableCell>
                         </TableRow>
                       )}
+                      {pendingSubRestaurantIds.has(restaurant.id) && (() => {
+                        const req = pendingSubRequests.find((inv) => inv.restaurantId === restaurant.id);
+                        if (!req) return null;
+                        // Extract days from notes e.g. "تفعيل ذاتي — 16 يوم"
+                        const daysMatch = req.notes?.match(/(\d+)\s*يوم/);
+                        const days = daysMatch ? Number(daysMatch[1]) : 30;
+                        return (
+                          <TableRow key={`${restaurant.id}-sub-request`} className="bg-amber-50/80 border-amber-200">
+                            <TableCell colSpan={5} className="py-2 px-6">
+                              <div className="flex items-center gap-2 text-xs">
+                                <Bell className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                                <span className="text-amber-800 font-black">طلب اشتراك معلق</span>
+                                <span className="text-amber-700">—</span>
+                                <span className="text-amber-700">{req.notes || `${days} يوم`}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell colSpan={2} className="py-2 px-4">
+                              <div className="flex gap-2">
+                                <button
+                                  onClick={() => {
+                                    handleSubscription(restaurant.id, "active", days);
+                                    updateSubscriptionInvoice.mutate(
+                                      { invoiceId: req.id, data: { status: "paid" } },
+                                      { onSuccess: () => invalidateAll() }
+                                    );
+                                  }}
+                                  className="h-7 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-black flex items-center gap-1 transition-colors whitespace-nowrap"
+                                >
+                                  <CheckCircle className="h-3 w-3" /> موافقة وتفعيل
+                                </button>
+                                <button
+                                  onClick={() => updateSubscriptionInvoice.mutate({ invoiceId: req.id, data: { status: "cancelled" } }, { onSuccess: () => invalidateAll() })}
+                                  className="h-7 px-3 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-[11px] font-black flex items-center gap-1 transition-colors whitespace-nowrap"
+                                >
+                                  <XCircle className="h-3 w-3" /> رفض
+                                </button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })()}
                     </React.Fragment>
                   ))}
                   {rows.length === 0 && (
