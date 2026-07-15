@@ -986,16 +986,16 @@ export default function OwnerDashboard() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [cuisinePopoverOpen, setCuisinePopoverOpen] = useState(false);
+  const tomorrow = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 1); return d; })();
+  const endOfMonthDate = new Date(tomorrow.getFullYear(), tomorrow.getMonth() + 1, 0);
   const daysUntilEndOfMonth = (() => {
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0); endOfMonth.setHours(0, 0, 0, 0);
-    return Math.max(1, Math.round((endOfMonth.getTime() - today.getTime()) / 86400000));
+    const eom = new Date(tomorrow.getFullYear(), tomorrow.getMonth() + 1, 0); eom.setHours(0, 0, 0, 0);
+    return Math.max(1, Math.round((eom.getTime() - tomorrow.getTime()) / 86400000) + 1);
   })();
-  const endOfMonthDate = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0);
   const [subscriptionDays, setSubscriptionDays] = useState(() => {
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const eom = new Date(today.getFullYear(), today.getMonth() + 1, 0); eom.setHours(0, 0, 0, 0);
-    return Math.max(1, Math.round((eom.getTime() - today.getTime()) / 86400000));
+    const tom = new Date(); tom.setHours(0, 0, 0, 0); tom.setDate(tom.getDate() + 1);
+    const eom = new Date(tom.getFullYear(), tom.getMonth() + 1, 0); eom.setHours(0, 0, 0, 0);
+    return Math.max(1, Math.round((eom.getTime() - tom.getTime()) / 86400000) + 1);
   });
   const [confirmPending, setConfirmPending] = useState(false);
   const [activationResult, setActivationResult] = useState<{ startsAt: string; endsAt: string; days: number } | null>(null);
@@ -1199,7 +1199,7 @@ export default function OwnerDashboard() {
               </div>
               <div className="flex items-center gap-2 text-sm text-amber-700">
                 <span className="font-bold">من:</span>
-                <span>{new Date().toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
+                <span>{tomorrow.toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
               </div>
               <div className="flex items-center gap-2 text-sm text-amber-700">
                 <span className="font-bold">إلى:</span>
