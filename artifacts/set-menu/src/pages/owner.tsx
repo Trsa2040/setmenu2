@@ -986,7 +986,17 @@ export default function OwnerDashboard() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [cuisinePopoverOpen, setCuisinePopoverOpen] = useState(false);
-  const [subscriptionDays, setSubscriptionDays] = useState(30);
+  const daysUntilEndOfMonth = (() => {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0); endOfMonth.setHours(0, 0, 0, 0);
+    return Math.max(1, Math.round((endOfMonth.getTime() - today.getTime()) / 86400000));
+  })();
+  const endOfMonthDate = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0);
+  const [subscriptionDays, setSubscriptionDays] = useState(() => {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const eom = new Date(today.getFullYear(), today.getMonth() + 1, 0); eom.setHours(0, 0, 0, 0);
+    return Math.max(1, Math.round((eom.getTime() - today.getTime()) / 86400000));
+  });
   const [confirmPending, setConfirmPending] = useState(false);
   const [activationResult, setActivationResult] = useState<{ startsAt: string; endsAt: string; days: number } | null>(null);
   const subscriptionDailyRate = Number(localStorage.getItem("subscriptionDailyRate") ?? "25") || 25;
@@ -1139,11 +1149,11 @@ export default function OwnerDashboard() {
             <input
               type="number"
               min={1}
-              max={31}
+              max={daysUntilEndOfMonth}
               value={subscriptionDays}
-              onChange={(e) => setSubscriptionDays(Math.min(31, Math.max(1, Number(e.target.value) || 1)))}
+              onChange={(e) => setSubscriptionDays(Math.min(daysUntilEndOfMonth, Math.max(1, Number(e.target.value) || 1)))}
               className="h-9 w-12 rounded-xl border-2 border-border bg-white px-1 text-center text-xs font-black focus:outline-none focus:ring-2 focus:ring-primary/30"
-              title="عدد الأيام (من يوم إلى شهر)"
+              title={`عدد الأيام (الحد الأقصى ${daysUntilEndOfMonth} يوم حتى نهاية الشهر)`}
             />
             <button
               onClick={() => { setConfirmPending(true); setActivationResult(null); }}
@@ -1193,7 +1203,7 @@ export default function OwnerDashboard() {
               </div>
               <div className="flex items-center gap-2 text-sm text-amber-700">
                 <span className="font-bold">إلى:</span>
-                <span>{new Date(Date.now() + subscriptionDays * 86400000).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
+                <span>{endOfMonthDate.toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
               </div>
               <div className="mt-2 pt-2 border-t border-amber-200 space-y-1">
                 <div className="flex items-center gap-2 text-sm text-amber-700">
@@ -1211,6 +1221,9 @@ export default function OwnerDashboard() {
                   <span className="font-black text-lg">{subscriptionDailyRate * subscriptionDays} ر.س</span>
                 </div>
               </div>
+              <p className="mt-2 text-xs text-amber-600 bg-amber-100 rounded-lg px-3 py-1.5 leading-relaxed">
+                ينتهي الاشتراك بنهاية الشهر الحالي ليتزامن مع دورة إصدار الفواتير
+              </p>
             </div>
             <div className="flex gap-2 mt-3">
               <button
