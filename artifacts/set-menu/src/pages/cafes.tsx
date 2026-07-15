@@ -127,23 +127,42 @@ export default function Cafes() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div className="flex items-center gap-2">
-            {[{ id: undefined, nameAr: "كل المدن" }, ...(cities ?? [])].map((city) => (
-              <button
-                key={city.id ?? "all"}
-                onClick={() => setCityId(city.id as number | undefined)}
-                className={cn(
-                  "h-10 px-4 rounded-xl text-sm font-bold transition-all border",
-                  cityId === city.id
-                    ? "bg-amber-500 text-white border-amber-500"
-                    : "bg-white text-gray-600 border-gray-200 hover:border-amber-400/50"
-                )}
-                data-testid={city.id ? `menu-item-city-${city.id}` : undefined}
-              >
-                {city.nameAr}
-              </button>
-            ))}
+
+          {/* City dropdown */}
+          <div className="relative">
+            <button
+              onClick={() => setCityOpen((v) => !v)}
+              className={cn(
+                "h-10 px-4 rounded-xl text-sm font-bold transition-all border flex items-center gap-2",
+                cityId
+                  ? "bg-amber-500 text-white border-amber-500"
+                  : "bg-white text-gray-600 border-gray-200 hover:border-amber-400/50"
+              )}
+            >
+              <MapPin className="h-4 w-4" />
+              {selectedCity ? selectedCity.nameAr : "كل المدن"}
+              <ChevronLeft className={cn("h-4 w-4 opacity-60 transition-transform", cityOpen && "-rotate-90")} />
+            </button>
+            {cityOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setCityOpen(false)} />
+                <div className="absolute top-full mt-2 right-0 bg-white rounded-2xl shadow-xl border border-gray-100 z-50 min-w-[160px] overflow-hidden">
+                  {[{ id: undefined, nameAr: "كل المدن" }, ...(cities ?? [])].map((city) => (
+                    <button
+                      key={city.id ?? "all"}
+                      onClick={() => { setCityId(city.id as number | undefined); setCityOpen(false); }}
+                      className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-amber-50 transition-colors border-b border-gray-50 last:border-0 text-sm font-bold"
+                      data-testid={city.id ? `menu-item-city-${city.id}` : undefined}
+                    >
+                      <span>{city.nameAr}</span>
+                      {cityId === city.id && <Check className="h-4 w-4 text-amber-500 mr-2" />}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
+
           <button
             onClick={() => (coords ? clearLocation() : requestLocation())}
             disabled={locating}
