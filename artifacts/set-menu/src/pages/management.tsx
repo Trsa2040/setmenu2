@@ -75,17 +75,6 @@ export default function ManagementHome() {
             </Link>
           </div>
 
-          <div className="flex items-center gap-6 text-sm text-muted-foreground">
-            <div className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-primary" />
-              <span>تحليلات فورية</span>
-            </div>
-            <div className="w-px h-4 bg-border" />
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              <span>إدارة متكاملة</span>
-            </div>
-          </div>
         </div>
 
         {/* Right / Feature Cards */}
