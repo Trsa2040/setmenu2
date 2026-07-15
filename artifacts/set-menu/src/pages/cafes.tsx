@@ -181,20 +181,6 @@ export default function Cafes() {
 
       <div className="max-w-7xl mx-auto px-4 md:px-8 py-5 space-y-5">
 
-        {/* Cafe Hero Banner */}
-        <div className="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-l from-amber-600 via-amber-500 to-yellow-400 p-6 md:p-8 text-white shadow-lg shadow-amber-400/30">
-          <div className="absolute left-0 bottom-0 opacity-20" style={{ backgroundImage: "radial-gradient(circle, white 2px, transparent 2px)", backgroundSize: "24px 24px", width: "50%", height: "100%" }} />
-          <div className="absolute -left-8 -bottom-8 w-36 h-36 rounded-full bg-white/10" />
-          <div className="relative">
-              <h1 className="text-2xl md:text-4xl font-black leading-tight mb-2">
-              قهوتك المفضلة<br />على بُعد خطوة
-            </h1>
-            <p className="text-white/80 text-sm leading-relaxed">
-              فطور صباحي وسهرات مميزة — اكتشف كفيهات مدينتك
-            </p>
-          </div>
-        </div>
-
         {/* Ads Carousel — cafe ads for selected city */}
         {ads && ads.length > 0 && (
           <div>
