@@ -989,6 +989,7 @@ export default function OwnerDashboard() {
   const [subscriptionDays, setSubscriptionDays] = useState(30);
   const [confirmPending, setConfirmPending] = useState(false);
   const [activationResult, setActivationResult] = useState<{ startsAt: string; endsAt: string; days: number } | null>(null);
+  const subscriptionDailyRate = Number(localStorage.getItem("subscriptionDailyRate") ?? "25") || 25;
 
   // All useState/useRef MUST be above any early returns (Rules of Hooks)
   const [profileForm, setProfileForm] = useState({
@@ -1193,6 +1194,22 @@ export default function OwnerDashboard() {
               <div className="flex items-center gap-2 text-sm text-amber-700">
                 <span className="font-bold">إلى:</span>
                 <span>{new Date(Date.now() + subscriptionDays * 86400000).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
+              </div>
+              <div className="mt-2 pt-2 border-t border-amber-200 space-y-1">
+                <div className="flex items-center gap-2 text-sm text-amber-700">
+                  <span className="font-bold">سعر اليوم:</span>
+                  <span>{subscriptionDailyRate} ر.س</span>
+                </div>
+                {subscriptionDays > 1 && (
+                  <div className="flex items-center gap-2 text-sm text-amber-700">
+                    <span className="font-bold">الحساب:</span>
+                    <span>{subscriptionDailyRate} × {subscriptionDays} يوم</span>
+                  </div>
+                )}
+                <div className="flex items-center gap-2 text-base text-amber-800">
+                  <span className="font-black">الإجمالي:</span>
+                  <span className="font-black text-lg">{subscriptionDailyRate * subscriptionDays} ر.س</span>
+                </div>
               </div>
             </div>
             <div className="flex gap-2 mt-3">

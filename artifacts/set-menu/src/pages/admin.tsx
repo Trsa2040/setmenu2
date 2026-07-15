@@ -1047,6 +1047,8 @@ export default function AdminDashboard() {
   const [pendingPDFInvoice, setPendingPDFInvoice] = useState<InvoicePDFData | null>(null);
   const [defaultAdPrice, setDefaultAdPrice] = useState<string>(() => localStorage.getItem("adDefaultPrice") ?? "");
   const [defaultAdPriceInput, setDefaultAdPriceInput] = useState<string>(() => localStorage.getItem("adDefaultPrice") ?? "");
+  const [subscriptionDailyRate, setSubscriptionDailyRate] = useState<string>(() => localStorage.getItem("subscriptionDailyRate") ?? "25");
+  const [subscriptionDailyRateInput, setSubscriptionDailyRateInput] = useState<string>(() => localStorage.getItem("subscriptionDailyRate") ?? "25");
   const [invoiceDialog, setInvoiceDialog] = useState<{ adId: number; restaurantId: number; title: string; amount: string } | null>(null);
   const [previewAdAmount, setPreviewAdAmount] = useState<string>("");
   const [showMsgForm, setShowMsgForm] = useState(false);
@@ -1946,12 +1948,38 @@ export default function AdminDashboard() {
               <FileText className="h-5 w-5 text-primary" />
               فواتير الاشتراكات
             </CardTitle>
-            <button
-              onClick={() => setShowSubscriptionInvoiceForm((v) => !v)}
-              className="h-10 px-4 rounded-xl bg-primary text-primary-foreground font-black text-sm hover:opacity-90 transition-opacity"
-            >
-              {showSubscriptionInvoiceForm ? "إلغاء" : "+ إصدار فاتورة اشتراك"}
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* Subscription daily rate control */}
+              <div className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 rounded-xl px-3 h-9">
+                <span className="text-xs font-bold text-emerald-700 whitespace-nowrap">سعر اليوم:</span>
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="25"
+                  value={subscriptionDailyRateInput}
+                  onChange={(e) => setSubscriptionDailyRateInput(e.target.value)}
+                  className="w-16 bg-transparent text-sm font-black text-emerald-800 outline-none text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <span className="text-xs text-emerald-600">ر.س</span>
+                <button
+                  onClick={() => {
+                    const v = subscriptionDailyRateInput.trim();
+                    setSubscriptionDailyRate(v);
+                    localStorage.setItem("subscriptionDailyRate", v);
+                    toast({ title: `تم حفظ سعر اليوم: ${v} ر.س` });
+                  }}
+                  className="h-6 px-2 bg-emerald-500 text-white rounded-lg text-[10px] font-black hover:bg-emerald-600 transition-colors"
+                >
+                  حفظ
+                </button>
+              </div>
+              <button
+                onClick={() => setShowSubscriptionInvoiceForm((v) => !v)}
+                className="h-10 px-4 rounded-xl bg-primary text-primary-foreground font-black text-sm hover:opacity-90 transition-opacity"
+              >
+                {showSubscriptionInvoiceForm ? "إلغاء" : "+ إصدار فاتورة اشتراك"}
+              </button>
+            </div>
           </CardHeader>
 
           {showSubscriptionInvoiceForm && (
