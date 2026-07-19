@@ -112,7 +112,18 @@ async function triggerInvoicePDFDownload(elementId: string, filename: string) {
       margin: [8, 8, 8, 8],
       filename,
       image: { type: "jpeg", quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true, logging: false },
+      html2canvas: {
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        backgroundColor: "#ffffff",
+        onclone: (_win: unknown, clonedDoc: Document) => {
+          // html2canvas cannot parse modern CSS color functions like oklab used by Tailwind.
+          // Remove all <style> and <link rel="stylesheet"> nodes from the clone so only
+          // the element's own inline styles are applied — the PDF template uses only inline styles.
+          clonedDoc.querySelectorAll("style, link[rel='stylesheet']").forEach((n) => n.remove());
+        },
+      },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     })
     .from(el)
