@@ -103,119 +103,94 @@ type InvoicePDFData = {
   type: "AD" | "SUB";
 };
 
-async function triggerInvoicePDFDownload(elementId: string, filename: string) {
-  const html2pdf = (await import("html2pdf.js")).default;
-  const el = document.getElementById(elementId);
-  if (!el) return;
-  await html2pdf()
-    .set({
-      margin: [8, 8, 8, 8],
-      filename,
-      image: { type: "jpeg", quality: 0.98 },
-      html2canvas: {
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        backgroundColor: "#ffffff",
-        onclone: (_win: unknown, clonedDoc: Document) => {
-          // html2canvas cannot parse modern CSS color functions like oklab used by Tailwind.
-          // Remove all <style> and <link rel="stylesheet"> nodes from the clone so only
-          // the element's own inline styles are applied — the PDF template uses only inline styles.
-          clonedDoc.querySelectorAll("style, link[rel='stylesheet']").forEach((n) => n.remove());
-        },
-      },
-      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-    })
-    .from(el)
-    .save();
+function buildInvoiceHTML(invoice: InvoicePDFData): string {
+  const prefix = invoice.type === "AD" ? "AD" : "SUB";
+  const invoiceNo = `${prefix}-${String(invoice.id).padStart(4, "0")}`;
+  const fmt = (d: string | Date) =>
+    new Date(d).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" });
+  const statusLabel =
+    invoice.status === "paid" ? "مدفوعة" : invoice.status === "cancelled" ? "ملغاة" : "معلقة";
+  const statusBg =
+    invoice.status === "paid" ? "#d1fae5" : invoice.status === "cancelled" ? "#f1f5f9" : "#fef3c7";
+  const statusClr =
+    invoice.status === "paid" ? "#059669" : invoice.status === "cancelled" ? "#6b7280" : "#d97706";
+  const desc = invoice.notes || (invoice.type === "AD" ? "فاتورة إعلان" : "اشتراك في منصة سيت منيو");
+  const amountStr = invoice.amount > 0 ? `${invoice.amount} ريال` : "—";
+  const dates = [
+    { label: "تاريخ الإصدار", val: fmt(invoice.createdAt) },
+    { label: "تاريخ الاستحقاق", val: fmt(invoice.dueDate) },
+    { label: "تاريخ الدفع", val: invoice.paidAt ? fmt(invoice.paidAt) : "—" },
+  ];
+
+  return `<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>فاتورة #${invoiceNo}</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Tahoma','Arial',sans-serif;direction:rtl;color:#1e293b;background:#fff;padding:32px}
+  @media print{@page{margin:15mm;size:A4}body{padding:0}}
+</style>
+</head>
+<body>
+<div style="display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:24px;border-bottom:2px solid #e2e8f0;margin-bottom:24px">
+  <div>
+    <p style="font-size:28px;font-weight:900;color:#f97316;margin:0">سيت منيو</p>
+    <p style="font-size:11px;color:#94a3b8;margin-top:4px">Set Menu — منصة اكتشاف المطاعم والمقاهي</p>
+  </div>
+  <div style="text-align:left">
+    <p style="font-size:11px;color:#94a3b8;margin:0">رقم الفاتورة</p>
+    <p style="font-size:22px;font-weight:900;margin:4px 0">#${invoiceNo}</p>
+    <span style="display:inline-block;padding:2px 12px;border-radius:999px;font-size:11px;font-weight:700;background:${statusBg};color:${statusClr}">${statusLabel}</span>
+  </div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:24px">
+  ${dates.map(({ label, val }) => `<div style="background:#f8fafc;border-radius:12px;padding:12px"><p style="font-size:11px;color:#94a3b8;margin:0 0 4px 0">${label}</p><p style="font-weight:700;font-size:13px;margin:0">${val}</p></div>`).join("")}
+</div>
+<div style="margin-bottom:24px">
+  <p style="font-size:11px;font-weight:700;color:#94a3b8;margin:0 0 8px 0">إلى</p>
+  <div style="background:#f8fafc;border-radius:12px;padding:16px">
+    <p style="font-weight:900;font-size:18px;margin:0">${invoice.restaurantName}</p>
+    <p style="font-size:13px;color:#94a3b8;margin:4px 0 0 0">رقم الحساب: #RST-${String(invoice.restaurantId).padStart(4, "0")}</p>
+  </div>
+</div>
+<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:24px">
+  <thead><tr style="border-bottom:2px solid #e2e8f0">
+    <th style="text-align:right;font-weight:700;color:#94a3b8;padding-bottom:8px;font-size:11px">الوصف</th>
+    <th style="text-align:left;font-weight:700;color:#94a3b8;padding-bottom:8px;font-size:11px">المبلغ</th>
+  </tr></thead>
+  <tbody><tr style="border-bottom:1px solid #e2e8f0">
+    <td style="padding:16px 0;line-height:1.6">${desc}</td>
+    <td style="padding:16px 0;text-align:left;font-weight:900;white-space:nowrap">${amountStr}</td>
+  </tr></tbody>
+</table>
+<div style="display:flex;justify-content:flex-end;margin-bottom:24px">
+  <div style="background:#fff7ed;border-radius:12px;padding:16px 24px;min-width:200px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:32px">
+      <span style="font-weight:700;font-size:13px">الإجمالي</span>
+      <span style="font-size:20px;font-weight:900;color:#f97316">${amountStr}</span>
+    </div>
+  </div>
+</div>
+<div style="border-top:1px solid #e2e8f0;padding-top:20px;text-align:center;font-size:11px;color:#94a3b8">
+  <p style="font-weight:700;color:#1e293b;margin:0 0 4px 0">سيت منيو — Set Menu</p>
+  <p style="margin:0 0 4px 0">منصة اكتشاف المطاعم والمقاهي في المملكة العربية السعودية</p>
+  <p style="font-size:10px;color:#cbd5e1;margin:0">هذه الفاتورة صادرة إلكترونياً ولا تحتاج إلى توقيع</p>
+</div>
+</body></html>`;
 }
 
-function HiddenInvoicePDF({ invoice, onDone }: { invoice: InvoicePDFData; onDone: () => void }) {
-  const prefix = invoice.type === "AD" ? "AD" : "SUB";
-  const elementId = `pdf-hidden-${prefix}-${invoice.id}`;
-  const invoiceNo = `${prefix}-${String(invoice.id).padStart(4, "0")}`;
-  const fmt = (d: string | Date) => new Date(d).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" });
-  const statusLabel = invoice.status === "paid" ? "مدفوعة" : invoice.status === "cancelled" ? "ملغاة" : "معلقة";
-  const statusBg = invoice.status === "paid" ? "#d1fae5" : invoice.status === "cancelled" ? "#f1f5f9" : "#fef3c7";
-  const statusClr = invoice.status === "paid" ? "#059669" : invoice.status === "cancelled" ? "#6b7280" : "#d97706";
-
-  useEffect(() => {
-    const timer = setTimeout(async () => {
-      await triggerInvoicePDFDownload(
-        elementId,
-        `فاتورة-${prefix}-${String(invoice.id).padStart(4, "0")}-${invoice.restaurantName}.pdf`
-      );
-      onDone();
-    }, 250);
-    return () => clearTimeout(timer);
-  }, []);
-
-  const cell: React.CSSProperties = { padding: "16px 0", lineHeight: 1.6 };
-  const cellL: React.CSSProperties = { ...cell, textAlign: "left", fontWeight: 900, whiteSpace: "nowrap" };
-
-  return (
-    <div style={{ position: "fixed", left: "-9999px", top: 0, width: "794px", background: "white", direction: "rtl" }}>
-      <div id={elementId} style={{ padding: "32px", fontFamily: "system-ui, Arial, sans-serif", direction: "rtl", color: "#1e293b" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", paddingBottom: "24px", borderBottom: "2px solid #e2e8f0", marginBottom: "24px" }}>
-          <div>
-            <p style={{ fontSize: "28px", fontWeight: 900, color: "#f97316", margin: 0 }}>سيت منيو</p>
-            <p style={{ fontSize: "11px", color: "#94a3b8", marginTop: "4px", margin: "4px 0 0 0" }}>Set Menu — منصة اكتشاف المطاعم والمقاهي</p>
-          </div>
-          <div style={{ textAlign: "left" }}>
-            <p style={{ fontSize: "11px", color: "#94a3b8", margin: 0 }}>رقم الفاتورة</p>
-            <p style={{ fontSize: "22px", fontWeight: 900, margin: "4px 0" }}>#{invoiceNo}</p>
-            <span style={{ display: "inline-block", padding: "2px 12px", borderRadius: "999px", fontSize: "11px", fontWeight: 700, background: statusBg, color: statusClr }}>{statusLabel}</span>
-          </div>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "12px", marginBottom: "24px" }}>
-          {[
-            { label: "تاريخ الإصدار", val: fmt(invoice.createdAt) },
-            { label: "تاريخ الاستحقاق", val: fmt(invoice.dueDate) },
-            { label: "تاريخ الدفع", val: invoice.paidAt ? fmt(invoice.paidAt) : "—" },
-          ].map(({ label, val }) => (
-            <div key={label} style={{ background: "#f8fafc", borderRadius: "12px", padding: "12px" }}>
-              <p style={{ fontSize: "11px", color: "#94a3b8", margin: "0 0 4px 0" }}>{label}</p>
-              <p style={{ fontWeight: 700, fontSize: "13px", margin: 0 }}>{val}</p>
-            </div>
-          ))}
-        </div>
-        <div style={{ marginBottom: "24px" }}>
-          <p style={{ fontSize: "11px", fontWeight: 700, color: "#94a3b8", margin: "0 0 8px 0" }}>إلى</p>
-          <div style={{ background: "#f8fafc", borderRadius: "12px", padding: "16px" }}>
-            <p style={{ fontWeight: 900, fontSize: "18px", margin: 0 }}>{invoice.restaurantName}</p>
-            <p style={{ fontSize: "13px", color: "#94a3b8", margin: "4px 0 0 0" }}>رقم الحساب: #RST-{String(invoice.restaurantId).padStart(4, "0")}</p>
-          </div>
-        </div>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", marginBottom: "24px" }}>
-          <thead>
-            <tr style={{ borderBottom: "2px solid #e2e8f0" }}>
-              <th style={{ textAlign: "right", fontWeight: 700, color: "#94a3b8", paddingBottom: "8px", fontSize: "11px" }}>الوصف</th>
-              <th style={{ textAlign: "left", fontWeight: 700, color: "#94a3b8", paddingBottom: "8px", fontSize: "11px" }}>المبلغ</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr style={{ borderBottom: "1px solid #e2e8f0" }}>
-              <td style={cell}>{invoice.notes || (invoice.type === "AD" ? "فاتورة إعلان" : "اشتراك في منصة سيت منيو")}</td>
-              <td style={cellL}>{invoice.amount > 0 ? `${invoice.amount} ريال` : "—"}</td>
-            </tr>
-          </tbody>
-        </table>
-        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "24px" }}>
-          <div style={{ background: "#fff7ed", borderRadius: "12px", padding: "16px 24px", minWidth: "200px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "32px" }}>
-              <span style={{ fontWeight: 700, fontSize: "13px" }}>الإجمالي</span>
-              <span style={{ fontSize: "20px", fontWeight: 900, color: "#f97316" }}>{invoice.amount > 0 ? `${invoice.amount} ريال` : "—"}</span>
-            </div>
-          </div>
-        </div>
-        <div style={{ borderTop: "1px solid #e2e8f0", paddingTop: "20px", textAlign: "center", fontSize: "11px", color: "#94a3b8" }}>
-          <p style={{ fontWeight: 700, color: "#1e293b", margin: "0 0 4px 0" }}>سيت منيو — Set Menu</p>
-          <p style={{ margin: "0 0 4px 0" }}>منصة اكتشاف المطاعم والمقاهي في المملكة العربية السعودية</p>
-          <p style={{ fontSize: "10px", color: "#cbd5e1", margin: 0 }}>هذه الفاتورة صادرة إلكترونياً ولا تحتاج إلى توقيع</p>
-        </div>
-      </div>
-    </div>
-  );
+function openInvoicePrintWindow(invoice: InvoicePDFData) {
+  const html = buildInvoiceHTML(invoice);
+  const win = window.open("", "_blank", "width=820,height=960");
+  if (!win) return;
+  win.document.write(html);
+  win.document.close();
+  // Wait for content to render, then open print dialog (user saves as PDF)
+  const doPrint = () => { win.focus(); win.print(); };
+  win.onload = doPrint;
+  setTimeout(doPrint, 600);
 }
 
 function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: () => void }) {
@@ -235,12 +210,18 @@ function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: 
             <span className="font-black text-lg">معاينة الفاتورة</span>
             <div className="flex gap-2">
               <button
-                onClick={async () => {
-                  await triggerInvoicePDFDownload(
-                    "invoice-body",
-                    `فاتورة-SUB-${String(invoice.id).padStart(4, "0")}-${invoice.restaurantName}.pdf`
-                  );
-                }}
+                onClick={() => openInvoicePrintWindow({
+                  id: invoice.id,
+                  restaurantId: invoice.restaurantId,
+                  restaurantName: invoice.restaurantName,
+                  amount: invoice.amount,
+                  status: invoice.status,
+                  dueDate: invoice.dueDate,
+                  paidAt: invoice.paidAt,
+                  notes: invoice.notes,
+                  createdAt: invoice.createdAt,
+                  type: "SUB",
+                })}
                 className="h-9 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-black flex items-center gap-2 transition-colors"
               >
                 <Download className="w-4 h-4" /> حفظ PDF
@@ -1055,7 +1036,6 @@ export default function AdminDashboard() {
   const [permanentDeleteName, setPermanentDeleteName] = useState("");
   const [showSubscriptionInvoiceForm, setShowSubscriptionInvoiceForm] = useState(false);
   const [printInvoice, setPrintInvoice] = useState<SubInvoice | null>(null);
-  const [pendingPDFInvoice, setPendingPDFInvoice] = useState<InvoicePDFData | null>(null);
   const [defaultAdPrice, setDefaultAdPrice] = useState<string>(() => localStorage.getItem("adDefaultPrice") ?? "");
   const [defaultAdPriceInput, setDefaultAdPriceInput] = useState<string>(() => localStorage.getItem("adDefaultPrice") ?? "");
   const [subscriptionDailyRate, setSubscriptionDailyRate] = useState<string>(() => localStorage.getItem("subscriptionDailyRate") ?? "25");
@@ -1259,7 +1239,7 @@ export default function AdminDashboard() {
                   setInvoiceDialog(null);
                   toast({ title: "تم التفعيل وتسجيل الدفع" });
                   if (created) {
-                    setPendingPDFInvoice({
+                    openInvoicePrintWindow({
                       id: created.id,
                       restaurantId: created.restaurantId,
                       restaurantName: created.restaurantName,
@@ -1280,7 +1260,7 @@ export default function AdminDashboard() {
             setInvoiceDialog(null);
             toast({ title: "تم إصدار الفاتورة" });
             if (created) {
-              setPendingPDFInvoice({
+              openInvoicePrintWindow({
                 id: created.id,
                 restaurantId: created.restaurantId,
                 restaurantName: created.restaurantName,
@@ -1979,7 +1959,7 @@ export default function AdminDashboard() {
                             </>
                           )}
                           <button
-                            onClick={() => setPendingPDFInvoice({
+                            onClick={() => openInvoicePrintWindow({
                               id: inv.id,
                               restaurantId: inv.restaurantId,
                               restaurantName: inv.restaurantName,
@@ -2176,7 +2156,7 @@ export default function AdminDashboard() {
                             </>
                           )}
                           <button
-                            onClick={() => setPendingPDFInvoice({
+                            onClick={() => openInvoicePrintWindow({
                               id: inv.id,
                               restaurantId: inv.restaurantId,
                               restaurantName: inv.restaurantName,
@@ -2727,12 +2707,6 @@ export default function AdminDashboard() {
       )}
 
       {printInvoice && <PrintableInvoice invoice={printInvoice} onClose={() => setPrintInvoice(null)} />}
-      {pendingPDFInvoice && (
-        <HiddenInvoicePDF
-          invoice={pendingPDFInvoice}
-          onDone={() => setPendingPDFInvoice(null)}
-        />
-      )}
     </div>
   );
 }
