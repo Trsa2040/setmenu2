@@ -1280,9 +1280,13 @@ export default function AdminDashboard() {
   };
 
   const handleSubscriptionInvoiceStatus = (invoiceId: number, status: "paid" | "cancelled") => {
+    const inv = (subscriptionInvoices ?? []).find((i) => i.id === invoiceId);
+    const daysMatch = inv?.notes?.match(/(\d+)\s*يوم/);
+    const days = daysMatch ? Number(daysMatch[1]) : 30;
+    const amount = status === "paid" ? days * Number(subscriptionDailyRate || 25) : undefined;
     updateSubscriptionInvoice.mutate(
-      { invoiceId, data: { status } },
-      { onSuccess: () => { invalidateAll(); toast({ title: status === "paid" ? "تم تسجيل الدفع" : "تم إلغاء الفاتورة" }); } }
+      { invoiceId, data: { status, ...(amount !== undefined ? { amount } : {}) } },
+      { onSuccess: () => { invalidateAll(); toast({ title: status === "paid" ? `تم تفعيل الاشتراك — ${days} يوم | ${amount} ريال` : "تم إلغاء الفاتورة" }); } }
     );
   };
 
@@ -1384,6 +1388,48 @@ export default function AdminDashboard() {
           );
         })}
       </div>
+
+      {/* ── Pending Subscription Requests Banner ── */}
+      {pendingSubRequests.length > 0 && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <Bell className="h-4 w-4 text-amber-600 shrink-0" />
+            <span className="font-black text-amber-800 text-sm">طلبات اشتراك معلقة ({pendingSubRequests.length})</span>
+          </div>
+          <div className="space-y-2">
+            {pendingSubRequests.map((req) => {
+              const daysMatch = req.notes?.match(/(\d+)\s*يوم/);
+              const days = daysMatch ? Number(daysMatch[1]) : 30;
+              const amount = days * Number(subscriptionDailyRate || 25);
+              return (
+                <div key={req.id} className="flex items-center justify-between gap-3 bg-white rounded-xl px-4 py-2.5 border border-amber-100">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="font-black text-sm text-foreground shrink-0">{req.restaurantName}</span>
+                    <span className="text-xs text-amber-700 truncate">{req.notes || `${days} يوم`}</span>
+                    <span className="text-xs text-muted-foreground shrink-0">{amount} ريال</span>
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    <button
+                      onClick={() => handleSubscriptionInvoiceStatus(req.id, "paid")}
+                      disabled={updateSubscriptionInvoice.isPending}
+                      className="h-7 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-black flex items-center gap-1 transition-colors disabled:opacity-50"
+                    >
+                      <CheckCircle className="h-3 w-3" /> موافقة وتفعيل
+                    </button>
+                    <button
+                      onClick={() => handleSubscriptionInvoiceStatus(req.id, "cancelled")}
+                      disabled={updateSubscriptionInvoice.isPending}
+                      className="h-7 px-3 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-[11px] font-black flex items-center gap-1 transition-colors disabled:opacity-50"
+                    >
+                      <XCircle className="h-3 w-3" /> رفض
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Tabs — scrollable row to fit 4 tabs */}
       <div className="flex gap-2 bg-muted/40 rounded-2xl p-1.5 overflow-x-auto" style={{ scrollbarWidth: "none" }}>

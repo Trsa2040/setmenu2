@@ -52,7 +52,7 @@ router.get("/admin/overview", async (_req, res): Promise<void> => {
     })
     .from(restaurantsTable)
     .innerJoin(citiesTable, eq(citiesTable.id, restaurantsTable.cityId))
-    .innerJoin(restaurantAnalyticsTable, eq(restaurantAnalyticsTable.restaurantId, restaurantsTable.id))
+    .leftJoin(restaurantAnalyticsTable, eq(restaurantAnalyticsTable.restaurantId, restaurantsTable.id))
     .where(isNull(restaurantsTable.deletedAt))
     .orderBy(asc(restaurantsTable.id));
 
@@ -74,9 +74,9 @@ router.get("/admin/overview", async (_req, res): Promise<void> => {
     subscriptionStatus: row.subscriptionStatus,
     subscriptionEndsAt: row.subscriptionEndsAt,
     analytics: {
-      callClicks: row.callClicks,
-      locationClicks: row.locationClicks,
-      shareClicks: row.shareClicks,
+      callClicks: row.callClicks ?? 0,
+      locationClicks: row.locationClicks ?? 0,
+      shareClicks: row.shareClicks ?? 0,
     },
   }));
 
