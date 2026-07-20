@@ -1062,6 +1062,10 @@ export const UpdateSubscriptionInvoiceParams = zod.object({
 export const UpdateSubscriptionInvoiceBody = zod.object({
   status: zod.enum(["pending", "paid", "cancelled"]),
   notes: zod.string().optional(),
+  amount: zod
+    .number()
+    .optional()
+    .describe("Invoice amount to set when approving (days × daily rate)"),
 });
 
 export const UpdateSubscriptionInvoiceResponse = zod.object({

@@ -1572,10 +1572,12 @@ export default function AdminDashboard() {
                               <div className="flex gap-2">
                                 <button
                                   onClick={() => {
-                                    handleSubscription(restaurant.id, "active", days);
+                                    // The PATCH route activates subscription + calculates end date automatically.
+                                    // We only need to pass the amount (days × daily rate).
+                                    const amount = days * Number(subscriptionDailyRate || 25);
                                     updateSubscriptionInvoice.mutate(
-                                      { invoiceId: req.id, data: { status: "paid" } },
-                                      { onSuccess: () => invalidateAll() }
+                                      { invoiceId: req.id, data: { status: "paid", amount } },
+                                      { onSuccess: () => { invalidateAll(); toast({ title: `تمت الموافقة — ${days} يوم | المبلغ: ${amount} ريال` }); } }
                                     );
                                   }}
                                   className="h-7 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-black flex items-center gap-1 transition-colors whitespace-nowrap"

@@ -289,37 +289,27 @@ router.patch("/owner/branches/:branchId/subscription", async (req, res): Promise
     return;
   }
 
-  let subscriptionStatus: "active" | "expired" = "expired";
-  let subscriptionEndsAt = new Date();
-  if (body.data.action === "extend") {
-    const days = body.data.days && body.data.days > 0 ? Math.min(body.data.days, 31) : 30;
-    // Always calculate from today
-    const base = new Date();
-    base.setDate(base.getDate() + days);
-    subscriptionStatus = "active";
-    subscriptionEndsAt = base;
-  }
-
-  const endsAtStr = subscriptionEndsAt.toISOString().slice(0, 10);
   const todayStr = new Date().toISOString().slice(0, 10);
 
-  const [updated] = await db
-    .update(restaurantsTable)
-    .set({ subscriptionStatus, subscriptionEndsAt: endsAtStr })
-    .where(eq(restaurantsTable.id, branchId))
-    .returning();
-
-  // Record every subscription action as an invoice entry for admin audit trail
   if (body.data.action === "extend") {
+    // Do NOT activate the subscription here — wait for admin approval.
+    // Just create a pending invoice so the admin sees the request.
     const days = body.data.days && body.data.days > 0 ? Math.min(body.data.days, 31) : 30;
+    const endsPreview = new Date();
+    endsPreview.setDate(endsPreview.getDate() + days);
+    const endsPreviewStr = endsPreview.toISOString().slice(0, 10);
     await db.insert(subscriptionInvoicesTable).values({
       restaurantId: branchId,
       amount: 0,
       dueDate: firstOfNextMonth(),
-      notes: `تفعيل ذاتي — ${days} يوم | يبدأ: ${todayStr} | ينتهي: ${endsAtStr}`,
+      notes: `تفعيل ذاتي — ${days} يوم | يبدأ: ${todayStr} | ينتهي: ${endsPreviewStr}`,
       status: "pending",
     });
   } else if (body.data.action === "stop") {
+    // Owner explicitly stops — expire immediately and record it
+    await db.update(restaurantsTable)
+      .set({ subscriptionStatus: "expired" })
+      .where(eq(restaurantsTable.id, branchId));
     await db.insert(subscriptionInvoicesTable).values({
       restaurantId: branchId,
       amount: 0,
@@ -328,6 +318,12 @@ router.patch("/owner/branches/:branchId/subscription", async (req, res): Promise
       status: "cancelled",
     });
   }
+
+  const [updated] = await db
+    .select()
+    .from(restaurantsTable)
+    .where(eq(restaurantsTable.id, branchId))
+    .limit(1);
 
   res.json({
     id: updated.id,

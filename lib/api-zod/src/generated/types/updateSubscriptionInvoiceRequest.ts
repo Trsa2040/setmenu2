@@ -10,4 +10,6 @@ import type { AdInvoiceStatus } from "./adInvoiceStatus";
 export interface UpdateSubscriptionInvoiceRequest {
   status: AdInvoiceStatus;
   notes?: string;
+  /** Invoice amount to set when approving (days × daily rate) */
+  amount?: number;
 }

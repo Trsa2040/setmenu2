@@ -192,6 +192,8 @@ export interface CreateSubscriptionInvoiceRequest {
 export interface UpdateSubscriptionInvoiceRequest {
   status: AdInvoiceStatus;
   notes?: string;
+  /** Invoice amount to set when approving (days × daily rate) */
+  amount?: number;
 }
 
 export interface RegisterPackageInput {

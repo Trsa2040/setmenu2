@@ -1221,6 +1221,9 @@ components:
           $ref: "#/components/schemas/AdInvoiceStatus"
         notes:
           type: string
+        amount:
+          type: integer
+          description: Invoice amount to set when approving (days × daily rate)
       required: [status]
     RegisterPackageInput:
       type: object
