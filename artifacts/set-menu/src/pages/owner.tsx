@@ -295,7 +295,7 @@ function MainAccountDashboard({
                     {branch.approvalStatus === "approved" && (
                       <>
                         <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${branch.subscriptionStatus === "active" ? "text-emerald-600 bg-emerald-50 border-emerald-200" : "text-red-600 bg-red-50 border-red-200"}`}>
-                          {branch.subscriptionStatus === "active" ? "اشتراك نشط" : "الاشتراك منتهي"}
+                          {branch.subscriptionStatus === "active" ? "اشتراك نشط" : "غير مشترك"}
                         </span>
                         <span className="text-xs text-muted-foreground flex items-center gap-1">
                           <Clock className="h-3 w-3" />
@@ -1155,7 +1155,7 @@ export default function OwnerDashboard() {
           <div>
             <div className="text-xs text-muted-foreground font-medium">حالة الاشتراك</div>
             <div className={`font-black text-lg ${isPendingApproval ? "text-amber-600" : isActive ? "text-emerald-600" : "text-destructive"}`}>
-              {isPendingApproval ? "معلقة" : isActive ? "نشط" : "منتهي"}
+              {isPendingApproval ? "معلقة" : isActive ? "نشط" : "غير مشترك"}
             </div>
           </div>
           {isActive && !isPendingApproval && (
