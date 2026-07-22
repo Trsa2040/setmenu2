@@ -191,7 +191,7 @@ router.post("/owner/branches", async (req, res): Promise<void> => {
       passwordHash: null,
       approvalStatus: "draft",
       subscriptionStatus: "expired",
-      subscriptionEndsAt: new Date().toISOString().slice(0, 10),
+      subscriptionEndsAt: (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().slice(0, 10); })(),
     })
     .returning();
 
