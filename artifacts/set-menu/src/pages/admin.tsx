@@ -721,37 +721,25 @@ function AdminRestaurantDetailPanel({
                 <InfoRow icon={Calendar}  label="انتهاء الاشتراك"       value={new Date(r.subscriptionEndsAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })} />
               </div>
 
-              {/* Commercial reg */}
+              {/* Commercial reg / Shop license */}
               <div className="bg-muted/30 rounded-2xl p-4">
-                <h3 className="font-black text-sm mb-3 flex items-center gap-2"><FileText className="h-4 w-4 text-primary" /> السجل التجاري</h3>
-                {r.commercialRegNumber || r.commercialRegName || r.commercialRegImageUrl ? (
+                <h3 className="font-black text-sm mb-3 flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-primary" /> رخصة المحل</h3>
+                {r.commercialRegNumber || r.commercialRegName ? (
                   <>
-                    <InfoRow icon={Hash}     label="رقم السجل التجاري"     value={r.commercialRegNumber ?? undefined} />
-                    <InfoRow icon={Building2} label="اسم السجل التجاري"    value={r.commercialRegName ?? undefined} />
-                    {r.commercialRegImageUrl && (
-                      <div className="mt-3">
-                        <a href={r.commercialRegImageUrl} target="_blank" rel="noopener noreferrer">
-                          <img src={r.commercialRegImageUrl} alt="صورة السجل التجاري" className="w-full max-h-48 object-contain rounded-xl border bg-white" />
-                        </a>
-                        <a href={r.commercialRegImageUrl} target="_blank" rel="noopener noreferrer"
-                          className="mt-2 flex items-center gap-1.5 text-xs text-primary font-bold underline underline-offset-2">
-                          <Link className="h-3.5 w-3.5" /> فتح صورة السجل في تبويب جديد
-                        </a>
-                      </div>
-                    )}
+                    <InfoRow icon={Hash}      label="رقم الرخصة"     value={r.commercialRegNumber ?? undefined} />
+                    <InfoRow icon={Building2} label="اسم السجل التجاري" value={r.commercialRegName ?? undefined} />
                   </>
                 ) : (
-                  <p className="text-sm text-muted-foreground">لم يتم إدخال بيانات السجل التجاري</p>
+                  <p className="text-sm text-muted-foreground mb-2">لم يتم إدخال رقم الرخصة</p>
                 )}
-
-                <div className="mt-4 pt-4 border-t border-border/60">
-                  <h4 className="font-black text-xs mb-2 flex items-center gap-1.5 text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5 text-primary" /> صورة رخصة المحل</h4>
-                  {(r as any).shopLicenseImageUrl ? (
+                <div className="mt-3">
+                  <p className="text-xs font-bold text-muted-foreground mb-2">صورة رخصة المحل</p>
+                  {r.commercialRegImageUrl ? (
                     <div>
-                      <a href={(r as any).shopLicenseImageUrl} target="_blank" rel="noopener noreferrer">
-                        <img src={(r as any).shopLicenseImageUrl} alt="صورة رخصة المحل" className="w-full max-h-48 object-contain rounded-xl border bg-white" />
+                      <a href={r.commercialRegImageUrl} target="_blank" rel="noopener noreferrer">
+                        <img src={r.commercialRegImageUrl} alt="صورة رخصة المحل" className="w-full max-h-48 object-contain rounded-xl border bg-white" />
                       </a>
-                      <a href={(r as any).shopLicenseImageUrl} target="_blank" rel="noopener noreferrer"
+                      <a href={r.commercialRegImageUrl} target="_blank" rel="noopener noreferrer"
                         className="mt-2 flex items-center gap-1.5 text-xs text-primary font-bold underline underline-offset-2">
                         <Link className="h-3.5 w-3.5" /> فتح صورة الرخصة في تبويب جديد
                       </a>
