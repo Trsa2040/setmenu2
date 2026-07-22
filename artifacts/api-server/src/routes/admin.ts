@@ -30,6 +30,11 @@ import {
 import { ensureSetMenuSeeded } from "../lib/setMenuSeed";
 import { getRestaurantForAdmin } from "../lib/setMenuUtils";
 
+function lastOfCurrentMonth(): string {
+  const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().slice(0, 10);
+}
+
 const router: IRouter = Router();
 
 router.get("/admin/overview", async (_req, res): Promise<void> => {
@@ -216,7 +221,9 @@ router.patch("/admin/restaurants/:restaurantId/approval", async (req, res): Prom
   await db.update(restaurantsTable).set({
     approvalStatus: body.data.approvalStatus,
     rejectionReason: body.data.approvalStatus === "rejected" ? (body.data.rejectionReason ?? null) : null,
-    ...(!isApproving ? { subscriptionStatus: "expired" as const } : {}),
+    ...(isApproving
+      ? { subscriptionStatus: "active" as const, subscriptionEndsAt: lastOfCurrentMonth() }
+      : { subscriptionStatus: "expired" as const }),
   }).where(eq(restaurantsTable.id, restaurantId));
 
   // Auto-create a pending subscription invoice when approving,

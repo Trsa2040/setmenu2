@@ -696,8 +696,9 @@ function AdminRestaurantDetailPanel({
                 <span className={cn("text-xs font-black px-3 py-1.5 rounded-full", APPROVAL_LABELS[r.approvalStatus]?.color)}>
                   {APPROVAL_LABELS[r.approvalStatus]?.label ?? r.approvalStatus}
                 </span>
-                <span className={cn("text-xs font-black px-3 py-1.5 rounded-full", SUB_LABELS[r.subscriptionStatus]?.color)}>
-                  اشتراك: {SUB_LABELS[r.subscriptionStatus]?.label ?? r.subscriptionStatus}
+                <span className={cn("text-xs font-black px-3 py-1.5 rounded-full",
+                  r.approvalStatus === "pending" ? "bg-amber-100 text-amber-700" : SUB_LABELS[r.subscriptionStatus]?.color)}>
+                  اشتراك: {r.approvalStatus === "pending" ? "معلق" : (SUB_LABELS[r.subscriptionStatus]?.label ?? r.subscriptionStatus)}
                 </span>
                 <span className="text-xs font-black px-3 py-1.5 rounded-full bg-blue-50 text-blue-700">
                   {kindLabel} · {venueLabel}
@@ -947,8 +948,10 @@ function AdminRestaurantDetailPanel({
                 <div className="flex items-center justify-between bg-white rounded-xl p-3 border mb-3">
                   <div>
                     <p className="text-xs text-muted-foreground">الحالة</p>
-                    <span className={cn("text-sm font-black", r.subscriptionStatus === "active" ? "text-emerald-600" : "text-red-600")}>
-                      {SUB_LABELS[r.subscriptionStatus]?.label}
+                    <span className={cn("text-sm font-black",
+                      r.approvalStatus === "pending" ? "text-amber-600" :
+                      r.subscriptionStatus === "active" ? "text-emerald-600" : "text-red-600")}>
+                      {r.approvalStatus === "pending" ? "معلق" : SUB_LABELS[r.subscriptionStatus]?.label}
                     </span>
                   </div>
                   <div>
