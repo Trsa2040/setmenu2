@@ -822,7 +822,6 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
               onUploaded={setCrFileUrl}
               existingUrl={crFileUrl}
               onRemove={() => setCrFileUrl("")}
-              label="ارفع السجل التجاري (PDF أو صورة)"
               required
             />
             <p className="text-[11px] text-muted-foreground/70 leading-4">إلزامي لتوثيق الفرع والتحقق من تبعيته قانونياً</p>
