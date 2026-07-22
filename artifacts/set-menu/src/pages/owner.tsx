@@ -1010,6 +1010,7 @@ export default function OwnerDashboard() {
     venueType: "standalone" as "standalone" | "hotel",
   });
   const [logoUrl, setLogoUrl] = useState("");
+  const [profileErrors, setProfileErrors] = useState<Record<string, boolean>>({});
   const isInit = useRef(false);
 
   const handleLogout = async () => {
