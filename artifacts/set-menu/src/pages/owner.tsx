@@ -1104,6 +1104,7 @@ export default function OwnerDashboard() {
   const isActive          = restaurant.subscriptionStatus === "active";
   const isRejected        = restaurant.approvalStatus === "rejected";
   const isPendingApproval = restaurant.approvalStatus === "pending";
+  const isNotApproved     = restaurant.approvalStatus !== "approved";
   const isSetupComplete = !!restaurant.logoUrl;
 
   /* ── Header card (shared between wizard and normal dashboard) ── */
@@ -1137,7 +1138,7 @@ export default function OwnerDashboard() {
           <AddAdDialog
             branchId={restaurantId}
             trigger={
-              <Button variant="outline" size="sm" disabled={isPendingApproval} className="gap-2 rounded-xl text-primary border-primary/30 hover:border-primary/60 hover:bg-primary/5 disabled:opacity-50 disabled:cursor-not-allowed">
+              <Button variant="outline" size="sm" disabled={isNotApproved} className="gap-2 rounded-xl text-primary border-primary/30 hover:border-primary/60 hover:bg-primary/5 disabled:opacity-50 disabled:cursor-not-allowed">
                 <Megaphone className="h-4 w-4" /> اضافة اعلان
               </Button>
             }
@@ -1181,7 +1182,7 @@ export default function OwnerDashboard() {
             />
             <button
               onClick={() => { setConfirmPending(true); setActivationResult(null); }}
-              disabled={updateOwnSubscription.isPending || isPendingApproval}
+              disabled={updateOwnSubscription.isPending || isNotApproved}
               className="h-9 px-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
             >
               <Bell className="h-3 w-3" /> طلب اشتراك
@@ -1199,7 +1200,7 @@ export default function OwnerDashboard() {
                   }
                 );
               }}
-              disabled={updateOwnSubscription.isPending || !isActive || isPendingApproval}
+              disabled={updateOwnSubscription.isPending || !isActive || isNotApproved}
               className="h-9 px-2.5 bg-red-500 hover:bg-red-600 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
             >
               إيقاف
