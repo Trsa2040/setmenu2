@@ -38,7 +38,7 @@ export const restaurantsTable = pgTable("set_menu_restaurants", {
   rating: text("rating").notNull().default("0"),
   ratingCount: integer("rating_count").notNull().default(0),
   approvalStatus: text("approval_status").notNull().default("pending"),
-  subscriptionStatus: text("subscription_status").notNull().default("active"),
+  subscriptionStatus: text("subscription_status").notNull().default("expired"),
   subscriptionEndsAt: date("subscription_ends_at").notNull(),
   cuisineType: text("cuisine_type"),
   venueType: text("venue_type").notNull().default("standalone"),

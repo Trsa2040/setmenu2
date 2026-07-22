@@ -169,9 +169,6 @@ router.post("/owner/branches", async (req, res): Promise<void> => {
     return;
   }
 
-  const endsAt = new Date();
-  endsAt.setDate(endsAt.getDate() + 30);
-
   const kind = body.data.kind ?? "restaurant";
 
   const [created] = await db
@@ -193,8 +190,8 @@ router.post("/owner/branches", async (req, res): Promise<void> => {
       email: null,
       passwordHash: null,
       approvalStatus: "draft",
-      subscriptionStatus: "active",
-      subscriptionEndsAt: endsAt.toISOString().slice(0, 10),
+      subscriptionStatus: "expired",
+      subscriptionEndsAt: new Date().toISOString().slice(0, 10),
     })
     .returning();
 
