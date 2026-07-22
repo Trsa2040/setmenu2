@@ -1063,6 +1063,12 @@ export default function OwnerDashboard() {
   }
 
   const handleProfileSave = () => {
+    if (!profileForm.cuisineType) {
+      setProfileErrors((e) => ({ ...e, cuisineType: true }));
+      toast({ variant: "destructive", title: "نوع المطبخ مطلوب", description: "الرجاء اختيار نوع المطبخ قبل الحفظ" });
+      return;
+    }
+    setProfileErrors({});
     updateProfile.mutate(
       { restaurantId, data: { summary: profileForm.summary, phone: profileForm.phone, googleMapsUrl: profileForm.googleMapsUrl, logoUrl: logoUrl || undefined, cuisineType: profileForm.cuisineType || undefined, venueType: profileForm.venueType } },
       {
@@ -1300,8 +1306,9 @@ export default function OwnerDashboard() {
   const hasLogo = !!restaurant.logoUrl;
   const hasPackages = (restaurant as any).packages?.some((p: any) => p.isActive) ?? false;
   const hasMenu = ((restaurant as any).menuItems?.length ?? 0) > 0;
+  const hasCuisineType = !!((restaurant as any).cuisineType);
 
-  const allRequiredDone = hasLogo && hasPackages && hasMenu;
+  const allRequiredDone = hasLogo && hasPackages && hasMenu && hasCuisineType;
 
   /* ── Draft setup checklist banner ── */
   const draftBanner = isDraft && (
@@ -1312,7 +1319,7 @@ export default function OwnerDashboard() {
         </div>
         <div>
           <p className="font-black text-base text-primary">أكمل إعداد الفرع قبل إرسال طلب الاعتماد</p>
-          <p className="text-xs text-muted-foreground mt-0.5">يجب إكمال البنود الثلاثة أدناه قبل إرسال الطلب</p>
+          <p className="text-xs text-muted-foreground mt-0.5">يجب إكمال البنود الأربعة أدناه قبل إرسال الطلب</p>
         </div>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1320,6 +1327,7 @@ export default function OwnerDashboard() {
           { done: hasLogo, label: "الهوية البصرية (اللوغو)" },
           { done: hasPackages, label: "الباكيجات والعروض" },
           { done: hasMenu, label: "المنيو التفصيلي" },
+          { done: hasCuisineType, label: "نوع المطبخ" },
         ].map(({ done, label }) => (
           <div key={label} className={cn(
             "flex items-center gap-2 rounded-xl px-3 py-2.5 border text-sm font-bold",
@@ -1569,15 +1577,20 @@ export default function OwnerDashboard() {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="cuisineType" className="font-bold">نوع المطبخ</Label>
-                <Popover open={cuisinePopoverOpen} onOpenChange={setCuisinePopoverOpen}>
+                <Label htmlFor="cuisineType" className="font-bold">
+                  نوع المطبخ <span className="text-red-500">*</span>
+                </Label>
+                <Popover open={cuisinePopoverOpen} onOpenChange={(o) => { setCuisinePopoverOpen(o); if (o) setProfileErrors((e) => ({ ...e, cuisineType: false })); }}>
                   <PopoverTrigger asChild>
                     <button
                       id="cuisineType"
                       type="button"
                       role="combobox"
                       aria-expanded={cuisinePopoverOpen}
-                      className="w-full flex items-center justify-between rounded-xl h-12 px-3 border-2 text-sm focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                      className={cn(
+                        "w-full flex items-center justify-between rounded-xl h-12 px-3 border-2 text-sm focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
+                        profileErrors.cuisineType ? "border-red-500 bg-red-50" : ""
+                      )}
                     >
                       <span className={cn(!profileForm.cuisineType && "text-muted-foreground")}>
                         {profileForm.cuisineType || "اختر نوع المطبخ / التخصص"}
