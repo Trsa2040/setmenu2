@@ -318,11 +318,20 @@ function MainAccountDashboard({
                     <LayoutDashboard className="h-4 w-4" />
                     إدارة الفرع
                   </Button>
+                ) : branch.approvalStatus === "rejected" ? (
+                  <Button size="sm" onClick={() => onManageBranch(branch.id)}
+                    variant="outline"
+                    className="gap-2 rounded-xl shrink-0 border-red-300 text-red-600 hover:bg-red-50">
+                    <Edit3 className="h-4 w-4" />
+                    عرض وإعادة التقديم
+                  </Button>
                 ) : (
-                  <div className="text-xs text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl font-bold shrink-0 flex items-center gap-1.5">
+                  <Button size="sm" onClick={() => onManageBranch(branch.id)}
+                    variant="outline"
+                    className="gap-2 rounded-xl shrink-0 border-amber-300 text-amber-700 hover:bg-amber-50">
                     <Clock className="h-3.5 w-3.5" />
-                    قيد المراجعة
-                  </div>
+                    عرض الفرع
+                  </Button>
                 )}
               </div>
             ))}
