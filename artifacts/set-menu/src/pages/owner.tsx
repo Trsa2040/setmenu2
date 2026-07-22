@@ -1101,8 +1101,9 @@ export default function OwnerDashboard() {
     return <div className="p-8 text-center text-muted-foreground">لا يمكن العثور على المطعم</div>;
   }
 
-  const isActive   = restaurant.subscriptionStatus === "active";
-  const isRejected = restaurant.approvalStatus === "rejected";
+  const isActive          = restaurant.subscriptionStatus === "active";
+  const isRejected        = restaurant.approvalStatus === "rejected";
+  const isPendingApproval = restaurant.approvalStatus === "pending";
   const isSetupComplete = !!restaurant.logoUrl;
 
   /* ── Header card (shared between wizard and normal dashboard) ── */
@@ -1136,7 +1137,7 @@ export default function OwnerDashboard() {
           <AddAdDialog
             branchId={restaurantId}
             trigger={
-              <Button variant="outline" size="sm" className="gap-2 rounded-xl text-primary border-primary/30 hover:border-primary/60 hover:bg-primary/5">
+              <Button variant="outline" size="sm" disabled={isPendingApproval} className="gap-2 rounded-xl text-primary border-primary/30 hover:border-primary/60 hover:bg-primary/5 disabled:opacity-50 disabled:cursor-not-allowed">
                 <Megaphone className="h-4 w-4" /> اضافة اعلان
               </Button>
             }
@@ -1146,18 +1147,25 @@ export default function OwnerDashboard() {
             <LogOut className="h-4 w-4" /> خروج
           </Button>
         </div>
-        <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 bg-card/80 backdrop-blur shadow-sm shrink-0 ${isActive ? "border-emerald-200" : "border-destructive/20"}`}>
-          <div className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${isActive ? "bg-emerald-100 text-emerald-600" : "bg-destructive/10 text-destructive"}`}>
-            <CheckCircle2 className="w-6 h-6" />
+        <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 bg-card/80 backdrop-blur shadow-sm shrink-0 ${isPendingApproval ? "border-amber-200" : isActive ? "border-emerald-200" : "border-destructive/20"}`}>
+          <div className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${isPendingApproval ? "bg-amber-100 text-amber-600" : isActive ? "bg-emerald-100 text-emerald-600" : "bg-destructive/10 text-destructive"}`}>
+            {isPendingApproval ? <Clock className="w-6 h-6" /> : <CheckCircle2 className="w-6 h-6" />}
           </div>
           <div>
             <div className="text-xs text-muted-foreground font-medium">حالة الاشتراك</div>
-            <div className={`font-black text-lg ${isActive ? "text-emerald-600" : "text-destructive"}`}>{isActive ? "نشط" : "منتهي"}</div>
+            <div className={`font-black text-lg ${isPendingApproval ? "text-amber-600" : isActive ? "text-emerald-600" : "text-destructive"}`}>
+              {isPendingApproval ? "معلقة" : isActive ? "نشط" : "منتهي"}
+            </div>
           </div>
-          {isActive && (
+          {isActive && !isPendingApproval && (
             <div className="text-xs text-muted-foreground border-r border-border pr-4 mr-1">
               <span className="block">ينتهي في</span>
               <span className="font-bold text-foreground">{new Date(restaurant.subscriptionEndsAt).toLocaleDateString("ar-SA")}</span>
+            </div>
+          )}
+          {isPendingApproval && (
+            <div className="text-xs text-amber-700 border-r border-amber-200 pr-4 mr-1">
+              <span className="block font-bold">بانتظار اعتماد الإدارة</span>
             </div>
           )}
           <div className="flex items-center gap-1.5 border-r border-border pr-4 mr-1">
@@ -1167,13 +1175,14 @@ export default function OwnerDashboard() {
               max={daysUntilEndOfMonth}
               value={subscriptionDays}
               onChange={(e) => setSubscriptionDays(Math.min(daysUntilEndOfMonth, Math.max(1, Number(e.target.value) || 1)))}
-              className="h-9 w-12 rounded-xl border-2 border-border bg-white px-1 text-center text-xs font-black focus:outline-none focus:ring-2 focus:ring-primary/30"
+              disabled={isPendingApproval}
+              className="h-9 w-12 rounded-xl border-2 border-border bg-white px-1 text-center text-xs font-black focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50"
               title={`عدد الأيام (الحد الأقصى ${daysUntilEndOfMonth} يوم حتى نهاية الشهر)`}
             />
             <button
               onClick={() => { setConfirmPending(true); setActivationResult(null); }}
-              disabled={updateOwnSubscription.isPending}
-              className="h-9 px-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50 flex items-center gap-1"
+              disabled={updateOwnSubscription.isPending || isPendingApproval}
+              className="h-9 px-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
             >
               <Bell className="h-3 w-3" /> طلب اشتراك
             </button>
@@ -1190,8 +1199,8 @@ export default function OwnerDashboard() {
                   }
                 );
               }}
-              disabled={updateOwnSubscription.isPending || !isActive}
-              className="h-9 px-2.5 bg-red-500 hover:bg-red-600 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50"
+              disabled={updateOwnSubscription.isPending || !isActive || isPendingApproval}
+              className="h-9 px-2.5 bg-red-500 hover:bg-red-600 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
             >
               إيقاف
             </button>
