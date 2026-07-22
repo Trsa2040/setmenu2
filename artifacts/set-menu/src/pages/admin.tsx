@@ -517,7 +517,7 @@ const APPROVAL_LABELS: Record<string, { label: string; color: string }> = {
 
 const SUB_LABELS: Record<string, { label: string; color: string }> = {
   active:  { label: "نشط",   color: "bg-emerald-100 text-emerald-700" },
-  expired: { label: "منتهي", color: "bg-red-100 text-red-600" },
+  expired: { label: "غير مشترك", color: "bg-red-100 text-red-600" },
 };
 
 function SubscriptionActivationControl({ onActivate, onEnd, isApproved }: { onActivate: () => void; onEnd: () => void; isApproved: boolean }) {
@@ -1507,7 +1507,7 @@ export default function AdminDashboard() {
                               <span className="text-muted-foreground">{new Date(restaurant.subscriptionEndsAt).toLocaleDateString("ar-SA")}</span>
                             </div>
                           ) : (
-                            <Badge variant="destructive" className="rounded-full px-3">منتهي</Badge>
+                            <Badge variant="destructive" className="rounded-full px-3">غير مشترك</Badge>
                           )}
                         </TableCell>
                         <TableCell>
@@ -1842,7 +1842,7 @@ export default function AdminDashboard() {
                             </Badge>
                           ) : (
                             <Badge variant="secondary" className="rounded-full gap-1">
-                              <XCircle className="w-3 h-3" /> منتهي
+                              <XCircle className="w-3 h-3" /> غير مشترك
                             </Badge>
                           )}
                         </TableCell>
@@ -2606,7 +2606,7 @@ export default function AdminDashboard() {
                   </Badge>
                 ) : (
                   <Badge variant="secondary" className="rounded-full gap-1 shrink-0">
-                    <XCircle className="w-3 h-3" /> منتهي
+                    <XCircle className="w-3 h-3" /> غير مشترك
                   </Badge>
                 )}
               </div>
