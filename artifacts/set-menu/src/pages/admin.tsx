@@ -24,6 +24,7 @@ import {
   useListAdminInbox,
   useMarkInboxMessageRead,
   getGetAdminOverviewQueryKey,
+  getGetAdminRestaurantFullQueryKey,
   getListAdminAdsQueryKey,
   getListAdInvoicesQueryKey,
   getListSubscriptionInvoicesQueryKey,
@@ -1112,8 +1113,12 @@ export default function AdminDashboard() {
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetAdminRestaurantFullQueryKey(id) });
           setPreviewId(null);
           toast({ title: status === "approved" ? "✅ تم القبول والاعتماد" : status === "rejected" ? "❌ تم الرفض وإرسال السبب" : "تم التحديث" });
+        },
+        onError: () => {
+          toast({ variant: "destructive", title: "خطأ", description: "تعذّر تنفيذ العملية، يرجى المحاولة مرة أخرى" });
         },
       }
     );

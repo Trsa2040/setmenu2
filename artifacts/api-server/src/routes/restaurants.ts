@@ -71,6 +71,7 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[]) {
     rating: restaurant.rating,
     ratingCount: restaurant.ratingCount,
     approvalStatus: restaurant.approvalStatus,
+    rejectionReason: restaurant.rejectionReason ?? null,
     subscriptionStatus: restaurant.subscriptionStatus,
     subscriptionEndsAt: restaurant.subscriptionEndsAt,
     packages: packages.filter((item) => item.restaurantId === restaurant.id),
