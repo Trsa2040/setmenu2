@@ -932,6 +932,149 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RestaurantDetail"
+  /admin/auth/login:
+    post:
+      operationId: adminLogin
+      tags: [admin]
+      summary: Login as admin staff member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLoginRequest"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSessionInfo"
+        "401":
+          description: Invalid credentials
+  /admin/auth/logout:
+    post:
+      operationId: adminLogout
+      tags: [admin]
+      summary: Logout admin session
+      responses:
+        "200":
+          description: Logged out
+  /admin/auth/me:
+    get:
+      operationId: getAdminMe
+      tags: [admin]
+      summary: Get current admin session info
+      responses:
+        "200":
+          description: Current admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSessionInfo"
+        "401":
+          description: Not authenticated
+  /admin/staff:
+    get:
+      operationId: listAdminStaff
+      tags: [admin]
+      summary: List all staff accounts (super_admin only)
+      responses:
+        "200":
+          description: Staff list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminAccount"
+    post:
+      operationId: createAdminStaff
+      tags: [admin]
+      summary: Create a new staff account (super_admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdminStaffRequest"
+      responses:
+        "201":
+          description: Created staff account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccount"
+  /admin/staff/{staffId}:
+    patch:
+      operationId: updateAdminStaff
+      tags: [admin]
+      summary: Update a staff account (super_admin only)
+      parameters:
+        - name: staffId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminStaffRequest"
+      responses:
+        "200":
+          description: Updated staff account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccount"
+    delete:
+      operationId: deleteAdminStaff
+      tags: [admin]
+      summary: Deactivate a staff account (super_admin only)
+      parameters:
+        - name: staffId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deactivated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccount"
+  /admin/audit-log:
+    get:
+      operationId: getAdminAuditLog
+      tags: [admin]
+      summary: Get admin audit log
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+        - name: adminId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Audit log entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminAuditLogEntry"
 components:
   parameters:
     RestaurantId:
@@ -1862,3 +2005,104 @@ components:
           type: string
           format: date-time
       required: [id, restaurantId, restaurantName, subject, body, isRead, createdAt]
+    AdminRole:
+      type: string
+      enum: [super_admin, verifier, finance_manager, ads_specialist, support_agent]
+    AdminAccount:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        role:
+          $ref: "#/components/schemas/AdminRole"
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, name, email, role, isActive, createdAt]
+    AdminLoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+      required: [email, password]
+    AdminSessionInfo:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          $ref: "#/components/schemas/AdminRole"
+      required: [id, name, email, role]
+    CreateAdminStaffRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        password:
+          type: string
+        role:
+          $ref: "#/components/schemas/AdminRole"
+      required: [name, email, password, role]
+    UpdateAdminStaffRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        role:
+          $ref: "#/components/schemas/AdminRole"
+        isActive:
+          type: boolean
+        password:
+          type: string
+    AdminAuditLogEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        adminId:
+          type: integer
+          nullable: true
+        adminName:
+          type: string
+        adminRole:
+          type: string
+        actionType:
+          type: string
+        targetType:
+          type: string
+          nullable: true
+        targetId:
+          type: integer
+          nullable: true
+        targetName:
+          type: string
+          nullable: true
+        details:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, adminName, adminRole, actionType, createdAt]

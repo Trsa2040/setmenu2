@@ -1,5 +1,7 @@
 import React from "react";
 import {
+  useGetAdminMe,
+  useAdminLogout,
   useGetAdminOverview,
   useGetRestaurant,
   useGetAdminRestaurantFull,
@@ -31,9 +33,11 @@ import {
   getGetArchivedRestaurantsQueryKey,
   getListAdminMessagesQueryKey,
   getListAdminInboxQueryKey,
+  getGetAdminMeQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, useEffect } from "react";
+import { AdminLoginScreen, StaffTab, AuditTab, ROLE_LABELS } from "@/components/admin-extensions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -596,11 +600,13 @@ function AdminRestaurantDetailPanel({
   onClose,
   onApprovalChange,
   onSubscriptionChange,
+  adminRole,
 }: {
   restaurantId: number;
   onClose: () => void;
   onApprovalChange: (id: number, status: string, reason?: string) => void;
   onSubscriptionChange: (id: number, status: "active" | "expired") => void;
+  adminRole?: string;
 }) {
   const { data: r, isLoading } = useGetAdminRestaurantFull(restaurantId, {
     query: { enabled: !!restaurantId, queryKey: ["admin-full", restaurantId] },
@@ -612,6 +618,9 @@ function AdminRestaurantDetailPanel({
   const kindLabel = r?.kind === "cafe" ? "مقهى" : "مطعم";
   const venueLabel = r?.venueType === "hotel" ? "فندقي" : "مستقل";
   const mealTypes = r?.kind === "cafe" ? ["breakfast", "evening"] : ["breakfast", "lunch", "dinner"];
+  
+  const canManageApproval = ["super_admin", "verifier"].includes(adminRole || "");
+  const canManageSub = ["super_admin", "finance_manager"].includes(adminRole || "");
 
   const tabs: { id: DetailTab; label: string; icon: React.ElementType }[] = [
     { id: "overview",  label: "نظرة عامة", icon: Info },
@@ -865,6 +874,7 @@ function AdminRestaurantDetailPanel({
               </div>
 
               {/* Approval control */}
+              {canManageApproval && (
               <div className="bg-muted/30 rounded-2xl p-4">
                 <h3 className="font-black text-sm mb-4 flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-primary" /> حالة الاعتماد</h3>
                 <div className="flex flex-wrap gap-2">
@@ -916,8 +926,10 @@ function AdminRestaurantDetailPanel({
                   </div>
                 )}
               </div>
+              )}
 
               {/* Subscription control */}
+              {canManageSub && (
               <div className="bg-muted/30 rounded-2xl p-4">
                 <h3 className="font-black text-sm mb-4 flex items-center gap-2"><Calendar className="h-4 w-4 text-primary" /> الاشتراك</h3>
                 <div className="flex items-center justify-between bg-white rounded-xl p-3 border mb-3">
@@ -940,6 +952,7 @@ function AdminRestaurantDetailPanel({
                   isApproved={r.approvalStatus === "approved"}
                 />
               </div>
+              )}
             </div>
           )}
         </div>
@@ -948,9 +961,9 @@ function AdminRestaurantDetailPanel({
   );
 }
 
-type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "subscription-invoices" | "archive" | "messages";
+type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "subscription-invoices" | "archive" | "messages" | "staff" | "audit";
 
-export default function AdminDashboard() {
+function AdminDashboardContent({ me }: { me: any }) {
   const [tab, setTab] = useState<AdminTab>("restaurants");
   const [showAdForm, setShowAdForm] = useState(false);
   const [previewId, setPreviewId] = useState<number | null>(null);
@@ -1312,15 +1325,52 @@ export default function AdminDashboard() {
     (r) => r.kind === "cafe" && pendingSubRestaurantIds.has(r.id)
   ).length;
 
-  const tabs: { key: AdminTab; label: string; icon: typeof Store }[] = [
-    { key: "restaurants", label: "المطاعم", icon: Store },
-    { key: "cafes", label: "الكفيهات", icon: Store },
-    { key: "ads", label: "الإعلانات", icon: Megaphone },
-    { key: "invoices", label: "فواتير الإعلانات", icon: FileText },
-    { key: "subscription-invoices", label: "فواتير الاشتراكات", icon: FileText },
-    { key: "archive", label: "الأرشيف", icon: Archive },
-    { key: "messages", label: "المراسلات", icon: MessageSquare },
+  const canAccessRestaurants = ["super_admin", "verifier", "support_agent"].includes(me.role);
+  const canManageApproval = ["super_admin", "verifier"].includes(me.role);
+  const canAccessSubscriptions = ["super_admin", "finance_manager"].includes(me.role);
+  const canAccessAds = ["super_admin", "ads_specialist"].includes(me.role);
+  const canAccessMessages = ["super_admin", "support_agent"].includes(me.role);
+  const canAccessStaff = ["super_admin"].includes(me.role);
+
+  const tabs = [
+    ...(canAccessRestaurants ? [
+      { key: "restaurants" as const, label: "المطاعم", icon: Store },
+      { key: "cafes" as const, label: "الكفيهات", icon: Store },
+    ] : []),
+    ...(canAccessAds ? [
+      { key: "ads" as const, label: "الإعلانات", icon: Megaphone },
+      { key: "invoices" as const, label: "فواتير الإعلانات", icon: FileText },
+    ] : []),
+    ...(canAccessSubscriptions ? [
+      { key: "subscription-invoices" as const, label: "فواتير الاشتراكات", icon: FileText },
+    ] : []),
+    ...(["super_admin"].includes(me.role) ? [
+      { key: "archive" as const, label: "الأرشيف", icon: Archive },
+    ] : []),
+    ...(canAccessMessages ? [
+      { key: "messages" as const, label: "المراسلات", icon: MessageSquare },
+    ] : []),
+    ...(canAccessStaff ? [
+      { key: "staff" as const, label: "فريق العمل", icon: User },
+    ] : []),
+    { key: "audit" as const, label: "سجل الأنشطة", icon: ClipboardList },
   ];
+  
+  useEffect(() => {
+    if (tab && !tabs.find(t => t.key === tab) && tabs.length > 0) {
+      setTab(tabs[0].key);
+    }
+  }, [me.role, tab]);
+
+  const logout = useAdminLogout();
+  const handleLogout = () => {
+    logout.mutate(undefined, {
+      onSuccess: () => {
+         queryClient.setQueryData(["/admin/auth/me"], null);
+         window.location.reload();
+      }
+    });
+  };
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 pb-20 md:pb-0">
@@ -1328,14 +1378,27 @@ export default function AdminDashboard() {
       {/* Header */}
       <div className="relative overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,hsl(var(--primary)/0.15),hsl(var(--primary)/0.06)_40%,hsl(var(--background))_100%)] border shadow-[0_16px_50px_-25px_hsl(var(--primary)/0.4)] p-6 md:p-8">
         <div className="absolute -top-10 left-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
-        <div className="relative space-y-1">
-          <p className="text-sm text-muted-foreground font-medium">لوحة الإدارة المركزية</p>
-          <h1 className="text-3xl font-black tracking-tight">إدارة المنشآت والإعلانات</h1>
-          <p className="text-muted-foreground text-sm">نظرة شاملة على النظام والاشتراكات والإعلانات</p>
+        <div className="relative flex justify-between items-start flex-col md:flex-row gap-6">
+          <div className="space-y-1">
+            <p className="text-sm text-muted-foreground font-medium">لوحة الإدارة المركزية</p>
+            <h1 className="text-3xl font-black tracking-tight">إدارة المنشآت والإعلانات</h1>
+            <p className="text-muted-foreground text-sm">نظرة شاملة على النظام والاشتراكات والإعلانات</p>
+          </div>
+          <div className="flex items-center gap-4 bg-white/50 backdrop-blur-sm px-5 py-3 rounded-2xl border border-white/20 shadow-sm">
+            <div className="text-left flex flex-col items-end">
+              <p className="font-black text-sm">{me.name}</p>
+              <span className="text-xs font-bold text-primary mt-0.5">{ROLE_LABELS[me.role] || me.role}</span>
+            </div>
+            <div className="w-px h-10 bg-black/10 mx-1" />
+            <button onClick={handleLogout} disabled={logout.isPending} className="h-10 px-4 rounded-xl bg-red-50 text-red-600 hover:bg-red-500 hover:text-white font-black text-xs transition-colors flex items-center gap-2">
+              <Lock className="w-4 h-4" /> خروج
+            </button>
+          </div>
         </div>
       </div>
 
       {/* KPI Cards */}
+      {me.role === "super_admin" && (
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {[
           { label: "إجمالي المنشآت", value: overview.totalRestaurants, icon: Store, color: "bg-primary/10 text-primary", numColor: "" },
@@ -1360,6 +1423,7 @@ export default function AdminDashboard() {
           );
         })}
       </div>
+      )}
 
       {/* ── Pending Subscription Requests Banner ── */}
       {pendingSubRequests.length > 0 && (
@@ -1530,6 +1594,16 @@ export default function AdminDashboard() {
                               <Eye className="h-3 w-3" /> الملف الكامل
                             </button>
                             <div className="flex items-center gap-2">
+                              {canAccessStaff && (
+                              <button
+                                onClick={() => handleDeleteRestaurant(restaurant.id, restaurant.name)}
+                                className="h-9 w-9 flex items-center justify-center rounded-xl border-2 border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 hover:border-red-400 transition-colors shrink-0"
+                                title="أرشفة المنشأة"
+                              >
+                                <Archive className="h-3.5 w-3.5" />
+                              </button>
+                              )}
+                              {canManageApproval && (
                               <Select
                                 onValueChange={(v: any) => handleApproval(restaurant.id, v)}
                                 value={restaurant.approvalStatus}
@@ -1544,19 +1618,15 @@ export default function AdminDashboard() {
                                   <SelectItem value="rejected">مرفوض</SelectItem>
                                 </SelectContent>
                               </Select>
-                              <button
-                                onClick={() => handleDeleteRestaurant(restaurant.id, restaurant.name)}
-                                className="h-9 w-9 flex items-center justify-center rounded-xl border-2 border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 hover:border-red-400 transition-colors shrink-0"
-                                title="أرشفة المنشأة"
-                              >
-                                <Archive className="h-3.5 w-3.5" />
-                              </button>
+                              )}
                             </div>
+                            {canAccessSubscriptions && (
                             <CompactSubscriptionControl
                               onActivate={() => handleSubscription(restaurant.id, "active")}
                               onEnd={() => handleSubscription(restaurant.id, "expired")}
                               isApproved={restaurant.approvalStatus === "approved"}
                             />
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -2506,6 +2576,7 @@ export default function AdminDashboard() {
           onClose={() => setAdminDetailId(null)}
           onApprovalChange={(id, status, reason) => handleApproval(id, status, reason)}
           onSubscriptionChange={(id, status) => handleSubscription(id, status)}
+          adminRole={me.role}
         />
       )}
 
@@ -2725,8 +2796,34 @@ export default function AdminDashboard() {
           </div>
         </div>
       )}
+      
+      {/* ── Staff Tab ── */}
+      {tab === "staff" && <StaffTab />}
+
+      {/* ── Audit Tab ── */}
+      {tab === "audit" && <AuditTab />}
 
       {printInvoice && <PrintableInvoice invoice={printInvoice} onClose={() => setPrintInvoice(null)} />}
     </div>
   );
+}
+
+export default function AdminDashboard() {
+  const { data: me, isLoading: isMeLoading, isError: isMeError, refetch } = useGetAdminMe({
+    query: { retry: false, queryKey: getGetAdminMeQueryKey() },
+  });
+
+  if (isMeLoading) {
+    return (
+      <div className="min-h-[100dvh] flex items-center justify-center bg-muted/30">
+        <div className="w-8 h-8 rounded-full border-4 border-primary/30 border-t-primary animate-spin" />
+      </div>
+    );
+  }
+
+  if (isMeError || !me) {
+    return <AdminLoginScreen onLoginSuccess={refetch} />;
+  }
+
+  return <AdminDashboardContent me={me} />;
 }

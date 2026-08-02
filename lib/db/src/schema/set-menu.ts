@@ -148,6 +148,31 @@ export const ownerToAdminMessagesTable = pgTable("set_menu_owner_to_admin_messag
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const adminAccountsTable = pgTable("set_menu_admin_accounts", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  phone: text("phone"),
+  passwordHash: text("password_hash").notNull(),
+  role: text("role").notNull().default("support_agent"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+});
+
+export const adminAuditLogTable = pgTable("set_menu_admin_audit_log", {
+  id: serial("id").primaryKey(),
+  adminId: integer("admin_id"),
+  adminName: text("admin_name").notNull(),
+  adminRole: text("admin_role").notNull(),
+  actionType: text("action_type").notNull(),
+  targetType: text("target_type"),
+  targetId: integer("target_id"),
+  targetName: text("target_name"),
+  details: text("details"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const insertOwnerAccountSchema = createInsertSchema(ownerAccountsTable).omit({ id: true, createdAt: true });
 export const insertCitySchema = createInsertSchema(citiesTable).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertRestaurantSchema = createInsertSchema(restaurantsTable).omit({ id: true, createdAt: true, updatedAt: true });
@@ -180,3 +205,6 @@ export type InsertBranchMessage = z.infer<typeof insertBranchMessageSchema>;
 export const insertOwnerToAdminMessageSchema = createInsertSchema(ownerToAdminMessagesTable).omit({ id: true, createdAt: true });
 export type OwnerToAdminMessage = typeof ownerToAdminMessagesTable.$inferSelect;
 export type InsertOwnerToAdminMessage = z.infer<typeof insertOwnerToAdminMessageSchema>;
+
+export type AdminAccount = typeof adminAccountsTable.$inferSelect;
+export type AdminAuditLog = typeof adminAuditLogTable.$inferSelect;

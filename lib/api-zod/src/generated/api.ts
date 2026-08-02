@@ -1558,3 +1558,165 @@ export const UpdateRestaurantSubscriptionResponse = zod
       }),
     }),
   );
+
+/**
+ * @summary Login as admin staff member
+ */
+export const AdminLoginBody = zod.object({
+  email: zod.string(),
+  password: zod.string(),
+});
+
+export const AdminLoginResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  role: zod.enum([
+    "super_admin",
+    "verifier",
+    "finance_manager",
+    "ads_specialist",
+    "support_agent",
+  ]),
+});
+
+/**
+ * @summary Get current admin session info
+ */
+export const GetAdminMeResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  role: zod.enum([
+    "super_admin",
+    "verifier",
+    "finance_manager",
+    "ads_specialist",
+    "support_agent",
+  ]),
+});
+
+/**
+ * @summary List all staff accounts (super_admin only)
+ */
+export const ListAdminStaffResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  phone: zod.string().nullish(),
+  role: zod.enum([
+    "super_admin",
+    "verifier",
+    "finance_manager",
+    "ads_specialist",
+    "support_agent",
+  ]),
+  isActive: zod.boolean(),
+  createdAt: zod.coerce.date(),
+});
+export const ListAdminStaffResponse = zod.array(ListAdminStaffResponseItem);
+
+/**
+ * @summary Create a new staff account (super_admin only)
+ */
+export const CreateAdminStaffBody = zod.object({
+  name: zod.string(),
+  email: zod.string(),
+  phone: zod.string().optional(),
+  password: zod.string(),
+  role: zod.enum([
+    "super_admin",
+    "verifier",
+    "finance_manager",
+    "ads_specialist",
+    "support_agent",
+  ]),
+});
+
+/**
+ * @summary Update a staff account (super_admin only)
+ */
+export const UpdateAdminStaffParams = zod.object({
+  staffId: zod.coerce.number(),
+});
+
+export const UpdateAdminStaffBody = zod.object({
+  name: zod.string().optional(),
+  phone: zod.string().nullish(),
+  role: zod
+    .enum([
+      "super_admin",
+      "verifier",
+      "finance_manager",
+      "ads_specialist",
+      "support_agent",
+    ])
+    .optional(),
+  isActive: zod.boolean().optional(),
+  password: zod.string().optional(),
+});
+
+export const UpdateAdminStaffResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  phone: zod.string().nullish(),
+  role: zod.enum([
+    "super_admin",
+    "verifier",
+    "finance_manager",
+    "ads_specialist",
+    "support_agent",
+  ]),
+  isActive: zod.boolean(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Deactivate a staff account (super_admin only)
+ */
+export const DeleteAdminStaffParams = zod.object({
+  staffId: zod.coerce.number(),
+});
+
+export const DeleteAdminStaffResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  phone: zod.string().nullish(),
+  role: zod.enum([
+    "super_admin",
+    "verifier",
+    "finance_manager",
+    "ads_specialist",
+    "support_agent",
+  ]),
+  isActive: zod.boolean(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Get admin audit log
+ */
+export const getAdminAuditLogQueryLimitDefault = 50;
+export const getAdminAuditLogQueryOffsetDefault = 0;
+
+export const GetAdminAuditLogQueryParams = zod.object({
+  limit: zod.coerce.number().default(getAdminAuditLogQueryLimitDefault),
+  offset: zod.coerce.number().default(getAdminAuditLogQueryOffsetDefault),
+  adminId: zod.coerce.number().optional(),
+});
+
+export const GetAdminAuditLogResponseItem = zod.object({
+  id: zod.number(),
+  adminId: zod.number().nullish(),
+  adminName: zod.string(),
+  adminRole: zod.string(),
+  actionType: zod.string(),
+  targetType: zod.string().nullish(),
+  targetId: zod.number().nullish(),
+  targetName: zod.string().nullish(),
+  details: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+});
+export const GetAdminAuditLogResponse = zod.array(GetAdminAuditLogResponseItem);

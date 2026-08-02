@@ -29,6 +29,8 @@ import {
 } from "@workspace/api-zod";
 import { ensureSetMenuSeeded } from "../lib/setMenuSeed";
 import { getRestaurantForAdmin } from "../lib/setMenuUtils";
+import { requireAdmin } from "../middlewares/requireAdmin";
+import { logAudit } from "../lib/adminAuditLog";
 
 function lastOfCurrentMonth(): string {
   const d = new Date();
@@ -36,6 +38,9 @@ function lastOfCurrentMonth(): string {
 }
 
 const router: IRouter = Router();
+
+// Protect all admin routes — must be logged in as admin
+router.use(requireAdmin());
 
 router.get("/admin/overview", async (_req, res): Promise<void> => {
   await ensureSetMenuSeeded();
@@ -218,6 +223,8 @@ router.patch("/admin/restaurants/:restaurantId/approval", async (req, res): Prom
   const restaurantId = params.data.restaurantId;
   const isApproving = body.data.approvalStatus === "approved";
 
+  const [beforeUpdate] = await db.select({ name: restaurantsTable.name }).from(restaurantsTable).where(eq(restaurantsTable.id, restaurantId)).limit(1);
+
   await db.update(restaurantsTable).set({
     approvalStatus: body.data.approvalStatus,
     rejectionReason: body.data.approvalStatus === "rejected" ? (body.data.rejectionReason ?? null) : null,
@@ -225,6 +232,23 @@ router.patch("/admin/restaurants/:restaurantId/approval", async (req, res): Prom
       ? { subscriptionStatus: "active" as const, subscriptionEndsAt: lastOfCurrentMonth() }
       : { subscriptionStatus: "expired" as const }),
   }).where(eq(restaurantsTable.id, restaurantId));
+
+  const statusLabels: Record<string, string> = {
+    approved: "قبول واعتماد",
+    rejected: "رفض",
+    pending: "تعليق",
+    hidden: "إخفاء",
+    draft: "مسودة",
+  };
+  const details = body.data.approvalStatus === "rejected" && body.data.rejectionReason
+    ? `السبب: ${body.data.rejectionReason}`
+    : undefined;
+  await logAudit(req, `approval_${body.data.approvalStatus}`, {
+    targetType: "restaurant",
+    targetId: restaurantId,
+    targetName: beforeUpdate?.name,
+    details: [statusLabels[body.data.approvalStatus], details].filter(Boolean).join(" — "),
+  });
 
   // Auto-create a pending subscription invoice when approving,
   // unless one already exists as pending for the current billing period.
@@ -269,13 +293,22 @@ router.patch("/admin/restaurants/:restaurantId/subscription", async (req, res): 
   const endsAtStr = body.data.subscriptionEndsAt.toISOString().slice(0, 10);
   const todayStr = new Date().toISOString().slice(0, 10);
 
+  const [subRestaurant] = await db.select({ name: restaurantsTable.name }).from(restaurantsTable).where(eq(restaurantsTable.id, params.data.restaurantId)).limit(1);
+
   await db
     .update(restaurantsTable)
     .set({ subscriptionStatus: body.data.subscriptionStatus, subscriptionEndsAt: endsAtStr })
     .where(eq(restaurantsTable.id, params.data.restaurantId));
 
-  // Record every admin subscription change in the invoice audit trail
   const actionLabel = body.data.subscriptionStatus === "active" ? "تفعيل إداري" : "إيقاف إداري";
+  await logAudit(req, body.data.subscriptionStatus === "active" ? "subscription_activate" : "subscription_deactivate", {
+    targetType: "restaurant",
+    targetId: params.data.restaurantId,
+    targetName: subRestaurant?.name,
+    details: `${actionLabel} — ينتهي: ${endsAtStr}`,
+  });
+
+  // Record every admin subscription change in the invoice audit trail
   await db.insert(subscriptionInvoicesTable).values({
     restaurantId: params.data.restaurantId,
     amount: 0,

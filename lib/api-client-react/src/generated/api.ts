@@ -20,8 +20,12 @@ import type {
   Ad,
   AdInvoiceWithDetails,
   AdWithRestaurant,
+  AdminAccount,
+  AdminAuditLogEntry,
+  AdminLoginRequest,
   AdminOverview,
   AdminRestaurantFull,
+  AdminSessionInfo,
   AnalyticsSummary,
   ArchivedRestaurantItem,
   BranchMessage,
@@ -29,6 +33,7 @@ import type {
   City,
   CreateAdInvoiceRequest,
   CreateAdRequest,
+  CreateAdminStaffRequest,
   CreateBranchRequest,
   CreateCityRequest,
   CreateMealPackageRequest,
@@ -36,6 +41,7 @@ import type {
   CreateRestaurantRequest,
   CreateSubscriptionInvoiceRequest,
   DeleteAd200,
+  GetAdminAuditLogParams,
   HealthStatus,
   ListAdsParams,
   ListRestaurantsParams,
@@ -56,6 +62,7 @@ import type {
   SubscriptionInvoiceWithDetails,
   UpdateAdInvoiceRequest,
   UpdateAdRequest,
+  UpdateAdminStaffRequest,
   UpdateApprovalRequest,
   UpdateMealPackageRequest,
   UpdateOwnBranchSubscriptionRequest,
@@ -4411,3 +4418,672 @@ export const useUpdateRestaurantSubscription = <
 > => {
   return useMutation(getUpdateRestaurantSubscriptionMutationOptions(options));
 };
+
+/**
+ * @summary Login as admin staff member
+ */
+export const getAdminLoginUrl = () => {
+  return `/api/admin/auth/login`;
+};
+
+export const adminLogin = async (
+  adminLoginRequest: AdminLoginRequest,
+  options?: RequestInit,
+): Promise<AdminSessionInfo> => {
+  return customFetch<AdminSessionInfo>(getAdminLoginUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(adminLoginRequest),
+  });
+};
+
+export const getAdminLoginMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminLogin>>,
+    TError,
+    { data: BodyType<AdminLoginRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminLogin>>,
+  TError,
+  { data: BodyType<AdminLoginRequest> },
+  TContext
+> => {
+  const mutationKey = ["adminLogin"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminLogin>>,
+    { data: BodyType<AdminLoginRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return adminLogin(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminLoginMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminLogin>>
+>;
+export type AdminLoginMutationBody = BodyType<AdminLoginRequest>;
+export type AdminLoginMutationError = ErrorType<void>;
+
+/**
+ * @summary Login as admin staff member
+ */
+export const useAdminLogin = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminLogin>>,
+    TError,
+    { data: BodyType<AdminLoginRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminLogin>>,
+  TError,
+  { data: BodyType<AdminLoginRequest> },
+  TContext
+> => {
+  return useMutation(getAdminLoginMutationOptions(options));
+};
+
+/**
+ * @summary Logout admin session
+ */
+export const getAdminLogoutUrl = () => {
+  return `/api/admin/auth/logout`;
+};
+
+export const adminLogout = async (options?: RequestInit): Promise<void> => {
+  return customFetch<void>(getAdminLogoutUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAdminLogoutMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminLogout>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminLogout>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["adminLogout"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminLogout>>,
+    void
+  > = () => {
+    return adminLogout(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminLogoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminLogout>>
+>;
+
+export type AdminLogoutMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Logout admin session
+ */
+export const useAdminLogout = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminLogout>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminLogout>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getAdminLogoutMutationOptions(options));
+};
+
+/**
+ * @summary Get current admin session info
+ */
+export const getGetAdminMeUrl = () => {
+  return `/api/admin/auth/me`;
+};
+
+export const getAdminMe = async (
+  options?: RequestInit,
+): Promise<AdminSessionInfo> => {
+  return customFetch<AdminSessionInfo>(getGetAdminMeUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAdminMeQueryKey = () => {
+  return [`/api/admin/auth/me`] as const;
+};
+
+export const getGetAdminMeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminMe>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminMe>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAdminMeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminMe>>> = ({
+    signal,
+  }) => getAdminMe({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminMe>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminMeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminMe>>
+>;
+export type GetAdminMeQueryError = ErrorType<void>;
+
+/**
+ * @summary Get current admin session info
+ */
+
+export function useGetAdminMe<
+  TData = Awaited<ReturnType<typeof getAdminMe>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminMe>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List all staff accounts (super_admin only)
+ */
+export const getListAdminStaffUrl = () => {
+  return `/api/admin/staff`;
+};
+
+export const listAdminStaff = async (
+  options?: RequestInit,
+): Promise<AdminAccount[]> => {
+  return customFetch<AdminAccount[]>(getListAdminStaffUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAdminStaffQueryKey = () => {
+  return [`/api/admin/staff`] as const;
+};
+
+export const getListAdminStaffQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAdminStaff>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminStaff>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAdminStaffQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminStaff>>> = ({
+    signal,
+  }) => listAdminStaff({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminStaff>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdminStaffQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAdminStaff>>
+>;
+export type ListAdminStaffQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all staff accounts (super_admin only)
+ */
+
+export function useListAdminStaff<
+  TData = Awaited<ReturnType<typeof listAdminStaff>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminStaff>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminStaffQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a new staff account (super_admin only)
+ */
+export const getCreateAdminStaffUrl = () => {
+  return `/api/admin/staff`;
+};
+
+export const createAdminStaff = async (
+  createAdminStaffRequest: CreateAdminStaffRequest,
+  options?: RequestInit,
+): Promise<AdminAccount> => {
+  return customFetch<AdminAccount>(getCreateAdminStaffUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createAdminStaffRequest),
+  });
+};
+
+export const getCreateAdminStaffMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAdminStaff>>,
+    TError,
+    { data: BodyType<CreateAdminStaffRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createAdminStaff>>,
+  TError,
+  { data: BodyType<CreateAdminStaffRequest> },
+  TContext
+> => {
+  const mutationKey = ["createAdminStaff"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createAdminStaff>>,
+    { data: BodyType<CreateAdminStaffRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createAdminStaff(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateAdminStaffMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createAdminStaff>>
+>;
+export type CreateAdminStaffMutationBody = BodyType<CreateAdminStaffRequest>;
+export type CreateAdminStaffMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a new staff account (super_admin only)
+ */
+export const useCreateAdminStaff = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAdminStaff>>,
+    TError,
+    { data: BodyType<CreateAdminStaffRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createAdminStaff>>,
+  TError,
+  { data: BodyType<CreateAdminStaffRequest> },
+  TContext
+> => {
+  return useMutation(getCreateAdminStaffMutationOptions(options));
+};
+
+/**
+ * @summary Update a staff account (super_admin only)
+ */
+export const getUpdateAdminStaffUrl = (staffId: number) => {
+  return `/api/admin/staff/${staffId}`;
+};
+
+export const updateAdminStaff = async (
+  staffId: number,
+  updateAdminStaffRequest: UpdateAdminStaffRequest,
+  options?: RequestInit,
+): Promise<AdminAccount> => {
+  return customFetch<AdminAccount>(getUpdateAdminStaffUrl(staffId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateAdminStaffRequest),
+  });
+};
+
+export const getUpdateAdminStaffMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdminStaff>>,
+    TError,
+    { staffId: number; data: BodyType<UpdateAdminStaffRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAdminStaff>>,
+  TError,
+  { staffId: number; data: BodyType<UpdateAdminStaffRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateAdminStaff"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAdminStaff>>,
+    { staffId: number; data: BodyType<UpdateAdminStaffRequest> }
+  > = (props) => {
+    const { staffId, data } = props ?? {};
+
+    return updateAdminStaff(staffId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAdminStaffMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAdminStaff>>
+>;
+export type UpdateAdminStaffMutationBody = BodyType<UpdateAdminStaffRequest>;
+export type UpdateAdminStaffMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a staff account (super_admin only)
+ */
+export const useUpdateAdminStaff = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdminStaff>>,
+    TError,
+    { staffId: number; data: BodyType<UpdateAdminStaffRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateAdminStaff>>,
+  TError,
+  { staffId: number; data: BodyType<UpdateAdminStaffRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateAdminStaffMutationOptions(options));
+};
+
+/**
+ * @summary Deactivate a staff account (super_admin only)
+ */
+export const getDeleteAdminStaffUrl = (staffId: number) => {
+  return `/api/admin/staff/${staffId}`;
+};
+
+export const deleteAdminStaff = async (
+  staffId: number,
+  options?: RequestInit,
+): Promise<AdminAccount> => {
+  return customFetch<AdminAccount>(getDeleteAdminStaffUrl(staffId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteAdminStaffMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAdminStaff>>,
+    TError,
+    { staffId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteAdminStaff>>,
+  TError,
+  { staffId: number },
+  TContext
+> => {
+  const mutationKey = ["deleteAdminStaff"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteAdminStaff>>,
+    { staffId: number }
+  > = (props) => {
+    const { staffId } = props ?? {};
+
+    return deleteAdminStaff(staffId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteAdminStaffMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteAdminStaff>>
+>;
+
+export type DeleteAdminStaffMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Deactivate a staff account (super_admin only)
+ */
+export const useDeleteAdminStaff = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAdminStaff>>,
+    TError,
+    { staffId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteAdminStaff>>,
+  TError,
+  { staffId: number },
+  TContext
+> => {
+  return useMutation(getDeleteAdminStaffMutationOptions(options));
+};
+
+/**
+ * @summary Get admin audit log
+ */
+export const getGetAdminAuditLogUrl = (params?: GetAdminAuditLogParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/audit-log?${stringifiedParams}`
+    : `/api/admin/audit-log`;
+};
+
+export const getAdminAuditLog = async (
+  params?: GetAdminAuditLogParams,
+  options?: RequestInit,
+): Promise<AdminAuditLogEntry[]> => {
+  return customFetch<AdminAuditLogEntry[]>(getGetAdminAuditLogUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAdminAuditLogQueryKey = (
+  params?: GetAdminAuditLogParams,
+) => {
+  return [`/api/admin/audit-log`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetAdminAuditLogQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminAuditLog>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetAdminAuditLogParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminAuditLog>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAdminAuditLogQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminAuditLog>>
+  > = ({ signal }) => getAdminAuditLog(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminAuditLog>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminAuditLogQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminAuditLog>>
+>;
+export type GetAdminAuditLogQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get admin audit log
+ */
+
+export function useGetAdminAuditLog<
+  TData = Awaited<ReturnType<typeof getAdminAuditLog>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetAdminAuditLogParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminAuditLog>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminAuditLogQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}

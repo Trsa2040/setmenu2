@@ -573,6 +573,67 @@ export interface OwnerToAdminMessage {
   createdAt: string;
 }
 
+export type AdminRole = (typeof AdminRole)[keyof typeof AdminRole];
+
+export const AdminRole = {
+  super_admin: "super_admin",
+  verifier: "verifier",
+  finance_manager: "finance_manager",
+  ads_specialist: "ads_specialist",
+  support_agent: "support_agent",
+} as const;
+
+export interface AdminAccount {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string | null;
+  role: AdminRole;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface AdminLoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface AdminSessionInfo {
+  id: number;
+  name: string;
+  email: string;
+  role: AdminRole;
+}
+
+export interface CreateAdminStaffRequest {
+  name: string;
+  email: string;
+  phone?: string;
+  password: string;
+  role: AdminRole;
+}
+
+export interface UpdateAdminStaffRequest {
+  name?: string;
+  phone?: string | null;
+  role?: AdminRole;
+  isActive?: boolean;
+  password?: string;
+}
+
+export interface AdminAuditLogEntry {
+  id: number;
+  adminId?: number | null;
+  adminName: string;
+  adminRole: string;
+  actionType: string;
+  targetType?: string | null;
+  targetId?: number | null;
+  targetName?: string | null;
+  details?: string | null;
+  createdAt: string;
+}
+
 export type ListRestaurantsParams = {
   cityId?: number;
   search?: string;
@@ -596,4 +657,10 @@ export type ListAdsParams = {
 
 export type DeleteAd200 = {
   success: boolean;
+};
+
+export type GetAdminAuditLogParams = {
+  limit?: number;
+  offset?: number;
+  adminId?: number;
 };
