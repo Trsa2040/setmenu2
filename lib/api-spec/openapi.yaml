@@ -974,6 +974,28 @@ paths:
                 $ref: "#/components/schemas/AdminSessionInfo"
         "401":
           description: Not authenticated
+  /admin/auth/password:
+    patch:
+      operationId: changeAdminPassword
+      tags: [admin]
+      summary: Change the currently logged-in admin's password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeAdminPasswordRequest"
+      responses:
+        "200":
+          description: Password changed successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "400":
+          description: Validation error
+        "401":
+          description: Not authenticated or current password wrong
   /admin/staff:
     get:
       operationId: listAdminStaff
@@ -1096,6 +1118,12 @@ components:
       schema:
         type: integer
   schemas:
+    OkResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+      required: [ok]
     HealthStatus:
       type: object
       properties:
@@ -2028,6 +2056,16 @@ components:
           type: string
           format: date-time
       required: [id, name, email, role, isActive, createdAt]
+    ChangeAdminPasswordRequest:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+        confirmPassword:
+          type: string
+      required: [currentPassword, newPassword, confirmPassword]
     AdminLoginRequest:
       type: object
       properties:

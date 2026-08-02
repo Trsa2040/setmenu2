@@ -1597,6 +1597,19 @@ export const GetAdminMeResponse = zod.object({
 });
 
 /**
+ * @summary Change the currently logged-in admin's password
+ */
+export const ChangeAdminPasswordBody = zod.object({
+  currentPassword: zod.string(),
+  newPassword: zod.string(),
+  confirmPassword: zod.string(),
+});
+
+export const ChangeAdminPasswordResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
  * @summary List all staff accounts (super_admin only)
  */
 export const ListAdminStaffResponseItem = zod.object({

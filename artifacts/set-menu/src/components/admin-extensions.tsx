@@ -6,6 +6,7 @@ import {
   useUpdateAdminStaff,
   useDeleteAdminStaff,
   useGetAdminAuditLog,
+  useChangeAdminPassword,
   getListAdminStaffQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -14,7 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ShieldCheck, Lock, UserPlus, FileText, CheckCircle, XCircle, Trash2, Edit } from "lucide-react";
+import { ShieldCheck, Lock, UserPlus, FileText, CheckCircle, XCircle, Trash2, Edit, KeyRound, X } from "lucide-react";
 
 export const ROLE_LABELS: Record<string, string> = {
   super_admin: "مدير عام",
@@ -266,6 +267,108 @@ export function StaffTab() {
             ))}
           </TableBody>
         </Table>
+      </div>
+    </div>
+  );
+}
+
+export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
+  const [form, setForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
+  const changePassword = useChangeAdminPassword();
+  const { toast } = useToast();
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (form.newPassword !== form.confirmPassword) {
+      toast({ variant: "destructive", title: "خطأ", description: "كلمة المرور الجديدة وتأكيدها غير متطابقتين" });
+      return;
+    }
+    changePassword.mutate(
+      { data: { currentPassword: form.currentPassword, newPassword: form.newPassword, confirmPassword: form.confirmPassword } },
+      {
+        onSuccess: () => {
+          toast({ title: "تم تغيير كلمة المرور بنجاح" });
+          onClose();
+        },
+        onError: async (err: any) => {
+          let msg = "حدث خطأ، يرجى المحاولة مجدداً";
+          try {
+            const data = await err?.response?.json?.();
+            if (data?.error) msg = data.error;
+          } catch {}
+          toast({ variant: "destructive", title: "خطأ", description: msg });
+        },
+      }
+    );
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" dir="rtl">
+      <div className="w-full max-w-md bg-background rounded-[1.5rem] shadow-2xl border overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b bg-muted/30">
+          <h2 className="font-black text-lg flex items-center gap-2">
+            <KeyRound className="w-5 h-5 text-primary" /> تغيير كلمة المرور
+          </h2>
+          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-muted flex items-center justify-center transition-colors">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-xs font-bold mb-1.5 text-muted-foreground">كلمة المرور الحالية</label>
+            <input
+              type="password"
+              required
+              value={form.currentPassword}
+              onChange={(e) => setForm({ ...form, currentPassword: e.target.value })}
+              className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all"
+              dir="ltr"
+              autoComplete="current-password"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold mb-1.5 text-muted-foreground">كلمة المرور الجديدة</label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={form.newPassword}
+              onChange={(e) => setForm({ ...form, newPassword: e.target.value })}
+              className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all"
+              dir="ltr"
+              autoComplete="new-password"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold mb-1.5 text-muted-foreground">تأكيد كلمة المرور الجديدة</label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={form.confirmPassword}
+              onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
+              className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all"
+              dir="ltr"
+              autoComplete="new-password"
+            />
+          </div>
+          <div className="flex gap-3 pt-2">
+            <button
+              type="submit"
+              disabled={changePassword.isPending}
+              className="flex-1 h-11 rounded-xl bg-primary text-primary-foreground font-black text-sm hover:opacity-90 disabled:opacity-60 transition-opacity flex items-center justify-center gap-2"
+            >
+              {changePassword.isPending ? <div className="w-4 h-4 rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground animate-spin" /> : "حفظ كلمة المرور"}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-11 px-5 rounded-xl border bg-muted/50 font-bold text-sm hover:bg-muted transition-colors"
+            >
+              إلغاء
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

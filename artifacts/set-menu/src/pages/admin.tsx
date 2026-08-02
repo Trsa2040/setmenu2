@@ -37,7 +37,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, useEffect } from "react";
-import { AdminLoginScreen, StaffTab, AuditTab, ROLE_LABELS } from "@/components/admin-extensions";
+import { AdminLoginScreen, StaffTab, AuditTab, ChangePasswordModal, ROLE_LABELS } from "@/components/admin-extensions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -965,6 +965,7 @@ type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "subscription-inv
 
 function AdminDashboardContent({ me }: { me: any }) {
   const [tab, setTab] = useState<AdminTab>("restaurants");
+  const [showChangePassword, setShowChangePassword] = useState(false);
   const [showAdForm, setShowAdForm] = useState(false);
   const [previewId, setPreviewId] = useState<number | null>(null);
   const [adminDetailId, setAdminDetailId] = useState<number | null>(null);
@@ -1375,6 +1376,8 @@ function AdminDashboardContent({ me }: { me: any }) {
   return (
     <div className="space-y-6 animate-in fade-in duration-500 pb-20 md:pb-0">
 
+      {showChangePassword && <ChangePasswordModal onClose={() => setShowChangePassword(false)} />}
+
       {/* Header */}
       <div className="relative overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,hsl(var(--primary)/0.15),hsl(var(--primary)/0.06)_40%,hsl(var(--background))_100%)] border shadow-[0_16px_50px_-25px_hsl(var(--primary)/0.4)] p-6 md:p-8">
         <div className="absolute -top-10 left-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
@@ -1390,6 +1393,9 @@ function AdminDashboardContent({ me }: { me: any }) {
               <span className="text-xs font-bold text-primary mt-0.5">{ROLE_LABELS[me.role] || me.role}</span>
             </div>
             <div className="w-px h-10 bg-black/10 mx-1" />
+            <button onClick={() => setShowChangePassword(true)} className="h-10 px-4 rounded-xl bg-primary/10 text-primary hover:bg-primary hover:text-white font-black text-xs transition-colors flex items-center gap-2">
+              <Lock className="w-4 h-4" /> تغيير كلمة المرور
+            </button>
             <button onClick={handleLogout} disabled={logout.isPending} className="h-10 px-4 rounded-xl bg-red-50 text-red-600 hover:bg-red-500 hover:text-white font-black text-xs transition-colors flex items-center gap-2">
               <Lock className="w-4 h-4" /> خروج
             </button>

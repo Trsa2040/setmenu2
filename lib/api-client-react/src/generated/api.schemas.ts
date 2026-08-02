@@ -5,6 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface OkResponse {
+  ok: boolean;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -591,6 +595,12 @@ export interface AdminAccount {
   role: AdminRole;
   isActive: boolean;
   createdAt: string;
+}
+
+export interface ChangeAdminPasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
 }
 
 export interface AdminLoginRequest {

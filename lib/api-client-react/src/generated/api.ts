@@ -30,6 +30,7 @@ import type {
   ArchivedRestaurantItem,
   BranchMessage,
   BranchSummary,
+  ChangeAdminPasswordRequest,
   City,
   CreateAdInvoiceRequest,
   CreateAdRequest,
@@ -46,6 +47,7 @@ import type {
   ListAdsParams,
   ListRestaurantsParams,
   MealPackage,
+  OkResponse,
   OwnerInvoiceItem,
   OwnerLoginResponse,
   OwnerProfile,
@@ -4658,6 +4660,93 @@ export function useGetAdminMe<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Change the currently logged-in admin's password
+ */
+export const getChangeAdminPasswordUrl = () => {
+  return `/api/admin/auth/password`;
+};
+
+export const changeAdminPassword = async (
+  changeAdminPasswordRequest: ChangeAdminPasswordRequest,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getChangeAdminPasswordUrl(), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(changeAdminPasswordRequest),
+  });
+};
+
+export const getChangeAdminPasswordMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changeAdminPassword>>,
+    TError,
+    { data: BodyType<ChangeAdminPasswordRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof changeAdminPassword>>,
+  TError,
+  { data: BodyType<ChangeAdminPasswordRequest> },
+  TContext
+> => {
+  const mutationKey = ["changeAdminPassword"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof changeAdminPassword>>,
+    { data: BodyType<ChangeAdminPasswordRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return changeAdminPassword(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ChangeAdminPasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof changeAdminPassword>>
+>;
+export type ChangeAdminPasswordMutationBody =
+  BodyType<ChangeAdminPasswordRequest>;
+export type ChangeAdminPasswordMutationError = ErrorType<void>;
+
+/**
+ * @summary Change the currently logged-in admin's password
+ */
+export const useChangeAdminPassword = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changeAdminPassword>>,
+    TError,
+    { data: BodyType<ChangeAdminPasswordRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof changeAdminPassword>>,
+  TError,
+  { data: BodyType<ChangeAdminPasswordRequest> },
+  TContext
+> => {
+  return useMutation(getChangeAdminPasswordMutationOptions(options));
+};
 
 /**
  * @summary List all staff accounts (super_admin only)
