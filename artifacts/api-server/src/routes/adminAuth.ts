@@ -1,9 +1,40 @@
 import { Router } from "express";
 import { eq } from "drizzle-orm";
+import bcrypt from "bcrypt";
 import { db, adminAccountsTable } from "@workspace/db";
 import { AdminLoginBody, AdminLoginResponse, GetAdminMeResponse, ChangeAdminPasswordBody } from "@workspace/api-zod";
 
 const router = Router();
+
+/** Returns true when the stored value is a bcrypt hash (starts with $2b$ or $2a$). */
+function isBcryptHash(value: string): boolean {
+  return /^\$2[ab]\$/.test(value);
+}
+
+/**
+ * Verify a password against a stored value that may be either a bcrypt hash
+ * (new-style) or a legacy plaintext value. If it's plaintext and matches,
+ * immediately re-hashes and persists the bcrypt hash so the account is
+ * transparently migrated on first login.
+ */
+async function verifyAndMaybeRehash(
+  plaintext: string,
+  stored: string,
+  accountId: number,
+): Promise<boolean> {
+  if (isBcryptHash(stored)) {
+    return bcrypt.compare(plaintext, stored);
+  }
+  // Legacy plaintext — compare directly
+  if (plaintext !== stored) return false;
+  // Match: migrate to bcrypt in the background (don't await to keep login fast)
+  const newHash = await bcrypt.hash(plaintext, 12);
+  db.update(adminAccountsTable)
+    .set({ passwordHash: newHash })
+    .where(eq(adminAccountsTable.id, accountId))
+    .catch(() => { /* best-effort — next login will retry */ });
+  return true;
+}
 
 router.post("/admin/auth/login", async (req, res): Promise<void> => {
   const body = AdminLoginBody.safeParse(req.body);
@@ -26,7 +57,8 @@ router.post("/admin/auth/login", async (req, res): Promise<void> => {
     res.status(403).json({ error: "الحساب معطّل، يرجى التواصل مع المدير العام" });
     return;
   }
-  if (account.passwordHash !== body.data.password) {
+  const passwordMatch = await verifyAndMaybeRehash(body.data.password, account.passwordHash, account.id);
+  if (!passwordMatch) {
     res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
     return;
   }
@@ -102,14 +134,16 @@ router.patch("/admin/auth/password", async (req, res): Promise<void> => {
     return;
   }
 
-  if (account.passwordHash !== currentPassword) {
+  const currentPasswordMatch = await verifyAndMaybeRehash(currentPassword, account.passwordHash, account.id);
+  if (!currentPasswordMatch) {
     res.status(401).json({ error: "كلمة المرور الحالية غير صحيحة" });
     return;
   }
 
+  const newPasswordHash = await bcrypt.hash(newPassword, 12);
   await db
     .update(adminAccountsTable)
-    .set({ passwordHash: newPassword })
+    .set({ passwordHash: newPasswordHash })
     .where(eq(adminAccountsTable.id, account.id));
 
   res.json({ ok: true });

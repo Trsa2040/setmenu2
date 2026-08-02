@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { asc, eq } from "drizzle-orm";
+import bcrypt from "bcrypt";
 import { db, adminAccountsTable, adminAuditLogTable } from "@workspace/db";
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
@@ -61,9 +62,10 @@ router.post("/admin/staff", superAdminOnly, async (req, res): Promise<void> => {
     return;
   }
 
+  const passwordHash = await bcrypt.hash(password, 12);
   const [created] = await db
     .insert(adminAccountsTable)
-    .values({ name, email, phone: phone ?? null, passwordHash: password, role })
+    .values({ name, email, phone: phone ?? null, passwordHash, role })
     .returning();
 
   await logAudit(req, "create_staff", {
@@ -100,7 +102,7 @@ router.patch("/admin/staff/:staffId", superAdminOnly, async (req, res): Promise<
   if (phone !== undefined) updates.phone = phone ?? null;
   if (role !== undefined) updates.role = role;
   if (isActive !== undefined) updates.isActive = isActive;
-  if (password !== undefined && password.trim() !== "") updates.passwordHash = password;
+  if (password !== undefined && password.trim() !== "") updates.passwordHash = await bcrypt.hash(password, 12);
 
   const [updated] = await db
     .update(adminAccountsTable)
