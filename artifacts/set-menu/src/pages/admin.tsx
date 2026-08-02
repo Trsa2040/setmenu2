@@ -1303,29 +1303,6 @@ function AdminDashboardContent({ me }: { me: any }) {
     );
   };
 
-  if (isLoading) {
-    return (
-      <div className="h-[60dvh] flex flex-col items-center justify-center gap-4">
-        <div className="w-16 h-16 rounded-full bg-primary/10 animate-pulse" />
-        <p className="text-muted-foreground animate-pulse">جاري تحميل الإدارة...</p>
-      </div>
-    );
-  }
-
-  if (!overview) {
-    return <div className="p-8 text-center">لا يوجد بيانات.</div>;
-  }
-
-  // Count pending subscription requests per kind (فواتير ذاتية من صاحب الفرع بانتظار موافقة الإدارة)
-  const pendingSubRequests = (subscriptionInvoices ?? []).filter((inv) => inv.status === "pending");
-  const pendingSubRestaurantIds = new Set(pendingSubRequests.map((inv) => inv.restaurantId));
-  const pendingRestaurantSubCount = (overview?.restaurants ?? []).filter(
-    (r) => r.kind !== "cafe" && pendingSubRestaurantIds.has(r.id)
-  ).length;
-  const pendingCafeSubCount = (overview?.restaurants ?? []).filter(
-    (r) => r.kind === "cafe" && pendingSubRestaurantIds.has(r.id)
-  ).length;
-
   const canAccessRestaurants = ["super_admin", "verifier", "support_agent"].includes(me.role);
   const canManageApproval = ["super_admin", "verifier"].includes(me.role);
   const canAccessSubscriptions = ["super_admin", "finance_manager"].includes(me.role);
@@ -1356,7 +1333,7 @@ function AdminDashboardContent({ me }: { me: any }) {
     ] : []),
     { key: "audit" as const, label: "سجل الأنشطة", icon: ClipboardList },
   ];
-  
+
   useEffect(() => {
     if (tab && !tabs.find(t => t.key === tab) && tabs.length > 0) {
       setTab(tabs[0].key);
@@ -1372,6 +1349,29 @@ function AdminDashboardContent({ me }: { me: any }) {
       }
     });
   };
+
+  if (isLoading) {
+    return (
+      <div className="h-[60dvh] flex flex-col items-center justify-center gap-4">
+        <div className="w-16 h-16 rounded-full bg-primary/10 animate-pulse" />
+        <p className="text-muted-foreground animate-pulse">جاري تحميل الإدارة...</p>
+      </div>
+    );
+  }
+
+  if (!overview) {
+    return <div className="p-8 text-center">لا يوجد بيانات.</div>;
+  }
+
+  // Count pending subscription requests per kind (فواتير ذاتية من صاحب الفرع بانتظار موافقة الإدارة)
+  const pendingSubRequests = (subscriptionInvoices ?? []).filter((inv) => inv.status === "pending");
+  const pendingSubRestaurantIds = new Set(pendingSubRequests.map((inv) => inv.restaurantId));
+  const pendingRestaurantSubCount = (overview?.restaurants ?? []).filter(
+    (r) => r.kind !== "cafe" && pendingSubRestaurantIds.has(r.id)
+  ).length;
+  const pendingCafeSubCount = (overview?.restaurants ?? []).filter(
+    (r) => r.kind === "cafe" && pendingSubRestaurantIds.has(r.id)
+  ).length;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 pb-20 md:pb-0">
