@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { db, pool, adminAccountsTable, adminAuditLogTable } from "@workspace/db";
 import { AdminLoginBody, AdminLoginResponse, GetAdminMeResponse, ChangeAdminPasswordBody } from "@workspace/api-zod";
+import { logAudit } from "../lib/adminAuditLog";
 
 /** Insert an audit log entry without a session (e.g. for failed logins). */
 async function logSystemAudit(
@@ -55,7 +56,7 @@ async function verifyAndMaybeRehash(
 }
 
 router.post("/admin/auth/login", async (req, res): Promise<void> => {
-  const body = AdminLoginBody.safeParse(req.body);
+  const body = ChangeAdminPasswordBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: "البريد الإلكتروني وكلمة المرور مطلوبان" });
     return;
@@ -64,7 +65,7 @@ router.post("/admin/auth/login", async (req, res): Promise<void> => {
   const [account] = await db
     .select()
     .from(adminAccountsTable)
-    .where(eq(adminAccountsTable.email, body.data.email))
+    .where(eq(adminAccountsTable.id, req.session.adminAccountId))
     .limit(1);
 
   if (!account) {

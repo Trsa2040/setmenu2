@@ -35,6 +35,7 @@ export const ACTION_LABELS: Record<string, string> = {
   create_staff: "إضافة موظف",
   update_staff: "تعديل موظف",
   deactivate_staff: "تعطيل موظف",
+  change_password: "تغيير كلمة المرور",
 };
 
 export function AdminLoginScreen({ onLoginSuccess }: { onLoginSuccess: () => void }) {
