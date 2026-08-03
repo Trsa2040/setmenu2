@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { adInvoicesTable, adsTable, citiesTable, db, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import { firstOfNextMonth } from "../lib/billingCron";
+import { requireAdmin } from "../middlewares/requireAdmin";
 import {
   CreateAdBody,
   CreateAdInvoiceBody,
@@ -48,7 +49,7 @@ router.get("/ads", async (req, res): Promise<void> => {
   res.json(ListAdsResponse.parse(ads));
 });
 
-router.get("/admin/ads", async (_req, res): Promise<void> => {
+router.get("/admin/ads", requireAdmin(), async (_req, res): Promise<void> => {
   const rows = await db
     .select({
       id: adsTable.id,
@@ -73,7 +74,7 @@ router.get("/admin/ads", async (_req, res): Promise<void> => {
   res.json(ListAdminAdsResponse.parse(rows));
 });
 
-router.post("/admin/ads", async (req, res): Promise<void> => {
+router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
   const body = CreateAdBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: body.error.message });
@@ -99,7 +100,7 @@ router.post("/admin/ads", async (req, res): Promise<void> => {
   res.status(201).json(UpdateAdResponse.parse(ad));
 });
 
-router.patch("/admin/ads/:adId", async (req, res): Promise<void> => {
+router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
   const params = UpdateAdParams.safeParse(req.params);
   const body = UpdateAdBody.safeParse(req.body);
   if (!params.success || !body.success) {
@@ -120,7 +121,7 @@ router.patch("/admin/ads/:adId", async (req, res): Promise<void> => {
   res.json(UpdateAdResponse.parse(ad));
 });
 
-router.delete("/admin/ads/:adId", async (req, res): Promise<void> => {
+router.delete("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
   const params = DeleteAdParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -131,7 +132,7 @@ router.delete("/admin/ads/:adId", async (req, res): Promise<void> => {
   res.json(DeleteAdResponse.parse({ success: true }));
 });
 
-router.get("/admin/ad-invoices", async (_req, res): Promise<void> => {
+router.get("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]), async (_req, res): Promise<void> => {
   const rows = await db
     .select({
       id: adInvoicesTable.id,
@@ -158,7 +159,7 @@ router.get("/admin/ad-invoices", async (_req, res): Promise<void> => {
   }))));
 });
 
-router.post("/admin/ad-invoices", async (req, res): Promise<void> => {
+router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
   const body = CreateAdInvoiceBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: body.error.message });
@@ -199,7 +200,7 @@ router.post("/admin/ad-invoices", async (req, res): Promise<void> => {
   res.status(201).json(UpdateAdInvoiceResponse.parse({ ...row, createdAt: row?.createdAt instanceof Date ? row.createdAt.toISOString() : row?.createdAt }));
 });
 
-router.patch("/admin/ad-invoices/:invoiceId", async (req, res): Promise<void> => {
+router.patch("/admin/ad-invoices/:invoiceId", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
   const params = UpdateAdInvoiceParams.safeParse(req.params);
   const body = UpdateAdInvoiceBody.safeParse(req.body);
   if (!params.success || !body.success) {
@@ -235,7 +236,7 @@ router.patch("/admin/ad-invoices/:invoiceId", async (req, res): Promise<void> =>
   res.json(UpdateAdInvoiceResponse.parse({ ...row, createdAt: row?.createdAt instanceof Date ? row.createdAt.toISOString() : row?.createdAt }));
 });
 
-router.get("/admin/subscription-invoices", async (_req, res): Promise<void> => {
+router.get("/admin/subscription-invoices", requireAdmin(["super_admin", "finance_manager"]), async (_req, res): Promise<void> => {
   const rows = await db
     .select({
       id: subscriptionInvoicesTable.id,
@@ -259,7 +260,7 @@ router.get("/admin/subscription-invoices", async (_req, res): Promise<void> => {
   }))));
 });
 
-router.post("/admin/subscription-invoices", async (req, res): Promise<void> => {
+router.post("/admin/subscription-invoices", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
   const body = CreateSubscriptionInvoiceBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: body.error.message });
@@ -300,7 +301,7 @@ router.post("/admin/subscription-invoices", async (req, res): Promise<void> => {
   }));
 });
 
-router.patch("/admin/subscription-invoices/:invoiceId", async (req, res): Promise<void> => {
+router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
   const params = UpdateSubscriptionInvoiceParams.safeParse(req.params);
   const body = UpdateSubscriptionInvoiceBody.safeParse(req.body);
   if (!params.success || !body.success) {

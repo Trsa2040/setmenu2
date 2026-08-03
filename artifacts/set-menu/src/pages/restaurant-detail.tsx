@@ -114,7 +114,7 @@ export default function RestaurantDetail() {
           {/* Logo */}
           <div className="w-12 h-12 rounded-xl overflow-hidden border border-gray-100 shadow-sm shrink-0 bg-gray-100">
             {restaurant.logoUrl ? (
-              <img src={restaurant.logoUrl} alt={restaurant.name} className="w-full h-full object-cover" />
+              <img src={restaurant.logoUrl} alt={restaurant.name} loading="lazy" className="w-full h-full object-cover" />
             ) : (
               <div className="w-full h-full flex items-center justify-center bg-primary/10 text-primary font-black text-lg">
                 {restaurant.name.charAt(0)}
@@ -349,7 +349,7 @@ function HeroCover({
       >
         {slides.length > 0 ? slides.map((img, idx) => (
           <div key={idx} className="snap-start shrink-0 w-full h-full">
-            <img src={img.url} alt={img.alt || `صورة ${idx + 1}`} className="w-full h-full object-cover" />
+            <img src={img.url} alt={img.alt || `صورة ${idx + 1}`} loading="lazy" className="w-full h-full object-cover" />
           </div>
         )) : (
           <div className="snap-start shrink-0 w-full h-full bg-gray-200" />
@@ -415,7 +415,7 @@ function PackageCard({ pkg }: {
       style={{ width: 200, aspectRatio: "3/4" }}
     >
       {pkg.imageUrl ? (
-        <img src={pkg.imageUrl} alt={pkg.title} className="absolute inset-0 w-full h-full object-cover" />
+        <img src={pkg.imageUrl} alt={pkg.title} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
       ) : (
         <div className="absolute inset-0 bg-gray-200 flex items-center justify-center text-5xl">🍽️</div>
       )}

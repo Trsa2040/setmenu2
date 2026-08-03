@@ -3,6 +3,7 @@ import { asc } from "drizzle-orm";
 import { citiesTable, db } from "@workspace/db";
 import { CreateCityBody, ListCitiesResponse } from "@workspace/api-zod";
 import { ensureSetMenuSeeded } from "../lib/setMenuSeed";
+import { requireAdmin } from "../middlewares/requireAdmin";
 
 const router: IRouter = Router();
 
@@ -12,7 +13,7 @@ router.get("/cities", async (_req, res): Promise<void> => {
   res.json(ListCitiesResponse.parse(cities));
 });
 
-router.post("/cities", async (req, res): Promise<void> => {
+router.post("/cities", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
   const parsed = CreateCityBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });

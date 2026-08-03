@@ -196,7 +196,7 @@ export default function Cafes() {
                   style={{ aspectRatio: "406/136" }}
                 >
                   {ad.imageUrl ? (
-                    <img src={ad.imageUrl} alt={ad.title} className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-300" />
+                    <img src={ad.imageUrl} alt={ad.title} loading="lazy" className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-300" />
                   ) : (
                     <div className="w-full h-full bg-gradient-to-l from-amber-600/80 to-amber-400 flex items-center px-5 hover:opacity-95 transition-opacity">
                       <div>
@@ -329,7 +329,7 @@ export default function Cafes() {
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-14 h-14 rounded-2xl overflow-hidden bg-amber-50 shrink-0 border border-amber-100">
                           {cafe.logoUrl ? (
-                            <img src={cafe.logoUrl} alt={cafe.name} className="w-full h-full object-cover" />
+                            <img src={cafe.logoUrl} alt={cafe.name} loading="lazy" className="w-full h-full object-cover" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-amber-600 font-black text-xl">
                               {cafe.name.charAt(0)}
@@ -378,7 +378,7 @@ export default function Cafes() {
                             style={{ width: 200, aspectRatio: "3/4" }}
                           >
                             {pkg?.imageUrl ? (
-                              <img src={pkg.imageUrl} alt={CAFE_MEAL_LABELS[mealType]} className="absolute inset-0 w-full h-full object-cover" />
+                              <img src={pkg.imageUrl} alt={CAFE_MEAL_LABELS[mealType]} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
                             ) : (
                               <div className="absolute inset-0 bg-amber-50 flex items-center justify-center">
                                 <Store className="h-8 w-8 text-amber-200" />

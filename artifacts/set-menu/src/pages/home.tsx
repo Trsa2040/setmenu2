@@ -195,7 +195,7 @@ export default function Home() {
                   style={{ aspectRatio: "406/136" }}
                 >
                   {ad.imageUrl ? (
-                    <img src={ad.imageUrl} alt={ad.title} className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-300" />
+                    <img src={ad.imageUrl} alt={ad.title} loading="lazy" className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-300" />
                   ) : (
                     <div className="w-full h-full bg-gradient-to-l from-primary/80 to-orange-400 flex items-center px-5 hover:opacity-95 transition-opacity">
                       <div>
@@ -330,7 +330,7 @@ export default function Home() {
                       <div className="flex items-start gap-3 min-w-0">
                         <div className="w-14 h-14 rounded-2xl overflow-hidden bg-gray-100 shrink-0 border border-gray-100">
                           {restaurant.logoUrl ? (
-                            <img src={restaurant.logoUrl} alt={restaurant.name} className="w-full h-full object-cover" />
+                            <img src={restaurant.logoUrl} alt={restaurant.name} loading="lazy" className="w-full h-full object-cover" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center bg-primary/10 text-primary font-black text-xl">
                               {restaurant.name.charAt(0)}
@@ -380,7 +380,7 @@ export default function Home() {
                             style={{ width: 200, aspectRatio: "3/4" }}
                           >
                             {pkg?.imageUrl ? (
-                              <img src={pkg.imageUrl} alt={MEAL_LABELS[mealType]} className="absolute inset-0 w-full h-full object-cover" />
+                              <img src={pkg.imageUrl} alt={MEAL_LABELS[mealType]} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
                             ) : (
                               <div className="absolute inset-0 bg-gray-100 flex items-center justify-center">
                                 <Store className="h-8 w-8 text-gray-300" />

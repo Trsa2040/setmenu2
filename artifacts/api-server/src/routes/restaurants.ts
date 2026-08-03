@@ -388,10 +388,15 @@ router.post("/restaurants/:restaurantId/events", async (req, res): Promise<void>
     return;
   }
 
-  const column = body.data.eventType === "call" ? "call_clicks" : body.data.eventType === "location" ? "location_clicks" : "share_clicks";
+  const analyticsUpdates =
+    body.data.eventType === "call"
+      ? { callClicks: sql`${restaurantAnalyticsTable.callClicks} + 1` }
+      : body.data.eventType === "location"
+      ? { locationClicks: sql`${restaurantAnalyticsTable.locationClicks} + 1` }
+      : { shareClicks: sql`${restaurantAnalyticsTable.shareClicks} + 1` };
   await db
     .update(restaurantAnalyticsTable)
-    .set({ [body.data.eventType === "call" ? "callClicks" : body.data.eventType === "location" ? "locationClicks" : "shareClicks"]: sql.raw(`${column} + 1`) })
+    .set(analyticsUpdates)
     .where(eq(restaurantAnalyticsTable.restaurantId, params.data.restaurantId));
 
   const [analytics] = await db.select().from(restaurantAnalyticsTable).where(eq(restaurantAnalyticsTable.restaurantId, params.data.restaurantId));
