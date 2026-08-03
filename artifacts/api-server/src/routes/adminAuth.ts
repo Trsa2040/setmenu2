@@ -1,8 +1,26 @@
 import { Router } from "express";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcrypt";
-import { db, adminAccountsTable } from "@workspace/db";
+import { db, pool, adminAccountsTable, adminAuditLogTable } from "@workspace/db";
 import { AdminLoginBody, AdminLoginResponse, GetAdminMeResponse, ChangeAdminPasswordBody } from "@workspace/api-zod";
+
+/** Insert an audit log entry without a session (e.g. for failed logins). */
+async function logSystemAudit(
+  actionType: string,
+  details: string,
+  targetName?: string,
+): Promise<void> {
+  await db.insert(adminAuditLogTable).values({
+    adminId: null,
+    adminName: "النظام",
+    adminRole: "system",
+    actionType,
+    targetType: null,
+    targetId: null,
+    targetName: targetName ?? null,
+    details,
+  }).catch(() => { /* best-effort */ });
+}
 
 const router = Router();
 
@@ -50,15 +68,18 @@ router.post("/admin/auth/login", async (req, res): Promise<void> => {
     .limit(1);
 
   if (!account) {
+    await logSystemAudit("failed_login", `محاولة دخول فاشلة — البريد غير موجود: ${body.data.email}`);
     res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
     return;
   }
   if (!account.isActive) {
+    await logSystemAudit("failed_login", `محاولة دخول على حساب معطّل: ${account.email}`, account.name);
     res.status(403).json({ error: "الحساب معطّل، يرجى التواصل مع المدير العام" });
     return;
   }
   const passwordMatch = await verifyAndMaybeRehash(body.data.password, account.passwordHash, account.id);
   if (!passwordMatch) {
+    await logSystemAudit("failed_login", `محاولة دخول فاشلة — كلمة مرور خاطئة: ${account.email}`, account.name);
     res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
     return;
   }
@@ -118,8 +139,12 @@ router.patch("/admin/auth/password", async (req, res): Promise<void> => {
     return;
   }
 
-  if (newPassword.length < 6) {
-    res.status(400).json({ error: "كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل" });
+  if (newPassword.length < 8) {
+    res.status(400).json({ error: "كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل" });
+    return;
+  }
+  if (!/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(newPassword)) {
+    res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم أو رمز خاص واحد على الأقل" });
     return;
   }
 
@@ -136,15 +161,34 @@ router.patch("/admin/auth/password", async (req, res): Promise<void> => {
 
   const currentPasswordMatch = await verifyAndMaybeRehash(currentPassword, account.passwordHash, account.id);
   if (!currentPasswordMatch) {
+    // Log the failed attempt (Task #8)
+    await db.insert(adminAuditLogTable).values({
+      adminId: account.id,
+      adminName: account.name,
+      adminRole: account.role,
+      actionType: "failed_password_change",
+      targetType: "staff",
+      targetId: account.id,
+      targetName: account.name,
+      details: "محاولة تغيير كلمة المرور فشلت — كلمة المرور الحالية غير صحيحة",
+    }).catch(() => {});
     res.status(401).json({ error: "كلمة المرور الحالية غير صحيحة" });
     return;
   }
 
   const newPasswordHash = await bcrypt.hash(newPassword, 12);
+  const currentSessionId = req.sessionID;
+
   await db
     .update(adminAccountsTable)
     .set({ passwordHash: newPasswordHash })
     .where(eq(adminAccountsTable.id, account.id));
+
+  // Sign out all OTHER sessions for this account (Task #5)
+  await pool.query(
+    `DELETE FROM session WHERE sess->>'adminAccountId' = $1 AND sid != $2`,
+    [String(account.id), currentSessionId],
+  ).catch(() => { /* best-effort — current session is unaffected */ });
 
   res.json({ ok: true });
 });

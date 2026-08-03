@@ -1,8 +1,38 @@
 import { Router } from "express";
 import { eq } from "drizzle-orm";
+import bcrypt from "bcrypt";
 import { db, ownerAccountsTable, restaurantsTable } from "@workspace/db";
 
 const router = Router();
+
+/** Returns true when the stored value is a bcrypt hash (starts with $2b$ or $2a$). */
+function isBcryptHash(value: string): boolean {
+  return /^\$2[ab]\$/.test(value);
+}
+
+/**
+ * Verify an owner password against a stored value that may be either a bcrypt
+ * hash (new-style) or a legacy plaintext value. Transparently migrates
+ * plaintext passwords to bcrypt on first successful login.
+ */
+async function verifyOwnerPassword(
+  plaintext: string,
+  stored: string,
+  ownerAccountId: number,
+): Promise<boolean> {
+  if (isBcryptHash(stored)) {
+    return bcrypt.compare(plaintext, stored);
+  }
+  // Legacy plaintext — compare directly
+  if (plaintext !== stored) return false;
+  // Match: migrate to bcrypt
+  const newHash = await bcrypt.hash(plaintext, 12);
+  db.update(ownerAccountsTable)
+    .set({ passwordHash: newHash })
+    .where(eq(ownerAccountsTable.id, ownerAccountId))
+    .catch(() => { /* best-effort */ });
+  return true;
+}
 
 async function getBranches(ownerAccountId: number) {
   return db
@@ -34,7 +64,8 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     .limit(1);
 
   if (ownerAccount) {
-    if (ownerAccount.passwordHash !== password) {
+    const match = await verifyOwnerPassword(password, ownerAccount.passwordHash, ownerAccount.id);
+    if (!match) {
       res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
       return;
     }
@@ -51,7 +82,14 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     .where(eq(restaurantsTable.email, email))
     .limit(1);
 
-  if (!restaurant || restaurant.passwordHash !== password) {
+  // Legacy: restaurant may have plaintext or bcrypt hash
+  const restaurantMatch = restaurant
+    ? await (isBcryptHash(restaurant.passwordHash)
+        ? bcrypt.compare(password, restaurant.passwordHash)
+        : Promise.resolve(restaurant.passwordHash === password))
+    : Promise.resolve(false);
+
+  if (!restaurant || !restaurantMatch) {
     res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
     return;
   }
@@ -71,9 +109,13 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   if (restaurant.ownerAccountId) {
     ownerId = restaurant.ownerAccountId;
   } else {
+    // Hash the password when creating the owner account
+    const hashedPw = isBcryptHash(restaurant.passwordHash)
+      ? restaurant.passwordHash
+      : await bcrypt.hash(password, 12);
     const [created] = await db
       .insert(ownerAccountsTable)
-      .values({ name: restaurant.name, email: email, passwordHash: password })
+      .values({ name: restaurant.name, email: email, passwordHash: hashedPw })
       .returning();
     ownerId = created.id;
     await db.update(restaurantsTable).set({ ownerAccountId: ownerId }).where(eq(restaurantsTable.id, restaurant.id));

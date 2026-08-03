@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, asc, eq, ilike, inArray, sql } from "drizzle-orm";
+import bcrypt from "bcrypt";
 import {
   db,
   mealPackagesTable,
@@ -145,7 +146,7 @@ router.post("/restaurants", async (req, res): Promise<void> => {
   } else {
     const [newOwner] = await db
       .insert(ownerAccountsTable)
-      .values({ name: body.data.name, email: body.data.email, passwordHash: body.data.password })
+      .values({ name: body.data.name, email: body.data.email, passwordHash: await bcrypt.hash(body.data.password, 12) })
       .returning();
     ownerAccountId = newOwner.id;
   }
@@ -163,7 +164,7 @@ router.post("/restaurants", async (req, res): Promise<void> => {
     longitude: null,
     cuisineType: null,
     email: body.data.email,
-    passwordHash: body.data.password,
+    passwordHash: await bcrypt.hash(body.data.password, 12),
     commercialRegImageUrl: body.data.commercialRegImageUrl ?? null,
     commercialRegName: body.data.commercialRegName ?? null,
     commercialRegNumber: body.data.commercialRegNumber ?? null,

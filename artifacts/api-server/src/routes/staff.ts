@@ -49,6 +49,15 @@ router.post("/admin/staff", superAdminOnly, async (req, res): Promise<void> => {
     return;
   }
 
+  if (password.length < 8) {
+    res.status(400).json({ error: "كلمة المرور يجب أن تكون 8 أحرف على الأقل" });
+    return;
+  }
+  if (!/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
+    res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم أو رمز خاص واحد على الأقل" });
+    return;
+  }
+
   const validRoles = ["super_admin", "verifier", "finance_manager", "ads_specialist", "support_agent"];
   if (!validRoles.includes(role)) {
     res.status(400).json({ error: "دور غير صالح" });
@@ -102,7 +111,17 @@ router.patch("/admin/staff/:staffId", superAdminOnly, async (req, res): Promise<
   if (phone !== undefined) updates.phone = phone ?? null;
   if (role !== undefined) updates.role = role;
   if (isActive !== undefined) updates.isActive = isActive;
-  if (password !== undefined && password.trim() !== "") updates.passwordHash = await bcrypt.hash(password, 12);
+  if (password !== undefined && password.trim() !== "") {
+    if (password.length < 8) {
+      res.status(400).json({ error: "كلمة المرور يجب أن تكون 8 أحرف على الأقل" });
+      return;
+    }
+    if (!/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
+      res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم أو رمز خاص واحد على الأقل" });
+      return;
+    }
+    updates.passwordHash = await bcrypt.hash(password, 12);
+  }
 
   const [updated] = await db
     .update(adminAccountsTable)
