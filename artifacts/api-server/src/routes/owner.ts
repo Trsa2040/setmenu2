@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, desc, eq, inArray } from "drizzle-orm";
+import bcrypt from "bcrypt";
 import { adsTable, adInvoicesTable, branchMessagesTable, db, mealPackagesTable, ownerAccountsTable, ownerToAdminMessagesTable, restaurantAnalyticsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import {
   CreateOwnerAdBody,
@@ -45,12 +46,14 @@ router.post("/owner/register", async (req, res): Promise<void> => {
     return;
   }
 
+  const hashedPassword = await bcrypt.hash(body.data.password, 12);
+
   const [owner] = await db
     .insert(ownerAccountsTable)
     .values({
       name: body.data.companyName,
       email: body.data.email,
-      passwordHash: body.data.password,
+      passwordHash: hashedPassword,
       phone: body.data.phone,
       commercialRegNumber: body.data.commercialRegNumber,
       vatNumber: body.data.vatNumber ?? null,
