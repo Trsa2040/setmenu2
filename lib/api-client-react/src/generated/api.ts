@@ -2747,6 +2747,68 @@ export const useUpdateAdInvoice = <
   return useMutation(getUpdateAdInvoiceMutationOptions(options));
 };
 
+// ── Delete Ad Invoice ────────────────────────────────────────────────────────
+export const getDeleteAdInvoiceUrl = (invoiceId: number) =>
+  `/api/admin/ad-invoices/${invoiceId}`;
+
+export const deleteAdInvoice = async (
+  invoiceId: number,
+  options?: RequestInit,
+): Promise<{ ok: boolean }> =>
+  customFetch<{ ok: boolean }>(getDeleteAdInvoiceUrl(invoiceId), {
+    ...options,
+    method: "DELETE",
+  });
+
+export const getDeleteAdInvoiceMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAdInvoice>>,
+    TError,
+    { invoiceId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteAdInvoice>>,
+  TError,
+  { invoiceId: number },
+  TContext
+> => {
+  const mutationKey = ["deleteAdInvoice"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteAdInvoice>>,
+    { invoiceId: number }
+  > = ({ invoiceId }) => deleteAdInvoice(invoiceId, requestOptions);
+  return { mutationFn, ...mutationOptions };
+};
+
+export const useDeleteAdInvoice = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAdInvoice>>,
+    TError,
+    { invoiceId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteAdInvoice>>,
+  TError,
+  { invoiceId: number },
+  TContext
+> => useMutation(getDeleteAdInvoiceMutationOptions(options));
+// ────────────────────────────────────────────────────────────────────────────
+
 /**
  * @summary List all restaurant subscription invoices
  */
@@ -3006,6 +3068,68 @@ export const useUpdateSubscriptionInvoice = <
 > => {
   return useMutation(getUpdateSubscriptionInvoiceMutationOptions(options));
 };
+
+// ── Delete Subscription Invoice ──────────────────────────────────────────────
+export const getDeleteSubscriptionInvoiceUrl = (invoiceId: number) =>
+  `/api/admin/subscription-invoices/${invoiceId}`;
+
+export const deleteSubscriptionInvoice = async (
+  invoiceId: number,
+  options?: RequestInit,
+): Promise<{ ok: boolean }> =>
+  customFetch<{ ok: boolean }>(getDeleteSubscriptionInvoiceUrl(invoiceId), {
+    ...options,
+    method: "DELETE",
+  });
+
+export const getDeleteSubscriptionInvoiceMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSubscriptionInvoice>>,
+    TError,
+    { invoiceId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteSubscriptionInvoice>>,
+  TError,
+  { invoiceId: number },
+  TContext
+> => {
+  const mutationKey = ["deleteSubscriptionInvoice"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteSubscriptionInvoice>>,
+    { invoiceId: number }
+  > = ({ invoiceId }) => deleteSubscriptionInvoice(invoiceId, requestOptions);
+  return { mutationFn, ...mutationOptions };
+};
+
+export const useDeleteSubscriptionInvoice = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSubscriptionInvoice>>,
+    TError,
+    { invoiceId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteSubscriptionInvoice>>,
+  TError,
+  { invoiceId: number },
+  TContext
+> => useMutation(getDeleteSubscriptionInvoiceMutationOptions(options));
+// ────────────────────────────────────────────────────────────────────────────
 
 /**
  * @summary Admin overview metrics and restaurant statuses

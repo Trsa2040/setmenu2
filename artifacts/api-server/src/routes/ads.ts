@@ -369,4 +369,28 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
   }));
 });
 
+router.delete("/admin/ad-invoices/:invoiceId", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
+  const params = UpdateAdInvoiceParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
+
+  const [existing] = await db.select({ id: adInvoicesTable.id })
+    .from(adInvoicesTable).where(eq(adInvoicesTable.id, params.data.invoiceId)).limit(1);
+  if (!existing) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
+
+  await db.delete(adInvoicesTable).where(eq(adInvoicesTable.id, params.data.invoiceId));
+  res.json({ ok: true });
+});
+
+router.delete("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
+  const params = UpdateSubscriptionInvoiceParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
+
+  const [existing] = await db.select({ id: subscriptionInvoicesTable.id })
+    .from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.id, params.data.invoiceId)).limit(1);
+  if (!existing) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
+
+  await db.delete(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.id, params.data.invoiceId));
+  res.json({ ok: true });
+});
+
 export default router;

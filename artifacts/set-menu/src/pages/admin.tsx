@@ -17,9 +17,11 @@ import {
   useListAdInvoices,
   useCreateAdInvoice,
   useUpdateAdInvoice,
+  useDeleteAdInvoice,
   useListSubscriptionInvoices,
   useCreateSubscriptionInvoice,
   useUpdateSubscriptionInvoice,
+  useDeleteSubscriptionInvoice,
   useListCities,
   useListAdminMessages,
   useSendAdminMessage,
@@ -999,8 +1001,10 @@ function AdminDashboardContent({ me }: { me: any }) {
   const deleteAd = useDeleteAd();
   const updateInvoice = useUpdateAdInvoice();
   const createInvoice = useCreateAdInvoice();
+  const deleteAdInvoiceMutation = useDeleteAdInvoice();
   const updateSubscriptionInvoice = useUpdateSubscriptionInvoice();
   const createSubscriptionInvoice = useCreateSubscriptionInvoice();
+  const deleteSubscriptionInvoiceMutation = useDeleteSubscriptionInvoice();
   const { data: archivedRestaurants, isLoading: archivedLoading } = useGetArchivedRestaurants();
   const { data: adminMessages = [], refetch: refetchAdminMessages } = useListAdminMessages();
   const { data: adminInbox = [], refetch: refetchAdminInbox } = useListAdminInbox({
@@ -1012,6 +1016,8 @@ function AdminDashboardContent({ me }: { me: any }) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [confirmDeleteName, setConfirmDeleteName] = useState("");
   const [permanentDeleteId, setPermanentDeleteId] = useState<number | null>(null);
+  const [confirmDeleteInvoiceId, setConfirmDeleteInvoiceId] = useState<number | null>(null);
+  const [confirmDeleteInvoiceType, setConfirmDeleteInvoiceType] = useState<"ad" | "sub">("ad");
   const [previewAd, setPreviewAd] = useState<NonNullable<typeof allAds>[number] | null>(null);
   const [permanentDeleteName, setPermanentDeleteName] = useState("");
   const [showSubscriptionInvoiceForm, setShowSubscriptionInvoiceForm] = useState(false);
@@ -1197,6 +1203,22 @@ function AdminDashboardContent({ me }: { me: any }) {
     updateInvoice.mutate(
       { invoiceId, data: { status } },
       { onSuccess: () => { invalidateAll(); toast({ title: status === "paid" ? "تم تسجيل الدفع" : "تم إلغاء الفاتورة" }); } }
+    );
+  };
+
+  const handleDeleteInvoice = () => {
+    if (!confirmDeleteInvoiceId) return;
+    const mutation = confirmDeleteInvoiceType === "ad" ? deleteAdInvoiceMutation : deleteSubscriptionInvoiceMutation;
+    mutation.mutate(
+      { invoiceId: confirmDeleteInvoiceId },
+      {
+        onSuccess: () => {
+          invalidateAll();
+          toast({ title: "تم حذف الفاتورة" });
+          setConfirmDeleteInvoiceId(null);
+        },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر حذف الفاتورة" }),
+      }
     );
   };
 
@@ -2071,6 +2093,12 @@ function AdminDashboardContent({ me }: { me: any }) {
                           >
                             <Download className="h-3 w-3" /> PDF
                           </button>
+                          <button
+                            onClick={() => { setConfirmDeleteInvoiceId(inv.id); setConfirmDeleteInvoiceType("ad"); }}
+                            className="h-8 px-3 text-xs bg-red-50 text-red-600 rounded-xl font-bold border border-red-100 hover:bg-red-100 transition-colors whitespace-nowrap flex items-center gap-1"
+                          >
+                            <Trash2 className="h-3 w-3" /> حذف
+                          </button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -2274,6 +2302,12 @@ function AdminDashboardContent({ me }: { me: any }) {
                           >
                             <Printer className="h-3 w-3" />
                             طباعة
+                          </button>
+                          <button
+                            onClick={() => { setConfirmDeleteInvoiceId(inv.id); setConfirmDeleteInvoiceType("sub"); }}
+                            className="h-8 px-3 text-xs bg-red-50 text-red-600 rounded-xl font-bold border border-red-100 hover:bg-red-100 transition-colors whitespace-nowrap flex items-center gap-1"
+                          >
+                            <Trash2 className="h-3 w-3" /> حذف
                           </button>
                         </div>
                       </TableCell>
@@ -2584,6 +2618,41 @@ function AdminDashboardContent({ me }: { me: any }) {
           onSubscriptionChange={(id, status) => handleSubscription(id, status)}
           adminRole={me.role}
         />
+      )}
+
+      {/* ── Delete Invoice Confirmation Dialog ── */}
+      {confirmDeleteInvoiceId !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
+          <div className="bg-background rounded-[1.5rem] border shadow-2xl max-w-sm w-full p-6 space-y-5 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center shrink-0">
+                <Trash2 className="h-6 w-6 text-red-600" />
+              </div>
+              <div>
+                <h3 className="font-black text-lg">حذف الفاتورة</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">سيتم الحذف بشكل نهائي</p>
+              </div>
+            </div>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              هل أنت متأكد من حذف هذه الفاتورة نهائياً؟ لا يمكن التراجع عن هذا الإجراء.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={handleDeleteInvoice}
+                disabled={deleteAdInvoiceMutation.isPending || deleteSubscriptionInvoiceMutation.isPending}
+                className="flex-1 h-11 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+              >
+                <Trash2 className="h-4 w-4" /> تأكيد الحذف
+              </button>
+              <button
+                onClick={() => setConfirmDeleteInvoiceId(null)}
+                className="flex-1 h-11 rounded-xl border font-bold text-sm hover:bg-muted/50 transition-colors"
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ── Delete Confirmation Dialog ── */}
