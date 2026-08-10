@@ -189,6 +189,7 @@ export default function RegisterPage() {
                 placeholder="مثال: شركة الأفق للمطاعم"
                 value={form.companyName}
                 onChange={set("companyName")}
+                maxLength={100}
               />
             </Field>
 
@@ -201,6 +202,7 @@ export default function RegisterPage() {
                 value={form.email}
                 onChange={set("email")}
                 dir="ltr"
+                maxLength={254}
               />
             </Field>
 
@@ -212,6 +214,7 @@ export default function RegisterPage() {
                 value={form.phone}
                 onChange={set("phone")}
                 dir="ltr"
+                maxLength={15}
               />
             </Field>
 
@@ -219,7 +222,7 @@ export default function RegisterPage() {
               <div className="relative">
                 <input
                   className={cn(inputCls, "pl-10")}
-                  placeholder="6 أحرف على الأقل"
+                  placeholder="8 أحرف على الأقل"
                   type={showPass ? "text" : "password"}
                   value={form.password}
                   onChange={set("password")}
@@ -303,6 +306,7 @@ export default function RegisterPage() {
                   setForm((p) => ({ ...p, commercialRegNumber: v }));
                 }}
                 maxLength={10}
+                inputMode="numeric"
                 dir="ltr"
               />
               {form.commercialRegNumber && form.commercialRegNumber.length !== 10 && (
@@ -327,6 +331,7 @@ export default function RegisterPage() {
                   setForm((p) => ({ ...p, vatNumber: v }));
                 }}
                 maxLength={15}
+                inputMode="numeric"
                 dir="ltr"
               />
             </Field>

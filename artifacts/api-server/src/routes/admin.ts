@@ -64,13 +64,20 @@ router.get("/admin/overview", async (_req, res): Promise<void> => {
     .innerJoin(citiesTable, eq(citiesTable.id, restaurantsTable.cityId))
     .leftJoin(restaurantAnalyticsTable, eq(restaurantAnalyticsTable.restaurantId, restaurantsTable.id))
     .where(isNull(restaurantsTable.deletedAt))
-    .orderBy(asc(restaurantsTable.id));
+    .orderBy(asc(restaurantsTable.id))
+    .limit(2000);
 
   const today = new Date().toISOString().split("T")[0];
   const [activeAdsRow] = await db
     .select({ cnt: count() })
     .from(adsTable)
     .where(sql`${adsTable.status} = 'active' AND ${adsTable.startDate} <= ${today} AND ${adsTable.endDate} >= ${today}`);
+
+  const [pendingSubRow] = await db
+    .select({ cnt: count() })
+    .from(subscriptionInvoicesTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, subscriptionInvoicesTable.restaurantId))
+    .where(and(eq(subscriptionInvoicesTable.status, "pending"), isNull(restaurantsTable.deletedAt)));
 
   const restaurants = rows.map((row) => ({
     id: row.id,
@@ -94,6 +101,7 @@ router.get("/admin/overview", async (_req, res): Promise<void> => {
     totalRestaurants: restaurants.length,
     activeSubscriptions: restaurants.filter((item) => item.subscriptionStatus === "active").length,
     pendingApprovals: restaurants.filter((item) => item.approvalStatus === "pending").length,
+    pendingSubscriptionRequests: Number(pendingSubRow?.cnt ?? 0),
     totalCallClicks: restaurants.reduce((total, item) => total + item.analytics.callClicks, 0),
     totalLocationClicks: restaurants.reduce((total, item) => total + item.analytics.locationClicks, 0),
     totalActiveAds: activeAdsRow?.cnt ?? 0,
@@ -161,7 +169,7 @@ router.get("/admin/restaurants/:restaurantId/full", async (req, res): Promise<vo
     })
     .from(restaurantsTable)
     .innerJoin(citiesTable, eq(citiesTable.id, restaurantsTable.cityId))
-    .where(eq(restaurantsTable.id, params.data.restaurantId));
+    .where(and(eq(restaurantsTable.id, params.data.restaurantId), isNull(restaurantsTable.deletedAt)));
 
   if (!row) { res.status(404).json({ error: "not found" }); return; }
 
@@ -188,10 +196,48 @@ router.delete("/admin/restaurants/:restaurantId", async (req, res): Promise<void
     res.status(400).json({ error: params.error.message });
     return;
   }
+
+  const [existing] = await db
+    .select({ id: restaurantsTable.id, name: restaurantsTable.name })
+    .from(restaurantsTable)
+    .where(and(eq(restaurantsTable.id, params.data.restaurantId), isNull(restaurantsTable.deletedAt)))
+    .limit(1);
+
+  if (!existing) {
+    res.status(404).json({ error: "المطعم غير موجود أو تم حذفه مسبقاً" });
+    return;
+  }
+
   await db.update(restaurantsTable)
     .set({ deletedAt: new Date() })
     .where(eq(restaurantsTable.id, params.data.restaurantId));
+
+  await logAudit(req, "delete_restaurant", {
+    targetType: "restaurant",
+    targetId: existing.id,
+    targetName: existing.name,
+    details: "تم حذف المطعم (حذف ناعم)",
+  });
+
   res.status(204).end();
+});
+
+router.patch("/admin/restaurants/:restaurantId/restore", async (req, res): Promise<void> => {
+  const restaurantId = Number(req.params.restaurantId);
+  if (isNaN(restaurantId)) { res.status(400).json({ error: "معرّف غير صالح" }); return; }
+
+  const [existing] = await db
+    .select({ id: restaurantsTable.id, name: restaurantsTable.name, deletedAt: restaurantsTable.deletedAt })
+    .from(restaurantsTable)
+    .where(and(eq(restaurantsTable.id, restaurantId), isNotNull(restaurantsTable.deletedAt)))
+    .limit(1);
+
+  if (!existing) { res.status(404).json({ error: "المنشأة غير موجودة في الأرشيف" }); return; }
+
+  await db.update(restaurantsTable).set({ deletedAt: null }).where(eq(restaurantsTable.id, restaurantId));
+  await logAudit(req, "restore_restaurant", { targetType: "restaurant", targetId: restaurantId, targetName: existing.name });
+
+  res.json({ id: restaurantId, name: existing.name });
 });
 
 router.get("/admin/restaurants/archived", async (_req, res): Promise<void> => {
@@ -207,7 +253,8 @@ router.get("/admin/restaurants/archived", async (_req, res): Promise<void> => {
     .from(restaurantsTable)
     .innerJoin(citiesTable, eq(citiesTable.id, restaurantsTable.cityId))
     .where(isNotNull(restaurantsTable.deletedAt))
-    .orderBy(asc(restaurantsTable.deletedAt));
+    .orderBy(asc(restaurantsTable.deletedAt))
+    .limit(500);
 
   res.json(GetArchivedRestaurantsResponse.parse(rows));
 });
@@ -222,6 +269,11 @@ router.patch("/admin/restaurants/:restaurantId/approval", async (req, res): Prom
 
   const restaurantId = params.data.restaurantId;
   const isApproving = body.data.approvalStatus === "approved";
+
+  // Require a rejection reason when rejecting
+  if (body.data.approvalStatus === "rejected" && !body.data.rejectionReason?.trim()) {
+    res.status(400).json({ error: "يجب تحديد سبب الرفض عند رفض المنشأة" }); return;
+  }
 
   const [beforeUpdate] = await db.select({ name: restaurantsTable.name }).from(restaurantsTable).where(eq(restaurantsTable.id, restaurantId)).limit(1);
 
@@ -293,7 +345,17 @@ router.patch("/admin/restaurants/:restaurantId/subscription", async (req, res): 
   const endsAtStr = body.data.subscriptionEndsAt.toISOString().slice(0, 10);
   const todayStr = new Date().toISOString().slice(0, 10);
 
+  // When activating, the end date must not be in the past
+  if (body.data.subscriptionStatus === "active" && endsAtStr < todayStr) {
+    res.status(400).json({ error: "تاريخ انتهاء الاشتراك يجب أن يكون اليوم أو في المستقبل عند التفعيل" });
+    return;
+  }
+
   const [subRestaurant] = await db.select({ name: restaurantsTable.name }).from(restaurantsTable).where(eq(restaurantsTable.id, params.data.restaurantId)).limit(1);
+  if (!subRestaurant) {
+    res.status(404).json({ error: "المنشأة غير موجودة" });
+    return;
+  }
 
   await db
     .update(restaurantsTable)
@@ -336,7 +398,8 @@ router.get("/admin/messages/inbox", async (_req, res): Promise<void> => {
     })
     .from(ownerToAdminMessagesTable)
     .innerJoin(restaurantsTable, eq(restaurantsTable.id, ownerToAdminMessagesTable.restaurantId))
-    .orderBy(desc(ownerToAdminMessagesTable.createdAt));
+    .orderBy(desc(ownerToAdminMessagesTable.createdAt))
+    .limit(500);
   res.json(messages);
 });
 
@@ -368,16 +431,28 @@ router.get("/admin/messages", async (_req, res): Promise<void> => {
     })
     .from(branchMessagesTable)
     .innerJoin(restaurantsTable, eq(restaurantsTable.id, branchMessagesTable.restaurantId))
-    .orderBy(desc(branchMessagesTable.createdAt));
+    .orderBy(desc(branchMessagesTable.createdAt))
+    .limit(500);
 
   res.json(messages);
 });
 
 router.post("/admin/messages", async (req, res): Promise<void> => {
   const { restaurantId, subject, body: msgBody } = req.body as { restaurantId?: unknown; subject?: unknown; body?: unknown };
-  if (!restaurantId || typeof restaurantId !== "number" || !subject || typeof subject !== "string" || !msgBody || typeof msgBody !== "string") {
-    res.status(400).json({ error: "البيانات ناقصة أو غير صالحة" });
-    return;
+  if (!restaurantId || typeof restaurantId !== "number" || !Number.isInteger(restaurantId) || restaurantId <= 0) {
+    res.status(400).json({ error: "معرّف المنشأة غير صالح" }); return;
+  }
+  if (!subject || typeof subject !== "string" || !subject.trim()) {
+    res.status(400).json({ error: "الموضوع مطلوب" }); return;
+  }
+  if (subject.length > 200) {
+    res.status(400).json({ error: "الموضوع لا يتجاوز 200 حرف" }); return;
+  }
+  if (!msgBody || typeof msgBody !== "string" || !msgBody.trim()) {
+    res.status(400).json({ error: "نص الرسالة مطلوب" }); return;
+  }
+  if (msgBody.length > 2000) {
+    res.status(400).json({ error: "الرسالة لا تتجاوز 2000 حرف" }); return;
   }
 
   const [restaurant] = await db

@@ -18,7 +18,7 @@ export default function RestaurantDetail() {
   const { id } = useParams();
   const [, navigate] = useLocation();
   const restaurantId = parseInt(id || "0", 10);
-  const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, { query: { enabled: !!restaurantId, queryKey: getGetRestaurantQueryKey(restaurantId) } });
+  const { data: restaurant, isLoading, isError } = useGetRestaurant(restaurantId, { query: { enabled: !!restaurantId, queryKey: getGetRestaurantQueryKey(restaurantId) } });
   const { toggleFavorite, isFavorite } = useFavorites();
   const recordEvent = useRecordRestaurantEvent();
   const rateRestaurant = useRateRestaurant();
@@ -35,6 +35,19 @@ export default function RestaurantDetail() {
           <div className="h-4 bg-gray-100 rounded-xl animate-pulse" />
           <div className="h-4 bg-gray-100 rounded-xl animate-pulse w-3/4" />
         </div>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="min-h-screen bg-[#f8f8f8] flex flex-col items-center justify-center gap-4 text-center p-8">
+        <div className="text-6xl">⚠️</div>
+        <p className="font-black text-xl">تعذّر تحميل بيانات المنشأة</p>
+        <p className="text-muted-foreground text-sm">يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً</p>
+        <button onClick={() => navigate("/")} className="h-12 px-8 rounded-2xl bg-primary text-white font-bold">
+          العودة للرئيسية
+        </button>
       </div>
     );
   }
@@ -117,7 +130,7 @@ export default function RestaurantDetail() {
               <img src={restaurant.logoUrl} alt={restaurant.name} loading="lazy" className="w-full h-full object-cover" />
             ) : (
               <div className="w-full h-full flex items-center justify-center bg-primary/10 text-primary font-black text-lg">
-                {restaurant.name.charAt(0)}
+                {restaurant.name?.charAt(0) ?? "؟"}
               </div>
             )}
           </div>
@@ -242,7 +255,7 @@ export default function RestaurantDetail() {
                     {items.map((item) => (
                       <li key={item.id} className="flex items-center justify-between py-3 gap-3">
                         <span className="font-bold text-sm text-gray-800">{item.name}</span>
-                        <span className="font-black text-primary text-sm whitespace-nowrap shrink-0">{item.price} ر</span>
+                        <span className="font-black text-primary text-sm whitespace-nowrap shrink-0">{Number.isFinite(Number(item.price)) ? Number(item.price).toLocaleString("ar-SA") : "—"} ر.س</span>
                       </li>
                     ))}
                   </ul>
@@ -275,14 +288,15 @@ export default function RestaurantDetail() {
               {[1, 2, 3, 4, 5].map((n) => (
                 <button
                   key={n}
-                  onMouseEnter={() => setHoverStar(n)}
+                  disabled={rateRestaurant.isPending}
+                  onMouseEnter={() => !rateRestaurant.isPending && setHoverStar(n)}
                   onMouseLeave={() => setHoverStar(0)}
                   onClick={() => {
+                    setRatingOpen(false);
                     rateRestaurant.mutate(
                       { restaurantId, data: { stars: n } },
                       {
                         onSuccess: () => {
-                          setRatingOpen(false);
                           toast({ title: "شكراً على تقييمك!", description: "تم إرسال تقييمك بنجاح" });
                         },
                         onError: () => {
@@ -291,7 +305,7 @@ export default function RestaurantDetail() {
                       }
                     );
                   }}
-                  className="transition-transform active:scale-90"
+                  className="transition-transform active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Star
                     className={cn(
@@ -351,7 +365,7 @@ function HeroCover({
       >
         {slides.length > 0 ? slides.map((img, idx) => (
           <div key={idx} className="snap-start shrink-0 w-full h-full">
-            <img src={img.url} alt={img.alt || `صورة ${idx + 1}`} loading="lazy" className="w-full h-full object-cover" />
+            <img src={img.url} alt={img.alt || `صورة ${idx + 1}`} loading="lazy" className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
           </div>
         )) : (
           <div className="snap-start shrink-0 w-full h-full bg-gray-200" />
@@ -388,7 +402,7 @@ function HeroCover({
         className="absolute bottom-4 left-4 flex items-center gap-1 bg-black/30 backdrop-blur-sm rounded-full px-2.5 h-10 z-10 active:scale-95 transition-all hover:bg-black/50"
       >
         <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-        <span className="font-black text-sm text-white">{parseFloat(rating).toFixed(1)}</span>
+        <span className="font-black text-sm text-white">{isNaN(parseFloat(rating)) ? "—" : parseFloat(rating).toFixed(1)}</span>
       </button>
 
       {/* Dot indicators — only when multiple images */}
@@ -432,7 +446,7 @@ function PackageCard({ pkg }: {
       <div className="absolute bottom-0 left-0 right-0 px-4 pb-2" dir="rtl">
         <div className="flex items-end justify-between gap-2">
           <h4 className="font-black text-white text-base leading-snug drop-shadow-md">{pkg.title}</h4>
-          <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{pkg.price} ر.س</span>
+          <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{Number.isFinite(pkg.price) ? pkg.price.toLocaleString("ar-SA") : "—"} ر.س</span>
         </div>
         {pkg.shortDescription ? (
           <p className="text-white/80 text-[11px] leading-relaxed mt-0.5 line-clamp-2 drop-shadow">

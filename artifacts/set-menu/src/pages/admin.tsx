@@ -9,6 +9,7 @@ import {
   useUpdateRestaurantSubscription,
   useDeleteRestaurant,
   usePermanentDeleteRestaurant,
+  useRestoreRestaurant,
   useGetArchivedRestaurants,
   useListAdminAds,
   useCreateAd,
@@ -928,9 +929,13 @@ function AdminRestaurantDetailPanel({
                       rows={3}
                       placeholder="اكتب سبب الرفض لإرساله لصاحب المنشأة…"
                       value={rejectReason}
-                      onChange={e => setRejectReason(e.target.value)}
+                      onChange={e => setRejectReason(e.target.value.slice(0, 500))}
+                      maxLength={500}
                       autoFocus
                     />
+                    {rejectReason.length > 350 && (
+                      <p className="text-[10px] text-muted-foreground text-left">{rejectReason.length}/500</p>
+                    )}
                     <div className="flex gap-2">
                       <button
                         onClick={() => { onApprovalChange(r.id, "rejected", rejectReason); setShowRejectField(false); setRejectReason(""); }}
@@ -1015,6 +1020,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const updateSub = useUpdateRestaurantSubscription();
   const deleteRestaurant = useDeleteRestaurant();
   const permanentDelete = usePermanentDeleteRestaurant();
+  const restoreRestaurantMutation = useRestoreRestaurant();
   const createAd = useCreateAd();
   const updateAd = useUpdateAd();
   const deleteAd = useDeleteAd();
@@ -1035,8 +1041,12 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [confirmDeleteName, setConfirmDeleteName] = useState("");
   const [permanentDeleteId, setPermanentDeleteId] = useState<number | null>(null);
+  const [restoreId, setRestoreId] = useState<number | null>(null);
+  const [restoreName, setRestoreName] = useState("");
   const [confirmDeleteInvoiceId, setConfirmDeleteInvoiceId] = useState<number | null>(null);
   const [confirmDeleteInvoiceType, setConfirmDeleteInvoiceType] = useState<"ad" | "sub">("ad");
+  const [rejectDialog, setRejectDialog] = useState<{ restaurantId: number; restaurantName: string } | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
   const [previewAd, setPreviewAd] = useState<NonNullable<typeof allAds>[number] | null>(null);
   const [permanentDeleteName, setPermanentDeleteName] = useState("");
   const [showSubscriptionInvoiceForm, setShowSubscriptionInvoiceForm] = useState(false);
@@ -1113,6 +1123,22 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const handleDeleteRestaurant = (id: number, name: string) => {
     setConfirmDeleteId(id);
     setConfirmDeleteName(name);
+  };
+
+  const confirmRestore = () => {
+    if (!restoreId) return;
+    restoreRestaurantMutation.mutate(
+      { restaurantId: restoreId },
+      {
+        onSuccess: () => {
+          toast({ title: "✅ تمت الاستعادة", description: `تم استعادة "${restoreName}" بنجاح` });
+          setRestoreId(null);
+          queryClient.invalidateQueries({ queryKey: getGetArchivedRestaurantsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
+        },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّرت الاستعادة" }),
+      }
+    );
   };
 
   const confirmPermanentDelete = () => {
@@ -1197,6 +1223,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     }
     if (endTs < startTs) {
       toast({ variant: "destructive", title: "خطأ في التواريخ", description: "تاريخ الانتهاء يجب أن يكون بعد تاريخ البداية" });
+      return;
+    }
+    const todayTs = new Date().setHours(0, 0, 0, 0);
+    if (startTs < todayTs) {
+      toast({ variant: "destructive", title: "تاريخ البداية في الماضي", description: "تاريخ بداية الإعلان لا يمكن أن يكون في الماضي" });
       return;
     }
     createAd.mutate(
@@ -1584,6 +1615,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 {n > 99 ? "99+" : n}
               </span>
             ) : null; })()}
+            {key === "subscription-invoices" && (overview.pendingSubscriptionRequests ?? 0) > 0 && (
+              <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] rounded-full bg-amber-500 text-white text-[10px] font-black flex items-center justify-center px-1 shadow">
+                {(overview.pendingSubscriptionRequests ?? 0) > 99 ? "99+" : overview.pendingSubscriptionRequests}
+              </span>
+            )}
             {key === "messages" && inboxUnread > 0 && (
               <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center px-1 shadow">
                 {inboxUnread > 99 ? "99+" : inboxUnread}
@@ -1694,7 +1730,14 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                               )}
                               {canManageApproval && (
                               <Select
-                                onValueChange={(v: string) => handleApproval(restaurant.id, v)}
+                                onValueChange={(v: string) => {
+                                  if (v === "rejected") {
+                                    setRejectReason("");
+                                    setRejectDialog({ restaurantId: restaurant.id, restaurantName: restaurant.name });
+                                  } else {
+                                    handleApproval(restaurant.id, v);
+                                  }
+                                }}
                                 value={restaurant.approvalStatus}
                               >
                                 <SelectTrigger className="h-9 w-28 text-xs rounded-xl border-2">
@@ -1757,13 +1800,15 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                                       { onSuccess: () => { invalidateAll(); toast({ title: `تمت الموافقة — ${days} يوم | المبلغ: ${amount} ريال` }); } }
                                     );
                                   }}
-                                  className="h-7 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-black flex items-center gap-1 transition-colors whitespace-nowrap"
+                                  disabled={updateSubscriptionInvoice.isPending}
+                                  className="h-7 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-black flex items-center gap-1 transition-colors whitespace-nowrap disabled:opacity-60"
                                 >
                                   <CheckCircle className="h-3 w-3" /> موافقة وتفعيل
                                 </button>
                                 <button
                                   onClick={() => updateSubscriptionInvoice.mutate({ invoiceId: req.id, data: { status: "cancelled" } }, { onSuccess: () => invalidateAll() })}
-                                  className="h-7 px-3 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-[11px] font-black flex items-center gap-1 transition-colors whitespace-nowrap"
+                                  disabled={updateSubscriptionInvoice.isPending}
+                                  className="h-7 px-3 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-[11px] font-black flex items-center gap-1 transition-colors whitespace-nowrap disabled:opacity-60"
                                 >
                                   <XCircle className="h-3 w-3" /> رفض
                                 </button>
@@ -1803,7 +1848,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     <span className="text-xs font-bold text-amber-700 whitespace-nowrap">السعر الافتراضي:</span>
                     <input
                       type="number"
-                      min="0"
+                      min="1"
+                      max="1000000"
                       placeholder="0"
                       value={defaultAdPriceInput}
                       onChange={(e) => setDefaultAdPriceInput(e.target.value)}
@@ -1888,6 +1934,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       placeholder="عنوان الإعلان"
                       value={adForm.title}
                       onChange={(e) => setAdForm((p) => ({ ...p, title: e.target.value }))}
+                      maxLength={100}
                     />
                   </div>
                   <div className="space-y-1 md:col-span-2">
@@ -1897,6 +1944,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       placeholder="وصف مختصر للإعلان"
                       value={adForm.description}
                       onChange={(e) => setAdForm((p) => ({ ...p, description: e.target.value }))}
+                      maxLength={300}
                     />
                   </div>
                   <div className="space-y-1">
@@ -1905,6 +1953,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       type="date"
                       className="w-full h-10 rounded-xl border bg-background px-3 text-sm"
                       value={adForm.startDate}
+                      min={new Date().toISOString().slice(0, 10)}
                       onChange={(e) => setAdForm((p) => ({ ...p, startDate: e.target.value }))}
                     />
                   </div>
@@ -1914,6 +1963,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       type="date"
                       className="w-full h-10 rounded-xl border bg-background px-3 text-sm"
                       value={adForm.endDate}
+                      min={adForm.startDate || new Date().toISOString().slice(0, 10)}
                       onChange={(e) => setAdForm((p) => ({ ...p, endDate: e.target.value }))}
                     />
                   </div>
@@ -1921,6 +1971,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     <label className="text-xs font-bold text-muted-foreground">تكلفة الإعلان (ريال) *</label>
                     <input
                       type="number"
+                      min="1"
+                      max="1000000"
                       className="w-full h-10 rounded-xl border bg-background px-3 text-sm"
                       placeholder="0"
                       value={adForm.price}
@@ -2097,12 +2149,12 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       <TableCell className="font-black text-primary">#INV-{String(inv.id).padStart(4, "0")}</TableCell>
                       <TableCell className="font-bold whitespace-nowrap">{inv.restaurantName}</TableCell>
                       <TableCell className="text-muted-foreground max-w-[140px] truncate">{inv.adTitle}</TableCell>
-                      <TableCell className="font-black whitespace-nowrap">{inv.amount} ريال</TableCell>
+                      <TableCell className="font-black whitespace-nowrap">{Number.isFinite(Number(inv.amount)) ? Number(inv.amount).toLocaleString("ar-SA") : "—"} ريال</TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {new Date(inv.dueDate).toLocaleDateString("ar-SA")}
+                        {(() => { const d = new Date(inv.dueDate); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })()}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {inv.paidAt ? new Date(inv.paidAt).toLocaleDateString("ar-SA") : "—"}
+                        {inv.paidAt ? (() => { const d = new Date(inv.paidAt); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })() : "—"}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground max-w-[120px] truncate">{inv.notes || "—"}</TableCell>
                       <TableCell>
@@ -2241,6 +2293,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 <label className="text-xs font-bold text-muted-foreground mb-1 block">المبلغ (ريال)</label>
                 <input
                   type="number"
+                  min="1"
+                  max="1000000"
                   value={subscriptionInvoiceForm.amount}
                   onChange={(e) => setSubscriptionInvoiceForm((f) => ({ ...f, amount: e.target.value }))}
                   className="w-full h-10 px-3 rounded-xl border bg-white text-sm"
@@ -2300,12 +2354,12 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     <TableRow key={inv.id} className="hover:bg-muted/20 transition-colors">
                       <TableCell className="font-black text-primary">#SUB-{String(inv.id).padStart(4, "0")}</TableCell>
                       <TableCell className="font-bold whitespace-nowrap">{inv.restaurantName}</TableCell>
-                      <TableCell className="font-black whitespace-nowrap">{inv.amount} ريال</TableCell>
+                      <TableCell className="font-black whitespace-nowrap">{Number.isFinite(Number(inv.amount)) ? Number(inv.amount).toLocaleString("ar-SA") : "—"} ريال</TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {new Date(inv.dueDate).toLocaleDateString("ar-SA")}
+                        {(() => { const d = new Date(inv.dueDate); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })()}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {inv.paidAt ? new Date(inv.paidAt).toLocaleDateString("ar-SA") : "—"}
+                        {inv.paidAt ? (() => { const d = new Date(inv.paidAt); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })() : "—"}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground max-w-[120px] truncate">{inv.notes || "—"}</TableCell>
                       <TableCell>
@@ -2437,6 +2491,12 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             className="h-7 px-2 w-fit bg-primary hover:bg-primary/90 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors whitespace-nowrap"
                           >
                             <Eye className="h-3 w-3" /> الملف الكامل
+                          </button>
+                          <button
+                            onClick={() => { setRestoreId(r.id); setRestoreName(r.name); }}
+                            className="h-8 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                          >
+                            <CheckCircle className="h-3.5 w-3.5" /> استعادة
                           </button>
                           <button
                             onClick={() => { setPermanentDeleteId(r.id); setPermanentDeleteName(r.name); }}
@@ -2573,21 +2633,33 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   {/* Compose form */}
                   {showMsgForm && (
                     <div className="border-b bg-primary/5 px-6 py-4 space-y-3">
-                      <input
-                        value={msgForm.subject}
-                        onChange={(e) => setMsgForm((f) => ({ ...f, subject: e.target.value }))}
-                        placeholder="موضوع الرسالة"
-                        className="w-full h-10 rounded-xl border-2 bg-background px-3 text-sm font-medium focus:outline-none focus:border-primary"
-                        dir="rtl"
-                      />
-                      <textarea
-                        value={msgForm.body}
-                        onChange={(e) => setMsgForm((f) => ({ ...f, body: e.target.value }))}
-                        placeholder="نص الرسالة..."
-                        rows={3}
-                        className="w-full rounded-xl border-2 bg-background px-3 py-2 text-sm font-medium focus:outline-none focus:border-primary resize-none"
-                        dir="rtl"
-                      />
+                      <div className="space-y-1">
+                        <input
+                          value={msgForm.subject}
+                          onChange={(e) => setMsgForm((f) => ({ ...f, subject: e.target.value.slice(0, 200) }))}
+                          placeholder="موضوع الرسالة"
+                          maxLength={200}
+                          className="w-full h-10 rounded-xl border-2 bg-background px-3 text-sm font-medium focus:outline-none focus:border-primary"
+                          dir="rtl"
+                        />
+                        {msgForm.subject.length > 150 && (
+                          <p className="text-[10px] text-muted-foreground text-left">{msgForm.subject.length}/200</p>
+                        )}
+                      </div>
+                      <div className="space-y-1">
+                        <textarea
+                          value={msgForm.body}
+                          onChange={(e) => setMsgForm((f) => ({ ...f, body: e.target.value.slice(0, 2000) }))}
+                          placeholder="نص الرسالة..."
+                          rows={3}
+                          maxLength={2000}
+                          className="w-full rounded-xl border-2 bg-background px-3 py-2 text-sm font-medium focus:outline-none focus:border-primary resize-none"
+                          dir="rtl"
+                        />
+                        {msgForm.body.length > 1500 && (
+                          <p className="text-[10px] text-muted-foreground text-left">{msgForm.body.length}/2000</p>
+                        )}
+                      </div>
                       <div className="flex justify-end">
                         <button
                           disabled={!msgForm.subject.trim() || !msgForm.body.trim() || sendMessage.isPending}
@@ -2753,6 +2825,99 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         </div>
       )}
 
+      {/* ── Rejection Reason Dialog ── */}
+      {rejectDialog !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
+          <div className="bg-background rounded-[1.5rem] border shadow-2xl max-w-sm w-full p-6 space-y-5 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center shrink-0">
+                <AlertTriangle className="h-6 w-6 text-red-600" />
+              </div>
+              <div>
+                <h3 className="font-black text-lg">رفض المنشأة</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">"{rejectDialog.restaurantName}"</p>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-muted-foreground">سبب الرفض *</label>
+              <textarea
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                className="w-full rounded-xl border-2 px-3 py-2 text-sm resize-none focus:border-primary outline-none"
+                rows={3}
+                maxLength={500}
+                placeholder="اذكر سبباً واضحاً لإبلاغ المنشأة..."
+                autoFocus
+              />
+              {rejectReason.trim() === "" && (
+                <p className="text-xs text-destructive">سبب الرفض إلزامي</p>
+              )}
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={() => {
+                  if (!rejectReason.trim()) return;
+                  handleApproval(rejectDialog.restaurantId, "rejected", rejectReason.trim());
+                  setRejectDialog(null);
+                  setRejectReason("");
+                }}
+                disabled={updateApproval.isPending || !rejectReason.trim()}
+                className="flex-1 h-11 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+              >
+                {updateApproval.isPending
+                  ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري...</>
+                  : "تأكيد الرفض"}
+              </button>
+              <button
+                onClick={() => { setRejectDialog(null); setRejectReason(""); }}
+                className="flex-1 h-11 rounded-xl border-2 font-bold text-sm hover:bg-muted transition-colors"
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Restore Confirmation Dialog ── */}
+      {restoreId !== null && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
+          <div className="bg-background rounded-[1.5rem] border shadow-2xl max-w-sm w-full p-6 space-y-5 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
+                <CheckCircle className="h-6 w-6 text-emerald-600" />
+              </div>
+              <div>
+                <h3 className="font-black text-lg text-emerald-700">استعادة المنشأة</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">ستعود المنشأة للظهور في النظام</p>
+              </div>
+            </div>
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+              <p className="text-sm text-emerald-800 leading-relaxed">
+                هل تريد استعادة <span className="font-black">"{restoreName}"</span> من الأرشيف؟ ستعود المنشأة نشطة في النظام وستظهر للمراجعين.
+              </p>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={confirmRestore}
+                disabled={restoreRestaurantMutation.isPending}
+                className="flex-1 h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+              >
+                {restoreRestaurantMutation.isPending
+                  ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الاستعادة...</>
+                  : <><CheckCircle className="h-4 w-4" /> تأكيد الاستعادة</>}
+              </button>
+              <button
+                onClick={() => setRestoreId(null)}
+                className="flex-1 h-11 rounded-xl border-2 font-bold text-sm hover:bg-muted transition-colors"
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Permanent Delete Confirmation Dialog ── */}
       {permanentDeleteId !== null && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
@@ -2895,7 +3060,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               <div className="flex items-center gap-2 border-2 rounded-xl px-4 h-12 focus-within:border-primary transition-colors">
                 <input
                   type="number"
-                  min="0"
+                  min="1"
+                  max="1000000"
                   value={invoiceDialog.amount}
                   onChange={(e) => setInvoiceDialog((d) => d ? { ...d, amount: e.target.value } : d)}
                   className="flex-1 bg-transparent text-xl font-black outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
@@ -2916,7 +3082,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
             <div className="flex gap-3">
               <button
                 onClick={() => handleCreateInvoice(invoiceDialog.adId, invoiceDialog.restaurantId, Number(invoiceDialog.amount) || 0, invoiceDialog.title)}
-                disabled={createInvoice.isPending}
+                disabled={createInvoice.isPending || !Number.isFinite(Number(invoiceDialog.amount)) || Number(invoiceDialog.amount) <= 0}
                 className="flex-1 h-11 rounded-xl bg-primary text-primary-foreground font-black text-sm flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-60 transition-opacity"
               >
                 <FileText className="h-4 w-4" />

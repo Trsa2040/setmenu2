@@ -529,6 +529,7 @@ export interface AdminOverview {
   totalCallClicks: number;
   totalLocationClicks: number;
   totalActiveAds: number;
+  pendingSubscriptionRequests: number;
   restaurants: AdminRestaurantStatus[];
 }
 

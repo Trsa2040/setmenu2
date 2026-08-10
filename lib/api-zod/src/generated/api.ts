@@ -1256,6 +1256,8 @@ export const ResetOwnerPasswordResponse = zod.object({
 /**
  * @summary Admin overview metrics and restaurant statuses
  */
+export const getAdminOverviewResponsePendingSubscriptionRequestsDefault = 0;
+
 export const GetAdminOverviewResponse = zod.object({
   totalRestaurants: zod.number(),
   activeSubscriptions: zod.number(),
@@ -1263,6 +1265,9 @@ export const GetAdminOverviewResponse = zod.object({
   totalCallClicks: zod.number(),
   totalLocationClicks: zod.number(),
   totalActiveAds: zod.number(),
+  pendingSubscriptionRequests: zod
+    .number()
+    .default(getAdminOverviewResponsePendingSubscriptionRequestsDefault),
   restaurants: zod.array(
     zod.object({
       id: zod.number(),
@@ -1312,6 +1317,13 @@ export const GetArchivedRestaurantsResponseItem = zod.object({
 export const GetArchivedRestaurantsResponse = zod.array(
   GetArchivedRestaurantsResponseItem,
 );
+
+/**
+ * @summary Restore a soft-deleted (archived) restaurant
+ */
+export const RestoreRestaurantParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
 
 /**
  * @summary Permanently delete an archived restaurant (hard delete)

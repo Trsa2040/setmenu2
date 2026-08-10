@@ -857,6 +857,18 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ArchivedRestaurantItem"
+  /admin/restaurants/{restaurantId}/restore:
+    patch:
+      operationId: restoreRestaurant
+      tags: [admin]
+      summary: Restore a soft-deleted (archived) restaurant
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      responses:
+        "200":
+          description: Restaurant restored successfully
+        "404":
+          description: Not found in archive
   /admin/restaurants/{restaurantId}/permanent:
     delete:
       operationId: permanentDeleteRestaurant
@@ -2119,11 +2131,14 @@ components:
           type: integer
         totalActiveAds:
           type: integer
+        pendingSubscriptionRequests:
+          type: integer
+          default: 0
         restaurants:
           type: array
           items:
             $ref: "#/components/schemas/AdminRestaurantStatus"
-      required: [totalRestaurants, activeSubscriptions, pendingApprovals, totalCallClicks, totalLocationClicks, totalActiveAds, restaurants]
+      required: [totalRestaurants, activeSubscriptions, pendingApprovals, totalCallClicks, totalLocationClicks, totalActiveAds, pendingSubscriptionRequests, restaurants]
     BranchMessage:
       type: object
       properties:

@@ -1,5 +1,5 @@
 import { Router, type Request } from "express";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { db, ownerAccountsTable, restaurantsTable } from "@workspace/db";
 import { isLocked, ownerLoginKey, recordFailure, reset } from "../lib/loginRateLimiter";
@@ -47,7 +47,7 @@ async function getBranches(ownerAccountId: number) {
       subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
     })
     .from(restaurantsTable)
-    .where(eq(restaurantsTable.ownerAccountId, ownerAccountId));
+    .where(and(eq(restaurantsTable.ownerAccountId, ownerAccountId), isNull(restaurantsTable.deletedAt)));
 }
 
 /** Shared helper — regenerate session, assign data, save, then call done(). */
@@ -64,11 +64,13 @@ function regenerateAndSave(
 }
 
 router.post("/auth/login", async (req, res): Promise<void> => {
-  const { email, password } = req.body as { email?: string; password?: string };
-  if (!email || !password) {
+  const { email: rawEmail, password } = req.body as { email?: string; password?: string };
+  if (!rawEmail || !password) {
     res.status(400).json({ error: "البريد الإلكتروني وكلمة المرور مطلوبان" });
     return;
   }
+  // Normalize email: trim whitespace and lowercase so casing/space variants don't bypass rate-limiting or fail lookup
+  const email = rawEmail.trim().toLowerCase();
 
   const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   const rlKey = ownerLoginKey(ip, email);

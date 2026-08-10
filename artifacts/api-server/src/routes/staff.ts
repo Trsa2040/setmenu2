@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { asc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { db, adminAccountsTable, adminAuditLogTable } from "@workspace/db";
 import { requireAdmin } from "../middlewares/requireAdmin";
@@ -34,7 +34,8 @@ router.get("/admin/staff", requireAdmin(), async (_req, res): Promise<void> => {
   const accounts = await db
     .select()
     .from(adminAccountsTable)
-    .orderBy(asc(adminAccountsTable.id));
+    .orderBy(asc(adminAccountsTable.id))
+    .limit(200);
   res.json(accounts.map(formatAccount));
 });
 
@@ -44,13 +45,22 @@ router.post("/admin/staff", superAdminOnly, async (req, res): Promise<void> => {
     name?: string; email?: string; phone?: string; password?: string; role?: string;
   };
 
-  if (!name || !email || !password || !role) {
+  const trimmedName  = name?.trim()  ?? "";
+  const trimmedEmail = email?.trim().toLowerCase() ?? "";
+  if (!trimmedName || !trimmedEmail || !password || !role) {
     res.status(400).json({ error: "الاسم والبريد والكلمة والدور مطلوبة" });
     return;
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+    res.status(400).json({ error: "البريد الإلكتروني غير صالح" }); return;
   }
 
   if (password.length < 8) {
     res.status(400).json({ error: "كلمة المرور يجب أن تكون 8 أحرف على الأقل" });
+    return;
+  }
+  if (password.length > 128) {
+    res.status(400).json({ error: "كلمة المرور طويلة جداً" });
     return;
   }
   if (!/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
@@ -65,7 +75,7 @@ router.post("/admin/staff", superAdminOnly, async (req, res): Promise<void> => {
   }
 
   const existing = await db.select({ id: adminAccountsTable.id }).from(adminAccountsTable)
-    .where(eq(adminAccountsTable.email, email)).limit(1);
+    .where(eq(adminAccountsTable.email, trimmedEmail)).limit(1);
   if (existing.length > 0) {
     res.status(409).json({ error: "البريد الإلكتروني مستخدم مسبقاً" });
     return;
@@ -74,7 +84,7 @@ router.post("/admin/staff", superAdminOnly, async (req, res): Promise<void> => {
   const passwordHash = await bcrypt.hash(password, 12);
   const [created] = await db
     .insert(adminAccountsTable)
-    .values({ name, email, phone: phone ?? null, passwordHash, role })
+    .values({ name: trimmedName, email: trimmedEmail, phone: phone?.trim() ?? null, passwordHash, role })
     .returning();
 
   await logAudit(req, "create_staff", {
@@ -107,13 +117,25 @@ router.patch("/admin/staff/:staffId", superAdminOnly, async (req, res): Promise<
   }
 
   const updates: Partial<typeof adminAccountsTable.$inferInsert> = {};
-  if (name !== undefined) updates.name = name;
-  if (phone !== undefined) updates.phone = phone ?? null;
-  if (role !== undefined) updates.role = role;
+  if (name !== undefined) {
+    const trimmedName = name.trim();
+    if (!trimmedName) { res.status(400).json({ error: "الاسم مطلوب" }); return; }
+    updates.name = trimmedName;
+  }
+  if (phone !== undefined) updates.phone = phone?.trim() || null;
+  if (role !== undefined) {
+    const validRoles = ["super_admin", "verifier", "support_agent", "ads_specialist", "finance_manager"];
+    if (!validRoles.includes(role)) { res.status(400).json({ error: "الدور المحدد غير صالح" }); return; }
+    updates.role = role;
+  }
   if (isActive !== undefined) updates.isActive = isActive;
   if (password !== undefined && password.trim() !== "") {
     if (password.length < 8) {
       res.status(400).json({ error: "كلمة المرور يجب أن تكون 8 أحرف على الأقل" });
+      return;
+    }
+    if (password.length > 128) {
+      res.status(400).json({ error: "كلمة المرور طويلة جداً" });
       return;
     }
     if (!/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
@@ -175,18 +197,19 @@ router.delete("/admin/staff/:staffId", superAdminOnly, async (req, res): Promise
 
 /* ── Audit log ── */
 router.get("/admin/audit-log", requireAdmin(), async (req, res): Promise<void> => {
-  const limit = Math.min(Number(req.query.limit ?? 50), 200);
-  const offset = Number(req.query.offset ?? 0);
+  const rawLimit  = Number(req.query.limit ?? 50);
+  const rawOffset = Number(req.query.offset ?? 0);
+  const limit  = Number.isFinite(rawLimit)  && rawLimit  > 0 ? Math.min(rawLimit, 200)  : 50;
+  const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
 
   const entries = await db
     .select()
     .from(adminAuditLogTable)
-    .orderBy(asc(adminAuditLogTable.createdAt))
+    .orderBy(desc(adminAuditLogTable.createdAt))
     .limit(limit)
     .offset(offset);
 
-  // Return in descending order for display
-  res.json(entries.reverse().map((e) => ({
+  res.json(entries.map((e) => ({
     id: e.id,
     adminId: e.adminId ?? null,
     adminName: e.adminName,

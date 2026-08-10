@@ -102,6 +102,7 @@ export function AdminLoginScreen({ onLoginSuccess }: { onLoginSuccess: () => voi
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full h-12 px-4 rounded-xl border bg-muted/50 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all text-sm text-left"
                 dir="ltr"
+                maxLength={254}
                 required
               />
             </div>
@@ -113,6 +114,7 @@ export function AdminLoginScreen({ onLoginSuccess }: { onLoginSuccess: () => voi
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full h-12 px-4 rounded-xl border bg-muted/50 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all text-sm text-left"
                 dir="ltr"
+                maxLength={128}
                 required
               />
             </div>
@@ -157,9 +159,13 @@ export function StaffTab() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const trimName  = form.name.trim();
+    const trimEmail = form.email.trim().toLowerCase();
+    const trimPhone = form.phone.trim();
+
     if (editingId) {
       updateStaff.mutate(
-        { staffId: editingId, data: { name: form.name, phone: form.phone || null, role: form.role, isActive: form.isActive, ...(form.password ? { password: form.password } : {}) } },
+        { staffId: editingId, data: { name: trimName, phone: trimPhone || null, role: form.role, isActive: form.isActive, ...(form.password ? { password: form.password } : {}) } },
         {
           onSuccess: () => {
             toast({ title: "تم التعديل بنجاح" });
@@ -173,7 +179,7 @@ export function StaffTab() {
       );
     } else {
       createStaff.mutate(
-        { data: { name: form.name, email: form.email, phone: form.phone || undefined, role: form.role, password: form.password } },
+        { data: { name: trimName, email: trimEmail, phone: trimPhone || undefined, role: form.role, password: form.password } },
         {
           onSuccess: () => {
             toast({ title: "تمت الإضافة بنجاح" });
@@ -227,15 +233,15 @@ export function StaffTab() {
             <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold mb-1.5 text-muted-foreground">الاسم</label>
-                <input required type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm transition-all" />
+                <input required type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm transition-all" maxLength={100} />
               </div>
               <div>
                 <label className="block text-xs font-bold mb-1.5 text-muted-foreground">البريد الإلكتروني</label>
-                <input required disabled={!!editingId} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm disabled:opacity-50 text-left transition-all" dir="ltr" />
+                <input required disabled={!!editingId} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm disabled:opacity-50 text-left transition-all" dir="ltr" maxLength={254} />
               </div>
               <div>
                 <label className="block text-xs font-bold mb-1.5 text-muted-foreground">رقم الهاتف (اختياري)</label>
-                <input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all" dir="ltr" />
+                <input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all" dir="ltr" maxLength={15} />
               </div>
               <div>
                 <label className="block text-xs font-bold mb-1.5 text-muted-foreground">كلمة المرور {editingId && <span className="font-normal">(اتركه فارغاً لعدم التغيير)</span>}</label>
@@ -243,6 +249,7 @@ export function StaffTab() {
                   required={!editingId}
                   type="password"
                   minLength={form.password ? 8 : undefined}
+                  maxLength={128}
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                   className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all"
@@ -449,7 +456,9 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
 }
 
 export function AuditTab() {
-  const { data: logs, isLoading } = useGetAdminAuditLog();
+  const [offset, setOffset] = useState(0);
+  const LIMIT = 50;
+  const { data: logs, isLoading } = useGetAdminAuditLog({ limit: LIMIT, offset });
 
   if (isLoading) return <div className="p-8 text-center">جاري التحميل...</div>;
 
@@ -498,6 +507,26 @@ export function AuditTab() {
             )}
           </TableBody>
         </Table>
+        {/* Pagination controls */}
+        <div className="flex items-center justify-between px-6 py-3 border-t bg-muted/20 text-sm">
+          <button
+            onClick={() => setOffset((p) => Math.max(0, p - LIMIT))}
+            disabled={offset === 0}
+            className="px-4 py-1.5 rounded-lg bg-white border font-bold disabled:opacity-40 hover:bg-muted/40 transition-colors"
+          >
+            ← السابق
+          </button>
+          <span className="text-muted-foreground font-medium">
+            {offset + 1} – {offset + (logs?.length ?? 0)}
+          </span>
+          <button
+            onClick={() => setOffset((p) => p + LIMIT)}
+            disabled={!logs || logs.length < LIMIT}
+            className="px-4 py-1.5 rounded-lg bg-white border font-bold disabled:opacity-40 hover:bg-muted/40 transition-colors"
+          >
+            التالي →
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -734,11 +763,11 @@ function OwnerDetailDialog({
               <div className="rounded-2xl border-2 border-blue-200 bg-blue-50/40 p-4 space-y-3">
                 <h4 className="font-black text-sm flex items-center gap-2 text-blue-700"><Pencil className="h-4 w-4" /> تعديل بيانات الحساب</h4>
                 {[
-                  { label: "الاسم", key: "name" as const, type: "text" },
-                  { label: "البريد الإلكتروني", key: "email" as const, type: "email" },
-                  { label: "الهاتف", key: "phone" as const, type: "tel" },
-                  { label: "رقم السجل التجاري", key: "commercialRegNumber" as const, type: "text" },
-                  { label: "الرقم الضريبي", key: "vatNumber" as const, type: "text" },
+                  { label: "الاسم", key: "name" as const, type: "text", maxLength: 100 },
+                  { label: "البريد الإلكتروني", key: "email" as const, type: "email", maxLength: 254 },
+                  { label: "الهاتف", key: "phone" as const, type: "tel", maxLength: 15 },
+                  { label: "رقم السجل التجاري", key: "commercialRegNumber" as const, type: "text", maxLength: 10 },
+                  { label: "الرقم الضريبي", key: "vatNumber" as const, type: "text", maxLength: 15 },
                 ].map((f) => (
                   <div key={f.key}>
                     <label className="text-xs font-bold text-muted-foreground block mb-1">{f.label}</label>
@@ -748,6 +777,7 @@ function OwnerDetailDialog({
                       onChange={(e) => setEditForm((p) => ({ ...p, [f.key]: e.target.value }))}
                       className="w-full h-10 px-3 rounded-xl border bg-white focus:ring-2 focus:ring-blue-400 outline-none text-sm"
                       dir={f.type === "email" || f.key === "vatNumber" || f.key === "commercialRegNumber" ? "ltr" : "rtl"}
+                      maxLength={f.maxLength}
                     />
                   </div>
                 ))}

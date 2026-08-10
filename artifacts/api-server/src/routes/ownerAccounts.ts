@@ -51,7 +51,8 @@ router.get(
         eq(restaurantsTable.ownerAccountId, ownerAccountsTable.id),
       )
       .groupBy(ownerAccountsTable.id)
-      .orderBy(asc(ownerAccountsTable.id));
+      .orderBy(asc(ownerAccountsTable.id))
+      .limit(1000);
 
     res.json(
       rows.map((r) => ({
@@ -138,25 +139,54 @@ router.patch(
       return;
     }
 
-    // Check email uniqueness if changing
-    if (email && email !== existing.email) {
-      const [conflict] = await db
-        .select({ id: ownerAccountsTable.id })
-        .from(ownerAccountsTable)
-        .where(eq(ownerAccountsTable.email, email))
-        .limit(1);
-      if (conflict) {
-        res.status(409).json({ error: "البريد الإلكتروني مستخدم من حساب آخر" });
-        return;
-      }
-    }
-
     const updates: Partial<typeof ownerAccountsTable.$inferInsert> = {};
-    if (name !== undefined) updates.name = name;
-    if (email !== undefined) updates.email = email;
-    if (phone !== undefined) updates.phone = phone ?? null;
-    if (commercialRegNumber !== undefined) updates.commercialRegNumber = commercialRegNumber ?? null;
-    if (vatNumber !== undefined) updates.vatNumber = vatNumber ?? null;
+
+    if (name !== undefined) {
+      const trimmedName = name.trim();
+      if (!trimmedName) { res.status(400).json({ error: "الاسم مطلوب" }); return; }
+      if (trimmedName.length > 100) { res.status(400).json({ error: "الاسم لا يتجاوز 100 حرف" }); return; }
+      updates.name = trimmedName;
+    }
+    if (email !== undefined) {
+      const trimmedEmail = email.trim().toLowerCase();
+      if (!trimmedEmail) { res.status(400).json({ error: "البريد الإلكتروني مطلوب" }); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+        res.status(400).json({ error: "البريد الإلكتروني غير صالح" }); return;
+      }
+      // Check email uniqueness if changing
+      if (trimmedEmail !== existing.email) {
+        const [conflict] = await db
+          .select({ id: ownerAccountsTable.id })
+          .from(ownerAccountsTable)
+          .where(eq(ownerAccountsTable.email, trimmedEmail))
+          .limit(1);
+        if (conflict) {
+          res.status(409).json({ error: "البريد الإلكتروني مستخدم من حساب آخر" }); return;
+        }
+      }
+      updates.email = trimmedEmail;
+    }
+    if (phone !== undefined) {
+      const trimmedPhone = phone?.trim().replace(/\s/g, "") ?? "";
+      if (trimmedPhone && !/^(\+?966|05)\d{8}$/.test(trimmedPhone)) {
+        res.status(400).json({ error: "رقم الجوال غير صالح" }); return;
+      }
+      updates.phone = trimmedPhone || null;
+    }
+    if (commercialRegNumber !== undefined) {
+      const trimmedCR = commercialRegNumber?.trim() ?? "";
+      if (trimmedCR && !/^\d{10}$/.test(trimmedCR)) {
+        res.status(400).json({ error: "رقم السجل التجاري يجب أن يكون 10 أرقام" }); return;
+      }
+      updates.commercialRegNumber = trimmedCR || null;
+    }
+    if (vatNumber !== undefined) {
+      const trimmedVat = vatNumber?.trim() ?? "";
+      if (trimmedVat.length > 15) {
+        res.status(400).json({ error: "الرقم الضريبي لا يتجاوز 15 حرفاً" }); return;
+      }
+      updates.vatNumber = trimmedVat || null;
+    }
 
     if (Object.keys(updates).length === 0) {
       res.json(formatOwner(existing));
@@ -233,10 +263,12 @@ router.patch(
 
     const { newPassword } = req.body as { newPassword?: string };
 
-    if (!newPassword || newPassword.length < 8) {
-      res
-        .status(400)
-        .json({ error: "كلمة المرور يجب أن تكون 8 أحرف على الأقل" });
+    if (!newPassword || typeof newPassword !== "string" || newPassword.length < 8) {
+      res.status(400).json({ error: "كلمة المرور يجب أن تكون 8 أحرف على الأقل" });
+      return;
+    }
+    if (newPassword.length > 128) {
+      res.status(400).json({ error: "كلمة المرور طويلة جداً" });
       return;
     }
     if (

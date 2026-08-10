@@ -64,6 +64,7 @@ export default function Favorites() {
                         <img
                           src={restaurant.logoUrl}
                           alt={restaurant.name}
+                          loading="lazy"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                       ) : (
@@ -76,7 +77,7 @@ export default function Favorites() {
                       {/* Rating */}
                       <div className="absolute top-3 right-3 flex items-center gap-1 bg-white rounded-full px-2.5 py-1 shadow-sm">
                         <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                        <span className="text-xs font-black text-gray-800">{parseFloat(restaurant.rating).toFixed(1)}</span>
+                        <span className="text-xs font-black text-gray-800">{isNaN(parseFloat(restaurant.rating)) ? "—" : parseFloat(restaurant.rating).toFixed(1)}</span>
                       </div>
 
                       {/* Remove fav */}
@@ -84,7 +85,7 @@ export default function Favorites() {
                         onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFavorite(restaurant.id); }}
                         className="absolute top-3 left-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow-sm hover:scale-110 transition-transform"
                       >
-                        <Heart className="h-4 w-4 fill-red-500 text-red-500" />
+                        <Heart aria-label="إزالة من المفضلة" className="h-4 w-4 fill-red-500 text-red-500" />
                       </button>
 
                       {/* Min price */}
@@ -101,7 +102,7 @@ export default function Favorites() {
                           "text-xs font-bold px-2 py-0.5 rounded-full",
                           isCafe ? "bg-amber-600/80 text-white" : "bg-primary/80 text-white"
                         )}>
-                          {isCafe ? "كفيه" : (restaurant.cuisineType ?? "مطعم")}
+                          {isCafe ? "كافيه" : (restaurant.cuisineType ?? "مطعم")}
                         </span>
                       </div>
                     </div>

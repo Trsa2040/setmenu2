@@ -1,5 +1,5 @@
 import { useListCities, useListRestaurants, useListAds, ListRestaurantsParams } from "@workspace/api-client-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
 import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
@@ -30,19 +30,25 @@ const venueFilters = [
 export default function Home() {
   const [cityId, setCityId] = useState<number | undefined>(undefined);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [cuisine, setCuisine] = useState<(typeof cuisineCategories)[number]["value"]>("all");
   const [venueFilter, setVenueFilter] = useState<(typeof venueFilters)[number]["value"]>("all");
   const [cityOpen, setCityOpen] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const { data: cities } = useListCities();
 
   const params: ListRestaurantsParams = { kind: "restaurant" };
   if (cityId) params.cityId = cityId;
-  if (search) params.search = search;
+  if (debouncedSearch) params.search = debouncedSearch;
   if (cuisine !== "all") params.cuisineType = cuisine;
   if (venueFilter !== "all") params.venueType = venueFilter as "standalone" | "hotel";
 
-  const { data: restaurants, isLoading } = useListRestaurants(params);
+  const { data: restaurants, isLoading, isError } = useListRestaurants(params);
   const { data: ads } = useListAds({ cityId, kind: "restaurant" });
   const { toggleFavorite, isFavorite } = useFavorites();
   const { coords, loading: locating, request: requestLocation, clear: clearLocation } = useGeolocation();
@@ -309,11 +315,23 @@ export default function Home() {
                 <div className="h-3 bg-gray-100 rounded-full w-3/4" />
               </div>
             ))
+          ) : isError ? (
+            <div className="py-20 text-center space-y-3">
+              <div className="text-5xl">⚠️</div>
+              <p className="text-gray-500 font-bold text-lg">تعذّر تحميل البيانات</p>
+              <p className="text-gray-400 text-sm">يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً</p>
+            </div>
           ) : (sortedRestaurants?.length ?? 0) === 0 ? (
-            <div className="py-20 text-center">
-              <div className="text-5xl mb-4">🍽️</div>
+            <div className="py-20 text-center space-y-4">
+              <div className="text-5xl">🍽️</div>
               <p className="text-gray-500 font-bold text-lg">لا توجد نتائج</p>
-              <p className="text-gray-400 text-sm mt-1">جرب تغيير الفلتر أو المدينة</p>
+              <p className="text-gray-400 text-sm">جرب تغيير الفلتر أو المدينة</p>
+              <button
+                onClick={() => { setSearch(""); setCityId(undefined); setCuisine("all"); setVenueFilter("all"); }}
+                className="mx-auto flex items-center gap-1.5 px-4 py-2 rounded-full border border-gray-300 text-sm font-bold text-gray-600 hover:bg-gray-50 transition-colors"
+              >
+                مسح جميع الفلاتر
+              </button>
             </div>
           ) : (
             sortedRestaurants?.map((restaurant) => {
@@ -394,7 +412,7 @@ export default function Home() {
                               <div className="flex items-end justify-between gap-2">
                                 <p className="font-black text-white text-base leading-snug drop-shadow-md line-clamp-1">{MEAL_LABELS[mealType]}</p>
                                 {pkg ? (
-                                  <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{pkg.price} ر.س</span>
+                                  <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{Number.isFinite(Number(pkg.price)) ? Number(pkg.price).toLocaleString("ar-SA") : "—"} ر.س</span>
                                 ) : (
                                   <span className="text-white/50 text-xs font-bold whitespace-nowrap shrink-0">غير متاح</span>
                                 )}

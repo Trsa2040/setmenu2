@@ -57,11 +57,14 @@ async function verifyAndMaybeRehash(
 }
 
 router.post("/admin/auth/login", async (req, res): Promise<void> => {
-  const body = AdminLoginBody.safeParse(req.body);
-  if (!body.success) {
+  const rawBody = AdminLoginBody.safeParse(req.body);
+  if (!rawBody.success) {
     res.status(400).json({ error: "البريد الإلكتروني وكلمة المرور مطلوبان" });
     return;
   }
+  // Normalize email: trim + lowercase so casing/space variants don't bypass rate-limiting or fail lookup
+  const normalizedEmail = rawBody.data.email.trim().toLowerCase();
+  const body = { data: { ...rawBody.data, email: normalizedEmail } };
 
   // Brute-force protection — reject before any DB look-up if the key is locked
   const ip = (req.ip ?? req.socket?.remoteAddress ?? "unknown");

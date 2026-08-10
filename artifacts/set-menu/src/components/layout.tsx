@@ -35,7 +35,7 @@ export function VisitorLayout({ children }: LayoutProps) {
             <span className="font-black text-xl tracking-tight">سيت منيو</span>
           </Link>
 
-          <nav className="flex items-center gap-1">
+          <nav aria-label="التنقل الرئيسي" className="flex items-center gap-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href);

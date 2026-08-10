@@ -110,6 +110,10 @@ function ChangeOwnerPasswordModal({ onClose }: { onClose: () => void }) {
       toast({ variant: "destructive", title: "خطأ", description: "كلمة المرور الجديدة وتأكيدها غير متطابقتين" });
       return;
     }
+    if (form.newPassword === form.currentPassword) {
+      toast({ variant: "destructive", title: "خطأ", description: "كلمة المرور الجديدة يجب أن تختلف عن الحالية" });
+      return;
+    }
     changePassword.mutate(
       { data: { currentPassword: form.currentPassword, newPassword: form.newPassword, confirmPassword: form.confirmPassword } },
       {
@@ -150,6 +154,7 @@ function ChangeOwnerPasswordModal({ onClose }: { onClose: () => void }) {
             <input
               type="password"
               required
+              maxLength={128}
               value={form.currentPassword}
               onChange={(e) => setForm({ ...form, currentPassword: e.target.value })}
               className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all"
@@ -163,6 +168,7 @@ function ChangeOwnerPasswordModal({ onClose }: { onClose: () => void }) {
               type="password"
               required
               minLength={8}
+              maxLength={128}
               value={form.newPassword}
               onChange={(e) => setForm({ ...form, newPassword: e.target.value })}
               className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all"
@@ -177,6 +183,7 @@ function ChangeOwnerPasswordModal({ onClose }: { onClose: () => void }) {
               type="password"
               required
               minLength={8}
+              maxLength={128}
               value={form.confirmPassword}
               onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
               className={`w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all ${confirmMismatch ? "border-red-300" : ""}`}
@@ -268,8 +275,19 @@ function MainAccountDashboard({
   };
 
   const handleSaveProfile = () => {
+    const trimmedName  = editForm.name.trim();
+    const trimmedPhone = editForm.phone.trim().replace(/\s/g, "");
+    const trimmedVat   = editForm.vatNumber.trim();
+
+    if (!trimmedName) {
+      toast({ variant: "destructive", title: "خطأ", description: "الاسم مطلوب" }); return;
+    }
+    if (trimmedPhone && !/^(\+?966|05)\d{8}$/.test(trimmedPhone)) {
+      toast({ variant: "destructive", title: "رقم الجوال غير صالح", description: "أدخل رقماً سعودياً (05xxxxxxxx أو +966xxxxxxxxx)" }); return;
+    }
+
     updateProfile.mutate(
-      { data: { name: editForm.name || undefined, phone: editForm.phone || undefined, vatNumber: editForm.vatNumber || undefined } },
+      { data: { name: trimmedName, phone: trimmedPhone || undefined, vatNumber: trimmedVat || undefined } },
       {
         onSuccess: () => {
           toast({ title: "تم الحفظ ✓" });
@@ -422,17 +440,23 @@ function MainAccountDashboard({
                     <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${statusColor(branch.approvalStatus)}`}>
                       {statusLabel(branch.approvalStatus)}
                     </span>
-                    {branch.approvalStatus === "approved" && (
-                      <>
-                        <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${branch.subscriptionStatus === "active" ? "text-emerald-600 bg-emerald-50 border-emerald-200" : "text-red-600 bg-red-50 border-red-200"}`}>
-                          {branch.subscriptionStatus === "active" ? "اشتراك نشط" : "غير مشترك"}
-                        </span>
-                        <span className="text-xs text-muted-foreground flex items-center gap-1">
-                          <Clock className="h-3 w-3" />
-                          ينتهي {new Date(branch.subscriptionEndsAt).toLocaleDateString("ar-SA", { year: "numeric", month: "short", day: "numeric" })}
-                        </span>
-                      </>
-                    )}
+                    {branch.approvalStatus === "approved" && (() => {
+                      const endsAt = branch.subscriptionEndsAt ? new Date(branch.subscriptionEndsAt) : null;
+                      const isReallyActive = branch.subscriptionStatus === "active" && endsAt !== null && endsAt.getTime() >= Date.now();
+                      return (
+                        <>
+                          <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${isReallyActive ? "text-emerald-600 bg-emerald-50 border-emerald-200" : "text-red-600 bg-red-50 border-red-200"}`}>
+                            {isReallyActive ? "اشتراك نشط" : branch.subscriptionStatus === "active" ? "انتهى الاشتراك" : "غير مشترك"}
+                          </span>
+                          {endsAt && !isNaN(endsAt.getTime()) && (
+                            <span className="text-xs text-muted-foreground flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              {isReallyActive ? "ينتهي" : "انتهى"} {endsAt.toLocaleDateString("ar-SA", { year: "numeric", month: "short", day: "numeric" })}
+                            </span>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
                 {branch.approvalStatus === "draft" ? (
@@ -484,19 +508,19 @@ function MainAccountDashboard({
             <div className="space-y-1.5">
               <Label className="font-bold text-sm">اسم الشركة / المؤسسة</Label>
               <Input value={editForm.name} onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
-                className="rounded-xl h-11 border-2 focus-visible:ring-primary" />
+                className="rounded-xl h-11 border-2 focus-visible:ring-primary" maxLength={100} />
             </div>
             <div className="space-y-1.5">
               <Label className="font-bold text-sm">رقم الجوال الرئيسي</Label>
               <Input value={editForm.phone} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
-                className="rounded-xl h-11 border-2 focus-visible:ring-primary" dir="ltr" placeholder="05XXXXXXXX" />
+                className="rounded-xl h-11 border-2 focus-visible:ring-primary" dir="ltr" placeholder="05XXXXXXXX" maxLength={15} />
             </div>
             <div className="space-y-1.5">
               <Label className="font-bold text-sm">الرقم الضريبي (VAT)</Label>
               <Input value={editForm.vatNumber} onChange={(e) => setEditForm((f) => ({ ...f, vatNumber: e.target.value }))}
                 className="rounded-xl h-11 border-2 focus-visible:ring-primary" dir="ltr" placeholder="3XXXXXXXXXXX003" maxLength={15} />
             </div>
-            <Button onClick={handleSaveProfile} disabled={updateProfile.isPending}
+            <Button onClick={handleSaveProfile} disabled={updateProfile.isPending || !editForm.name.trim()}
               className="w-full h-11 rounded-xl font-bold gap-2">
               {updateProfile.isPending
                 ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الحفظ...</>
@@ -577,21 +601,33 @@ function MainAccountDashboard({
                     <option key={b.id} value={String(b.id)}>{b.name}</option>
                   ))}
                 </select>
-                <input
-                  value={composeForm.subject}
-                  onChange={(e) => setComposeForm((f) => ({ ...f, subject: e.target.value }))}
-                  placeholder="الموضوع"
-                  className="w-full h-9 rounded-xl border bg-background px-3 text-sm font-medium focus:outline-none focus:border-primary"
-                  dir="rtl"
-                />
-                <textarea
-                  value={composeForm.body}
-                  onChange={(e) => setComposeForm((f) => ({ ...f, body: e.target.value }))}
-                  placeholder="نص الرسالة..."
-                  rows={3}
-                  className="w-full rounded-xl border bg-background px-3 py-2 text-sm font-medium focus:outline-none focus:border-primary resize-none"
-                  dir="rtl"
-                />
+                <div className="space-y-1">
+                  <input
+                    value={composeForm.subject}
+                    onChange={(e) => setComposeForm((f) => ({ ...f, subject: e.target.value.slice(0, 200) }))}
+                    placeholder="الموضوع"
+                    maxLength={200}
+                    className="w-full h-9 rounded-xl border bg-background px-3 text-sm font-medium focus:outline-none focus:border-primary"
+                    dir="rtl"
+                  />
+                  {composeForm.subject.length > 150 && (
+                    <p className="text-[10px] text-muted-foreground text-left">{composeForm.subject.length}/200</p>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <textarea
+                    value={composeForm.body}
+                    onChange={(e) => setComposeForm((f) => ({ ...f, body: e.target.value.slice(0, 2000) }))}
+                    placeholder="نص الرسالة..."
+                    rows={3}
+                    maxLength={2000}
+                    className="w-full rounded-xl border bg-background px-3 py-2 text-sm font-medium focus:outline-none focus:border-primary resize-none"
+                    dir="rtl"
+                  />
+                  {composeForm.body.length > 1500 && (
+                    <p className="text-[10px] text-muted-foreground text-left">{composeForm.body.length}/2000</p>
+                  )}
+                </div>
                 <div className="flex gap-2 justify-end">
                   <button
                     onClick={() => { setComposeOpen(false); setComposeForm({ restaurantId: "", subject: "", body: "" }); }}
@@ -635,7 +671,7 @@ function MainAccountDashboard({
                   <div
                     key={msg.id}
                     onClick={() => {
-                      if (!msg.isRead) {
+                      if (!msg.isRead && !markRead.isPending) {
                         markRead.mutate(
                           { messageId: msg.id },
                           { onSuccess: () => { void refetchMessages(); } }
@@ -656,7 +692,7 @@ function MainAccountDashboard({
                         {new Date(msg.createdAt).toLocaleDateString("ar-SA")}
                       </span>
                     </div>
-                    <p className="text-sm text-muted-foreground leading-relaxed pr-4">{msg.body}</p>
+                    <p className="text-sm text-muted-foreground leading-relaxed pr-4 line-clamp-3">{msg.body}</p>
                     <div className="flex items-center gap-1 pr-4 pt-0.5">
                       <Building2 className="h-3 w-3 text-muted-foreground/50" />
                       <span className="text-xs text-muted-foreground">{msg.restaurantName}</span>
@@ -689,7 +725,7 @@ function MainAccountDashboard({
                         </p>
                       </div>
                       <div className="text-left shrink-0">
-                        <p className="font-black text-lg">{inv.amount} <span className="text-xs font-bold">ر.س</span></p>
+                        <p className="font-black text-lg">{Number.isFinite(Number(inv.amount)) ? Number(inv.amount).toLocaleString("ar-SA", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) : "—"} <span className="text-xs font-bold">ر.س</span></p>
                         <span className={cn(
                           "text-[10px] font-bold px-2 py-0.5 rounded-full block text-center mt-0.5",
                           inv.status === "paid" ? "bg-emerald-100 text-emerald-700"
@@ -703,12 +739,12 @@ function MainAccountDashboard({
                     <div className="flex items-center gap-3 text-[11px] text-muted-foreground pt-1.5 border-t">
                       <span className="flex items-center gap-1">
                         <Clock className="h-3 w-3" />
-                        الاستحقاق: {new Date(inv.dueDate).toLocaleDateString("ar-SA")}
+                        الاستحقاق: {(() => { const d = new Date(inv.dueDate); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })()}
                       </span>
                       {inv.paidAt && (
                         <span className="flex items-center gap-1 text-emerald-600">
                           <CheckCircle2 className="h-3 w-3" />
-                          مدفوع {new Date(inv.paidAt).toLocaleDateString("ar-SA")}
+                          مدفوع {(() => { const d = new Date(inv.paidAt); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })()}
                         </span>
                       )}
                     </div>
@@ -829,31 +865,40 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
   };
 
   const handleSubmit = () => {
-    if (!form.name || !form.cityId) {
+    const trimmedName  = form.name.trim();
+    const trimmedPhone = form.phone.trim().replace(/\s/g, "");
+    const trimmedCR    = form.commercialRegNumber.trim();
+
+    if (!trimmedName || !form.cityId) {
       toast({ variant: "destructive", title: "خطأ", description: "اسم الفرع والمدينة مطلوبان" });
       return;
     }
-    if (!form.phone) {
+    if (!trimmedPhone) {
       toast({ variant: "destructive", title: "خطأ", description: "رقم الجوال / واتساب مطلوب" });
       return;
     }
-    if (!form.commercialRegNumber) {
-      toast({ variant: "destructive", title: "خطأ", description: "رقم السجل التجاري مطلوب" });
+    if (!/^(\+?966|05)\d{8}$/.test(trimmedPhone)) {
+      toast({ variant: "destructive", title: "رقم هاتف غير صالح", description: "أدخل رقماً سعودياً صحيحاً (مثال: 05xxxxxxxx)" });
+      return;
+    }
+    if (!trimmedCR || trimmedCR.length !== 10) {
+      toast({ variant: "destructive", title: "رقم السجل التجاري غير صالح", description: "يجب أن يكون رقم السجل التجاري 10 أرقام" });
       return;
     }
     if (!crFileUrl) {
       toast({ variant: "destructive", title: "خطأ", description: "يرجى رفع صورة السجل التجاري للفرع" });
       return;
     }
+    if (createBranch.isPending) return;
     createBranch.mutate(
       {
         data: {
-          name: form.name,
+          name: trimmedName,
           cityId: parseInt(form.cityId),
           kind: form.kind,
-          phone: form.phone,
+          phone: trimmedPhone,
           commercialRegImageUrl: crFileUrl,
-          commercialRegNumber: form.commercialRegNumber,
+          commercialRegNumber: trimmedCR,
           venueType: form.venueType,
           ...(shopLicenseUrl ? { shopLicenseImageUrl: shopLicenseUrl } : {}),
         },
@@ -888,6 +933,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               className="rounded-xl h-11 border-2 focus-visible:ring-primary"
+              maxLength={100}
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -937,6 +983,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
               onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
               className="rounded-xl h-11 border-2 focus-visible:ring-primary"
               dir="ltr"
+              maxLength={15}
             />
           </div>
           <div className="space-y-1.5">
@@ -944,9 +991,11 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
             <Input
               placeholder="10XXXXXXXX"
               value={form.commercialRegNumber}
-              onChange={(e) => setForm((f) => ({ ...f, commercialRegNumber: e.target.value }))}
+              onChange={(e) => setForm((f) => ({ ...f, commercialRegNumber: e.target.value.replace(/\D/g, "").slice(0, 10) }))}
               className="rounded-xl h-11 border-2 focus-visible:ring-primary"
               dir="ltr"
+              inputMode="numeric"
+              maxLength={10}
             />
           </div>
           <div className="space-y-1.5">
@@ -1031,6 +1080,12 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
       toast({ variant: "destructive", title: "خطأ في التواريخ", description: "تاريخ الانتهاء يجب أن يكون بعد تاريخ البداية" });
       return;
     }
+    // Start date must not be earlier than today
+    const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+    if (startTs < todayStart.getTime()) {
+      toast({ variant: "destructive", title: "تاريخ البداية غير صالح", description: "يجب أن يكون تاريخ البداية اليوم أو لاحقاً" });
+      return;
+    }
     createAd.mutate(
       {
         branchId,
@@ -1081,18 +1136,26 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
             <Input
               placeholder="مثال: عرض خاص لهذا الأسبوع"
               value={form.title}
-              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+              maxLength={100}
+              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value.slice(0, 100) }))}
               className="rounded-xl h-11 border-2 focus-visible:ring-primary"
             />
+            {form.title.length > 70 && (
+              <p className="text-[10px] text-muted-foreground text-left">{form.title.length}/100</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label className="font-bold text-sm">وصف الإعلان</Label>
             <Input
               placeholder="تفاصيل إضافية عن الإعلان"
               value={form.description}
-              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+              maxLength={300}
+              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value.slice(0, 300) }))}
               className="rounded-xl h-11 border-2 focus-visible:ring-primary"
             />
+            {form.description.length > 200 && (
+              <p className="text-[10px] text-muted-foreground text-left">{form.description.length}/300</p>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
@@ -1179,6 +1242,11 @@ export default function OwnerDashboard() {
   const [profileErrors, setProfileErrors] = useState<Record<string, boolean>>({});
   const isInit = useRef(false);
 
+  // Reset init flag when the active branch changes so the new branch data is picked up
+  useEffect(() => {
+    isInit.current = false;
+  }, [restaurantId]);
+
   // Initialize profile form from server data once (and whenever restaurantId changes)
   useEffect(() => {
     if (restaurant && !isInit.current) {
@@ -1213,6 +1281,10 @@ export default function OwnerDashboard() {
     }
     if (status === 403) {
       toast({ variant: "destructive", title: "خطأ", description: "لا تملك صلاحية إدارة هذا الفرع" });
+      return;
+    }
+    if (status === 409) {
+      toast({ variant: "destructive", title: "طلب قيد المراجعة", description: "يوجد طلب تجديد اشتراك قيد المراجعة. يرجى انتظار معالجة الطلب الحالي." });
       return;
     }
     toast({ variant: "destructive", title: "خطأ", description: "تعذّر تحديث الاشتراك، حاول مرة أخرى" });
@@ -1315,6 +1387,8 @@ export default function OwnerDashboard() {
   const isPendingApproval = restaurant.approvalStatus === "pending";
   const isNotApproved     = restaurant.approvalStatus !== "approved";
   const isSetupComplete = !!restaurant.logoUrl;
+  const _subEndsAt        = restaurant.subscriptionEndsAt ? new Date(restaurant.subscriptionEndsAt) : null;
+  const isReallyActive    = isActive && _subEndsAt !== null && _subEndsAt.getTime() >= Date.now();
 
   /* ── Header card (shared between wizard and normal dashboard) ── */
   const headerEl = (
@@ -1367,12 +1441,26 @@ export default function OwnerDashboard() {
               {isPendingApproval ? "معلقة" : isActive ? "نشط" : "غير مشترك"}
             </div>
           </div>
-          {isActive && !isPendingApproval && (
-            <div className="text-xs text-muted-foreground border-r border-border pr-4 mr-1">
-              <span className="block">ينتهي في</span>
-              <span className="font-bold text-foreground">{new Date(restaurant.subscriptionEndsAt).toLocaleDateString("ar-SA")}</span>
-            </div>
-          )}
+          {isActive && !isPendingApproval && restaurant.subscriptionEndsAt && (() => {
+            const endsAt = new Date(restaurant.subscriptionEndsAt);
+            const daysLeft = Math.ceil((endsAt.getTime() - Date.now()) / 86400000);
+            const isExpired = daysLeft < 0;
+            return (
+              <div className="text-xs text-muted-foreground border-r border-border pr-4 mr-1">
+                <span className="block">{isExpired ? "انتهى في" : "ينتهي في"}</span>
+                <span className={`font-bold ${isExpired ? "text-destructive" : "text-foreground"}`}>{endsAt.toLocaleDateString("ar-SA")}</span>
+                {isExpired ? (
+                  <span className="block font-bold mt-0.5 text-destructive">انتهى الاشتراك</span>
+                ) : daysLeft === 0 ? (
+                  <span className="block font-bold mt-0.5 text-amber-600">ينتهي اليوم</span>
+                ) : (
+                  <span className={`block font-bold mt-0.5 ${daysLeft <= 7 ? "text-amber-600" : "text-emerald-600"}`}>
+                    {daysLeft} يوم متبقي
+                  </span>
+                )}
+              </div>
+            );
+          })()}
           {isPendingApproval && (
             <div className="text-xs text-amber-700 border-r border-amber-200 pr-4 mr-1">
               <span className="block font-bold">بانتظار اعتماد الإدارة</span>
@@ -1391,7 +1479,8 @@ export default function OwnerDashboard() {
             />
             <button
               onClick={() => { setConfirmPending(true); setActivationResult(null); }}
-              disabled={updateOwnSubscription.isPending || isNotApproved}
+              disabled={updateOwnSubscription.isPending || isNotApproved || isReallyActive || isPendingApproval}
+              title={isReallyActive ? "الاشتراك نشط بالفعل" : isPendingApproval ? "طلبك قيد المراجعة" : undefined}
               className="h-9 px-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
             >
               <Bell className="h-3 w-3" /> طلب اشتراك
@@ -1530,12 +1619,14 @@ export default function OwnerDashboard() {
   );
 
   const isDraft = restaurant.approvalStatus === "draft";
-  const hasLogo = !!restaurant.logoUrl;
-  const hasPackages = restaurant.packages?.some((p) => p.isActive) ?? false;
-  const hasMenu = (restaurant.menuItems?.length ?? 0) > 0;
-  const hasCuisineType = !!(restaurant.cuisineType);
+  const hasLogo         = !!restaurant.logoUrl;
+  const hasPackages     = restaurant.packages?.some((p) => p.isActive) ?? false;
+  const hasMenu         = (restaurant.menuItems?.length ?? 0) > 0;
+  const hasCuisineType  = !!(restaurant.cuisineType);
+  const hasPhone        = !!(restaurant.phone?.trim());
+  const hasMapsUrl      = !!(restaurant.googleMapsUrl?.trim());
 
-  const allRequiredDone = hasLogo && hasPackages && hasMenu && hasCuisineType;
+  const allRequiredDone = hasLogo && hasPackages && hasMenu && hasCuisineType && hasPhone && hasMapsUrl;
 
   /* ── Draft setup checklist banner ── */
   const draftBanner = isDraft && (
@@ -1546,15 +1637,17 @@ export default function OwnerDashboard() {
         </div>
         <div>
           <p className="font-black text-base text-primary">أكمل إعداد الفرع قبل إرسال طلب الاعتماد</p>
-          <p className="text-xs text-muted-foreground mt-0.5">يجب إكمال البنود الأربعة أدناه قبل إرسال الطلب</p>
+          <p className="text-xs text-muted-foreground mt-0.5">يجب إكمال البنود الستة أدناه قبل إرسال الطلب</p>
         </div>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         {[
-          { done: hasLogo, label: "الهوية البصرية (اللوغو)" },
-          { done: hasPackages, label: "الباكيجات والعروض" },
-          { done: hasMenu, label: "المنيو التفصيلي" },
+          { done: hasLogo,        label: "الهوية البصرية (اللوغو)" },
+          { done: hasPackages,    label: "الباكيجات والعروض" },
+          { done: hasMenu,        label: "المنيو التفصيلي" },
           { done: hasCuisineType, label: "نوع المطبخ" },
+          { done: hasPhone,       label: "رقم الجوال / واتساب" },
+          { done: hasMapsUrl,     label: "رابط خرائط جوجل" },
         ].map(({ done, label }) => (
           <div key={label} className={cn(
             "flex items-center gap-2 rounded-xl px-3 py-2.5 border text-sm font-bold",
@@ -1598,17 +1691,63 @@ export default function OwnerDashboard() {
 
   /* ── Rejection banner ── */
   const rejectionBanner = isRejected && (
-    <div className="rounded-[1.5rem] border border-red-200 bg-red-50 px-5 py-4 flex items-start gap-4">
-      <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0 mt-0.5">
-        <span className="text-red-600 text-lg">✕</span>
+    <div className="rounded-[1.5rem] border border-red-200 bg-red-50 px-5 py-5 space-y-4">
+      <div className="flex items-start gap-4">
+        <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0 mt-0.5">
+          <span className="text-red-600 text-lg">✕</span>
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="font-black text-red-700 text-base mb-1">طلبك مرفوض</p>
+          <p className="text-sm text-red-600 leading-relaxed">
+            {restaurant.rejectionReason || "لم يتم تقديم سبب للرفض. يرجى التواصل مع الإدارة."}
+          </p>
+          <p className="text-xs text-red-400 mt-2">عدّل بياناتك ثم أعد إرسال الطلب للمراجعة.</p>
+        </div>
       </div>
-      <div className="flex-1 min-w-0">
-        <p className="font-black text-red-700 text-base mb-1">طلبك مرفوض</p>
-        <p className="text-sm text-red-600 leading-relaxed">
-          {restaurant.rejectionReason || "لم يتم تقديم سبب للرفض. يرجى التواصل مع الإدارة."}
-        </p>
-        <p className="text-xs text-red-400 mt-2">يمكنك تعديل بياناتك وإعادة التقديم أو التواصل مع فريق الدعم.</p>
+      {/* Re-submit checklist */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {[
+          { done: hasLogo,        label: "الهوية البصرية (اللوغو)" },
+          { done: hasPackages,    label: "الباكيجات والعروض" },
+          { done: hasMenu,        label: "المنيو التفصيلي" },
+          { done: hasCuisineType, label: "نوع المطبخ" },
+          { done: hasPhone,       label: "رقم الجوال / واتساب" },
+          { done: hasMapsUrl,     label: "رابط خرائط جوجل" },
+        ].map(({ done, label }) => (
+          <div key={label} className={cn(
+            "flex items-center gap-2 rounded-xl px-3 py-2.5 border text-sm font-bold",
+            done ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-red-100 border-red-300 text-red-700"
+          )}>
+            <CheckCircle2 className={cn("h-4 w-4 shrink-0", done ? "text-emerald-600" : "text-red-300")} />
+            {label}
+          </div>
+        ))}
       </div>
+      <Button
+        onClick={() => {
+          requestApproval.mutate(
+            { branchId: restaurantId },
+            {
+              onSuccess: () => {
+                void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
+                void refetch();
+                toast({ title: "تم الإرسال ✓", description: "سيتم مراجعة طلبك من قِبل الإدارة قريباً" });
+              },
+              onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إرسال الطلب" }),
+            }
+          );
+        }}
+        disabled={requestApproval.isPending || !allRequiredDone}
+        variant="destructive"
+        className="w-full sm:w-auto h-11 rounded-xl font-bold gap-2 disabled:opacity-40"
+      >
+        {requestApproval.isPending
+          ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الإرسال...</>
+          : <><ShieldCheck className="h-4 w-4" /> إعادة إرسال طلب الاعتماد</>}
+      </Button>
+      {!allRequiredDone && (
+        <p className="text-xs text-red-500 font-bold flex items-center gap-1.5">⚠️ أكمل البنود المميّزة باللون الأحمر أولاً</p>
+      )}
     </div>
   );
 
@@ -1786,10 +1925,14 @@ export default function OwnerDashboard() {
                 <Textarea
                   id="summary"
                   value={profileForm.summary}
-                  onChange={(e) => setProfileForm({ ...profileForm, summary: e.target.value })}
+                  onChange={(e) => setProfileForm({ ...profileForm, summary: e.target.value.slice(0, 500) })}
                   className="rounded-xl resize-none min-h-[100px] border-2 focus-visible:ring-primary"
                   placeholder="اكتب وصفاً جذاباً يُعرّف بمنشأتك..."
+                  maxLength={500}
                 />
+                {profileForm.summary.length > 350 && (
+                  <p className="text-[10px] text-muted-foreground text-left">{profileForm.summary.length}/500</p>
+                )}
               </div>
               {/* Venue type — standalone or hotel */}
               <div className="space-y-2">
@@ -1872,7 +2015,8 @@ export default function OwnerDashboard() {
                     id="phone" value={profileForm.phone}
                     onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
                     className="rounded-xl h-12 text-left border-2 focus-visible:ring-primary" dir="ltr"
-                    placeholder="+966 5X XXX XXXX"
+                    placeholder="05xxxxxxxx أو +966xxxxxxxxx"
+                    maxLength={15}
                   />
                 </div>
                 <div className="space-y-2">
@@ -1882,6 +2026,7 @@ export default function OwnerDashboard() {
                     onChange={(e) => setProfileForm({ ...profileForm, googleMapsUrl: e.target.value })}
                     className="rounded-xl h-12 text-left border-2 focus-visible:ring-primary" dir="ltr"
                     placeholder="https://maps.google.com/..."
+                    maxLength={500}
                   />
                 </div>
               </div>
@@ -1959,15 +2104,41 @@ function SetupWizard({
   });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const WIZARD_MAX_GALLERY = 10;
+  const WIZARD_MAX_MB      = 5;
+
+  // Uploads gallery images sequentially, atomically reserving a slot per image
+  // to prevent race conditions when multiple files are selected at once.
   const handleGalleryFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+
+    const oversized = files.filter((f) => f.size > WIZARD_MAX_MB * 1024 * 1024);
+    if (oversized.length > 0) {
+      toast({ variant: "destructive", title: "حجم الصورة كبير جداً", description: `الحد الأقصى ${WIZARD_MAX_MB} ميجابايت لكل صورة` });
+      return;
+    }
+
     for (const file of files) {
+      // Atomically check if a slot is available; reserve it or abort
+      let reserved = false;
+      setGallery((prev) => {
+        if (prev.length >= WIZARD_MAX_GALLERY) return prev;
+        reserved = true;
+        return prev; // actual append happens after upload completes
+      });
+      if (!reserved) {
+        toast({ variant: "destructive", title: "وصلت للحد الأقصى", description: `لا يمكن إضافة أكثر من ${WIZARD_MAX_GALLERY} صور في المعرض` });
+        break;
+      }
       const result = await uploadFile(file);
       if (result) {
-        setGallery((prev) => [...prev, { url: `/api/storage${result.objectPath}`, alt: file.name, sortOrder: prev.length }]);
+        setGallery((prev) => {
+          if (prev.length >= WIZARD_MAX_GALLERY) return prev; // guard again after await
+          return [...prev, { url: `/api/storage${result.objectPath}`, alt: file.name, sortOrder: prev.length }];
+        });
       }
     }
-    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const isSavingStep1 = updateProfile.isPending || replaceGallery.isPending;
@@ -1977,13 +2148,17 @@ function SetupWizard({
     if (!logoUrl) {
       toast({ title: "يرجى رفع شعار المنشأة أولاً", variant: "destructive" }); return;
     }
-    if (!googleMapsUrl) {
+    const trimmedMap = googleMapsUrl.trim();
+    if (!trimmedMap) {
       toast({ title: "يرجى إدخال رابط خرائط جوجل", variant: "destructive" }); return;
+    }
+    if (!/^https:\/\/(maps\.google\.com|goo\.gl\/maps|maps\.app\.goo\.gl)/.test(trimmedMap)) {
+      toast({ title: "رابط الخريطة غير صالح", description: "يجب أن يكون الرابط من Google Maps (maps.google.com أو goo.gl/maps)", variant: "destructive" }); return;
     }
 
     await new Promise<void>((resolve, reject) => {
       updateProfile.mutate(
-        { restaurantId, data: { logoUrl, googleMapsUrl, summary: summary || "" } },
+        { restaurantId, data: { logoUrl, googleMapsUrl: trimmedMap, summary: summary.trim() || "" } },
         { onSuccess: () => resolve(), onError: reject }
       );
     });
@@ -2004,6 +2179,22 @@ function SetupWizard({
   const completeSetup = async () => {
     const pkgs = restaurant.packages ?? [];
 
+    // Validate: active packages must have a valid positive price
+    const invalidActive = pkgs.filter((pkg: MealPackage) => {
+      const edit = pkgEdits[pkg.id];
+      const isActive = edit ? edit.isActive : pkg.isActive;
+      const price = edit ? Number(edit.price) : pkg.price;
+      return isActive && (!Number.isFinite(price) || price <= 0);
+    });
+    if (invalidActive.length > 0) {
+      toast({
+        variant: "destructive",
+        title: "يرجى تحديد سعر صحيح",
+        description: `الباقات التالية مفعَّلة بدون سعر: ${invalidActive.map((p: MealPackage) => p.title).join("، ")}`,
+      });
+      return;
+    }
+
     await Promise.all(
       pkgs.map((pkg: MealPackage) => {
         const edit = pkgEdits[pkg.id];
@@ -2017,7 +2208,7 @@ function SetupWizard({
                 title:            edit.title,
                 imageUrl:         edit.imageUrl || undefined,
                 shortDescription: edit.shortDescription,
-                price:            Number(edit.price) || 0,
+                price:            Math.min(99999, Math.max(0, Number(edit.price) || 0)),
                 isActive:         edit.isActive,
               },
             },
@@ -2031,7 +2222,7 @@ function SetupWizard({
     for (const [mealType, items] of Object.entries(menuItems)) {
       items.forEach((item, idx) => {
         if (item.name.trim()) {
-          allItems.push({ category: mealType, name: item.name.trim(), price: Number(item.price) || 0, sortOrder: idx });
+          allItems.push({ category: mealType, name: item.name.trim(), price: Math.min(99999, Math.max(0, Number(item.price) || 0)), sortOrder: idx });
         }
       });
     }
@@ -2180,15 +2371,20 @@ function SetupWizard({
                   value={googleMapsUrl} onChange={(e) => setGoogleMapsUrl(e.target.value)}
                   className="rounded-xl h-11 border-2 text-left" dir="ltr"
                   placeholder="https://maps.google.com/..."
+                  maxLength={500}
                 />
               </div>
               <div className="space-y-1.5">
                 <Label className="font-bold text-sm">وصف مختصر</Label>
                 <Textarea
-                  value={summary} onChange={(e) => setSummary(e.target.value)}
+                  value={summary} onChange={(e) => setSummary(e.target.value.slice(0, 500))}
                   className="rounded-xl resize-none border-2 min-h-[80px]"
                   placeholder="نبذة جذابة عن منشأتك..."
+                  maxLength={500}
                 />
+                {summary.length > 350 && (
+                  <p className="text-[10px] text-muted-foreground text-left">{summary.length}/500</p>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -2475,6 +2671,38 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  // Detect unsaved field changes (title / description / price / image)
+  const isDirty =
+    title.trim()            !== (pkg.title || "").trim()            ||
+    shortDescription.trim() !== (pkg.shortDescription || "").trim() ||
+    Number(price)           !== pkg.price                           ||
+    imageUrl                !== (pkg.imageUrl || "");
+
+  const handleSaveFields = () => {
+    const parsedPrice = Number(price);
+    if (!title.trim() || !shortDescription.trim() || !price || !Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 99999) {
+      const missing: string[] = [];
+      if (!title.trim())            missing.push("اسم البكيج");
+      if (!shortDescription.trim()) missing.push("الوصف");
+      if (!price || !Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 99999) missing.push("السعر (1–99,999)");
+      toast({ variant: "destructive", title: "يرجى إكمال الحقول الإلزامية", description: missing.join(" • ") });
+      return;
+    }
+    updatePackage.mutate(
+      { restaurantId, packageId: pkg.id, data: { isActive, title: title.trim(), price: parsedPrice, shortDescription: shortDescription.trim(), imageUrl: imageUrl || undefined } },
+      {
+        onSuccess: (data) => {
+          queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: RestaurantDetail | undefined) => {
+            if (!old) return old;
+            return { ...old, packages: old.packages.map((p: MealPackage) => (p.id === pkg.id ? data : p)) };
+          });
+          toast({ title: "تم الحفظ ✓", description: "تم تحديث بيانات الباقة" });
+        },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل تحديث الباقة" }),
+      }
+    );
+  };
+
   const handleImageFile = (file: File) => {
     if (!file.type.startsWith("image/")) {
       toast({ title: "يرجى رفع صورة فقط", variant: "destructive" });
@@ -2613,9 +2841,10 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
         <div className="space-y-1.5">
           <Label className="font-bold text-xs text-muted-foreground">اسم البكيج <span className="text-destructive">*</span></Label>
           <Input
-            value={title} onChange={(e) => setTitle(e.target.value)}
+            value={title} onChange={(e) => setTitle(e.target.value.slice(0, 100))}
             className={`rounded-xl h-10 border-2 text-sm font-bold ${!title.trim() ? "border-destructive/50" : ""}`}
             placeholder={meta.label}
+            maxLength={100}
           />
         </div>
 
@@ -2623,17 +2852,33 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
           <div className="space-y-1.5">
             <Label className="font-bold text-xs text-muted-foreground">الوصف <span className="text-destructive">*</span></Label>
             <Textarea
-              value={shortDescription} onChange={(e) => setShortDescription(e.target.value)}
+              value={shortDescription} onChange={(e) => setShortDescription(e.target.value.slice(0, 300))}
               className={`rounded-xl resize-none text-sm border-2 min-h-[72px] ${!shortDescription.trim() ? "border-destructive/50" : ""}`}
               placeholder="وصف مختصر للباقة..."
+              maxLength={300}
             />
           </div>
           <div className="space-y-1.5">
             <Label className="font-bold text-sm">السعر (ريال) <span className="text-destructive">*</span></Label>
             <Input type="number" value={price} onChange={(e) => setPrice(e.target.value)}
-              min="0.01" step="0.01"
+              min="0.01" max="99999" step="0.01"
               className={`rounded-xl font-bold border-2 h-11 ${!price || Number(price) <= 0 ? "border-destructive/50" : ""}`} />
           </div>
+
+          {/* Save button — shown only when fields have unsaved changes */}
+          {isDirty && (
+            <Button
+              size="sm"
+              onClick={handleSaveFields}
+              disabled={updatePackage.isPending}
+              className="w-full rounded-xl h-10 font-bold gap-2"
+            >
+              {updatePackage.isPending
+                ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />جاري الحفظ...</>
+                : "حفظ التعديلات"}
+            </Button>
+          )}
+
           <div className="flex items-center justify-between py-1">
             <Label className="cursor-pointer font-bold text-sm">الباقة متاح اليوم</Label>
             <Switch
@@ -2644,16 +2889,18 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
                   const missing = [];
                   if (!title.trim()) missing.push("اسم البكيج");
                   if (!shortDescription.trim()) missing.push("الوصف");
-                  if (!price || Number(price) <= 0) missing.push("السعر");
+                  const parsedPriceSwitch = Number(price);
+                  if (!price || !Number.isFinite(parsedPriceSwitch) || parsedPriceSwitch <= 0 || parsedPriceSwitch > 99999) missing.push("السعر (1–99,999)");
                   if (!imageUrl) missing.push("صورة الباقة");
                   if (missing.length > 0) {
                     toast({ variant: "destructive", title: "يرجى إكمال الحقول الإلزامية", description: missing.join(" • ") });
                     return;
                   }
                 }
+                const parsedPriceFinal = Number.isFinite(Number(price)) ? Number(price) : 0;
                 setIsActive(val);
                 updatePackage.mutate(
-                  { restaurantId, packageId: pkg.id, data: { isActive: val, title, price: Number(price), shortDescription, imageUrl: imageUrl || undefined } },
+                  { restaurantId, packageId: pkg.id, data: { isActive: val, title, price: parsedPriceFinal, shortDescription, imageUrl: imageUrl || undefined } },
                   {
                     onSuccess: (data) => {
                       queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: RestaurantDetail | undefined) => {
@@ -2723,15 +2970,38 @@ function VenueGalleryEditor({
     onError: () => toast({ variant: "destructive", title: "خطأ في الرفع", description: "فشل رفع الصورة، حاول مجدداً" }),
   });
 
+  const MAX_GALLERY_IMAGES = 15;
+  const MAX_FILE_SIZE_MB   = 5;
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
-    for (const file of files) {
+    if (fileInputRef.current) fileInputRef.current.value = "";
+
+    // File-size guard
+    const oversized = files.filter((f) => f.size > MAX_FILE_SIZE_MB * 1024 * 1024);
+    if (oversized.length > 0) {
+      toast({ variant: "destructive", title: "حجم الصورة كبير جداً", description: `الحد الأقصى ${MAX_FILE_SIZE_MB} ميجابايت لكل صورة` });
+      return;
+    }
+
+    // Gallery count guard
+    const currentCount = gallery.length;
+    const allowed = MAX_GALLERY_IMAGES - currentCount;
+    if (allowed <= 0) {
+      toast({ variant: "destructive", title: "وصلت للحد الأقصى", description: `لا يمكن إضافة أكثر من ${MAX_GALLERY_IMAGES} صورة في المعرض` });
+      return;
+    }
+    const filesToUpload = files.slice(0, allowed);
+    if (filesToUpload.length < files.length) {
+      toast({ title: "تنبيه", description: `سيتم رفع ${filesToUpload.length} صورة فقط (الحد الأقصى ${MAX_GALLERY_IMAGES})` });
+    }
+
+    for (const file of filesToUpload) {
       const result = await uploadFile(file);
       if (result) {
         setGallery((prev) => [...prev, { url: `/api/storage${result.objectPath}`, alt: file.name, sortOrder: prev.length }]);
       }
     }
-    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const removeImage = (idx: number) =>
@@ -2861,7 +3131,7 @@ function MenuEditor({
   const handleSave = () => {
     const payload = items
       .filter((r) => r.name.trim())
-      .map((r, idx) => ({ category: "general", name: r.name.trim(), price: Number(r.price) || 0, sortOrder: idx }));
+      .map((r, idx) => ({ category: "general", name: r.name.trim(), price: Math.min(99999, Math.max(0, Number(r.price) || 0)), sortOrder: idx }));
 
     replaceItems.mutate(
       { restaurantId, data: { items: payload } },
@@ -2952,11 +3222,12 @@ function MenuEditor({
                       onChange={(e) => updateItem(idx, "name", e.target.value)}
                       className="rounded-xl h-11 border-2 text-sm pr-9 focus-visible:ring-primary"
                       placeholder="مثال: حمص بالزيت، كبسة دجاج..."
+                      maxLength={100}
                     />
                     <GripVertical className="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/30 group-hover:text-muted-foreground/60 transition-colors pointer-events-none" />
                   </div>
                   <Input
-                    type="number" min="0"
+                    type="number" min="0" max="99999"
                     value={item.price}
                     onChange={(e) => updateItem(idx, "price", e.target.value)}
                     className="rounded-xl h-11 border-2 text-sm font-bold text-left w-28 focus-visible:ring-primary"

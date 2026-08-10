@@ -1,5 +1,5 @@
 import { useListCities, useListRestaurants, useListAds, ListRestaurantsParams } from "@workspace/api-client-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
 import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
@@ -26,19 +26,25 @@ const cafeVenueFilters = [
 export default function Cafes() {
   const [cityId, setCityId] = useState<number | undefined>(undefined);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [cuisine, setCuisine] = useState<(typeof cafeCategories)[number]["value"]>("all");
   const [venueFilter, setVenueFilter] = useState<(typeof cafeVenueFilters)[number]["value"]>("all");
   const [cityOpen, setCityOpen] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const { data: cities } = useListCities();
 
   const params: ListRestaurantsParams = { kind: "cafe" };
   if (cityId) params.cityId = cityId;
-  if (search) params.search = search;
+  if (debouncedSearch) params.search = debouncedSearch;
   if (cuisine !== "all") params.cuisineType = cuisine;
   if (venueFilter !== "all") params.venueType = venueFilter as "standalone" | "hotel";
 
-  const { data: cafes, isLoading } = useListRestaurants(params);
+  const { data: cafes, isLoading, isError } = useListRestaurants(params);
   const { data: ads } = useListAds({ cityId, kind: "cafe" });
   const { toggleFavorite, isFavorite } = useFavorites();
   const { coords, loading: locating, request: requestLocation, clear: clearLocation } = useGeolocation();
@@ -308,11 +314,23 @@ export default function Cafes() {
                 <div className="h-3 bg-gray-100 rounded-full w-3/4" />
               </div>
             ))
+          ) : isError ? (
+            <div className="py-20 text-center space-y-3">
+              <div className="text-5xl">⚠️</div>
+              <p className="text-gray-500 font-bold text-lg">تعذّر تحميل البيانات</p>
+              <p className="text-gray-400 text-sm">يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً</p>
+            </div>
           ) : (sortedCafes?.length ?? 0) === 0 ? (
-            <div className="py-20 text-center">
-              <div className="text-5xl mb-4">☕</div>
+            <div className="py-20 text-center space-y-4">
+              <div className="text-5xl">☕</div>
               <p className="text-gray-500 font-bold text-lg">لا توجد كفيهات</p>
-              <p className="text-gray-400 text-sm mt-1">جرب تغيير الفلتر أو المدينة</p>
+              <p className="text-gray-400 text-sm">جرب تغيير الفلتر أو المدينة</p>
+              <button
+                onClick={() => { setSearch(""); setCityId(undefined); setCuisine("all"); setVenueFilter("all"); }}
+                className="mx-auto flex items-center gap-1.5 px-4 py-2 rounded-full border border-gray-300 text-sm font-bold text-gray-600 hover:bg-gray-50 transition-colors"
+              >
+                مسح جميع الفلاتر
+              </button>
             </div>
           ) : (
             sortedCafes?.map((cafe) => {
@@ -341,7 +359,7 @@ export default function Cafes() {
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <div className="flex items-center gap-1">
                               <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                              <span className="text-xs font-bold text-gray-700">{parseFloat(cafe.rating).toFixed(1)}</span>
+                              <span className="text-xs font-bold text-gray-700">{isNaN(parseFloat(cafe.rating)) ? "—" : parseFloat(cafe.rating).toFixed(1)}</span>
                             </div>
                             {distance !== undefined && Number.isFinite(distance) && (
                               <div className="flex items-center gap-1 text-xs text-amber-600 font-bold">
@@ -392,7 +410,7 @@ export default function Cafes() {
                               <div className="flex items-end justify-between gap-2">
                                 <p className="font-black text-white text-base leading-snug drop-shadow-md line-clamp-1">{CAFE_MEAL_LABELS[mealType]}</p>
                                 {pkg ? (
-                                  <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{pkg.price} ر.س</span>
+                                  <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{Number.isFinite(Number(pkg.price)) ? Number(pkg.price).toLocaleString("ar-SA") : "—"} ر.س</span>
                                 ) : (
                                   <span className="text-white/50 text-xs font-bold whitespace-nowrap shrink-0">غير متاح</span>
                                 )}

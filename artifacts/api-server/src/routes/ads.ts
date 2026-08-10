@@ -44,7 +44,8 @@ router.get("/ads", async (req, res): Promise<void> => {
     .select()
     .from(adsTable)
     .where(and(...conditions))
-    .orderBy(desc(adsTable.createdAt));
+    .orderBy(desc(adsTable.createdAt))
+    .limit(50);
 
   res.json(ListAdsResponse.parse(ads));
 });
@@ -69,7 +70,8 @@ router.get("/admin/ads", requireAdmin(), async (_req, res): Promise<void> => {
     .from(adsTable)
     .innerJoin(restaurantsTable, eq(restaurantsTable.id, adsTable.restaurantId))
     .innerJoin(citiesTable, eq(citiesTable.id, adsTable.cityId))
-    .orderBy(desc(adsTable.createdAt));
+    .orderBy(desc(adsTable.createdAt))
+    .limit(1000);
 
   res.json(ListAdminAdsResponse.parse(rows));
 });
@@ -81,6 +83,20 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
     return;
   }
 
+  // Business-rule validation
+  const trimTitle = body.data.title.trim();
+  const trimDesc  = (body.data.description ?? "").trim();
+  if (!trimTitle) { res.status(400).json({ error: "عنوان الإعلان مطلوب" }); return; }
+  if (!Number.isFinite(body.data.price) || body.data.price < 0) { res.status(400).json({ error: "السعر يجب أن يكون رقماً موجباً أو صفراً" }); return; }
+  const startMs = body.data.startDate.getTime();
+  const endMs   = body.data.endDate.getTime();
+  if (isNaN(startMs) || isNaN(endMs)) { res.status(400).json({ error: "تواريخ الإعلان غير صالحة" }); return; }
+  if (endMs < startMs) { res.status(400).json({ error: "تاريخ انتهاء الإعلان يجب أن يكون بعد تاريخ البداية" }); return; }
+  const todayAdMs = new Date().setHours(0, 0, 0, 0);
+  if (startMs < todayAdMs) { res.status(400).json({ error: "تاريخ بداية الإعلان لا يمكن أن يكون في الماضي" }); return; }
+  if (trimTitle.length > 100) { res.status(400).json({ error: "عنوان الإعلان لا يتجاوز 100 حرف" }); return; }
+  if (trimDesc.length > 300) { res.status(400).json({ error: "وصف الإعلان لا يتجاوز 300 حرف" }); return; }
+
   const [ad] = await db
     .insert(adsTable)
     .values({
@@ -88,8 +104,8 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
       cityId: body.data.cityId,
       kind: body.data.kind,
       imageUrl: body.data.imageUrl,
-      title: body.data.title,
-      description: body.data.description ?? "",
+      title: trimTitle,
+      description: trimDesc,
       startDate: body.data.startDate.toISOString(),
       endDate: body.data.endDate.toISOString(),
       price: body.data.price,
@@ -108,14 +124,37 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
     return;
   }
 
+  // Verify ad exists
+  const [existing] = await db.select({ id: adsTable.id }).from(adsTable).where(eq(adsTable.id, params.data.adId)).limit(1);
+  if (!existing) { res.status(404).json({ error: "الإعلان غير موجود" }); return; }
+
   const updates: Record<string, unknown> = {};
-  if (body.data.imageUrl !== undefined) updates.imageUrl = body.data.imageUrl;
-  if (body.data.title !== undefined) updates.title = body.data.title;
-  if (body.data.description !== undefined) updates.description = body.data.description;
-  if (body.data.startDate !== undefined) updates.startDate = body.data.startDate.toISOString();
-  if (body.data.endDate !== undefined) updates.endDate = body.data.endDate.toISOString();
-  if (body.data.price !== undefined) updates.price = body.data.price;
+  if (body.data.imageUrl    !== undefined) updates.imageUrl    = body.data.imageUrl;
+  if (body.data.title !== undefined) {
+    const trimmedTitle = body.data.title.trim();
+    if (!trimmedTitle) { res.status(400).json({ error: "عنوان الإعلان لا يمكن أن يكون فارغاً" }); return; }
+    if (trimmedTitle.length > 100) { res.status(400).json({ error: "عنوان الإعلان لا يتجاوز 100 حرف" }); return; }
+    updates.title = trimmedTitle;
+  }
+  if (body.data.description !== undefined) {
+    const trimmedDesc = body.data.description.trim();
+    if (trimmedDesc.length > 300) { res.status(400).json({ error: "وصف الإعلان لا يتجاوز 300 حرف" }); return; }
+    updates.description = trimmedDesc;
+  }
+  if (body.data.startDate   !== undefined) updates.startDate   = body.data.startDate.toISOString();
+  if (body.data.endDate     !== undefined) updates.endDate     = body.data.endDate.toISOString();
+  if (body.data.price       !== undefined) {
+    if (!Number.isFinite(body.data.price) || body.data.price < 0) { res.status(400).json({ error: "السعر يجب أن يكون رقماً موجباً أو صفراً" }); return; }
+    updates.price = body.data.price;
+  }
   if (body.data.status !== undefined) updates.status = body.data.status;
+
+  // Date ordering check when both dates are supplied
+  const startMs = body.data.startDate?.getTime();
+  const endMs   = body.data.endDate?.getTime();
+  if (startMs !== undefined && endMs !== undefined && !isNaN(startMs) && !isNaN(endMs) && endMs < startMs) {
+    res.status(400).json({ error: "تاريخ انتهاء الإعلان يجب أن يكون بعد تاريخ البداية" }); return;
+  }
 
   const [ad] = await db.update(adsTable).set(updates).where(eq(adsTable.id, params.data.adId)).returning();
   res.json(UpdateAdResponse.parse(ad));
@@ -150,7 +189,8 @@ router.get("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"])
     .from(adInvoicesTable)
     .innerJoin(restaurantsTable, eq(restaurantsTable.id, adInvoicesTable.restaurantId))
     .innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId))
-    .orderBy(desc(adInvoicesTable.createdAt));
+    .orderBy(desc(adInvoicesTable.createdAt))
+    .limit(500);
 
   res.json(ListAdInvoicesResponse.parse(rows.map((r) => ({
     ...r,
@@ -164,6 +204,9 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
   if (!body.success) {
     res.status(400).json({ error: body.error.message });
     return;
+  }
+  if (!Number.isFinite(body.data.amount) || body.data.amount <= 0 || body.data.amount > 1000000) {
+    res.status(400).json({ error: "المبلغ يجب أن يكون أكبر من صفر ولا يتجاوز مليون ريال" }); return;
   }
 
   const [invoice] = await db
@@ -212,19 +255,18 @@ router.patch("/admin/ad-invoices/:invoiceId", requireAdmin(["super_admin", "ads_
   if (body.data.notes !== undefined) updates.notes = body.data.notes;
   if (body.data.status === "paid") updates.paidAt = new Date();
 
-  await db.update(adInvoicesTable).set(updates).where(eq(adInvoicesTable.id, params.data.invoiceId));
-
   const [row] = await db
+    .update(adInvoicesTable)
+    .set(updates)
+    .where(eq(adInvoicesTable.id, params.data.invoiceId))
+    .returning();
+
+  if (!row) {
+    res.status(404).json({ error: "الفاتورة غير موجودة" }); return;
+  }
+
+  const [joined] = await db
     .select({
-      id: adInvoicesTable.id,
-      adId: adInvoicesTable.adId,
-      restaurantId: adInvoicesTable.restaurantId,
-      amount: adInvoicesTable.amount,
-      status: adInvoicesTable.status,
-      dueDate: adInvoicesTable.dueDate,
-      paidAt: adInvoicesTable.paidAt,
-      notes: adInvoicesTable.notes,
-      createdAt: adInvoicesTable.createdAt,
       restaurantName: restaurantsTable.name,
       adTitle: adsTable.title,
     })
@@ -233,7 +275,13 @@ router.patch("/admin/ad-invoices/:invoiceId", requireAdmin(["super_admin", "ads_
     .innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId))
     .where(eq(adInvoicesTable.id, params.data.invoiceId));
 
-  res.json(UpdateAdInvoiceResponse.parse({ ...row, createdAt: row?.createdAt instanceof Date ? row.createdAt.toISOString() : row?.createdAt }));
+  res.json(UpdateAdInvoiceResponse.parse({
+    ...row,
+    restaurantName: joined?.restaurantName ?? "",
+    adTitle: joined?.adTitle ?? "",
+    createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt,
+    paidAt: row.paidAt instanceof Date ? row.paidAt.toISOString() : row.paidAt,
+  }));
 });
 
 router.get("/admin/subscription-invoices", requireAdmin(["super_admin", "finance_manager"]), async (_req, res): Promise<void> => {
@@ -251,7 +299,8 @@ router.get("/admin/subscription-invoices", requireAdmin(["super_admin", "finance
     })
     .from(subscriptionInvoicesTable)
     .innerJoin(restaurantsTable, eq(restaurantsTable.id, subscriptionInvoicesTable.restaurantId))
-    .orderBy(desc(subscriptionInvoicesTable.createdAt));
+    .orderBy(desc(subscriptionInvoicesTable.createdAt))
+    .limit(500);
 
   res.json(ListSubscriptionInvoicesResponse.parse(rows.map((r) => ({
     ...r,
@@ -265,6 +314,9 @@ router.post("/admin/subscription-invoices", requireAdmin(["super_admin", "financ
   if (!body.success) {
     res.status(400).json({ error: body.error.message });
     return;
+  }
+  if (!Number.isFinite(body.data.amount) || body.data.amount <= 0 || body.data.amount > 1000000) {
+    res.status(400).json({ error: "المبلغ يجب أن يكون أكبر من صفر ولا يتجاوز مليون ريال" }); return;
   }
 
   const [invoice] = await db
