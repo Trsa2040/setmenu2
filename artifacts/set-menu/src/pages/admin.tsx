@@ -713,25 +713,41 @@ function AdminRestaurantDetailPanel({
 
               {/* Commercial reg / Shop license */}
               <div className="bg-muted/30 rounded-2xl p-4">
-                <h3 className="font-black text-sm mb-3 flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-primary" /> رخصة المحل</h3>
+                <h3 className="font-black text-sm mb-3 flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-primary" /> السجل التجاري ورخصة المحل</h3>
                 {r.commercialRegNumber || r.commercialRegName ? (
                   <>
-                    <InfoRow icon={Hash}      label="رقم الرخصة"     value={r.commercialRegNumber ?? undefined} />
-                    <InfoRow icon={Building2} label="اسم السجل التجاري" value={r.commercialRegName ?? undefined} />
+                    <InfoRow icon={Hash}      label="رقم السجل التجاري"  value={r.commercialRegNumber ?? undefined} />
+                    <InfoRow icon={Building2} label="الاسم في السجل"      value={r.commercialRegName ?? undefined} />
                   </>
                 ) : (
-                  <p className="text-sm text-muted-foreground mb-2">لم يتم إدخال رقم الرخصة</p>
+                  <p className="text-sm text-muted-foreground mb-2">لم يتم إدخال بيانات السجل التجاري</p>
                 )}
                 <div className="mt-3">
-                  <p className="text-xs font-bold text-muted-foreground mb-2">صورة رخصة المحل</p>
+                  <p className="text-xs font-bold text-muted-foreground mb-2">صورة السجل التجاري</p>
                   {r.commercialRegImageUrl ? (
                     <div>
                       <a href={r.commercialRegImageUrl} target="_blank" rel="noopener noreferrer">
-                        <img src={r.commercialRegImageUrl} alt="صورة رخصة المحل" className="w-full max-h-48 object-contain rounded-xl border bg-white" />
+                        <img src={r.commercialRegImageUrl} alt="صورة السجل التجاري" className="w-full max-h-48 object-contain rounded-xl border bg-white" />
                       </a>
                       <a href={r.commercialRegImageUrl} target="_blank" rel="noopener noreferrer"
                         className="mt-2 flex items-center gap-1.5 text-xs text-primary font-bold underline underline-offset-2">
-                        <Link className="h-3.5 w-3.5" /> فتح صورة الرخصة في تبويب جديد
+                        <Link className="h-3.5 w-3.5" /> فتح صورة السجل التجاري في تبويب جديد
+                      </a>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">لم يتم رفع صورة السجل التجاري</p>
+                  )}
+                </div>
+                <div className="mt-4">
+                  <p className="text-xs font-bold text-muted-foreground mb-2">صورة رخصة المحل</p>
+                  {r.shopLicenseImageUrl ? (
+                    <div>
+                      <a href={r.shopLicenseImageUrl} target="_blank" rel="noopener noreferrer">
+                        <img src={r.shopLicenseImageUrl} alt="صورة رخصة المحل" className="w-full max-h-48 object-contain rounded-xl border bg-white" />
+                      </a>
+                      <a href={r.shopLicenseImageUrl} target="_blank" rel="noopener noreferrer"
+                        className="mt-2 flex items-center gap-1.5 text-xs text-primary font-bold underline underline-offset-2">
+                        <Link className="h-3.5 w-3.5" /> فتح صورة رخصة المحل في تبويب جديد
                       </a>
                     </div>
                   ) : (
