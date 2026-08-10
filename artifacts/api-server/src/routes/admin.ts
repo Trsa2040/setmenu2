@@ -114,12 +114,12 @@ router.delete("/admin/restaurants/:restaurantId/permanent", async (req, res): Pr
 
   if (!row) { res.status(404).json({ error: "not found" }); return; }
 
-  // Delete child rows first (respecting FK order)
-  const adIds = (await db.select({ id: adsTable.id }).from(adsTable).where(eq(adsTable.restaurantId, id))).map(a => a.id);
-  if (adIds.length > 0) {
-    await db.delete(adInvoicesTable).where(eq(adInvoicesTable.restaurantId, id));
-  }
+  // Delete all child rows first (respecting FK order) before removing the restaurant
+  await db.delete(adInvoicesTable).where(eq(adInvoicesTable.restaurantId, id));
   await db.delete(adsTable).where(eq(adsTable.restaurantId, id));
+  await db.delete(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, id));
+  await db.delete(branchMessagesTable).where(eq(branchMessagesTable.restaurantId, id));
+  await db.delete(ownerToAdminMessagesTable).where(eq(ownerToAdminMessagesTable.restaurantId, id));
   await db.delete(restaurantAnalyticsTable).where(eq(restaurantAnalyticsTable.restaurantId, id));
   await db.delete(menuItemsTable).where(eq(menuItemsTable.restaurantId, id));
   await db.delete(mealPackagesTable).where(eq(mealPackagesTable.restaurantId, id));
