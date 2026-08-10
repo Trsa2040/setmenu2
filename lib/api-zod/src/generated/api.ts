@@ -218,6 +218,7 @@ export const GetRestaurantResponse = zod
         locationClicks: zod.number(),
         shareClicks: zod.number(),
       }),
+      commercialRegImageUrl: zod.string().nullish(),
     }),
   );
 
@@ -315,6 +316,7 @@ export const UpdateRestaurantProfileResponse = zod
         locationClicks: zod.number(),
         shareClicks: zod.number(),
       }),
+      commercialRegImageUrl: zod.string().nullish(),
     }),
   );
 
@@ -413,6 +415,7 @@ export const ReplaceRestaurantGalleryResponse = zod
         locationClicks: zod.number(),
         shareClicks: zod.number(),
       }),
+      commercialRegImageUrl: zod.string().nullish(),
     }),
   );
 
@@ -511,6 +514,7 @@ export const ReplaceMenuGalleryResponse = zod
         locationClicks: zod.number(),
         shareClicks: zod.number(),
       }),
+      commercialRegImageUrl: zod.string().nullish(),
     }),
   );
 
@@ -610,6 +614,7 @@ export const ReplaceMenuItemsResponse = zod
         locationClicks: zod.number(),
         shareClicks: zod.number(),
       }),
+      commercialRegImageUrl: zod.string().nullish(),
     }),
   );
 
@@ -1487,6 +1492,7 @@ export const UpdateRestaurantApprovalResponse = zod
         locationClicks: zod.number(),
         shareClicks: zod.number(),
       }),
+      commercialRegImageUrl: zod.string().nullish(),
     }),
   );
 
@@ -1718,6 +1724,7 @@ export const UpdateRestaurantSubscriptionResponse = zod
         locationClicks: zod.number(),
         shareClicks: zod.number(),
       }),
+      commercialRegImageUrl: zod.string().nullish(),
     }),
   );
 

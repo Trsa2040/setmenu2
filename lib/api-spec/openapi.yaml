@@ -1826,6 +1826,9 @@ components:
                 $ref: "#/components/schemas/MenuItem"
             analytics:
               $ref: "#/components/schemas/AnalyticsSummary"
+            commercialRegImageUrl:
+              type: string
+              nullable: true
           required: [venueGallery, menuGallery, menuItems, analytics]
     MenuItem:
       type: object

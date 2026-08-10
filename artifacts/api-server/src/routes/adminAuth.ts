@@ -67,6 +67,7 @@ router.post("/admin/auth/login", async (req, res): Promise<void> => {
   const ip = (req.ip ?? req.socket?.remoteAddress ?? "unknown");
   const rlKey = adminLoginKey(ip, body.data.email);
   if (isLocked(rlKey)) {
+    await logSystemAudit("brute_force_blocked", `محاولات تسجيل دخول متكررة محظورة — IP: ${ip} — البريد: ${body.data.email}`);
     res.status(429).json({ error: "تم تجاوز الحد الأقصى لمحاولات الدخول، يرجى المحاولة لاحقاً" });
     return;
   }

@@ -372,6 +372,7 @@ export type RestaurantDetail = RestaurantCard & {
   menuGallery: ImageItem[];
   menuItems: MenuItem[];
   analytics: AnalyticsSummary;
+  commercialRegImageUrl?: string | null;
 };
 
 export type UpdateRestaurantProfileRequestVenueType =

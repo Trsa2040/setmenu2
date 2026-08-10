@@ -2,6 +2,11 @@ import React, { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel,
+  AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
+  AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -135,6 +140,7 @@ export function StaffTab() {
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [deactivateTargetId, setDeactivateTargetId] = useState<number | null>(null);
   const [form, setForm] = useState({ name: "", email: "", phone: "", password: "", role: "verifier" as AdminRole, isActive: true });
 
   const resetForm = () => {
@@ -182,17 +188,19 @@ export function StaffTab() {
     }
   };
 
-  const handleDeactivate = (id: number) => {
-    if (!window.confirm("هل أنت متأكد من تعطيل هذا الحساب؟")) return;
+  const confirmDeactivate = () => {
+    if (!deactivateTargetId) return;
     deleteStaff.mutate(
-      { staffId: id },
+      { staffId: deactivateTargetId },
       {
         onSuccess: () => {
           toast({ title: "تم تعطيل الحساب" });
           queryClient.invalidateQueries({ queryKey: getListAdminStaffQueryKey() });
+          setDeactivateTargetId(null);
         },
         onError: async (err: unknown) => {
           toast({ variant: "destructive", title: "تعذّر التعطيل", description: await apiErrorMsg(err) });
+          setDeactivateTargetId(null);
         },
       }
     );
@@ -299,7 +307,7 @@ export function StaffTab() {
                   <div className="flex justify-end gap-2">
                     <button onClick={() => handleEdit(s)} className="w-8 h-8 rounded-lg bg-muted/50 flex items-center justify-center hover:bg-primary hover:text-white transition-colors"><Edit className="w-4 h-4" /></button>
                     {s.role !== "super_admin" && s.isActive && (
-                      <button onClick={() => handleDeactivate(s.id)} className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center hover:bg-red-500 hover:text-white transition-colors"><Trash2 className="w-4 h-4" /></button>
+                      <button onClick={() => setDeactivateTargetId(s.id)} className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center hover:bg-red-500 hover:text-white transition-colors"><Trash2 className="w-4 h-4" /></button>
                     )}
                   </div>
                 </TableCell>
@@ -308,6 +316,28 @@ export function StaffTab() {
           </TableBody>
         </Table>
       </div>
+
+      {/* Deactivate confirmation dialog */}
+      <AlertDialog open={deactivateTargetId !== null} onOpenChange={(open) => { if (!open) setDeactivateTargetId(null); }}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>تعطيل الحساب</AlertDialogTitle>
+            <AlertDialogDescription>
+              هل أنت متأكد من تعطيل هذا الحساب؟ لن يتمكن الموظف من تسجيل الدخول بعد ذلك.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-row-reverse sm:flex-row-reverse gap-2">
+            <AlertDialogCancel disabled={deleteStaff.isPending}>إلغاء</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeactivate}
+              disabled={deleteStaff.isPending}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {deleteStaff.isPending ? "جاري التعطيل…" : "تعطيل"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

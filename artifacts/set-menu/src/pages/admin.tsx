@@ -38,7 +38,6 @@ import {
   getGetAdminMeQueryKey,
   type AdminSessionInfo,
   type ApprovalStatus,
-  type RestaurantDetail,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, useEffect } from "react";
@@ -451,10 +450,10 @@ function RestaurantPreviewModal({
                 </div>
               )}
 
-              {/* Commercial reg link — field returned by backend but not in public OpenAPI type */}
-              {(restaurant as RestaurantDetail & { commercialRegImageUrl?: string }).commercialRegImageUrl && (
+              {/* Commercial reg link */}
+              {restaurant.commercialRegImageUrl && (
                 <div className="px-3 pb-4">
-                  <a href={(restaurant as RestaurantDetail & { commercialRegImageUrl?: string }).commercialRegImageUrl!} target="_blank" rel="noopener noreferrer"
+                  <a href={restaurant.commercialRegImageUrl} target="_blank" rel="noopener noreferrer"
                     className="flex items-center gap-2 text-sm text-primary underline underline-offset-2 font-bold">
                     📋 عرض صورة السجل التجاري
                   </a>
