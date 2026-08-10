@@ -39,7 +39,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, useEffect } from "react";
-import { AdminLoginScreen, StaffTab, AuditTab, ChangePasswordModal, ROLE_LABELS } from "@/components/admin-extensions";
+import { AdminLoginScreen, StaffTab, AuditTab, ChangePasswordModal, OwnerAccountsTab, ROLE_LABELS } from "@/components/admin-extensions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -963,7 +963,7 @@ function AdminRestaurantDetailPanel({
   );
 }
 
-type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "subscription-invoices" | "archive" | "messages" | "staff" | "audit";
+type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "subscription-invoices" | "archive" | "messages" | "staff" | "owners" | "audit";
 
 function AdminDashboardContent({ me }: { me: any }) {
   const [tab, setTab] = useState<AdminTab>("restaurants");
@@ -1352,6 +1352,7 @@ function AdminDashboardContent({ me }: { me: any }) {
     ] : []),
     ...(canAccessStaff ? [
       { key: "staff" as const, label: "فريق العمل", icon: User },
+      { key: "owners" as const, label: "الحسابات المشتركة", icon: User },
     ] : []),
     { key: "audit" as const, label: "سجل الأنشطة", icon: ClipboardList },
   ];
@@ -2874,6 +2875,9 @@ function AdminDashboardContent({ me }: { me: any }) {
       
       {/* ── Staff Tab ── */}
       {tab === "staff" && <StaffTab />}
+
+      {/* ── Owner Accounts Tab ── */}
+      {tab === "owners" && <OwnerAccountsTab />}
 
       {/* ── Audit Tab ── */}
       {tab === "audit" && <AuditTab />}

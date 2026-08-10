@@ -5274,6 +5274,164 @@ export type GetAdminAuditLogQueryResult = NonNullable<
 >;
 export type GetAdminAuditLogQueryError = ErrorType<unknown>;
 
+// ─────────────────────────────────────────────────────────────
+// Owner accounts (admin)
+// ─────────────────────────────────────────────────────────────
+
+export type AdminOwnerAccount = {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  commercialRegNumber: string | null;
+  vatNumber: string | null;
+  commercialRegFileUrl: string | null;
+  createdAt: string;
+  restaurantCount: number;
+};
+
+export type AdminOwnerAccountDetail = AdminOwnerAccount & {
+  restaurants: {
+    id: number;
+    name: string;
+    kind: string;
+    approvalStatus: string;
+    subscriptionStatus: string;
+  }[];
+};
+
+// List
+export const getListAdminOwnerAccountsUrl = () =>
+  `/api/admin/owner-accounts`;
+
+export const listAdminOwnerAccounts = async (
+  options?: RequestInit,
+): Promise<AdminOwnerAccount[]> =>
+  customFetch<AdminOwnerAccount[]>(getListAdminOwnerAccountsUrl(), options);
+
+export const getListAdminOwnerAccountsQueryKey = () =>
+  [getListAdminOwnerAccountsUrl()] as const;
+
+export const getListAdminOwnerAccountsQueryOptions = (options?: {
+  query?: UseQueryOptions<AdminOwnerAccount[], ErrorType<unknown>, AdminOwnerAccount[]>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getListAdminOwnerAccountsQueryKey();
+  return {
+    queryKey,
+    queryFn: ({ signal }: { signal?: AbortSignal }) =>
+      listAdminOwnerAccounts({ signal, ...requestOptions }),
+    ...queryOptions,
+  } as UseQueryOptions<AdminOwnerAccount[], ErrorType<unknown>, AdminOwnerAccount[]>;
+};
+
+export function useListAdminOwnerAccounts(options?: {
+  query?: UseQueryOptions<AdminOwnerAccount[], ErrorType<unknown>, AdminOwnerAccount[]>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<AdminOwnerAccount[], ErrorType<unknown>> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminOwnerAccountsQueryOptions(options);
+  const query = useQuery(queryOptions) as UseQueryResult<AdminOwnerAccount[], ErrorType<unknown>> & { queryKey: QueryKey };
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+// Get one
+export const getAdminOwnerAccountUrl = (ownerId: number) =>
+  `/api/admin/owner-accounts/${ownerId}`;
+
+export const getAdminOwnerAccount = async (
+  ownerId: number,
+  options?: RequestInit,
+): Promise<AdminOwnerAccountDetail> =>
+  customFetch<AdminOwnerAccountDetail>(getAdminOwnerAccountUrl(ownerId), options);
+
+export const getGetAdminOwnerAccountQueryKey = (ownerId: number) =>
+  [getAdminOwnerAccountUrl(ownerId)] as const;
+
+export function useGetAdminOwnerAccount(
+  ownerId: number,
+  options?: {
+    query?: UseQueryOptions<AdminOwnerAccountDetail, ErrorType<unknown>, AdminOwnerAccountDetail>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<AdminOwnerAccountDetail, ErrorType<unknown>> & { queryKey: QueryKey } {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+  const queryKey = queryOptions?.queryKey ?? getGetAdminOwnerAccountQueryKey(ownerId);
+  const queryFn = ({ signal }: { signal?: AbortSignal }) =>
+    getAdminOwnerAccount(ownerId, { signal, ...requestOptions });
+  const query = useQuery({ queryKey, queryFn, enabled: !!ownerId, ...queryOptions }) as UseQueryResult<AdminOwnerAccountDetail, ErrorType<unknown>> & { queryKey: QueryKey };
+  return { ...query, queryKey };
+}
+
+// Reset password
+export const getResetOwnerPasswordUrl = (ownerId: number) =>
+  `/api/admin/owner-accounts/${ownerId}/reset-password`;
+
+export const resetOwnerPassword = async (
+  ownerId: number,
+  body: { newPassword: string },
+  options?: RequestInit,
+): Promise<{ ok: boolean }> =>
+  customFetch<{ ok: boolean }>(getResetOwnerPasswordUrl(ownerId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(body),
+  });
+
+export const getResetOwnerPasswordMutationOptions = (options?: {
+  mutation?: UseMutationOptions<{ ok: boolean }, ErrorType<unknown>, { ownerId: number; data: { newPassword: string } }>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<{ ok: boolean }, ErrorType<unknown>, { ownerId: number; data: { newPassword: string } }> => {
+  const { mutation: mutationOptions, request: requestOptions } = options ?? {};
+  const mutationFn: MutationFunction<{ ok: boolean }, { ownerId: number; data: { newPassword: string } }> = (props) => {
+    const { ownerId, data } = props;
+    return resetOwnerPassword(ownerId, data, requestOptions);
+  };
+  return { mutationFn, ...mutationOptions };
+};
+
+export const useResetOwnerPassword = (options?: {
+  mutation?: UseMutationOptions<{ ok: boolean }, ErrorType<unknown>, { ownerId: number; data: { newPassword: string } }>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const mutationOptions = getResetOwnerPasswordMutationOptions(options);
+  return useMutation(mutationOptions);
+};
+
+// Delete owner account
+export const getDeleteAdminOwnerAccountUrl = (ownerId: number) =>
+  `/api/admin/owner-accounts/${ownerId}`;
+
+export const deleteAdminOwnerAccount = async (
+  ownerId: number,
+  options?: RequestInit,
+): Promise<{ ok: boolean }> =>
+  customFetch<{ ok: boolean }>(getDeleteAdminOwnerAccountUrl(ownerId), {
+    ...options,
+    method: "DELETE",
+  });
+
+export const getDeleteAdminOwnerAccountMutationOptions = (options?: {
+  mutation?: UseMutationOptions<{ ok: boolean }, ErrorType<unknown>, { ownerId: number }>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<{ ok: boolean }, ErrorType<unknown>, { ownerId: number }> => {
+  const { mutation: mutationOptions, request: requestOptions } = options ?? {};
+  const mutationFn: MutationFunction<{ ok: boolean }, { ownerId: number }> = (props) => {
+    const { ownerId } = props;
+    return deleteAdminOwnerAccount(ownerId, requestOptions);
+  };
+  return { mutationFn, ...mutationOptions };
+};
+
+export const useDeleteAdminOwnerAccount = (options?: {
+  mutation?: UseMutationOptions<{ ok: boolean }, ErrorType<unknown>, { ownerId: number }>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const mutationOptions = getDeleteAdminOwnerAccountMutationOptions(options);
+  return useMutation(mutationOptions);
+};
+
 /**
  * @summary Get admin audit log
  */

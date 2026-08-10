@@ -8,6 +8,11 @@ import {
   useGetAdminAuditLog,
   useChangeAdminPassword,
   getListAdminStaffQueryKey,
+  useListAdminOwnerAccounts,
+  useGetAdminOwnerAccount,
+  useResetOwnerPassword,
+  useDeleteAdminOwnerAccount,
+  getListAdminOwnerAccountsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -15,7 +20,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ShieldCheck, Lock, UserPlus, FileText, CheckCircle, XCircle, Trash2, Edit, KeyRound, X } from "lucide-react";
+import { ShieldCheck, Lock, UserPlus, FileText, CheckCircle, XCircle, Trash2, Edit, KeyRound, X, Users, Store, Eye, RefreshCw } from "lucide-react";
 
 export const ROLE_LABELS: Record<string, string> = {
   super_admin: "مدير عام",
@@ -425,6 +430,381 @@ export function AuditTab() {
             )}
           </TableBody>
         </Table>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// Owner Accounts Tab
+// ─────────────────────────────────────────────────────────────
+
+function OwnerDetailDialog({
+  ownerId,
+  onClose,
+}: {
+  ownerId: number;
+  onClose: () => void;
+}) {
+  const { data: owner, isLoading } = useGetAdminOwnerAccount(ownerId);
+  const [resetPwMode, setResetPwMode] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmDeleteOwner, setConfirmDeleteOwner] = useState(false);
+  const resetPassword = useResetOwnerPassword();
+  const deleteOwner = useDeleteAdminOwnerAccount();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const handleResetPassword = () => {
+    if (!newPassword) return;
+    resetPassword.mutate(
+      { ownerId, data: { newPassword } },
+      {
+        onSuccess: () => {
+          toast({ title: "تم تغيير كلمة المرور بنجاح" });
+          setResetPwMode(false);
+          setNewPassword("");
+        },
+        onError: (err: any) => {
+          toast({
+            variant: "destructive",
+            title: "خطأ",
+            description: err?.message ?? "حدث خطأ ما",
+          });
+        },
+      }
+    );
+  };
+
+  const handleDelete = () => {
+    deleteOwner.mutate(
+      { ownerId },
+      {
+        onSuccess: () => {
+          toast({ title: "تم حذف الحساب" });
+          queryClient.invalidateQueries({ queryKey: getListAdminOwnerAccountsQueryKey() });
+          onClose();
+        },
+        onError: (err: any) => {
+          toast({
+            variant: "destructive",
+            title: "لا يمكن الحذف",
+            description: err?.message ?? "حدث خطأ ما",
+          });
+          setConfirmDeleteOwner(false);
+        },
+      }
+    );
+  };
+
+  const APPROVAL_LABELS: Record<string, { label: string; className: string }> = {
+    approved: { label: "معتمد", className: "bg-emerald-100 text-emerald-700" },
+    rejected: { label: "مرفوض", className: "bg-red-100 text-red-700" },
+    pending: { label: "معلق", className: "bg-amber-100 text-amber-700" },
+    hidden: { label: "مخفي", className: "bg-slate-100 text-slate-600" },
+  };
+
+  const SUB_LABELS: Record<string, { label: string; className: string }> = {
+    active: { label: "نشط", className: "bg-emerald-100 text-emerald-700" },
+    inactive: { label: "غير نشط", className: "bg-slate-100 text-slate-600" },
+    expired: { label: "منتهي", className: "bg-red-100 text-red-700" },
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      dir="rtl"
+    >
+      <div className="bg-background rounded-[1.5rem] border shadow-2xl max-w-lg w-full max-h-[90dvh] overflow-y-auto animate-in zoom-in-95 duration-200">
+        {/* Header */}
+        <div className="sticky top-0 bg-background/95 backdrop-blur border-b px-6 py-4 flex items-center justify-between gap-3 rounded-t-[1.5rem]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+              <Users className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h3 className="font-black text-lg leading-tight">{isLoading ? "..." : owner?.name}</h3>
+              <p className="text-xs text-muted-foreground">{isLoading ? "" : owner?.email}</p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="h-8 w-8 rounded-xl bg-muted hover:bg-muted/80 flex items-center justify-center shrink-0"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {isLoading ? (
+          <div className="p-8 text-center text-muted-foreground">جاري التحميل...</div>
+        ) : owner ? (
+          <div className="p-6 space-y-6">
+            {/* Info grid */}
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              {[
+                { label: "الاسم", value: owner.name },
+                { label: "البريد الإلكتروني", value: owner.email },
+                { label: "الهاتف", value: owner.phone ?? "—" },
+                { label: "رقم السجل التجاري", value: owner.commercialRegNumber ?? "—" },
+                { label: "الرقم الضريبي", value: owner.vatNumber ?? "—" },
+                {
+                  label: "تاريخ التسجيل",
+                  value: new Date(owner.createdAt).toLocaleDateString("ar-SA"),
+                },
+              ].map((item) => (
+                <div key={item.label} className="rounded-xl bg-muted/40 p-3">
+                  <div className="text-xs text-muted-foreground mb-0.5">{item.label}</div>
+                  <div className="font-bold break-all">{item.value}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* Commercial reg file */}
+            {owner.commercialRegFileUrl && (
+              <a
+                href={owner.commercialRegFileUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 text-sm text-primary font-bold hover:underline"
+              >
+                <FileText className="h-4 w-4" /> عرض السجل التجاري
+              </a>
+            )}
+
+            {/* Restaurants */}
+            <div>
+              <h4 className="font-black text-sm mb-2 flex items-center gap-2">
+                <Store className="h-4 w-4 text-primary" /> المنشآت المرتبطة ({owner.restaurants.length})
+              </h4>
+              {owner.restaurants.length === 0 ? (
+                <p className="text-sm text-muted-foreground">لا توجد منشآت مرتبطة بهذا الحساب.</p>
+              ) : (
+                <div className="space-y-2">
+                  {owner.restaurants.map((r) => {
+                    const approval = APPROVAL_LABELS[r.approvalStatus] ?? { label: r.approvalStatus, className: "bg-slate-100 text-slate-600" };
+                    const sub = SUB_LABELS[r.subscriptionStatus] ?? { label: r.subscriptionStatus, className: "bg-slate-100 text-slate-600" };
+                    return (
+                      <div
+                        key={r.id}
+                        className="flex items-center justify-between gap-3 rounded-xl bg-muted/30 border px-4 py-2.5"
+                      >
+                        <div>
+                          <p className="font-bold text-sm">{r.name}</p>
+                          <p className="text-xs text-muted-foreground">{r.kind === "cafe" ? "كافيه" : "مطعم"}</p>
+                        </div>
+                        <div className="flex gap-1.5 shrink-0">
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${approval.className}`}>{approval.label}</span>
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${sub.className}`}>{sub.label}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Reset password */}
+            <div className="border-t pt-4 space-y-3">
+              <h4 className="font-black text-sm flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-amber-500" /> إعادة تعيين كلمة المرور
+              </h4>
+              {resetPwMode ? (
+                <div className="space-y-2">
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="كلمة المرور الجديدة (8+ أحرف، رقم أو رمز)"
+                    className="w-full h-11 px-4 rounded-xl border bg-muted/50 focus:bg-background focus:ring-2 focus:ring-primary outline-none text-sm"
+                    dir="ltr"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      onClick={handleResetPassword}
+                      disabled={resetPassword.isPending || !newPassword}
+                      className="flex-1 h-10 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-sm flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                      {resetPassword.isPending ? "جاري التغيير..." : "تأكيد التغيير"}
+                    </button>
+                    <button
+                      onClick={() => { setResetPwMode(false); setNewPassword(""); }}
+                      className="h-10 px-4 rounded-xl border font-bold text-sm hover:bg-muted transition-colors"
+                    >
+                      إلغاء
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setResetPwMode(true)}
+                  className="h-10 px-5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 font-black text-sm flex items-center gap-2 transition-colors"
+                >
+                  <KeyRound className="h-4 w-4" /> تغيير كلمة المرور
+                </button>
+              )}
+            </div>
+
+            {/* Delete */}
+            <div className="border-t pt-4 space-y-3">
+              <h4 className="font-black text-sm flex items-center gap-2 text-red-600">
+                <Trash2 className="h-4 w-4" /> حذف الحساب
+              </h4>
+              {confirmDeleteOwner ? (
+                <div className="space-y-3">
+                  <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-sm text-red-700">
+                    سيتم حذف حساب <span className="font-black">"{owner.name}"</span> نهائياً. لا يمكن التراجع عن هذا الإجراء. إذا كان الحساب مرتبطاً بمنشآت، سيتعذر الحذف.
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={handleDelete}
+                      disabled={deleteOwner.isPending}
+                      className="flex-1 h-10 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black text-sm flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      {deleteOwner.isPending ? "جاري الحذف..." : "تأكيد الحذف"}
+                    </button>
+                    <button
+                      onClick={() => setConfirmDeleteOwner(false)}
+                      className="h-10 px-4 rounded-xl border font-bold text-sm hover:bg-muted transition-colors"
+                    >
+                      إلغاء
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setConfirmDeleteOwner(true)}
+                  className="h-10 px-5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-black text-sm flex items-center gap-2 transition-colors"
+                >
+                  <Trash2 className="h-4 w-4" /> حذف الحساب
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="p-8 text-center text-muted-foreground">لم يتم العثور على الحساب.</div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function OwnerAccountsTab() {
+  const { data: owners = [], isLoading } = useListAdminOwnerAccounts();
+  const [selectedOwnerId, setSelectedOwnerId] = useState<number | null>(null);
+  const [search, setSearch] = useState("");
+
+  const filtered = owners.filter(
+    (o) =>
+      o.name.includes(search) ||
+      o.email.toLowerCase().includes(search.toLowerCase()) ||
+      (o.phone ?? "").includes(search)
+  );
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-500" dir="rtl">
+      {selectedOwnerId !== null && (
+        <OwnerDetailDialog
+          ownerId={selectedOwnerId}
+          onClose={() => setSelectedOwnerId(null)}
+        />
+      )}
+
+      {/* Header */}
+      <div className="bg-white p-6 rounded-[1.5rem] shadow-sm border-border/60">
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          <div>
+            <h2 className="text-xl font-black flex items-center gap-2">
+              <Users className="w-5 h-5 text-primary" /> الحسابات المشتركة
+            </h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              جميع حسابات أصحاب المنشآت المسجلة في المنصة
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-bold text-muted-foreground bg-muted/60 px-3 py-1.5 rounded-xl">
+              {owners.length} حساب
+            </span>
+          </div>
+        </div>
+
+        {/* Search */}
+        <div className="mt-4">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="بحث بالاسم أو البريد أو الهاتف..."
+            className="w-full h-10 px-4 rounded-xl border bg-muted/50 focus:bg-background focus:ring-2 focus:ring-primary outline-none text-sm"
+          />
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="bg-white rounded-[1.5rem] shadow-sm border-border/60 overflow-hidden">
+        {isLoading ? (
+          <div className="p-12 text-center text-muted-foreground">جاري التحميل...</div>
+        ) : (
+          <Table>
+            <TableHeader className="bg-muted/20">
+              <TableRow>
+                <TableHead className="text-right font-black py-4">#</TableHead>
+                <TableHead className="text-right font-black py-4">الاسم</TableHead>
+                <TableHead className="text-right font-black py-4">البريد الإلكتروني</TableHead>
+                <TableHead className="text-right font-black py-4">الهاتف</TableHead>
+                <TableHead className="text-right font-black py-4">المنشآت</TableHead>
+                <TableHead className="text-right font-black py-4">تاريخ التسجيل</TableHead>
+                <TableHead className="text-right font-black py-4">إجراءات</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.map((owner) => (
+                <TableRow key={owner.id} className="hover:bg-muted/10 transition-colors">
+                  <TableCell className="text-muted-foreground text-sm font-mono">{owner.id}</TableCell>
+                  <TableCell>
+                    <span className="font-black text-sm">{owner.name}</span>
+                  </TableCell>
+                  <TableCell className="text-sm" dir="ltr">
+                    {owner.email}
+                  </TableCell>
+                  <TableCell className="text-sm" dir="ltr">
+                    {owner.phone ?? <span className="text-muted-foreground">—</span>}
+                  </TableCell>
+                  <TableCell>
+                    <Badge
+                      className={
+                        owner.restaurantCount > 0
+                          ? "bg-primary/10 text-primary border-none"
+                          : "bg-muted text-muted-foreground border-none"
+                      }
+                    >
+                      {owner.restaurantCount} منشأة
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
+                    {new Date(owner.createdAt).toLocaleDateString("ar-SA")}
+                  </TableCell>
+                  <TableCell>
+                    <button
+                      onClick={() => setSelectedOwnerId(owner.id)}
+                      className="h-8 px-4 rounded-xl bg-primary/10 hover:bg-primary hover:text-white text-primary font-black text-xs flex items-center gap-1.5 transition-colors"
+                    >
+                      <Eye className="h-3.5 w-3.5" /> عرض
+                    </button>
+                  </TableCell>
+                </TableRow>
+              ))}
+              {filtered.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
+                    {search ? "لا توجد نتائج للبحث" : "لا يوجد حسابات مسجلة حتى الآن"}
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        )}
       </div>
     </div>
   );
