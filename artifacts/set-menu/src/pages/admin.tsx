@@ -1170,7 +1170,10 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       : now;
     updateSub.mutate(
       { restaurantId: id, data: { subscriptionStatus: status, subscriptionEndsAt: end.toISOString() } },
-      { onSuccess: () => { queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); toast({ title: "تم التحديث" }); } }
+      {
+        onSuccess: () => { queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); toast({ title: "تم التحديث" }); },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر تحديث حالة الاشتراك" }),
+      }
     );
   };
 
@@ -1200,6 +1203,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           setAdForm({ restaurantId: "", cityId: "", kind: "restaurant", imageUrl: "", title: "", description: "", startDate: "", endDate: "", price: "" });
           toast({ title: "تم إنشاء الإعلان", description: "الإعلان نشط الآن" });
         },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إنشاء الإعلان، يرجى المحاولة مرة أخرى" }),
       }
     );
   };
@@ -1207,21 +1211,30 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const handleAdStatus = (adId: number, status: "active" | "paused" | "expired") => {
     updateAd.mutate(
       { adId, data: { status } },
-      { onSuccess: () => { invalidateAll(); toast({ title: "تم تحديث حالة الإعلان" }); } }
+      {
+        onSuccess: () => { invalidateAll(); toast({ title: "تم تحديث حالة الإعلان" }); },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر تحديث حالة الإعلان" }),
+      }
     );
   };
 
   const handleDeleteAd = (adId: number) => {
     deleteAd.mutate(
       { adId },
-      { onSuccess: () => { invalidateAll(); toast({ title: "تم حذف الإعلان" }); } }
+      {
+        onSuccess: () => { invalidateAll(); toast({ title: "تم حذف الإعلان" }); },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر حذف الإعلان" }),
+      }
     );
   };
 
   const handleInvoiceStatus = (invoiceId: number, status: "paid" | "cancelled") => {
     updateInvoice.mutate(
       { invoiceId, data: { status } },
-      { onSuccess: () => { invalidateAll(); toast({ title: status === "paid" ? "تم تسجيل الدفع" : "تم إلغاء الفاتورة" }); } }
+      {
+        onSuccess: () => { invalidateAll(); toast({ title: status === "paid" ? "تم تسجيل الدفع" : "تم إلغاء الفاتورة" }); },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر تحديث حالة الفاتورة" }),
+      }
     );
   };
 

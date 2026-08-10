@@ -39,6 +39,9 @@ import {
   UpdateRestaurantProfileResponse,
 } from "@workspace/api-zod";
 import { ensureSetMenuSeeded } from "../lib/setMenuSeed";
+import { requireOwner } from "../middlewares/requireOwner";
+
+const ownerOnly = requireOwner();
 
 const router: IRouter = Router();
 
@@ -234,7 +237,7 @@ router.get("/restaurants/:restaurantId", async (req, res): Promise<void> => {
   res.json(GetRestaurantResponse.parse(detail));
 });
 
-router.patch("/restaurants/:restaurantId/profile", async (req, res): Promise<void> => {
+router.patch("/restaurants/:restaurantId/profile", ownerOnly, async (req, res): Promise<void> => {
   const params = UpdateRestaurantProfileParams.safeParse(req.params);
   const body = UpdateRestaurantProfileBody.safeParse(req.body);
   if (!params.success || !body.success) {
@@ -255,7 +258,7 @@ async function replaceImages(restaurantId: number, imageType: "venue" | "menu", 
   return getRestaurantDetail(restaurantId);
 }
 
-router.put("/restaurants/:restaurantId/gallery", async (req, res): Promise<void> => {
+router.put("/restaurants/:restaurantId/gallery", ownerOnly, async (req, res): Promise<void> => {
   const params = ReplaceRestaurantGalleryParams.safeParse(req.params);
   const body = ReplaceRestaurantGalleryBody.safeParse(req.body);
   if (!params.success || !body.success) {
@@ -267,7 +270,7 @@ router.put("/restaurants/:restaurantId/gallery", async (req, res): Promise<void>
   res.json(ReplaceRestaurantGalleryResponse.parse(detail));
 });
 
-router.put("/restaurants/:restaurantId/menu-gallery", async (req, res): Promise<void> => {
+router.put("/restaurants/:restaurantId/menu-gallery", ownerOnly, async (req, res): Promise<void> => {
   const params = ReplaceMenuGalleryParams.safeParse(req.params);
   const body = ReplaceMenuGalleryBody.safeParse(req.body);
   if (!params.success || !body.success) {
@@ -279,7 +282,7 @@ router.put("/restaurants/:restaurantId/menu-gallery", async (req, res): Promise<
   res.json(ReplaceMenuGalleryResponse.parse(detail));
 });
 
-router.post("/restaurants/:restaurantId/packages", async (req, res): Promise<void> => {
+router.post("/restaurants/:restaurantId/packages", ownerOnly, async (req, res): Promise<void> => {
   const restaurantId = Number(req.params.restaurantId);
   if (isNaN(restaurantId)) { res.status(400).json({ error: "Invalid restaurantId" }); return; }
   const body = CreateMealPackageBody.safeParse(req.body);
@@ -298,7 +301,7 @@ router.post("/restaurants/:restaurantId/packages", async (req, res): Promise<voi
   res.status(201).json(UpdateMealPackageResponse.parse(pkg));
 });
 
-router.delete("/restaurants/:restaurantId/packages/:packageId", async (req, res): Promise<void> => {
+router.delete("/restaurants/:restaurantId/packages/:packageId", ownerOnly, async (req, res): Promise<void> => {
   const restaurantId = Number(req.params.restaurantId);
   const packageId = Number(req.params.packageId);
   if (isNaN(restaurantId) || isNaN(packageId)) { res.status(400).json({ error: "Invalid params" }); return; }
@@ -312,7 +315,7 @@ router.delete("/restaurants/:restaurantId/packages/:packageId", async (req, res)
   res.status(204).send();
 });
 
-router.patch("/restaurants/:restaurantId/packages/:packageId", async (req, res): Promise<void> => {
+router.patch("/restaurants/:restaurantId/packages/:packageId", ownerOnly, async (req, res): Promise<void> => {
   const params = UpdateMealPackageParams.safeParse(req.params);
   const body = UpdateMealPackageBody.safeParse(req.body);
   if (!params.success || !body.success) {
@@ -334,7 +337,7 @@ router.patch("/restaurants/:restaurantId/packages/:packageId", async (req, res):
   res.json(UpdateMealPackageResponse.parse(mealPackage));
 });
 
-router.put("/restaurants/:restaurantId/menu-items", async (req, res): Promise<void> => {
+router.put("/restaurants/:restaurantId/menu-items", ownerOnly, async (req, res): Promise<void> => {
   const params = ReplaceMenuItemsParams.safeParse(req.params);
   const body = ReplaceMenuItemsBody.safeParse(req.body);
   if (!params.success || !body.success) {

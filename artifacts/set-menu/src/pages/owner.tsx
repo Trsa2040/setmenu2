@@ -1167,6 +1167,21 @@ export default function OwnerDashboard() {
   const [profileErrors, setProfileErrors] = useState<Record<string, boolean>>({});
   const isInit = useRef(false);
 
+  // Initialize profile form from server data once (and whenever restaurantId changes)
+  useEffect(() => {
+    if (restaurant && !isInit.current) {
+      setProfileForm({
+        summary: restaurant.summary || "",
+        phone: restaurant.phone || "",
+        googleMapsUrl: restaurant.googleMapsUrl || "",
+        cuisineType: restaurant.cuisineType || "",
+        venueType: (restaurant.venueType as "standalone" | "hotel") || "standalone",
+      });
+      setLogoUrl(restaurant.logoUrl || "");
+      isInit.current = true;
+    }
+  }, [restaurant]);
+
   const handleLogout = async () => {
     await logout();
     navigate("/vendor/login");
@@ -1204,18 +1219,6 @@ export default function OwnerDashboard() {
       </div>
     );
   }
-  if (restaurant && !isInit.current) {
-    setProfileForm({
-      summary: restaurant.summary || "",
-      phone: restaurant.phone || "",
-      googleMapsUrl: restaurant.googleMapsUrl || "",
-      cuisineType: restaurant.cuisineType || "",
-      venueType: (restaurant.venueType as "standalone" | "hotel") || "standalone",
-    });
-    setLogoUrl(restaurant.logoUrl || "");
-    isInit.current = true;
-  }
-
   const handleProfileSave = () => {
     if (!profileForm.cuisineType) {
       setProfileErrors((e) => ({ ...e, cuisineType: true }));
