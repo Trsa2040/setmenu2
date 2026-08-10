@@ -144,77 +144,81 @@ router.post("/restaurants", async (req, res): Promise<void> => {
 
   const kind = body.data.kind ?? "restaurant";
 
-  // Find or create owner account for this email
-  let ownerAccountId: number;
-  const [existingOwner] = await db
-    .select()
-    .from(ownerAccountsTable)
-    .where(eq(ownerAccountsTable.email, body.data.email))
-    .limit(1);
-  if (existingOwner) {
-    ownerAccountId = existingOwner.id;
-  } else {
-    const [newOwner] = await db
-      .insert(ownerAccountsTable)
-      .values({ name: body.data.name, email: body.data.email, passwordHash: await bcrypt.hash(body.data.password, 12) })
-      .returning();
-    ownerAccountId = newOwner.id;
-  }
+  // Hash passwords once before entering the transaction
+  const ownerPasswordHash = await bcrypt.hash(body.data.password, 12);
+  const restaurantPasswordHash = await bcrypt.hash(body.data.password, 12);
 
-  const [created] = await db.insert(restaurantsTable).values({
-    ownerAccountId,
-    cityId: body.data.cityId,
-    kind,
-    name: body.data.name,
-    logoUrl: "",
-    summary: "",
-    phone: body.data.phone,
-    googleMapsUrl: "",
-    latitude: null,
-    longitude: null,
-    cuisineType: null,
-    email: body.data.email,
-    passwordHash: await bcrypt.hash(body.data.password, 12),
-    commercialRegImageUrl: body.data.commercialRegImageUrl ?? null,
-    commercialRegName: body.data.commercialRegName ?? null,
-    commercialRegNumber: body.data.commercialRegNumber ?? null,
-    shopLicenseImageUrl: body.data.shopLicenseImageUrl ?? null,
-    approvalStatus: "pending",
-    subscriptionStatus: "active",
-    subscriptionEndsAt: endsAt.toISOString().slice(0, 10),
-  }).returning();
+  // Wrap all inserts in a transaction: if any step fails, none are committed
+  const created = await db.transaction(async (tx) => {
+    // Find or create owner account for this email
+    let ownerAccountId: number;
+    const [existingOwner] = await tx
+      .select()
+      .from(ownerAccountsTable)
+      .where(eq(ownerAccountsTable.email, body.data.email))
+      .limit(1);
+    if (existingOwner) {
+      ownerAccountId = existingOwner.id;
+    } else {
+      const [newOwner] = await tx
+        .insert(ownerAccountsTable)
+        .values({ name: body.data.name, email: body.data.email, passwordHash: ownerPasswordHash })
+        .returning();
+      ownerAccountId = newOwner.id;
+    }
 
-  if (!created) {
-    res.status(500).json({ error: "Failed to create restaurant" });
-    return;
-  }
+    const [restaurant] = await tx.insert(restaurantsTable).values({
+      ownerAccountId,
+      cityId: body.data.cityId,
+      kind,
+      name: body.data.name,
+      logoUrl: "",
+      summary: "",
+      phone: body.data.phone,
+      googleMapsUrl: "",
+      latitude: null,
+      longitude: null,
+      cuisineType: null,
+      email: body.data.email,
+      passwordHash: restaurantPasswordHash,
+      commercialRegImageUrl: body.data.commercialRegImageUrl ?? null,
+      commercialRegName: body.data.commercialRegName ?? null,
+      commercialRegNumber: body.data.commercialRegNumber ?? null,
+      shopLicenseImageUrl: body.data.shopLicenseImageUrl ?? null,
+      approvalStatus: "pending",
+      subscriptionStatus: "active",
+      subscriptionEndsAt: endsAt.toISOString().slice(0, 10),
+    }).returning();
 
-  await db.insert(restaurantAnalyticsTable).values({ restaurantId: created.id });
+    await tx.insert(restaurantAnalyticsTable).values({ restaurantId: restaurant.id });
 
-  // Auto-create empty package slots based on kind
-  const mealTypesByKind: Record<string, Array<{ key: string; label: string }>> = {
-    restaurant: [
-      { key: "breakfast", label: "الفطور" },
-      { key: "lunch", label: "الغداء" },
-      { key: "dinner", label: "العشاء" },
-    ],
-    cafe: [
-      { key: "breakfast", label: "الفطور" },
-      { key: "evening", label: "قهوة المساء" },
-    ],
-  };
-  const pkgSlots = mealTypesByKind[kind] ?? mealTypesByKind.restaurant;
-  await db.insert(mealPackagesTable).values(
-    pkgSlots.map((slot) => ({
-      restaurantId: created.id,
-      mealType: slot.key,
-      title: slot.label,
-      imageUrl: "",
-      price: 0,
-      shortDescription: "",
-      isActive: false,
-    }))
-  );
+    // Auto-create empty package slots based on kind
+    const mealTypesByKind: Record<string, Array<{ key: string; label: string }>> = {
+      restaurant: [
+        { key: "breakfast", label: "الفطور" },
+        { key: "lunch", label: "الغداء" },
+        { key: "dinner", label: "العشاء" },
+      ],
+      cafe: [
+        { key: "breakfast", label: "الفطور" },
+        { key: "evening", label: "قهوة المساء" },
+      ],
+    };
+    const pkgSlots = mealTypesByKind[kind] ?? mealTypesByKind.restaurant;
+    await tx.insert(mealPackagesTable).values(
+      pkgSlots.map((slot) => ({
+        restaurantId: restaurant.id,
+        mealType: slot.key,
+        title: slot.label,
+        imageUrl: "",
+        price: 0,
+        shortDescription: "",
+        isActive: false,
+      }))
+    );
+
+    return restaurant;
+  });
 
   const detail = await getRestaurantDetail(created.id);
   res.status(201).json(GetRestaurantResponse.parse(detail));
@@ -230,6 +234,17 @@ router.get("/restaurants/:restaurantId", async (req, res): Promise<void> => {
 
   const detail = await getRestaurantDetail(parsed.data.restaurantId);
   if (!detail) {
+    res.status(404).json({ error: "Restaurant not found" });
+    return;
+  }
+
+  // Enforce visibility: only approved + active restaurants are visible to the public.
+  // Owners can see their own restaurant regardless; admins can see all.
+  const isVisible = detail.approvalStatus === "approved" && detail.subscriptionStatus === "active";
+  const isOwner = req.session.ownerAccountId !== undefined && req.session.restaurantId === detail.id;
+  const isAdmin = !!req.session.adminAccountId;
+
+  if (!isVisible && !isOwner && !isAdmin) {
     res.status(404).json({ error: "Restaurant not found" });
     return;
   }

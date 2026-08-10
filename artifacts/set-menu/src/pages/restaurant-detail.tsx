@@ -138,16 +138,18 @@ export default function RestaurantDetail() {
             <button
               onClick={() => handleAction("call")}
               data-testid="button-detail-call"
-              className="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center shadow-sm shadow-emerald-200 hover:bg-emerald-600 active:scale-95 transition-all"
-              title="اتصال"
+              disabled={!restaurant.phone}
+              className="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center shadow-sm shadow-emerald-200 hover:bg-emerald-600 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
+              title={restaurant.phone ? "اتصال" : "رقم الهاتف غير متاح"}
             >
               <Phone className="h-4 w-4 text-white" />
             </button>
             <button
               onClick={() => handleAction("location")}
               data-testid="button-detail-location"
-              className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all"
-              title="الموقع"
+              disabled={!restaurant.googleMapsUrl}
+              className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              title={restaurant.googleMapsUrl ? "الموقع على الخريطة" : "الموقع غير متاح"}
             >
               <MapPin className="h-4 w-4 text-primary" />
             </button>
