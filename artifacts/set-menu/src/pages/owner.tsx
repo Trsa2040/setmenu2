@@ -1011,7 +1011,11 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
   };
 
   const handleSubmit = () => {
-    if (!form.title || !form.startDate || !form.endDate) {
+    const trimmedTitle = form.title.trim();
+    const startTs = form.startDate ? new Date(form.startDate).getTime() : NaN;
+    const endTs = form.endDate ? new Date(form.endDate).getTime() : NaN;
+
+    if (!trimmedTitle || !form.startDate || !form.endDate) {
       toast({ variant: "destructive", title: "خطأ", description: "عنوان الإعلان وتاريخي البداية والنهاية مطلوبة" });
       return;
     }
@@ -1019,13 +1023,21 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
       toast({ variant: "destructive", title: "خطأ", description: "يرجى رفع صورة الإعلان" });
       return;
     }
+    if (!Number.isFinite(startTs) || !Number.isFinite(endTs)) {
+      toast({ variant: "destructive", title: "تاريخ غير صالح", description: "يرجى إدخال تواريخ صحيحة" });
+      return;
+    }
+    if (endTs < startTs) {
+      toast({ variant: "destructive", title: "خطأ في التواريخ", description: "تاريخ الانتهاء يجب أن يكون بعد تاريخ البداية" });
+      return;
+    }
     createAd.mutate(
       {
         branchId,
         data: {
           imageUrl,
-          title: form.title,
-          description: form.description || undefined,
+          title: trimmedTitle,
+          description: form.description.trim() || undefined,
           startDate: new Date(form.startDate).toISOString(),
           endDate: new Date(form.endDate).toISOString(),
         },
@@ -1247,7 +1259,37 @@ export default function OwnerDashboard() {
     );
   }
   if (!restaurant) {
-    return <div className="p-8 text-center text-muted-foreground">لا يمكن العثور على المطعم</div>;
+    return (
+      <div className="min-h-[60dvh] flex flex-col items-center justify-center gap-5 p-8 text-center" dir="rtl">
+        <div className="w-16 h-16 rounded-2xl bg-destructive/10 flex items-center justify-center">
+          <span className="text-3xl">🍽️</span>
+        </div>
+        <div className="space-y-1">
+          <p className="font-black text-lg text-foreground">تعذّر تحميل بيانات المطعم</p>
+          <p className="text-sm text-muted-foreground">قد تكون الجلسة منتهية أو الفرع غير متاح</p>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <button
+            onClick={() => void refetch()}
+            className="h-11 px-6 rounded-xl bg-primary text-white font-bold text-sm hover:bg-primary/90 transition-colors"
+          >
+            إعادة المحاولة
+          </button>
+          <button
+            onClick={clearActiveBranch}
+            className="h-11 px-6 rounded-xl border border-border font-bold text-sm hover:bg-muted transition-colors"
+          >
+            العودة للوحة الرئيسية
+          </button>
+          <button
+            onClick={() => void handleLogout()}
+            className="h-11 px-6 rounded-xl border border-destructive/40 text-destructive font-bold text-sm hover:bg-destructive/5 transition-colors"
+          >
+            تسجيل الخروج
+          </button>
+        </div>
+      </div>
+    );
   }
 
   const isActive          = restaurant.subscriptionStatus === "active";

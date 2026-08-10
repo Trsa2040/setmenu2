@@ -1178,8 +1178,25 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   };
 
   const handleCreateAd = () => {
-    if (!adForm.restaurantId || !adForm.cityId || !adForm.imageUrl || !adForm.title || !adForm.startDate || !adForm.endDate || !adForm.price) {
+    const trimmedTitle = adForm.title.trim();
+    const price = Number(adForm.price);
+    const startTs = adForm.startDate ? new Date(adForm.startDate).getTime() : NaN;
+    const endTs = adForm.endDate ? new Date(adForm.endDate).getTime() : NaN;
+
+    if (!adForm.restaurantId || !adForm.cityId || !adForm.imageUrl || !trimmedTitle || !adForm.startDate || !adForm.endDate || !adForm.price) {
       toast({ title: "يرجى ملء جميع الحقول المطلوبة", variant: "destructive" });
+      return;
+    }
+    if (!Number.isFinite(price) || price <= 0) {
+      toast({ variant: "destructive", title: "سعر غير صالح", description: "يجب أن يكون السعر رقماً موجباً" });
+      return;
+    }
+    if (!Number.isFinite(startTs) || !Number.isFinite(endTs)) {
+      toast({ variant: "destructive", title: "تاريخ غير صالح", description: "يرجى إدخال تواريخ صحيحة" });
+      return;
+    }
+    if (endTs < startTs) {
+      toast({ variant: "destructive", title: "خطأ في التواريخ", description: "تاريخ الانتهاء يجب أن يكون بعد تاريخ البداية" });
       return;
     }
     createAd.mutate(
@@ -1189,11 +1206,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           cityId: Number(adForm.cityId),
           kind: adForm.kind,
           imageUrl: adForm.imageUrl,
-          title: adForm.title,
+          title: trimmedTitle,
           description: adForm.description,
-          startDate: adForm.startDate,
-          endDate: adForm.endDate,
-          price: Number(adForm.price),
+          startDate: new Date(adForm.startDate).toISOString(),
+          endDate: new Date(adForm.endDate).toISOString(),
+          price,
         },
       },
       {
@@ -1333,8 +1350,18 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const handleCreateSubscriptionInvoice = () => {
     const restaurantId = Number(subscriptionInvoiceForm.restaurantId);
     const amount = Number(subscriptionInvoiceForm.amount);
-    if (!restaurantId || !amount || !subscriptionInvoiceForm.dueDate) {
+    const dueTs = subscriptionInvoiceForm.dueDate ? new Date(subscriptionInvoiceForm.dueDate).getTime() : NaN;
+
+    if (!restaurantId || !subscriptionInvoiceForm.dueDate) {
       toast({ title: "الرجاء تعبئة جميع الحقول المطلوبة", variant: "destructive" });
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast({ variant: "destructive", title: "مبلغ غير صالح", description: "يجب أن يكون المبلغ رقماً موجباً" });
+      return;
+    }
+    if (!Number.isFinite(dueTs)) {
+      toast({ variant: "destructive", title: "تاريخ غير صالح", description: "يرجى إدخال تاريخ استحقاق صحيح" });
       return;
     }
     createSubscriptionInvoice.mutate(
@@ -1353,6 +1380,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           setShowSubscriptionInvoiceForm(false);
           setSubscriptionInvoiceForm({ restaurantId: "", amount: "", dueDate: "", notes: "" });
         },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إصدار الفاتورة، يرجى المحاولة مرة أخرى" }),
       }
     );
   };

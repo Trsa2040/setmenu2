@@ -87,7 +87,7 @@ export default function Home() {
 
         {cityOpen && (
           <div className="absolute top-full right-4 left-4 bg-white rounded-2xl shadow-xl border border-gray-100 z-50 overflow-hidden">
-            {[{ id: undefined, nameAr: "كل المدن" }, ...(cities ?? [])].map((city) => (
+            {[{ id: undefined, nameAr: "كل المدن" }, ...[...(cities ?? [])].sort((a, b) => a.nameAr.localeCompare(b.nameAr, "ar"))].map((city) => (
               <button
                 key={city.id ?? "all"}
                 onClick={() => { setCityId(city.id as number | undefined); setCityOpen(false); }}
@@ -149,7 +149,7 @@ export default function Home() {
 
             {cityOpen && (
               <div className="absolute top-full right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-gray-100 z-50 overflow-hidden">
-                {[{ id: undefined, nameAr: "كل المدن" }, ...(cities ?? [])].map((city) => (
+                {[{ id: undefined, nameAr: "كل المدن" }, ...[...(cities ?? [])].sort((a, b) => a.nameAr.localeCompare(b.nameAr, "ar"))].map((city) => (
                   <button
                     key={city.id ?? "all"}
                     onClick={() => { setCityId(city.id as number | undefined); setCityOpen(false); }}
