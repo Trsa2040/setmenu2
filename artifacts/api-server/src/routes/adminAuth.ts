@@ -56,7 +56,7 @@ async function verifyAndMaybeRehash(
 }
 
 router.post("/admin/auth/login", async (req, res): Promise<void> => {
-  const body = ChangeAdminPasswordBody.safeParse(req.body);
+  const body = AdminLoginBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: "البريد الإلكتروني وكلمة المرور مطلوبان" });
     return;
@@ -65,7 +65,7 @@ router.post("/admin/auth/login", async (req, res): Promise<void> => {
   const [account] = await db
     .select()
     .from(adminAccountsTable)
-    .where(eq(adminAccountsTable.id, req.session.adminAccountId))
+    .where(eq(adminAccountsTable.email, body.data.email))
     .limit(1);
 
   if (!account) {
