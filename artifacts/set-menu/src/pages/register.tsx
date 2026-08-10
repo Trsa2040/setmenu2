@@ -106,7 +106,7 @@ export default function RegisterPage() {
       {
         onSuccess: async () => {
           await refetch();
-          navigate("/management/owner");
+          navigate("/vendor");
         },
         onError: (err) => {
           const msg =
@@ -122,7 +122,7 @@ export default function RegisterPage() {
   return (
     <div className="max-w-xl mx-auto space-y-6 animate-in fade-in duration-500 pb-24" dir="rtl">
 
-      <Link href="/management" className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors w-fit">
+      <Link href="/vendor/login" className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors w-fit">
         <ChevronLeft className="h-4 w-4" />
         العودة لصفحة الإدارة
       </Link>
@@ -368,7 +368,7 @@ export default function RegisterPage() {
         </div>
 
         <div className="text-center">
-          <Link href="/management" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+          <Link href="/vendor/login" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
             ← العودة لصفحة الإدارة
           </Link>
         </div>

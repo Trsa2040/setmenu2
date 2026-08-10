@@ -1,32 +1,27 @@
 import { Link, useLocation } from "wouter";
-import { Heart, UtensilsCrossed, Coffee, User } from "lucide-react";
+import { Heart, UtensilsCrossed, Coffee, User, LayoutDashboard } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface LayoutProps {
   children: React.ReactNode;
 }
 
-export function Layout({ children }: LayoutProps) {
+/* ─────────────────────────────────────────────
+   Visitor Layout — mobile-first, bottom nav
+   Routes: /, /cafes, /restaurant/:id, /favorites
+───────────────────────────────────────────── */
+export function VisitorLayout({ children }: LayoutProps) {
   const [location] = useLocation();
-  const isManagement = location.startsWith("/management");
 
-  const appNavItems = [
+  const navItems = [
     { href: "/", icon: UtensilsCrossed, label: "مطاعم" },
     { href: "/cafes", icon: Coffee, label: "كفيهات" },
     { href: "/favorites", icon: Heart, label: "المفضلة" },
-    { href: "/management", icon: User, label: "الإدارة" },
+    { href: "/vendor/login", icon: User, label: "الإدارة" },
   ];
 
-  const managementNavItems: typeof appNavItems = [];
-
-  const navItems = isManagement ? managementNavItems : appNavItems;
-
   const isActive = (href: string) =>
-    href === "/"
-      ? location === "/"
-      : href === "/management"
-      ? location === "/management"
-      : location.startsWith(href);
+    href === "/" ? location === "/" : location.startsWith(href);
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-[#f8f8f8] text-foreground font-sans" dir="rtl">
@@ -34,13 +29,11 @@ export function Layout({ children }: LayoutProps) {
       {/* Desktop header */}
       <header className="hidden md:flex sticky top-0 z-50 w-full bg-white border-b border-gray-100 shadow-sm">
         <div className="container flex h-16 items-center justify-between">
-          <Link href={isManagement ? "/management" : "/"} className="flex items-center gap-2.5 group">
+          <Link href="/" className="flex items-center gap-2.5 group">
             <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center text-sm font-black shadow-sm group-hover:scale-105 transition-transform">
               SM
             </div>
-            <span className="font-black text-xl tracking-tight">
-              {isManagement ? "إدارة سيت منيو" : "سيت منيو"}
-            </span>
+            <span className="font-black text-xl tracking-tight">سيت منيو</span>
           </Link>
 
           <nav className="flex items-center gap-1">
@@ -65,13 +58,7 @@ export function Layout({ children }: LayoutProps) {
             })}
           </nav>
 
-          {isManagement ? (
-            <Link href="/" className="text-sm font-bold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/10 inline-flex items-center gap-2 px-4 py-2 rounded-xl transition-all">
-              فتح التطبيق
-            </Link>
-          ) : (
-            <span className="w-28" aria-hidden="true" />
-          )}
+          <span className="w-28" aria-hidden="true" />
         </div>
       </header>
 
@@ -110,4 +97,65 @@ export function Layout({ children }: LayoutProps) {
       </div>
     </div>
   );
+}
+
+/* ─────────────────────────────────────────────
+   Dashboard Layout — desktop-optimized, no bottom nav
+   Routes: /vendor/*, /admin
+───────────────────────────────────────────── */
+export function DashboardLayout({ children }: LayoutProps) {
+  const [location] = useLocation();
+  const isAdmin = location.startsWith("/admin");
+
+  return (
+    <div className="min-h-[100dvh] flex flex-col bg-[#f5f5f7] text-foreground font-sans" dir="rtl">
+
+      {/* Top bar */}
+      <header className="sticky top-0 z-50 w-full bg-white border-b border-gray-100 shadow-sm">
+        <div className="flex h-16 items-center justify-between px-6 md:px-10">
+
+          {/* Brand */}
+          <Link href={isAdmin ? "/admin" : "/vendor"} className="flex items-center gap-2.5 group">
+            <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center text-sm font-black shadow-sm group-hover:scale-105 transition-transform">
+              SM
+            </div>
+            <div className="flex flex-col leading-tight">
+              <span className="font-black text-base tracking-tight">سيت منيو</span>
+              <span className="text-[10px] font-semibold text-muted-foreground leading-none">
+                {isAdmin ? "لوحة الإدارة الكبرى" : "لوحة تحكم المنشأة"}
+              </span>
+            </div>
+          </Link>
+
+          {/* Actions */}
+          <div className="flex items-center gap-3">
+            {isAdmin && (
+              <Link
+                href="/vendor"
+                className="hidden md:inline-flex text-xs font-bold text-muted-foreground border border-border bg-background hover:bg-gray-50 items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all"
+              >
+                <LayoutDashboard className="h-3.5 w-3.5" />
+                لوحة المنشأة
+              </Link>
+            )}
+            <Link
+              href="/"
+              className="text-sm font-bold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/10 inline-flex items-center gap-2 px-4 py-2 rounded-xl transition-all"
+            >
+              فتح التطبيق
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 w-full">
+        {children}
+      </main>
+    </div>
+  );
+}
+
+/** @deprecated Use VisitorLayout or DashboardLayout directly */
+export function Layout({ children }: LayoutProps) {
+  return <VisitorLayout>{children}</VisitorLayout>;
 }

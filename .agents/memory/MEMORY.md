@@ -2,5 +2,5 @@
 - [Set Menu registration flow](set-menu-registration.md) — complete multi-section registration form lives at /management/register; API route saves email/passwordHash/commercialRegImageUrl, inserts venue images + meal packages.
 - [Admin table JSX fragments](admin-jsx-pattern.md) — when mapping rows with an optional sub-row (e.g. commercial reg preview row), use React.Fragment with explicit key instead of <> to avoid JSX closing-tag mismatch errors.
 - [Drizzle date serialization](drizzle-date-fix.md) — Drizzle returns Date objects for timestamp columns; always .toISOString() before passing to Zod string schemas to avoid runtime ZodError "received date, expected string".
-- [Set Menu auth quirk](set-menu-auth-quirk.md) — owner_accounts.password_hash is stored in plaintext (no hashing); login is by email not phone.
+- [Set Menu routing structure](set-menu-routing.md) — visitor app at / /cafes /restaurant/:id /favorites (VisitorLayout); vendor portal at /vendor/* (DashboardLayout); admin at /admin (DashboardLayout); legacy /management/* redirects to new paths.
 - [Orval response schema reuse](orval-response-reuse.md) — Orval dedupes identical $ref response schemas across operations, reusing the first-defined name instead of generating a new one per operationId.

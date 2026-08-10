@@ -1023,7 +1023,7 @@ export default function OwnerDashboard() {
 
   const handleLogout = async () => {
     await logout();
-    navigate("/management/login");
+    navigate("/vendor/login");
   };
 
   const handleSubscriptionError = (error: unknown) => {
@@ -1035,7 +1035,7 @@ export default function OwnerDashboard() {
         description: "الرجاء تسجيل الدخول مرة أخرى",
       });
       void logout();
-      navigate("/management/login");
+      navigate("/vendor/login");
       return;
     }
     if (status === 403) {

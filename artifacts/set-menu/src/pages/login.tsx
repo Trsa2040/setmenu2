@@ -21,7 +21,7 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   if (!loading && user) {
-    navigate("/management/owner");
+    navigate("/vendor");
     return null;
   }
 
@@ -38,7 +38,7 @@ export default function LoginPage() {
       toast({ title: result.error, variant: "destructive" });
       return;
     }
-    navigate("/management/owner");
+    navigate("/vendor");
   };
 
   return (
@@ -115,14 +115,14 @@ export default function LoginPage() {
         {/* Register link */}
         <p className="text-center text-sm text-muted-foreground">
           ليس لديك حساب؟{" "}
-          <Link href="/management/register" className="text-primary font-bold hover:underline">
+          <Link href="/vendor/register" className="text-primary font-bold hover:underline">
             سجّل منشأتك
           </Link>
         </p>
 
         <div className="text-center">
-          <Link href="/management" className="text-xs text-muted-foreground hover:text-foreground">
-            ← العودة لصفحة الإدارة
+          <Link href="/" className="text-xs text-muted-foreground hover:text-foreground">
+            ← العودة للتطبيق
           </Link>
         </div>
       </div>
