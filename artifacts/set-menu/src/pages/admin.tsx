@@ -39,7 +39,8 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, useEffect } from "react";
-import { AdminLoginScreen, StaffTab, AuditTab, ChangePasswordModal, OwnerAccountsTab, ROLE_LABELS } from "@/components/admin-extensions";
+import { AdminLoginScreen, StaffTab, AuditTab, ChangePasswordModal, OwnerAccountsTab } from "@/components/admin-extensions";
+import { ROLE_LABELS } from "@/components/admin-constants";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
