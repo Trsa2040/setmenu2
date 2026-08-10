@@ -17,7 +17,6 @@ export function VisitorLayout({ children }: LayoutProps) {
     { href: "/", icon: UtensilsCrossed, label: "مطاعم" },
     { href: "/cafes", icon: Coffee, label: "كفيهات" },
     { href: "/favorites", icon: Heart, label: "المفضلة" },
-    { href: "/vendor/login", icon: User, label: "الإدارة" },
   ];
 
   const isActive = (href: string) =>
