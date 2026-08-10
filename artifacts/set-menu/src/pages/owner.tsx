@@ -817,6 +817,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
     venueType: "standalone" as "standalone" | "hotel",
   });
   const [crFileUrl, setCrFileUrl] = useState("");
+  const [shopLicenseUrl, setShopLicenseUrl] = useState("");
   const { data: cities } = useListCities();
   const createBranch = useCreateOwnerBranch();
   const { toast } = useToast();
@@ -824,6 +825,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
   const resetForm = () => {
     setForm({ name: "", cityId: "", kind: "restaurant", phone: "", commercialRegNumber: "", venueType: "standalone" });
     setCrFileUrl("");
+    setShopLicenseUrl("");
   };
 
   const handleSubmit = () => {
@@ -836,11 +838,11 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
       return;
     }
     if (!form.commercialRegNumber) {
-      toast({ variant: "destructive", title: "خطأ", description: "رقم رخصة المحل مطلوب" });
+      toast({ variant: "destructive", title: "خطأ", description: "رقم السجل التجاري مطلوب" });
       return;
     }
     if (!crFileUrl) {
-      toast({ variant: "destructive", title: "خطأ", description: "يرجى رفع السجل التجاري للفرع" });
+      toast({ variant: "destructive", title: "خطأ", description: "يرجى رفع صورة السجل التجاري للفرع" });
       return;
     }
     createBranch.mutate(
@@ -853,6 +855,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
           commercialRegImageUrl: crFileUrl,
           commercialRegNumber: form.commercialRegNumber,
           venueType: form.venueType,
+          ...(shopLicenseUrl ? { shopLicenseImageUrl: shopLicenseUrl } : {}),
         },
       },
       {
@@ -937,7 +940,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="font-bold text-sm">رقم رخصة محل <span className="text-destructive">*</span></Label>
+            <Label className="font-bold text-sm">رقم السجل التجاري <span className="text-destructive">*</span></Label>
             <Input
               placeholder="10XXXXXXXX"
               value={form.commercialRegNumber}
@@ -948,7 +951,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
           </div>
           <div className="space-y-1.5">
             <Label className="font-bold text-sm flex items-center gap-1.5">
-              صورة رخصة محل <span className="text-destructive">*</span>
+              صورة السجل التجاري <span className="text-destructive">*</span>
             </Label>
             <ImageUploadButton
               onUploaded={setCrFileUrl}
@@ -957,6 +960,17 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
               required
             />
             <p className="text-[11px] text-muted-foreground/70 leading-4">إلزامي لتوثيق الفرع والتحقق من تبعيته قانونياً</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label className="font-bold text-sm flex items-center gap-1.5">
+              صورة رخصة المحل <span className="text-xs font-normal text-muted-foreground">(اختياري)</span>
+            </Label>
+            <ImageUploadButton
+              onUploaded={setShopLicenseUrl}
+              existingUrl={shopLicenseUrl}
+              onRemove={() => setShopLicenseUrl("")}
+            />
+            <p className="text-[11px] text-muted-foreground/70 leading-4">رخصة البلدية — يمكن رفعها لاحقاً من صفحة الإعدادات</p>
           </div>
           <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 flex items-start gap-2 text-sm text-amber-700">
             <Clock className="h-4 w-4 mt-0.5 shrink-0" />
@@ -1657,13 +1671,28 @@ export default function OwnerDashboard() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <LockedField label="اسم المنشأة" value={restaurant.name} />
                 <LockedField label="نوع المنشأة" value={kindLabel[restaurant.kind] ?? restaurant.kind} />
-                <LockedField label="المدينة" value={`رقم المدينة: ${restaurant.cityId}`} />
+                <LockedField label="المدينة" value={restaurant.cityNameAr} />
               </div>
-              <LockedField
-                label="صورة رخصة المحل"
-                value="مستند ثابت — لا يُعدَّل إلا بطلب رسمي للإدارة"
-                icon={<ImageIcon className="h-4 w-4 text-amber-500" />}
-              />
+              {/* Commercial reg image — read-only, viewable by owner */}
+              <div className="rounded-xl border border-amber-200 bg-white/60 p-3 space-y-2">
+                <div className="flex items-center gap-2">
+                  <Lock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                  <span className="text-xs font-bold text-amber-700">صورة السجل التجاري</span>
+                  <span className="text-[10px] text-amber-500 mr-auto">لا يُعدَّل إلا بطلب رسمي</span>
+                </div>
+                {restaurant.commercialRegImageUrl ? (
+                  <a href={restaurant.commercialRegImageUrl} target="_blank" rel="noopener noreferrer" className="block">
+                    <img
+                      src={restaurant.commercialRegImageUrl}
+                      alt="صورة السجل التجاري"
+                      className="w-full max-h-40 object-contain rounded-lg border border-amber-100 bg-white"
+                    />
+                    <p className="text-[11px] text-primary font-bold mt-1.5 hover:underline">فتح الصورة في تبويب جديد ↗</p>
+                  </a>
+                ) : (
+                  <p className="text-sm text-amber-900/50 italic">لم يتم رفع صورة السجل التجاري بعد</p>
+                )}
+              </div>
             </CardContent>
           </Card>
 

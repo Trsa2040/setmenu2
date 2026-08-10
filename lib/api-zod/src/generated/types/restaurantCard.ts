@@ -14,6 +14,7 @@ import type { SubscriptionStatus } from "./subscriptionStatus";
 export interface RestaurantCard {
   id: number;
   cityId: number;
+  cityNameAr: string;
   kind: RestaurantKind;
   name: string;
   logoUrl: string;

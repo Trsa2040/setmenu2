@@ -1764,6 +1764,8 @@ components:
           type: integer
         cityId:
           type: integer
+        cityNameAr:
+          type: string
         kind:
           $ref: "#/components/schemas/RestaurantKind"
         name:
@@ -1806,7 +1808,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MealPackage"
-      required: [id, cityId, kind, name, logoUrl, summary, phone, googleMapsUrl, rating, ratingCount, venueType, approvalStatus, subscriptionStatus, subscriptionEndsAt, packages]
+      required: [id, cityId, cityNameAr, kind, name, logoUrl, summary, phone, googleMapsUrl, rating, ratingCount, venueType, approvalStatus, subscriptionStatus, subscriptionEndsAt, packages]
     RestaurantDetail:
       allOf:
         - $ref: "#/components/schemas/RestaurantCard"

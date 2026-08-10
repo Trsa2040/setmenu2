@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { and, asc, eq, ilike, inArray, sql } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import {
+  citiesTable,
   db,
   mealPackagesTable,
   menuItemsTable,
@@ -49,16 +50,21 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[]) {
     return [];
   }
 
-  const [packages, images, menuItems, analyticsRows] = await Promise.all([
+  const uniqueCityIds = [...new Set(restaurants.map((r) => r.cityId))];
+  const [packages, images, menuItems, analyticsRows, cities] = await Promise.all([
     db.select().from(mealPackagesTable).where(inArray(mealPackagesTable.restaurantId, ids)).orderBy(asc(mealPackagesTable.id)),
     db.select().from(restaurantImagesTable).where(inArray(restaurantImagesTable.restaurantId, ids)).orderBy(asc(restaurantImagesTable.sortOrder)),
     db.select().from(menuItemsTable).where(inArray(menuItemsTable.restaurantId, ids)).orderBy(asc(menuItemsTable.sortOrder)),
     db.select().from(restaurantAnalyticsTable).where(inArray(restaurantAnalyticsTable.restaurantId, ids)),
+    db.select({ id: citiesTable.id, nameAr: citiesTable.nameAr }).from(citiesTable).where(inArray(citiesTable.id, uniqueCityIds)),
   ]);
+
+  const cityMap = new Map(cities.map((c) => [c.id, c.nameAr]));
 
   return restaurants.map((restaurant) => ({
     id: restaurant.id,
     cityId: restaurant.cityId,
+    cityNameAr: cityMap.get(restaurant.cityId) ?? "",
     kind: restaurant.kind,
     cuisineType: restaurant.cuisineType,
     venueType: restaurant.venueType,
@@ -75,6 +81,7 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[]) {
     rejectionReason: restaurant.rejectionReason ?? null,
     subscriptionStatus: restaurant.subscriptionStatus,
     subscriptionEndsAt: restaurant.subscriptionEndsAt,
+    commercialRegImageUrl: restaurant.commercialRegImageUrl ?? null,
     packages: packages.filter((item) => item.restaurantId === restaurant.id),
     venueGallery: images.filter((item) => item.restaurantId === restaurant.id && item.imageType === "venue").map(({ imageType, restaurantId, ...image }) => image),
     menuGallery: images.filter((item) => item.restaurantId === restaurant.id && item.imageType === "menu").map(({ imageType, restaurantId, ...image }) => image),
@@ -168,6 +175,7 @@ router.post("/restaurants", async (req, res): Promise<void> => {
     commercialRegImageUrl: body.data.commercialRegImageUrl ?? null,
     commercialRegName: body.data.commercialRegName ?? null,
     commercialRegNumber: body.data.commercialRegNumber ?? null,
+    shopLicenseImageUrl: body.data.shopLicenseImageUrl ?? null,
     approvalStatus: "pending",
     subscriptionStatus: "active",
     subscriptionEndsAt: endsAt.toISOString().slice(0, 10),

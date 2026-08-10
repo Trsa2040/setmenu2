@@ -89,6 +89,7 @@ export const ListRestaurantsQueryParams = zod.object({
 export const ListRestaurantsResponseItem = zod.object({
   id: zod.number(),
   cityId: zod.number(),
+  cityNameAr: zod.string(),
   kind: zod.enum(["restaurant", "cafe"]),
   name: zod.string(),
   logoUrl: zod.string(),
@@ -144,6 +145,7 @@ export const GetRestaurantResponse = zod
   .object({
     id: zod.number(),
     cityId: zod.number(),
+    cityNameAr: zod.string(),
     kind: zod.enum(["restaurant", "cafe"]),
     name: zod.string(),
     logoUrl: zod.string(),
@@ -242,6 +244,7 @@ export const UpdateRestaurantProfileResponse = zod
   .object({
     id: zod.number(),
     cityId: zod.number(),
+    cityNameAr: zod.string(),
     kind: zod.enum(["restaurant", "cafe"]),
     name: zod.string(),
     logoUrl: zod.string(),
@@ -341,6 +344,7 @@ export const ReplaceRestaurantGalleryResponse = zod
   .object({
     id: zod.number(),
     cityId: zod.number(),
+    cityNameAr: zod.string(),
     kind: zod.enum(["restaurant", "cafe"]),
     name: zod.string(),
     logoUrl: zod.string(),
@@ -440,6 +444,7 @@ export const ReplaceMenuGalleryResponse = zod
   .object({
     id: zod.number(),
     cityId: zod.number(),
+    cityNameAr: zod.string(),
     kind: zod.enum(["restaurant", "cafe"]),
     name: zod.string(),
     logoUrl: zod.string(),
@@ -540,6 +545,7 @@ export const ReplaceMenuItemsResponse = zod
   .object({
     id: zod.number(),
     cityId: zod.number(),
+    cityNameAr: zod.string(),
     kind: zod.enum(["restaurant", "cafe"]),
     name: zod.string(),
     logoUrl: zod.string(),
@@ -1418,6 +1424,7 @@ export const UpdateRestaurantApprovalResponse = zod
   .object({
     id: zod.number(),
     cityId: zod.number(),
+    cityNameAr: zod.string(),
     kind: zod.enum(["restaurant", "cafe"]),
     name: zod.string(),
     logoUrl: zod.string(),
@@ -1650,6 +1657,7 @@ export const UpdateRestaurantSubscriptionResponse = zod
   .object({
     id: zod.number(),
     cityId: zod.number(),
+    cityNameAr: zod.string(),
     kind: zod.enum(["restaurant", "cafe"]),
     name: zod.string(),
     logoUrl: zod.string(),

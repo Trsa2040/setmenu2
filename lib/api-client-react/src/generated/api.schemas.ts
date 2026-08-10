@@ -334,6 +334,7 @@ export const RestaurantCardVenueType = {
 export interface RestaurantCard {
   id: number;
   cityId: number;
+  cityNameAr: string;
   kind: RestaurantKind;
   name: string;
   logoUrl: string;
