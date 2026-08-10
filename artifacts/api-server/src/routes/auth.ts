@@ -2,6 +2,7 @@ import { Router } from "express";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { db, ownerAccountsTable, restaurantsTable } from "@workspace/db";
+import { isLocked, ownerLoginKey, recordFailure, reset } from "../lib/loginRateLimiter";
 
 const router = Router();
 
@@ -49,6 +50,19 @@ async function getBranches(ownerAccountId: number) {
     .where(eq(restaurantsTable.ownerAccountId, ownerAccountId));
 }
 
+/** Shared helper — regenerate session, assign data, save, then call done(). */
+function regenerateAndSave(
+  req: Parameters<typeof router.post>[1] extends (req: infer R, ...a: any[]) => any ? R : never,
+  data: Record<string, unknown>,
+  done: (err?: Error | null) => void,
+): void {
+  req.session.regenerate((err) => {
+    if (err) return done(err);
+    Object.assign(req.session, data);
+    req.session.save(done);
+  });
+}
+
 router.post("/auth/login", async (req, res): Promise<void> => {
   const { email, password } = req.body as { email?: string; password?: string };
   if (!email || !password) {
@@ -56,7 +70,16 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     return;
   }
 
-  // Try owner account first
+  const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  const rlKey = ownerLoginKey(ip, email);
+
+  // Check rate limit before doing any DB work
+  if (isLocked(rlKey)) {
+    res.status(429).json({ error: "تم تجاوز عدد محاولات تسجيل الدخول المسموح بها. يرجى المحاولة بعد 15 دقيقة." });
+    return;
+  }
+
+  // ── Owner account path ──────────────────────────────────────────────────────
   const [ownerAccount] = await db
     .select()
     .from(ownerAccountsTable)
@@ -66,27 +89,40 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   if (ownerAccount) {
     const match = await verifyOwnerPassword(password, ownerAccount.passwordHash, ownerAccount.id);
     if (!match) {
-      res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
+      const { isLocked: nowLocked } = recordFailure(rlKey);
+      if (nowLocked) {
+        res.status(429).json({ error: "تم تجاوز عدد محاولات تسجيل الدخول المسموح بها. يرجى المحاولة بعد 15 دقيقة." });
+      } else {
+        res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
+      }
       return;
     }
     if (!ownerAccount.isActive) {
       res.status(403).json({ error: "تم تعليق هذا الحساب. يرجى التواصل مع الدعم." });
       return;
     }
-    req.session.ownerAccountId = ownerAccount.id;
+
+    // Successful login — clear rate-limit counter and rotate session ID
+    reset(rlKey);
     const branches = await getBranches(ownerAccount.id);
-    res.json({ id: ownerAccount.id, name: ownerAccount.name, branches });
+
+    regenerateAndSave(req as any, { ownerAccountId: ownerAccount.id }, (err) => {
+      if (err) {
+        res.status(500).json({ error: "خطأ داخلي في الخادم" });
+        return;
+      }
+      res.json({ id: ownerAccount.id, name: ownerAccount.name, branches });
+    });
     return;
   }
 
-  // Legacy fallback: login by restaurant email, auto-migrate to owner account
+  // ── Legacy fallback: login by restaurant email, auto-migrate to owner account ─
   const [restaurant] = await db
     .select()
     .from(restaurantsTable)
     .where(eq(restaurantsTable.email, email))
     .limit(1);
 
-  // Legacy: restaurant may have plaintext or bcrypt hash
   const restaurantMatch = restaurant && restaurant.passwordHash
     ? await (isBcryptHash(restaurant.passwordHash)
         ? bcrypt.compare(password, restaurant.passwordHash)
@@ -94,7 +130,12 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     : Promise.resolve(false);
 
   if (!restaurant || !restaurantMatch) {
-    res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
+    const { isLocked: nowLocked } = recordFailure(rlKey);
+    if (nowLocked) {
+      res.status(429).json({ error: "تم تجاوز عدد محاولات تسجيل الدخول المسموح بها. يرجى المحاولة بعد 15 دقيقة." });
+    } else {
+      res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
+    }
     return;
   }
 
@@ -113,7 +154,6 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   if (restaurant.ownerAccountId) {
     ownerId = restaurant.ownerAccountId;
   } else {
-    // Hash the password when creating the owner account
     const hashedPw = restaurant.passwordHash && isBcryptHash(restaurant.passwordHash)
       ? restaurant.passwordHash
       : await bcrypt.hash(password, 12);
@@ -125,13 +165,26 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     await db.update(restaurantsTable).set({ ownerAccountId: ownerId }).where(eq(restaurantsTable.id, restaurant.id));
   }
 
-  req.session.ownerAccountId = ownerId;
-  req.session.restaurantId = restaurant.id;
-  req.session.restaurantKind = restaurant.kind;
-  req.session.restaurantName = restaurant.name;
-
+  // Successful legacy login — clear rate-limit counter and rotate session ID
+  reset(rlKey);
   const branches = await getBranches(ownerId);
-  res.json({ id: ownerId, name: restaurant.name, branches });
+
+  regenerateAndSave(
+    req as any,
+    {
+      ownerAccountId: ownerId,
+      restaurantId: restaurant.id,
+      restaurantKind: restaurant.kind,
+      restaurantName: restaurant.name,
+    },
+    (err) => {
+      if (err) {
+        res.status(500).json({ error: "خطأ داخلي في الخادم" });
+        return;
+      }
+      res.json({ id: ownerId, name: restaurant.name, branches });
+    },
+  );
 });
 
 router.post("/auth/logout", (req, res): void => {
