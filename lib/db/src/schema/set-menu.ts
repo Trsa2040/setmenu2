@@ -11,6 +11,7 @@ export const ownerAccountsTable = pgTable("set_menu_owner_accounts", {
   commercialRegNumber: text("commercial_reg_number"),
   vatNumber: text("vat_number"),
   commercialRegFileUrl: text("commercial_reg_file_url"),
+  isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -5286,6 +5286,7 @@ export type AdminOwnerAccount = {
   commercialRegNumber: string | null;
   vatNumber: string | null;
   commercialRegFileUrl: string | null;
+  isActive: boolean;
   createdAt: string;
   restaurantCount: number;
 };
@@ -5298,6 +5299,14 @@ export type AdminOwnerAccountDetail = AdminOwnerAccount & {
     approvalStatus: string;
     subscriptionStatus: string;
   }[];
+};
+
+export type UpdateOwnerAccountBody = {
+  name?: string;
+  email?: string;
+  phone?: string | null;
+  commercialRegNumber?: string | null;
+  vatNumber?: string | null;
 };
 
 // List
@@ -5362,6 +5371,76 @@ export function useGetAdminOwnerAccount(
   const query = useQuery({ queryKey, queryFn, enabled: !!ownerId, ...queryOptions }) as UseQueryResult<AdminOwnerAccountDetail, ErrorType<unknown>> & { queryKey: QueryKey };
   return { ...query, queryKey };
 }
+
+// Edit owner account
+export const getUpdateOwnerAccountUrl = (ownerId: number) =>
+  `/api/admin/owner-accounts/${ownerId}`;
+
+export const updateOwnerAccount = async (
+  ownerId: number,
+  body: UpdateOwnerAccountBody,
+  options?: RequestInit,
+): Promise<AdminOwnerAccount> =>
+  customFetch<AdminOwnerAccount>(getUpdateOwnerAccountUrl(ownerId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(body),
+  });
+
+export const getUpdateOwnerAccountMutationOptions = (options?: {
+  mutation?: UseMutationOptions<AdminOwnerAccount, ErrorType<unknown>, { ownerId: number; data: UpdateOwnerAccountBody }>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<AdminOwnerAccount, ErrorType<unknown>, { ownerId: number; data: UpdateOwnerAccountBody }> => {
+  const { mutation: mutationOptions, request: requestOptions } = options ?? {};
+  const mutationFn: MutationFunction<AdminOwnerAccount, { ownerId: number; data: UpdateOwnerAccountBody }> = (props) => {
+    const { ownerId, data } = props;
+    return updateOwnerAccount(ownerId, data, requestOptions);
+  };
+  return { mutationFn, ...mutationOptions };
+};
+
+export const useUpdateOwnerAccount = (options?: {
+  mutation?: UseMutationOptions<AdminOwnerAccount, ErrorType<unknown>, { ownerId: number; data: UpdateOwnerAccountBody }>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const mutationOptions = getUpdateOwnerAccountMutationOptions(options);
+  return useMutation(mutationOptions);
+};
+
+// Toggle owner status (suspend/activate)
+export const getToggleOwnerStatusUrl = (ownerId: number) =>
+  `/api/admin/owner-accounts/${ownerId}/toggle-status`;
+
+export const toggleOwnerStatus = async (
+  ownerId: number,
+  options?: RequestInit,
+): Promise<AdminOwnerAccount> =>
+  customFetch<AdminOwnerAccount>(getToggleOwnerStatusUrl(ownerId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+  });
+
+export const getToggleOwnerStatusMutationOptions = (options?: {
+  mutation?: UseMutationOptions<AdminOwnerAccount, ErrorType<unknown>, { ownerId: number }>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<AdminOwnerAccount, ErrorType<unknown>, { ownerId: number }> => {
+  const { mutation: mutationOptions, request: requestOptions } = options ?? {};
+  const mutationFn: MutationFunction<AdminOwnerAccount, { ownerId: number }> = (props) => {
+    const { ownerId } = props;
+    return toggleOwnerStatus(ownerId, requestOptions);
+  };
+  return { mutationFn, ...mutationOptions };
+};
+
+export const useToggleOwnerStatus = (options?: {
+  mutation?: UseMutationOptions<AdminOwnerAccount, ErrorType<unknown>, { ownerId: number }>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const mutationOptions = getToggleOwnerStatusMutationOptions(options);
+  return useMutation(mutationOptions);
+};
 
 // Reset password
 export const getResetOwnerPasswordUrl = (ownerId: number) =>

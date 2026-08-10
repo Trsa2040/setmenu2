@@ -69,6 +69,10 @@ router.post("/auth/login", async (req, res): Promise<void> => {
       res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
       return;
     }
+    if (!ownerAccount.isActive) {
+      res.status(403).json({ error: "تم تعليق هذا الحساب. يرجى التواصل مع الدعم." });
+      return;
+    }
     req.session.ownerAccountId = ownerAccount.id;
     const branches = await getBranches(ownerAccount.id);
     res.json({ id: ownerAccount.id, name: ownerAccount.name, branches });

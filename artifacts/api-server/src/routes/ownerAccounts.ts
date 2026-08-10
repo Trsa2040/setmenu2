@@ -21,6 +21,7 @@ function formatOwner(
     commercialRegNumber: o.commercialRegNumber ?? null,
     vatNumber: o.vatNumber ?? null,
     commercialRegFileUrl: o.commercialRegFileUrl ?? null,
+    isActive: o.isActive,
     createdAt: o.createdAt.toISOString(),
     restaurantCount,
   };
@@ -40,6 +41,7 @@ router.get(
         commercialRegNumber: ownerAccountsTable.commercialRegNumber,
         vatNumber: ownerAccountsTable.vatNumber,
         commercialRegFileUrl: ownerAccountsTable.commercialRegFileUrl,
+        isActive: ownerAccountsTable.isActive,
         createdAt: ownerAccountsTable.createdAt,
         restaurantCount: count(restaurantsTable.id),
       })
@@ -60,6 +62,7 @@ router.get(
         commercialRegNumber: r.commercialRegNumber ?? null,
         vatNumber: r.vatNumber ?? null,
         commercialRegFileUrl: r.commercialRegFileUrl ?? null,
+        isActive: r.isActive,
         createdAt: r.createdAt.toISOString(),
         restaurantCount: Number(r.restaurantCount),
       })),
@@ -102,6 +105,118 @@ router.get(
       .orderBy(asc(restaurantsTable.id));
 
     res.json({ ...formatOwner(owner, restaurants.length), restaurants });
+  },
+);
+
+/* ── Edit owner account details (super_admin only) ── */
+router.patch(
+  "/admin/owner-accounts/:ownerId",
+  superAdminOnly,
+  async (req, res): Promise<void> => {
+    const ownerId = Number(req.params.ownerId);
+    if (isNaN(ownerId)) {
+      res.status(400).json({ error: "معرّف غير صالح" });
+      return;
+    }
+
+    const { name, email, phone, commercialRegNumber, vatNumber } = req.body as {
+      name?: string;
+      email?: string;
+      phone?: string | null;
+      commercialRegNumber?: string | null;
+      vatNumber?: string | null;
+    };
+
+    const [existing] = await db
+      .select()
+      .from(ownerAccountsTable)
+      .where(eq(ownerAccountsTable.id, ownerId))
+      .limit(1);
+
+    if (!existing) {
+      res.status(404).json({ error: "الحساب غير موجود" });
+      return;
+    }
+
+    // Check email uniqueness if changing
+    if (email && email !== existing.email) {
+      const [conflict] = await db
+        .select({ id: ownerAccountsTable.id })
+        .from(ownerAccountsTable)
+        .where(eq(ownerAccountsTable.email, email))
+        .limit(1);
+      if (conflict) {
+        res.status(409).json({ error: "البريد الإلكتروني مستخدم من حساب آخر" });
+        return;
+      }
+    }
+
+    const updates: Partial<typeof ownerAccountsTable.$inferInsert> = {};
+    if (name !== undefined) updates.name = name;
+    if (email !== undefined) updates.email = email;
+    if (phone !== undefined) updates.phone = phone ?? null;
+    if (commercialRegNumber !== undefined) updates.commercialRegNumber = commercialRegNumber ?? null;
+    if (vatNumber !== undefined) updates.vatNumber = vatNumber ?? null;
+
+    if (Object.keys(updates).length === 0) {
+      res.json(formatOwner(existing));
+      return;
+    }
+
+    const [updated] = await db
+      .update(ownerAccountsTable)
+      .set(updates)
+      .where(eq(ownerAccountsTable.id, ownerId))
+      .returning();
+
+    await logAudit(req, "update_owner_account", {
+      targetType: "owner_account",
+      targetId: ownerId,
+      targetName: existing.name,
+      details: `تم تعديل بيانات الحساب: ${Object.keys(updates).join(", ")}`,
+    });
+
+    res.json(formatOwner(updated));
+  },
+);
+
+/* ── Toggle suspend/activate (super_admin only) ── */
+router.patch(
+  "/admin/owner-accounts/:ownerId/toggle-status",
+  superAdminOnly,
+  async (req, res): Promise<void> => {
+    const ownerId = Number(req.params.ownerId);
+    if (isNaN(ownerId)) {
+      res.status(400).json({ error: "معرّف غير صالح" });
+      return;
+    }
+
+    const [existing] = await db
+      .select()
+      .from(ownerAccountsTable)
+      .where(eq(ownerAccountsTable.id, ownerId))
+      .limit(1);
+
+    if (!existing) {
+      res.status(404).json({ error: "الحساب غير موجود" });
+      return;
+    }
+
+    const newStatus = !existing.isActive;
+    const [updated] = await db
+      .update(ownerAccountsTable)
+      .set({ isActive: newStatus })
+      .where(eq(ownerAccountsTable.id, ownerId))
+      .returning();
+
+    await logAudit(req, newStatus ? "activate_owner_account" : "suspend_owner_account", {
+      targetType: "owner_account",
+      targetId: ownerId,
+      targetName: existing.name,
+      details: newStatus ? "تم تفعيل حساب المالك" : "تم تعليق حساب المالك",
+    });
+
+    res.json(formatOwner(updated));
   },
 );
 
