@@ -1,4 +1,32 @@
-/** Non-component exports live here so admin-extensions.tsx stays Fast-Refresh compatible. */
+/**
+ * Non-component exports live here so admin-extensions.tsx stays Fast-Refresh compatible.
+ * Rule: anything that is not a React component (constants, plain functions, types)
+ * must be defined here and imported by admin-extensions.tsx.
+ */
+
+/** Rules that must all pass for a password to be accepted by the server. */
+export function checkPasswordStrength(pw: string): { ok: boolean; hasLength: boolean; hasDigitOrSymbol: boolean } {
+  const hasLength = pw.length >= 8;
+  const hasDigitOrSymbol = /[\d!@#$%^&*()_+=\-[\]{};':"\\|,.<>/?`~]/.test(pw);
+  return { ok: hasLength && hasDigitOrSymbol, hasLength, hasDigitOrSymbol };
+}
+
+/** Extract a user-facing error message from an unknown mutation error (async, reads JSON body). */
+export async function apiErrorMsg(err: unknown, fallback = "حدث خطأ، يرجى المحاولة مجدداً"): Promise<string> {
+  try {
+    const e = err as { response?: { json?: () => Promise<{ error?: string }> } };
+    const data = await e?.response?.json?.();
+    if (data?.error) return data.error;
+    if (err instanceof Error && err.message) return err.message;
+  } catch {}
+  return fallback;
+}
+
+/** Synchronous variant — no JSON await needed. */
+export function syncApiErrorMsg(err: unknown, fallback = "حدث خطأ ما"): string {
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+}
 
 export const ROLE_LABELS: Record<string, string> = {
   super_admin: "مدير عام",

@@ -4,6 +4,7 @@ import bcrypt from "bcrypt";
 import { db, pool, adminAccountsTable, adminAuditLogTable } from "@workspace/db";
 import { AdminLoginBody, AdminLoginResponse, GetAdminMeResponse, ChangeAdminPasswordBody } from "@workspace/api-zod";
 import { logAudit } from "../lib/adminAuditLog";
+import { isLocked, recordFailure, reset, adminLoginKey } from "../lib/loginRateLimiter";
 
 /** Insert an audit log entry without a session (e.g. for failed logins). */
 async function logSystemAudit(
@@ -62,6 +63,14 @@ router.post("/admin/auth/login", async (req, res): Promise<void> => {
     return;
   }
 
+  // Brute-force protection — reject before any DB look-up if the key is locked
+  const ip = (req.ip ?? req.socket?.remoteAddress ?? "unknown");
+  const rlKey = adminLoginKey(ip, body.data.email);
+  if (isLocked(rlKey)) {
+    res.status(429).json({ error: "تم تجاوز الحد الأقصى لمحاولات الدخول، يرجى المحاولة لاحقاً" });
+    return;
+  }
+
   const [account] = await db
     .select()
     .from(adminAccountsTable)
@@ -69,23 +78,27 @@ router.post("/admin/auth/login", async (req, res): Promise<void> => {
     .limit(1);
 
   if (!account) {
+    recordFailure(rlKey);
     await logSystemAudit("failed_login", `محاولة دخول فاشلة — البريد غير موجود: ${body.data.email}`);
     res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
     return;
   }
   if (!account.isActive) {
+    recordFailure(rlKey);
     await logSystemAudit("failed_login", `محاولة دخول على حساب معطّل: ${account.email}`, account.name);
     res.status(403).json({ error: "الحساب معطّل، يرجى التواصل مع المدير العام" });
     return;
   }
   const passwordMatch = await verifyAndMaybeRehash(body.data.password, account.passwordHash, account.id);
   if (!passwordMatch) {
+    recordFailure(rlKey);
     await logSystemAudit("failed_login", `محاولة دخول فاشلة — كلمة مرور خاطئة: ${account.email}`, account.name);
     res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
     return;
   }
 
-  // Rotate the session ID on login to prevent session fixation attacks (Task #9)
+  // Successful login — clear failure counter and rotate session (prevent fixation)
+  reset(rlKey);
   req.session.regenerate((err) => {
     if (err) {
       res.status(500).json({ error: "خطأ داخلي في الخادم" });
@@ -93,7 +106,7 @@ router.post("/admin/auth/login", async (req, res): Promise<void> => {
     }
     req.session.adminAccountId = account.id;
     req.session.adminRole = account.role;
-    (req.session as any).adminName = account.name;
+    req.session.adminName = account.name;
     req.session.save((saveErr) => {
       if (saveErr) {
         res.status(500).json({ error: "خطأ داخلي في الخادم" });
@@ -105,9 +118,9 @@ router.post("/admin/auth/login", async (req, res): Promise<void> => {
 });
 
 router.post("/admin/auth/logout", (req, res): void => {
-  req.session.adminAccountId = undefined as any;
-  req.session.adminRole = undefined as any;
-  (req.session as any).adminName = undefined;
+  req.session.adminAccountId = undefined;
+  req.session.adminRole = undefined;
+  req.session.adminName = undefined;
   req.session.save(() => res.json({ ok: true }));
 });
 
@@ -124,8 +137,8 @@ router.get("/admin/auth/me", async (req, res): Promise<void> => {
     .limit(1);
 
   if (!account || !account.isActive) {
-    req.session.adminAccountId = undefined as any;
-    req.session.adminRole = undefined as any;
+    req.session.adminAccountId = undefined;
+    req.session.adminRole = undefined;
     res.status(401).json({ error: "غير مسجل الدخول" });
     return;
   }

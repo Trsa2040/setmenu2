@@ -23,7 +23,12 @@ import {
   useSendOwnerMessage,
   getListOwnerMessagesQueryKey,
   useChangeOwnerPassword,
+  type RestaurantDetail,
+  type MealPackage,
+  type MealType,
 } from "@workspace/api-client-react";
+import { PasswordStrengthBar } from "@/components/admin-extensions";
+import { checkPasswordStrength } from "@/components/admin-constants";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -91,9 +96,16 @@ function ChangeOwnerPasswordModal({ onClose }: { onClose: () => void }) {
   const [form, setForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
   const changePassword = useChangeOwnerPassword();
   const { toast } = useToast();
+  const strength = checkPasswordStrength(form.newPassword);
+  const confirmMismatch = !!form.confirmPassword && form.confirmPassword !== form.newPassword;
+  const canSubmit = strength.ok && !confirmMismatch && !!form.confirmPassword;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!strength.ok) {
+      toast({ variant: "destructive", title: "كلمة المرور ضعيفة", description: "يجب أن تكون 8 أحرف على الأقل وتحتوي على رقم أو رمز خاص" });
+      return;
+    }
     if (form.newPassword !== form.confirmPassword) {
       toast({ variant: "destructive", title: "خطأ", description: "كلمة المرور الجديدة وتأكيدها غير متطابقتين" });
       return;
@@ -105,10 +117,11 @@ function ChangeOwnerPasswordModal({ onClose }: { onClose: () => void }) {
           toast({ title: "تم تغيير كلمة المرور بنجاح ✓" });
           onClose();
         },
-        onError: async (err: any) => {
+        onError: async (err: unknown) => {
           let msg = "حدث خطأ، يرجى المحاولة مجدداً";
           try {
-            const data = await err?.response?.json?.();
+            const e = err as { response?: { json?: () => Promise<{ error?: string }> } };
+            const data = await e?.response?.json?.();
             if (data?.error) msg = data.error;
           } catch {}
           toast({ variant: "destructive", title: "خطأ", description: msg });
@@ -149,25 +162,28 @@ function ChangeOwnerPasswordModal({ onClose }: { onClose: () => void }) {
             <input
               type="password"
               required
+              minLength={8}
               value={form.newPassword}
               onChange={(e) => setForm({ ...form, newPassword: e.target.value })}
               className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all"
               dir="ltr"
               autoComplete="new-password"
             />
-            <p className="text-[11px] text-muted-foreground mt-1.5">8 أحرف على الأقل، ويجب أن تحتوي على رقم أو رمز خاص</p>
+            <PasswordStrengthBar password={form.newPassword} />
           </div>
           <div>
             <label className="block text-xs font-bold mb-1.5 text-muted-foreground">تأكيد كلمة المرور الجديدة</label>
             <input
               type="password"
               required
+              minLength={8}
               value={form.confirmPassword}
               onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
-              className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all"
+              className={`w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all ${confirmMismatch ? "border-red-300" : ""}`}
               dir="ltr"
               autoComplete="new-password"
             />
+            {confirmMismatch && <p className="text-xs text-red-500 mt-1">كلمتا المرور غير متطابقتين</p>}
           </div>
           <div className="flex gap-3 pt-2">
             <button
@@ -179,8 +195,8 @@ function ChangeOwnerPasswordModal({ onClose }: { onClose: () => void }) {
             </button>
             <button
               type="submit"
-              disabled={changePassword.isPending}
-              className="flex-1 h-11 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 disabled:opacity-60 transition-colors flex items-center justify-center gap-2"
+              disabled={changePassword.isPending || !canSubmit}
+              className="flex-1 h-11 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
             >
               {changePassword.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
               حفظ كلمة المرور
@@ -1179,8 +1195,8 @@ export default function OwnerDashboard() {
       summary: restaurant.summary || "",
       phone: restaurant.phone || "",
       googleMapsUrl: restaurant.googleMapsUrl || "",
-      cuisineType: (restaurant as any).cuisineType || "",
-      venueType: ((restaurant as any).venueType as "standalone" | "hotel") || "standalone",
+      cuisineType: restaurant.cuisineType || "",
+      venueType: (restaurant.venueType as "standalone" | "hotel") || "standalone",
     });
     setLogoUrl(restaurant.logoUrl || "");
     isInit.current = true;
@@ -1438,9 +1454,9 @@ export default function OwnerDashboard() {
 
   const isDraft = restaurant.approvalStatus === "draft";
   const hasLogo = !!restaurant.logoUrl;
-  const hasPackages = (restaurant as any).packages?.some((p: any) => p.isActive) ?? false;
-  const hasMenu = ((restaurant as any).menuItems?.length ?? 0) > 0;
-  const hasCuisineType = !!((restaurant as any).cuisineType);
+  const hasPackages = restaurant.packages?.some((p) => p.isActive) ?? false;
+  const hasMenu = (restaurant.menuItems?.length ?? 0) > 0;
+  const hasCuisineType = !!(restaurant.cuisineType);
 
   const allRequiredDone = hasLogo && hasPackages && hasMenu && hasCuisineType;
 
@@ -1512,7 +1528,7 @@ export default function OwnerDashboard() {
       <div className="flex-1 min-w-0">
         <p className="font-black text-red-700 text-base mb-1">طلبك مرفوض</p>
         <p className="text-sm text-red-600 leading-relaxed">
-          {(restaurant as any).rejectionReason || "لم يتم تقديم سبب للرفض. يرجى التواصل مع الإدارة."}
+          {restaurant.rejectionReason || "لم يتم تقديم سبب للرفض. يرجى التواصل مع الإدارة."}
         </p>
         <p className="text-xs text-red-400 mt-2">يمكنك تعديل بياناتك وإعادة التقديم أو التواصل مع فريق الدعم.</p>
       </div>
@@ -1612,7 +1628,7 @@ export default function OwnerDashboard() {
           <MenuEditor
             restaurantId={restaurantId}
             packages={restaurant.packages ?? []}
-            menuItems={(restaurant as any).menuItems ?? []}
+            menuItems={restaurant.menuItems ?? []}
           />
         </TabsContent>
 
@@ -1799,7 +1815,7 @@ function SetupWizard({
   restaurantId,
   onComplete,
 }: {
-  restaurant: any;
+  restaurant: RestaurantDetail;
   restaurantId: number;
   onComplete: () => void;
 }) {
@@ -1834,8 +1850,8 @@ function SetupWizard({
     const m: Record<string, MenuItem[]> = {};
     for (const pkg of restaurant.packages ?? []) {
       m[pkg.mealType] = (restaurant.menuItems ?? [])
-        .filter((i: any) => i.category === pkg.mealType)
-        .map((i: any) => ({ name: i.name, price: String(i.price) }));
+        .filter((i) => i.category === pkg.mealType)
+        .map((i) => ({ name: i.name, price: String(i.price) }));
     }
     return m;
   };
@@ -1897,7 +1913,7 @@ function SetupWizard({
     const pkgs = restaurant.packages ?? [];
 
     await Promise.all(
-      pkgs.map((pkg: any) => {
+      pkgs.map((pkg: MealPackage) => {
         const edit = pkgEdits[pkg.id];
         if (!edit) return Promise.resolve();
         return new Promise<void>((resolve, reject) => {
@@ -2111,7 +2127,7 @@ function SetupWizard({
             </CardContent>
           </Card>
 
-          {packages.map((pkg: any) => {
+          {packages.map((pkg: MealPackage) => {
             const meta = MEAL_TYPE_META[pkg.mealType] || { label: pkg.mealType, color: "bg-muted text-foreground" };
             const edit = pkgEdits[pkg.id] || { title: meta.label, imageUrl: "", shortDescription: "", price: "", isActive: false };
             const items = menuItems[pkg.mealType] ?? [];
@@ -2271,7 +2287,7 @@ const MEAL_TYPES_BY_KIND: Record<string, string[]> = {
   cafe:       ["breakfast", "evening"],
 };
 
-function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; packages: any[]; kind: string }) {
+function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; packages: MealPackage[]; kind: string }) {
   const queryClient = useQueryClient();
   const createPackage = useCreateMealPackage();
   const { toast } = useToast();
@@ -2281,7 +2297,7 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
   const handleAdd = (mealType: string) => {
     const meta = MEAL_TYPE_META[mealType] || { label: mealType };
     createPackage.mutate(
-      { restaurantId, data: { mealType: mealType as any, title: meta.label, price: 0, shortDescription: "", imageUrl: "", isActive: false } },
+      { restaurantId, data: { mealType: mealType as MealType, title: meta.label, price: 0, shortDescription: "", imageUrl: "", isActive: false } },
       {
         onSuccess: () => {
           void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
@@ -2351,7 +2367,7 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
 /* ================================================================== */
 /* PACKAGE EDITOR                                                       */
 /* ================================================================== */
-function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }) {
+function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: number }) {
   const [isActive,         setIsActive]         = useState<boolean>(pkg.isActive);
   const [title,            setTitle]            = useState<string>(pkg.title || "");
   const [price,            setPrice]            = useState<string>(String(pkg.price));
@@ -2547,9 +2563,9 @@ function PackageEditor({ pkg, restaurantId }: { pkg: any; restaurantId: number }
                   { restaurantId, packageId: pkg.id, data: { isActive: val, title, price: Number(price), shortDescription, imageUrl: imageUrl || undefined } },
                   {
                     onSuccess: (data) => {
-                      queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: any) => {
+                      queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: RestaurantDetail | undefined) => {
                         if (!old) return old;
-                        return { ...old, packages: old.packages.map((p: any) => (p.id === pkg.id ? data : p)) };
+                        return { ...old, packages: old.packages.map((p: MealPackage) => (p.id === pkg.id ? data : p)) };
                       });
                     },
                     onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل تحديث الباقة" }),
@@ -2715,7 +2731,7 @@ function MenuEditor({
   menuItems,
 }: {
   restaurantId: number;
-  packages: any[];
+  packages: MealPackage[];
   menuItems: { id: number; category: string; name: string; price: number; sortOrder: number }[];
 }) {
   const { toast } = useToast();

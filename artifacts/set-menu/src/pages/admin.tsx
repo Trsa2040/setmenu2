@@ -36,6 +36,9 @@ import {
   getListAdminMessagesQueryKey,
   getListAdminInboxQueryKey,
   getGetAdminMeQueryKey,
+  type AdminSessionInfo,
+  type ApprovalStatus,
+  type RestaurantDetail,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, useEffect } from "react";
@@ -448,10 +451,10 @@ function RestaurantPreviewModal({
                 </div>
               )}
 
-              {/* Commercial reg link */}
-              {(restaurant as any).commercialRegImageUrl && (
+              {/* Commercial reg link — field returned by backend but not in public OpenAPI type */}
+              {(restaurant as RestaurantDetail & { commercialRegImageUrl?: string }).commercialRegImageUrl && (
                 <div className="px-3 pb-4">
-                  <a href={(restaurant as any).commercialRegImageUrl} target="_blank" rel="noopener noreferrer"
+                  <a href={(restaurant as RestaurantDetail & { commercialRegImageUrl?: string }).commercialRegImageUrl!} target="_blank" rel="noopener noreferrer"
                     className="flex items-center gap-2 text-sm text-primary underline underline-offset-2 font-bold">
                     📋 عرض صورة السجل التجاري
                   </a>
@@ -966,7 +969,7 @@ function AdminRestaurantDetailPanel({
 
 type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "subscription-invoices" | "archive" | "messages" | "staff" | "owners" | "audit";
 
-function AdminDashboardContent({ me }: { me: any }) {
+function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [tab, setTab] = useState<AdminTab>("restaurants");
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showAdForm, setShowAdForm] = useState(false);
@@ -1130,7 +1133,7 @@ function AdminDashboardContent({ me }: { me: any }) {
 
   const handleApproval = (id: number, status: string, rejectionReason?: string) => {
     updateApproval.mutate(
-      { restaurantId: id, data: { approvalStatus: status as any, rejectionReason: rejectionReason ?? null } },
+      { restaurantId: id, data: { approvalStatus: status as ApprovalStatus, rejectionReason: rejectionReason ?? null } },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
@@ -1635,7 +1638,7 @@ function AdminDashboardContent({ me }: { me: any }) {
                               )}
                               {canManageApproval && (
                               <Select
-                                onValueChange={(v: any) => handleApproval(restaurant.id, v)}
+                                onValueChange={(v: string) => handleApproval(restaurant.id, v)}
                                 value={restaurant.approvalStatus}
                               >
                                 <SelectTrigger className="h-9 w-28 text-xs rounded-xl border-2">
@@ -1802,7 +1805,7 @@ function AdminDashboardContent({ me }: { me: any }) {
                   </div>
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-muted-foreground">نوع الإعلان *</label>
-                    <Select value={adForm.kind} onValueChange={(v: any) => setAdForm((p) => ({ ...p, kind: v }))}>
+                    <Select value={adForm.kind} onValueChange={(v: string) => setAdForm((p) => ({ ...p, kind: v as "restaurant" | "cafe" }))}>
                       <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="restaurant">مطاعم</SelectItem>
@@ -1960,7 +1963,7 @@ function AdminDashboardContent({ me }: { me: any }) {
                             >
                               <Eye className="h-3.5 w-3.5" />
                             </button>
-                            <Select onValueChange={(v: any) => handleAdStatus(ad.id, v)} defaultValue={ad.status}>
+                            <Select onValueChange={(v: string) => handleAdStatus(ad.id, v as "active" | "paused" | "expired")} defaultValue={ad.status}>
                               <SelectTrigger className="h-8 w-28 text-xs rounded-xl border-2">
                                 <SelectValue />
                               </SelectTrigger>

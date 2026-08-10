@@ -1,9 +1,12 @@
 /**
- * Integration test — Task #10
- * Verifies that changing an admin password invalidates all OTHER sessions
- * while keeping the session used to perform the change alive.
+ * Integration tests — Admin account security
  *
- * Requires the API server to be running on $API_BASE_URL (default: http://localhost:8080).
+ * Covers:
+ *  1. Changing an admin password invalidates all OTHER sessions while keeping
+ *     the session used to perform the change alive.
+ *  2. The admin login endpoint is rate-limited after 10 consecutive failures.
+ *
+ * Requires the API server on $API_BASE_URL (default: http://localhost:8080).
  * Uses Node's built-in fetch (Node 18+).
  */
 
@@ -95,5 +98,33 @@ describe("Session invalidation after password change", () => {
   afterAll(async () => {
     // Restore original password so other tests/runs are not affected
     await changePassword(cookieA, TEMP_PASS, ADMIN_PASS);
+  });
+});
+
+/* ── Suite 2: Admin login rate limiter ──────────────────────────────── */
+describe("Admin login rate limiter", () => {
+  // Use a unique email so this suite doesn't interfere with Suite 1's counter
+  const RL_EMAIL = `ratelimit-admin-${Date.now()}@test.invalid`;
+
+  async function adminLogin(email: string, pass: string): Promise<number> {
+    const res = await fetch(`${BASE}/api/admin/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password: pass }),
+    });
+    return res.status;
+  }
+
+  it("Returns 401 for a single bad-password attempt", async () => {
+    expect(await adminLogin(RL_EMAIL, "wrong1")).toBe(401);
+  });
+
+  it("Returns 429 after 10 consecutive failures for the same email", async () => {
+    // Already sent 1 above; send 9 more to hit the limit
+    for (let i = 0; i < 9; i++) {
+      await adminLogin(RL_EMAIL, `wrong${i + 2}`);
+    }
+    // The 11th attempt must be blocked
+    expect(await adminLogin(RL_EMAIL, "stillWrong")).toBe(429);
   });
 });

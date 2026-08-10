@@ -5,3 +5,4 @@
 - [Set Menu routing structure](set-menu-routing.md) — visitor app at / /cafes /restaurant/:id /favorites (VisitorLayout); vendor at /vendor/*; admin at /admin; legacy /management/* redirects.
 - [OpenAPI spec + codegen workflow](openapi-spec-workflow.md) — edit openapi.yaml → run `cd lib/api-spec && pnpm run codegen` to regenerate api-client-react + api-zod hooks via orval.
 - [Orval response schema reuse](orval-response-reuse.md) — Orval dedupes identical $ref response schemas across operations, reusing the first-defined name instead of generating a new one per operationId.
+- [Fast Refresh separation rule](fast-refresh-rule.md) — non-component exports (constants, plain functions) must live in admin-constants.ts; only JSX components in admin-extensions.tsx.

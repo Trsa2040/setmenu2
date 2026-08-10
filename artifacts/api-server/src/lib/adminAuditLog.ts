@@ -13,7 +13,7 @@ export async function logAudit(
 ): Promise<void> {
   await db.insert(adminAuditLogTable).values({
     adminId: req.session.adminAccountId ?? null,
-    adminName: (req.session as any).adminName ?? "النظام",
+    adminName: req.session.adminName ?? "النظام",
     adminRole: req.session.adminRole ?? "system",
     actionType,
     targetType: opts.targetType ?? null,

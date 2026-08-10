@@ -2,7 +2,11 @@
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. The project now includes Set Menu, an Arabic-first restaurant discovery and restaurant dashboard web app. Users can browse restaurants by city, search offers, save favorites, open restaurant details, and trigger call/location/share actions. Restaurant owners can manage profile data, galleries, set-menu packages, subscription status, and analytics. Super admin can manage cities, approvals, subscriptions, and click statistics.
+pnpm workspace monorepo using TypeScript. **Set Menu (سيت منيو)** is an Arabic-first restaurant discovery and management platform with three portals:
+
+- **Visitor app** (`/`, `/cafes`, `/restaurant/:id`, `/favorites`) — browse restaurants by city, filter by cuisine/type, save favorites, view set-menu packages, call/navigate/share actions.
+- **Owner dashboard** (`/vendor/*`) — manage profile, galleries, meal packages, branches, subscriptions, ads, invoices, and messages.
+- **Admin dashboard** (`/admin`) — manage staff, approve/reject restaurants, manage subscriptions, owner accounts, audit trail, and ads.
 
 ## Stack
 
@@ -13,9 +17,9 @@ pnpm workspace monorepo using TypeScript. The project now includes Set Menu, an 
 - **API framework**: Express 5
 - **Database**: PostgreSQL + Drizzle ORM
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
+- **API codegen**: Orval (from OpenAPI spec at `lib/api-spec/openapi.yaml`)
 - **Build**: esbuild (CJS bundle)
-- **Frontend**: React + Vite + Tailwind CSS
+- **Frontend**: React + Vite + Tailwind CSS + shadcn/ui
 
 ## Artifacts
 
@@ -23,23 +27,54 @@ pnpm workspace monorepo using TypeScript. The project now includes Set Menu, an 
 - `artifacts/set-menu` — Set Menu web app served at `/`
 - `artifacts/mockup-sandbox` — canvas/mockup preview environment
 
-## Set Menu Data Model
+## Routing Structure (set-menu)
 
-The database schema for Set Menu lives in `lib/db/src/schema/set-menu.ts` and includes:
+| Path prefix | Layout | Auth |
+|---|---|---|
+| `/`, `/cafes`, `/restaurant/:id`, `/favorites` | `VisitorLayout` | Public |
+| `/vendor/*` | `DashboardLayout` | Owner session |
+| `/admin` | `DashboardLayout` | Admin session |
+| `/management/*` | — | Redirects to new paths |
 
-- Cities
-- Restaurants
+## Security Features
+
+- **Session fixation prevention**: `session.regenerate()` on every login (owner + admin)
+- **Brute-force protection**: In-memory rate limiter — 10 failures / 15 min → HTTP 429, keyed by IP+email. Applied to both owner login and admin login. (`src/lib/loginRateLimiter.ts`)
+- **Password strength enforcement**: Server validates ≥ 8 chars + digit/symbol. Client shows real-time `PasswordStrengthBar` and disables submit on weak passwords.
+- **Session invalidation**: Changing any password deletes all other sessions for that user (raw SQL `DELETE WHERE session_id ≠ current`).
+- **Audit log**: Admin actions, failed logins, and owner-account changes are recorded in `admin_audit_log`.
+
+## Data Model
+
+Schema lives in `lib/db/src/schema/set-menu.ts`:
+
+- Cities, Restaurants, Owner Accounts
 - Venue and full-menu image galleries
 - Breakfast/lunch/dinner meal packages
-- Restaurant analytics for call, location, and share clicks
+- Restaurant analytics (call, location, share clicks)
+- Admin accounts + audit log
+- Subscriptions + invoices + ads
 
 ## Key Commands
 
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- `pnpm --filter @workspace/api-server run dev` — run API server locally
-- `pnpm --filter @workspace/set-menu run dev` — run Set Menu web app locally
+```bash
+pnpm run typecheck                              # full typecheck across all packages
+pnpm run build                                 # typecheck + build all packages
+pnpm --filter @workspace/api-spec run codegen  # regenerate API hooks + Zod schemas from openapi.yaml
+pnpm --filter @workspace/db run push           # push DB schema changes (dev only)
+pnpm --filter @workspace/api-server run test   # run integration tests (15 tests)
+pnpm --filter @workspace/api-server run dev    # run API server locally
+pnpm --filter @workspace/set-menu run dev      # run Set Menu web app locally
+```
 
-See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+## Fast Refresh Rule
+
+Any file that exports React components must **only** export React components. Non-component exports (constants, plain functions) must live in a separate `.ts` file.
+- Component exports → `admin-extensions.tsx`
+- Non-component exports → `admin-constants.ts`
+
+## User Preferences
+
+- احترافية عالية جداً في كل شيء (high professionalism in everything)
+- TypeScript strict — no `any` types
+- Arabic-first UI (RTL)

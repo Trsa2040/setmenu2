@@ -58,6 +58,11 @@ export function ownerLoginKey(ip: string, email: string): string {
   return `owner:${ip}:${email.toLowerCase()}`;
 }
 
+/** Build the composite key used for rate-limiting admin logins. */
+export function adminLoginKey(ip: string, email: string): string {
+  return `admin:${ip}:${email.toLowerCase()}`;
+}
+
 // Periodic pruning — removes windows that have already expired
 setInterval(() => {
   const now = Date.now();

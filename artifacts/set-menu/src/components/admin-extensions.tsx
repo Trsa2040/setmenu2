@@ -1,5 +1,12 @@
 import React, { useState } from "react";
-import { ACTION_LABELS, ROLE_LABELS } from "./admin-constants";
+import { useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ShieldCheck, Lock, UserPlus, FileText, CheckCircle, XCircle, Trash2, Edit, KeyRound, X, Users, Store, Eye, RefreshCw, Ban, MessageSquare, Send, Pencil, Save } from "lucide-react";
+import { ACTION_LABELS, ROLE_LABELS, apiErrorMsg, syncApiErrorMsg, checkPasswordStrength } from "./admin-constants";
 import {
   useAdminLogin,
   useListAdminStaff,
@@ -18,14 +25,37 @@ import {
   useSendAdminMessage,
   getListAdminOwnerAccountsQueryKey,
   getGetAdminOwnerAccountQueryKey,
+  type AdminRole,
+  type AdminAccount,
 } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useToast } from "@/hooks/use-toast";
-import { Card, CardContent } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ShieldCheck, Lock, UserPlus, FileText, CheckCircle, XCircle, Trash2, Edit, KeyRound, X, Users, Store, Eye, RefreshCw, Ban, MessageSquare, Send, Pencil, Save } from "lucide-react";
+
+/** Visual password strength indicator — place below a new-password input. */
+export function PasswordStrengthBar({ password }: { password: string }) {
+  if (!password) return null;
+  const { ok, hasLength, hasDigitOrSymbol } = checkPasswordStrength(password);
+  const level = !hasLength ? 0 : !hasDigitOrSymbol ? 1 : 2;
+  const colors = ["bg-red-400", "bg-amber-400", "bg-emerald-500"];
+  return (
+    <div className="mt-2 space-y-1.5">
+      <div className="flex gap-1">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${i <= level ? colors[level] : "bg-muted"}`} />
+        ))}
+      </div>
+      <ul className="text-xs text-muted-foreground space-y-0.5 pr-1">
+        <li className={`flex items-center gap-1.5 transition-colors ${hasLength ? "text-emerald-600" : "text-muted-foreground"}`}>
+          <span className="text-[10px]">{hasLength ? "✓" : "○"}</span> 8 أحرف على الأقل
+        </li>
+        <li className={`flex items-center gap-1.5 transition-colors ${hasDigitOrSymbol ? "text-emerald-600" : "text-muted-foreground"}`}>
+          <span className="text-[10px]">{hasDigitOrSymbol ? "✓" : "○"}</span> رقم أو رمز خاص واحد على الأقل
+        </li>
+      </ul>
+      {!ok && password.length > 0 && (
+        <p className="text-xs font-semibold text-amber-600">لن يُقبل هذا البرنامج حتى تستوفي المتطلبات</p>
+      )}
+    </div>
+  );
+}
 
 
 export function AdminLoginScreen({ onLoginSuccess }: { onLoginSuccess: () => void }) {
@@ -105,7 +135,7 @@ export function StaffTab() {
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [form, setForm] = useState({ name: "", email: "", phone: "", password: "", role: "verifier" as any, isActive: true });
+  const [form, setForm] = useState({ name: "", email: "", phone: "", password: "", role: "verifier" as AdminRole, isActive: true });
 
   const resetForm = () => {
     setForm({ name: "", email: "", phone: "", password: "", role: "verifier", isActive: true });
@@ -113,7 +143,7 @@ export function StaffTab() {
     setIsFormOpen(false);
   };
 
-  const handleEdit = (s: any) => {
+  const handleEdit = (s: AdminAccount) => {
     setForm({ name: s.name, email: s.email, phone: s.phone || "", password: "", role: s.role, isActive: s.isActive });
     setEditingId(s.id);
     setIsFormOpen(true);
@@ -130,6 +160,9 @@ export function StaffTab() {
             queryClient.invalidateQueries({ queryKey: getListAdminStaffQueryKey() });
             resetForm();
           },
+          onError: async (err: unknown) => {
+            toast({ variant: "destructive", title: "تعذّر التعديل", description: await apiErrorMsg(err) });
+          },
         }
       );
     } else {
@@ -140,6 +173,9 @@ export function StaffTab() {
             toast({ title: "تمت الإضافة بنجاح" });
             queryClient.invalidateQueries({ queryKey: getListAdminStaffQueryKey() });
             resetForm();
+          },
+          onError: async (err: unknown) => {
+            toast({ variant: "destructive", title: "تعذّرت الإضافة", description: await apiErrorMsg(err) });
           },
         }
       );
@@ -154,6 +190,9 @@ export function StaffTab() {
         onSuccess: () => {
           toast({ title: "تم تعطيل الحساب" });
           queryClient.invalidateQueries({ queryKey: getListAdminStaffQueryKey() });
+        },
+        onError: async (err: unknown) => {
+          toast({ variant: "destructive", title: "تعذّر التعطيل", description: await apiErrorMsg(err) });
         },
       }
     );
@@ -191,12 +230,22 @@ export function StaffTab() {
                 <input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all" dir="ltr" />
               </div>
               <div>
-                <label className="block text-xs font-bold mb-1.5 text-muted-foreground">كلمة المرور {editingId && "(اتركه فارغاً لعدم التغيير)"}</label>
-                <input required={!editingId} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all" dir="ltr" />
+                <label className="block text-xs font-bold mb-1.5 text-muted-foreground">كلمة المرور {editingId && <span className="font-normal">(اتركه فارغاً لعدم التغيير)</span>}</label>
+                <input
+                  required={!editingId}
+                  type="password"
+                  minLength={form.password ? 8 : undefined}
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all"
+                  dir="ltr"
+                  autoComplete="new-password"
+                />
+                <PasswordStrengthBar password={form.password} />
               </div>
               <div>
                 <label className="block text-xs font-bold mb-1.5 text-muted-foreground">الدور / الصلاحية</label>
-                <Select value={form.role} onValueChange={(val) => setForm({ ...form, role: val as any })}>
+                <Select value={form.role} onValueChange={(val) => setForm({ ...form, role: val as AdminRole })}>
                   <SelectTrigger className="w-full h-11 rounded-xl bg-muted/30 hover:bg-muted/50 transition-colors border-0"><SelectValue /></SelectTrigger>
                   <SelectContent className="rounded-xl">
                     {Object.entries(ROLE_LABELS).map(([k, v]) => <SelectItem key={k} value={k} className="rounded-lg">{v}</SelectItem>)}
@@ -267,9 +316,14 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
   const [form, setForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
   const changePassword = useChangeAdminPassword();
   const { toast } = useToast();
+  const strength = checkPasswordStrength(form.newPassword);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!strength.ok) {
+      toast({ variant: "destructive", title: "كلمة المرور ضعيفة", description: "يجب أن تكون 8 أحرف على الأقل وتحتوي على رقم أو رمز خاص" });
+      return;
+    }
     if (form.newPassword !== form.confirmPassword) {
       toast({ variant: "destructive", title: "خطأ", description: "كلمة المرور الجديدة وتأكيدها غير متطابقتين" });
       return;
@@ -281,13 +335,8 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
           toast({ title: "تم تغيير كلمة المرور بنجاح" });
           onClose();
         },
-        onError: async (err: any) => {
-          let msg = "حدث خطأ، يرجى المحاولة مجدداً";
-          try {
-            const data = await err?.response?.json?.();
-            if (data?.error) msg = data.error;
-          } catch {}
-          toast({ variant: "destructive", title: "خطأ", description: msg });
+        onError: async (err: unknown) => {
+          toast({ variant: "destructive", title: "خطأ", description: await apiErrorMsg(err) });
         },
       }
     );
@@ -322,32 +371,36 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
             <input
               type="password"
               required
-              minLength={6}
+              minLength={8}
               value={form.newPassword}
               onChange={(e) => setForm({ ...form, newPassword: e.target.value })}
               className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all"
               dir="ltr"
               autoComplete="new-password"
             />
+            <PasswordStrengthBar password={form.newPassword} />
           </div>
           <div>
             <label className="block text-xs font-bold mb-1.5 text-muted-foreground">تأكيد كلمة المرور الجديدة</label>
             <input
               type="password"
               required
-              minLength={6}
+              minLength={8}
               value={form.confirmPassword}
               onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
-              className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all"
+              className={`w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all ${form.confirmPassword && form.confirmPassword !== form.newPassword ? "border-red-300" : ""}`}
               dir="ltr"
               autoComplete="new-password"
             />
+            {form.confirmPassword && form.confirmPassword !== form.newPassword && (
+              <p className="text-xs text-red-500 mt-1">كلمتا المرور غير متطابقتين</p>
+            )}
           </div>
           <div className="flex gap-3 pt-2">
             <button
               type="submit"
-              disabled={changePassword.isPending}
-              className="flex-1 h-11 rounded-xl bg-primary text-primary-foreground font-black text-sm hover:opacity-90 disabled:opacity-60 transition-opacity flex items-center justify-center gap-2"
+              disabled={changePassword.isPending || !strength.ok || form.newPassword !== form.confirmPassword}
+              className="flex-1 h-11 rounded-xl bg-primary text-primary-foreground font-black text-sm hover:opacity-90 disabled:opacity-50 transition-opacity flex items-center justify-center gap-2"
             >
               {changePassword.isPending ? <div className="w-4 h-4 rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground animate-spin" /> : "حفظ كلمة المرور"}
             </button>
@@ -507,8 +560,8 @@ function OwnerDetailDialog({
           invalidate();
           setSection("info");
         },
-        onError: (err: any) => {
-          toast({ variant: "destructive", title: "خطأ", description: err?.message ?? "حدث خطأ ما" });
+        onError: (err: unknown) => {
+          toast({ variant: "destructive", title: "خطأ", description: syncApiErrorMsg(err) });
         },
       }
     );
@@ -522,8 +575,8 @@ function OwnerDetailDialog({
           toast({ title: updated.isActive ? "تم تفعيل الحساب" : "تم تعليق الحساب" });
           invalidate();
         },
-        onError: (err: any) => {
-          toast({ variant: "destructive", title: "خطأ", description: err?.message ?? "حدث خطأ ما" });
+        onError: (err: unknown) => {
+          toast({ variant: "destructive", title: "خطأ", description: syncApiErrorMsg(err) });
         },
       }
     );
@@ -539,8 +592,8 @@ function OwnerDetailDialog({
           setSection("info");
           setNewPassword("");
         },
-        onError: (err: any) => {
-          toast({ variant: "destructive", title: "خطأ", description: err?.message ?? "حدث خطأ ما" });
+        onError: (err: unknown) => {
+          toast({ variant: "destructive", title: "خطأ", description: syncApiErrorMsg(err) });
         },
       }
     );
@@ -557,8 +610,8 @@ function OwnerDetailDialog({
           setMsgForm({ restaurantId: "", subject: "", body: "" });
           setSection("info");
         },
-        onError: (err: any) => {
-          toast({ variant: "destructive", title: "خطأ", description: err?.message ?? "حدث خطأ ما" });
+        onError: (err: unknown) => {
+          toast({ variant: "destructive", title: "خطأ", description: syncApiErrorMsg(err) });
         },
       }
     );
@@ -573,8 +626,8 @@ function OwnerDetailDialog({
           queryClient.invalidateQueries({ queryKey: getListAdminOwnerAccountsQueryKey() });
           onClose();
         },
-        onError: (err: any) => {
-          toast({ variant: "destructive", title: "لا يمكن الحذف", description: err?.message ?? "حدث خطأ ما" });
+        onError: (err: unknown) => {
+          toast({ variant: "destructive", title: "لا يمكن الحذف", description: syncApiErrorMsg(err) });
           setConfirmDeleteOwner(false);
         },
       }

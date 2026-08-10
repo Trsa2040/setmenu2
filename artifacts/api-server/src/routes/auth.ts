@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { db, ownerAccountsTable, restaurantsTable } from "@workspace/db";
@@ -52,7 +52,7 @@ async function getBranches(ownerAccountId: number) {
 
 /** Shared helper — regenerate session, assign data, save, then call done(). */
 function regenerateAndSave(
-  req: Parameters<typeof router.post>[1] extends (req: infer R, ...a: any[]) => any ? R : never,
+  req: Request,
   data: Record<string, unknown>,
   done: (err?: Error | null) => void,
 ): void {
@@ -106,7 +106,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     reset(rlKey);
     const branches = await getBranches(ownerAccount.id);
 
-    regenerateAndSave(req as any, { ownerAccountId: ownerAccount.id }, (err) => {
+    regenerateAndSave(req, { ownerAccountId: ownerAccount.id }, (err) => {
       if (err) {
         res.status(500).json({ error: "خطأ داخلي في الخادم" });
         return;
@@ -170,7 +170,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   const branches = await getBranches(ownerId);
 
   regenerateAndSave(
-    req as any,
+    req,
     {
       ownerAccountId: ownerId,
       restaurantId: restaurant.id,
