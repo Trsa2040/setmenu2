@@ -597,6 +597,12 @@ export interface AdminAccount {
   createdAt: string;
 }
 
+export interface ChangeOwnerPasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
 export interface ChangeAdminPasswordRequest {
   currentPassword: string;
   newPassword: string;
@@ -642,6 +648,43 @@ export interface AdminAuditLogEntry {
   targetName?: string | null;
   details?: string | null;
   createdAt: string;
+}
+
+export interface AdminOwnerAccountSummary {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string | null;
+  commercialRegNumber?: string | null;
+  vatNumber?: string | null;
+  commercialRegFileUrl?: string | null;
+  isActive: boolean;
+  createdAt: string;
+  restaurantCount: number;
+}
+
+export interface AdminOwnerAccountRestaurantItem {
+  id: number;
+  name?: string | null;
+  kind: string;
+  approvalStatus: string;
+  subscriptionStatus: string;
+}
+
+export type AdminOwnerAccountDetail = AdminOwnerAccountSummary & {
+  restaurants: AdminOwnerAccountRestaurantItem[];
+};
+
+export interface UpdateAdminOwnerAccountRequest {
+  name?: string;
+  email?: string;
+  phone?: string | null;
+  commercialRegNumber?: string | null;
+  vatNumber?: string | null;
+}
+
+export interface ResetOwnerPasswordRequest {
+  newPassword: string;
 }
 
 export type ListRestaurantsParams = {

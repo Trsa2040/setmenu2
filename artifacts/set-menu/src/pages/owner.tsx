@@ -22,6 +22,7 @@ import {
   useListOwnerInvoices,
   useSendOwnerMessage,
   getListOwnerMessagesQueryKey,
+  useChangeOwnerPassword,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -83,6 +84,114 @@ const MEAL_TYPE_META: Record<string, { label: string; color: string }> = {
 /* ================================================================== */
 /* MAIN ACCOUNT DASHBOARD                                               */
 /* ================================================================== */
+/* ─────────────────────────────────────────────────────────────────
+   ChangeOwnerPasswordModal
+───────────────────────────────────────────────────────────────── */
+function ChangeOwnerPasswordModal({ onClose }: { onClose: () => void }) {
+  const [form, setForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
+  const changePassword = useChangeOwnerPassword();
+  const { toast } = useToast();
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (form.newPassword !== form.confirmPassword) {
+      toast({ variant: "destructive", title: "خطأ", description: "كلمة المرور الجديدة وتأكيدها غير متطابقتين" });
+      return;
+    }
+    changePassword.mutate(
+      { data: { currentPassword: form.currentPassword, newPassword: form.newPassword, confirmPassword: form.confirmPassword } },
+      {
+        onSuccess: () => {
+          toast({ title: "تم تغيير كلمة المرور بنجاح ✓" });
+          onClose();
+        },
+        onError: async (err: any) => {
+          let msg = "حدث خطأ، يرجى المحاولة مجدداً";
+          try {
+            const data = await err?.response?.json?.();
+            if (data?.error) msg = data.error;
+          } catch {}
+          toast({ variant: "destructive", title: "خطأ", description: msg });
+        },
+      }
+    );
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" dir="rtl">
+      <div className="w-full max-w-md bg-background rounded-[1.5rem] shadow-2xl border overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b bg-muted/30">
+          <h2 className="font-black text-lg flex items-center gap-2">
+            <Lock className="w-5 h-5 text-primary" /> تغيير كلمة المرور
+          </h2>
+          <button
+            onClick={onClose}
+            className="w-8 h-8 rounded-lg hover:bg-muted flex items-center justify-center transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-xs font-bold mb-1.5 text-muted-foreground">كلمة المرور الحالية</label>
+            <input
+              type="password"
+              required
+              value={form.currentPassword}
+              onChange={(e) => setForm({ ...form, currentPassword: e.target.value })}
+              className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all"
+              dir="ltr"
+              autoComplete="current-password"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold mb-1.5 text-muted-foreground">كلمة المرور الجديدة</label>
+            <input
+              type="password"
+              required
+              value={form.newPassword}
+              onChange={(e) => setForm({ ...form, newPassword: e.target.value })}
+              className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all"
+              dir="ltr"
+              autoComplete="new-password"
+            />
+            <p className="text-[11px] text-muted-foreground mt-1.5">8 أحرف على الأقل، ويجب أن تحتوي على رقم أو رمز خاص</p>
+          </div>
+          <div>
+            <label className="block text-xs font-bold mb-1.5 text-muted-foreground">تأكيد كلمة المرور الجديدة</label>
+            <input
+              type="password"
+              required
+              value={form.confirmPassword}
+              onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
+              className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all"
+              dir="ltr"
+              autoComplete="new-password"
+            />
+          </div>
+          <div className="flex gap-3 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 h-11 rounded-xl border text-sm font-bold hover:bg-muted transition-colors"
+            >
+              إلغاء
+            </button>
+            <button
+              type="submit"
+              disabled={changePassword.isPending}
+              className="flex-1 h-11 rounded-xl bg-primary text-primary-foreground text-sm font-bold hover:bg-primary/90 disabled:opacity-60 transition-colors flex items-center justify-center gap-2"
+            >
+              {changePassword.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
+              حفظ كلمة المرور
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 function MainAccountDashboard({
   branches,
   onManageBranch,
@@ -121,6 +230,7 @@ function MainAccountDashboard({
 
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState({ name: "", phone: "", vatNumber: "" });
+  const [showChangePwd, setShowChangePwd] = useState(false);
 
   const cityName = (cityId: number) =>
     cities?.find((c) => c.id === cityId)?.nameAr ?? `مدينة ${cityId}`;
@@ -189,6 +299,10 @@ function MainAccountDashboard({
             <Button variant="outline" size="sm" onClick={openEdit}
               className="gap-2 rounded-xl border-primary/30 text-primary hover:bg-primary/5">
               <Edit3 className="h-3.5 w-3.5" /> تعديل الحساب
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setShowChangePwd(true)}
+              className="gap-2 rounded-xl border-muted-foreground/30 text-muted-foreground hover:border-primary/40 hover:text-primary">
+              <Lock className="h-3.5 w-3.5" /> كلمة المرور
             </Button>
             <Button variant="outline" size="sm" onClick={onLogout}
               className="gap-2 rounded-xl text-muted-foreground hover:text-destructive hover:border-destructive/40">
@@ -589,6 +703,8 @@ function MainAccountDashboard({
           </div>
         </div>
       )}
+      {/* ── Change Password Modal ── */}
+      {showChangePwd && <ChangeOwnerPasswordModal onClose={() => setShowChangePwd(false)} />}
     </div>
   );
 }

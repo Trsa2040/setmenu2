@@ -708,6 +708,19 @@ export const RateRestaurantResponse = zod.object({
 });
 
 /**
+ * @summary Change the currently logged-in owner's password
+ */
+export const ChangeOwnerPasswordBody = zod.object({
+  currentPassword: zod.string(),
+  newPassword: zod.string(),
+  confirmPassword: zod.string(),
+});
+
+export const ChangeOwnerPasswordResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
  * @summary Get the current owner's master account profile
  */
 export const GetOwnerProfileResponse = zod.object({
@@ -1025,6 +1038,17 @@ export const UpdateAdInvoiceResponse = zod.object({
 });
 
 /**
+ * @summary Delete an ad invoice (super_admin / ads_specialist only)
+ */
+export const DeleteAdInvoiceParams = zod.object({
+  invoiceId: zod.coerce.number(),
+});
+
+export const DeleteAdInvoiceResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
  * @summary List all restaurant subscription invoices
  */
 export const ListSubscriptionInvoicesResponseItem = zod.object({
@@ -1078,6 +1102,144 @@ export const UpdateSubscriptionInvoiceResponse = zod.object({
   paidAt: zod.string().nullish(),
   notes: zod.string(),
   createdAt: zod.string(),
+});
+
+/**
+ * @summary Delete a subscription invoice (super_admin / finance_manager only)
+ */
+export const DeleteSubscriptionInvoiceParams = zod.object({
+  invoiceId: zod.coerce.number(),
+});
+
+export const DeleteSubscriptionInvoiceResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary List all owner accounts (admin only)
+ */
+export const ListAdminOwnerAccountsResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  phone: zod.string().nullish(),
+  commercialRegNumber: zod.string().nullish(),
+  vatNumber: zod.string().nullish(),
+  commercialRegFileUrl: zod.string().nullish(),
+  isActive: zod.boolean(),
+  createdAt: zod.string(),
+  restaurantCount: zod.number(),
+});
+export const ListAdminOwnerAccountsResponse = zod.array(
+  ListAdminOwnerAccountsResponseItem,
+);
+
+/**
+ * @summary Get a single owner account with their restaurants (admin only)
+ */
+export const GetAdminOwnerAccountParams = zod.object({
+  ownerId: zod.coerce.number(),
+});
+
+export const GetAdminOwnerAccountResponse = zod
+  .object({
+    id: zod.number(),
+    name: zod.string(),
+    email: zod.string(),
+    phone: zod.string().nullish(),
+    commercialRegNumber: zod.string().nullish(),
+    vatNumber: zod.string().nullish(),
+    commercialRegFileUrl: zod.string().nullish(),
+    isActive: zod.boolean(),
+    createdAt: zod.string(),
+    restaurantCount: zod.number(),
+  })
+  .and(
+    zod.object({
+      restaurants: zod.array(
+        zod.object({
+          id: zod.number(),
+          name: zod.string().nullish(),
+          kind: zod.string(),
+          approvalStatus: zod.string(),
+          subscriptionStatus: zod.string(),
+        }),
+      ),
+    }),
+  );
+
+/**
+ * @summary Edit owner account details (super_admin only)
+ */
+export const UpdateOwnerAccountParams = zod.object({
+  ownerId: zod.coerce.number(),
+});
+
+export const UpdateOwnerAccountBody = zod.object({
+  name: zod.string().optional(),
+  email: zod.string().optional(),
+  phone: zod.string().nullish(),
+  commercialRegNumber: zod.string().nullish(),
+  vatNumber: zod.string().nullish(),
+});
+
+export const UpdateOwnerAccountResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  phone: zod.string().nullish(),
+  commercialRegNumber: zod.string().nullish(),
+  vatNumber: zod.string().nullish(),
+  commercialRegFileUrl: zod.string().nullish(),
+  isActive: zod.boolean(),
+  createdAt: zod.string(),
+  restaurantCount: zod.number(),
+});
+
+/**
+ * @summary Delete owner account (super_admin only — owner must have no linked branches)
+ */
+export const DeleteAdminOwnerAccountParams = zod.object({
+  ownerId: zod.coerce.number(),
+});
+
+export const DeleteAdminOwnerAccountResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Suspend or activate an owner account (super_admin only)
+ */
+export const ToggleOwnerStatusParams = zod.object({
+  ownerId: zod.coerce.number(),
+});
+
+export const ToggleOwnerStatusResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  email: zod.string(),
+  phone: zod.string().nullish(),
+  commercialRegNumber: zod.string().nullish(),
+  vatNumber: zod.string().nullish(),
+  commercialRegFileUrl: zod.string().nullish(),
+  isActive: zod.boolean(),
+  createdAt: zod.string(),
+  restaurantCount: zod.number(),
+});
+
+/**
+ * @summary Reset an owner's password (super_admin only)
+ */
+export const ResetOwnerPasswordParams = zod.object({
+  ownerId: zod.coerce.number(),
+});
+
+export const ResetOwnerPasswordBody = zod.object({
+  newPassword: zod.string(),
+});
+
+export const ResetOwnerPasswordResponse = zod.object({
+  ok: zod.boolean(),
 });
 
 /**

@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import bcrypt from "bcrypt";
-import { adsTable, adInvoicesTable, branchMessagesTable, db, mealPackagesTable, ownerAccountsTable, ownerToAdminMessagesTable, restaurantAnalyticsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
+import { adsTable, adInvoicesTable, branchMessagesTable, db, pool, mealPackagesTable, ownerAccountsTable, ownerToAdminMessagesTable, restaurantAnalyticsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import {
+  ChangeOwnerPasswordBody,
   CreateOwnerAdBody,
   CreateOwnerBranchBody,
   ListOwnerBranchesResponse,
@@ -64,6 +65,72 @@ router.post("/owner/register", async (req, res): Promise<void> => {
   req.session.ownerAccountId = owner.id;
 
   res.status(201).json({ id: owner.id, name: owner.name, branches: [] });
+});
+
+/* ─────────────────────────────────────────────
+   PATCH /owner/auth/password  — change own password
+───────────────────────────────────────────── */
+router.patch("/owner/auth/password", async (req, res): Promise<void> => {
+  if (!req.session.ownerAccountId) {
+    res.status(401).json({ error: "غير مسجل الدخول" });
+    return;
+  }
+
+  const body = ChangeOwnerPasswordBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: "البيانات المدخلة غير صحيحة" });
+    return;
+  }
+
+  const { currentPassword, newPassword, confirmPassword } = body.data;
+
+  if (newPassword !== confirmPassword) {
+    res.status(400).json({ error: "كلمة المرور الجديدة وتأكيدها غير متطابقتين" });
+    return;
+  }
+
+  if (newPassword.length < 8) {
+    res.status(400).json({ error: "كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل" });
+    return;
+  }
+
+  if (!/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(newPassword)) {
+    res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم أو رمز خاص واحد على الأقل" });
+    return;
+  }
+
+  const [owner] = await db
+    .select()
+    .from(ownerAccountsTable)
+    .where(eq(ownerAccountsTable.id, req.session.ownerAccountId))
+    .limit(1);
+
+  if (!owner) {
+    res.status(401).json({ error: "غير مسجل الدخول" });
+    return;
+  }
+
+  const currentPasswordMatch = await bcrypt.compare(currentPassword, owner.passwordHash);
+  if (!currentPasswordMatch) {
+    res.status(401).json({ error: "كلمة المرور الحالية غير صحيحة" });
+    return;
+  }
+
+  const newPasswordHash = await bcrypt.hash(newPassword, 12);
+  const currentSessionId = req.sessionID;
+
+  await db
+    .update(ownerAccountsTable)
+    .set({ passwordHash: newPasswordHash })
+    .where(eq(ownerAccountsTable.id, owner.id));
+
+  // Invalidate all OTHER active sessions for this owner account
+  await pool.query(
+    `DELETE FROM session WHERE sess->>'ownerAccountId' = $1 AND sid != $2`,
+    [String(owner.id), currentSessionId],
+  ).catch(() => { /* best-effort — current session is unaffected */ });
+
+  res.json({ ok: true });
 });
 
 router.get("/owner/profile", async (req, res): Promise<void> => {

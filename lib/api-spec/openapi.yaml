@@ -312,6 +312,28 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RatingResult"
+  /owner/auth/password:
+    patch:
+      operationId: changeOwnerPassword
+      tags: [restaurants]
+      summary: Change the currently logged-in owner's password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeOwnerPasswordRequest"
+      responses:
+        "200":
+          description: Password changed successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "400":
+          description: Validation error
+        "401":
+          description: Not authenticated or current password wrong
   /owner/profile:
     get:
       operationId: getOwnerProfile
@@ -614,6 +636,21 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdInvoiceWithDetails"
+    delete:
+      operationId: deleteAdInvoice
+      tags: [admin]
+      summary: Delete an ad invoice (super_admin / ads_specialist only)
+      parameters:
+        - $ref: "#/components/parameters/InvoiceId"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "404":
+          description: Not found
   /admin/subscription-invoices:
     get:
       operationId: listSubscriptionInvoices
@@ -665,6 +702,125 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SubscriptionInvoiceWithDetails"
+    delete:
+      operationId: deleteSubscriptionInvoice
+      tags: [admin]
+      summary: Delete a subscription invoice (super_admin / finance_manager only)
+      parameters:
+        - $ref: "#/components/parameters/InvoiceId"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "404":
+          description: Not found
+  /admin/owner-accounts:
+    get:
+      operationId: listAdminOwnerAccounts
+      tags: [admin]
+      summary: List all owner accounts (admin only)
+      responses:
+        "200":
+          description: Owner account list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminOwnerAccountSummary"
+  /admin/owner-accounts/{ownerId}:
+    get:
+      operationId: getAdminOwnerAccount
+      tags: [admin]
+      summary: Get a single owner account with their restaurants (admin only)
+      parameters:
+        - $ref: "#/components/parameters/OwnerId"
+      responses:
+        "200":
+          description: Owner account detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOwnerAccountDetail"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateOwnerAccount
+      tags: [admin]
+      summary: Edit owner account details (super_admin only)
+      parameters:
+        - $ref: "#/components/parameters/OwnerId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminOwnerAccountRequest"
+      responses:
+        "200":
+          description: Updated owner account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOwnerAccountSummary"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteAdminOwnerAccount
+      tags: [admin]
+      summary: Delete owner account (super_admin only — owner must have no linked branches)
+      parameters:
+        - $ref: "#/components/parameters/OwnerId"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "409":
+          description: Owner still has linked restaurants
+  /admin/owner-accounts/{ownerId}/toggle-status:
+    patch:
+      operationId: toggleOwnerStatus
+      tags: [admin]
+      summary: Suspend or activate an owner account (super_admin only)
+      parameters:
+        - $ref: "#/components/parameters/OwnerId"
+      responses:
+        "200":
+          description: Updated owner account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOwnerAccountSummary"
+        "404":
+          description: Not found
+  /admin/owner-accounts/{ownerId}/reset-password:
+    patch:
+      operationId: resetOwnerPassword
+      tags: [admin]
+      summary: Reset an owner's password (super_admin only)
+      parameters:
+        - $ref: "#/components/parameters/OwnerId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetOwnerPasswordRequest"
+      responses:
+        "200":
+          description: Password reset
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "404":
+          description: Not found
   /admin/overview:
     get:
       operationId: getAdminOverview
@@ -1114,6 +1270,12 @@ components:
     InvoiceId:
       in: path
       name: invoiceId
+      required: true
+      schema:
+        type: integer
+    OwnerId:
+      in: path
+      name: ownerId
       required: true
       schema:
         type: integer
@@ -2056,6 +2218,16 @@ components:
           type: string
           format: date-time
       required: [id, name, email, role, isActive, createdAt]
+    ChangeOwnerPasswordRequest:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+        confirmPassword:
+          type: string
+      required: [currentPassword, newPassword, confirmPassword]
     ChangeAdminPasswordRequest:
       type: object
       properties:
@@ -2144,3 +2316,78 @@ components:
           type: string
           format: date-time
       required: [id, adminName, adminRole, actionType, createdAt]
+    AdminOwnerAccountSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        commercialRegNumber:
+          type: string
+          nullable: true
+        vatNumber:
+          type: string
+          nullable: true
+        commercialRegFileUrl:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+        restaurantCount:
+          type: integer
+      required: [id, name, email, isActive, createdAt, restaurantCount]
+    AdminOwnerAccountRestaurantItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          nullable: true
+        kind:
+          type: string
+        approvalStatus:
+          type: string
+        subscriptionStatus:
+          type: string
+      required: [id, kind, approvalStatus, subscriptionStatus]
+    AdminOwnerAccountDetail:
+      allOf:
+        - $ref: "#/components/schemas/AdminOwnerAccountSummary"
+        - type: object
+          properties:
+            restaurants:
+              type: array
+              items:
+                $ref: "#/components/schemas/AdminOwnerAccountRestaurantItem"
+          required: [restaurants]
+    UpdateAdminOwnerAccountRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        commercialRegNumber:
+          type: string
+          nullable: true
+        vatNumber:
+          type: string
+          nullable: true
+    ResetOwnerPasswordRequest:
+      type: object
+      properties:
+        newPassword:
+          type: string
+      required: [newPassword]

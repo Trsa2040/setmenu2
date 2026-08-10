@@ -24,6 +24,8 @@ import type {
   AdminAuditLogEntry,
   AdminLoginRequest,
   AdminOverview,
+  AdminOwnerAccountDetail,
+  AdminOwnerAccountSummary,
   AdminRestaurantFull,
   AdminSessionInfo,
   AnalyticsSummary,
@@ -31,6 +33,7 @@ import type {
   BranchMessage,
   BranchSummary,
   ChangeAdminPasswordRequest,
+  ChangeOwnerPasswordRequest,
   City,
   CreateAdInvoiceRequest,
   CreateAdRequest,
@@ -58,12 +61,14 @@ import type {
   RegisterOwnerAccountRequest,
   ReplaceImagesRequest,
   ReplaceMenuItemsRequest,
+  ResetOwnerPasswordRequest,
   RestaurantCard,
   RestaurantDetail,
   SendMessageRequest,
   SubscriptionInvoiceWithDetails,
   UpdateAdInvoiceRequest,
   UpdateAdRequest,
+  UpdateAdminOwnerAccountRequest,
   UpdateAdminStaffRequest,
   UpdateApprovalRequest,
   UpdateMealPackageRequest,
@@ -1410,6 +1415,93 @@ export const useRateRestaurant = <
 };
 
 /**
+ * @summary Change the currently logged-in owner's password
+ */
+export const getChangeOwnerPasswordUrl = () => {
+  return `/api/owner/auth/password`;
+};
+
+export const changeOwnerPassword = async (
+  changeOwnerPasswordRequest: ChangeOwnerPasswordRequest,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getChangeOwnerPasswordUrl(), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(changeOwnerPasswordRequest),
+  });
+};
+
+export const getChangeOwnerPasswordMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changeOwnerPassword>>,
+    TError,
+    { data: BodyType<ChangeOwnerPasswordRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof changeOwnerPassword>>,
+  TError,
+  { data: BodyType<ChangeOwnerPasswordRequest> },
+  TContext
+> => {
+  const mutationKey = ["changeOwnerPassword"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof changeOwnerPassword>>,
+    { data: BodyType<ChangeOwnerPasswordRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return changeOwnerPassword(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ChangeOwnerPasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof changeOwnerPassword>>
+>;
+export type ChangeOwnerPasswordMutationBody =
+  BodyType<ChangeOwnerPasswordRequest>;
+export type ChangeOwnerPasswordMutationError = ErrorType<void>;
+
+/**
+ * @summary Change the currently logged-in owner's password
+ */
+export const useChangeOwnerPassword = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changeOwnerPassword>>,
+    TError,
+    { data: BodyType<ChangeOwnerPasswordRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof changeOwnerPassword>>,
+  TError,
+  { data: BodyType<ChangeOwnerPasswordRequest> },
+  TContext
+> => {
+  return useMutation(getChangeOwnerPasswordMutationOptions(options));
+};
+
+/**
  * @summary Get the current owner's master account profile
  */
 export const getGetOwnerProfileUrl = () => {
@@ -2747,21 +2839,25 @@ export const useUpdateAdInvoice = <
   return useMutation(getUpdateAdInvoiceMutationOptions(options));
 };
 
-// ── Delete Ad Invoice ────────────────────────────────────────────────────────
-export const getDeleteAdInvoiceUrl = (invoiceId: number) =>
-  `/api/admin/ad-invoices/${invoiceId}`;
+/**
+ * @summary Delete an ad invoice (super_admin / ads_specialist only)
+ */
+export const getDeleteAdInvoiceUrl = (invoiceId: number) => {
+  return `/api/admin/ad-invoices/${invoiceId}`;
+};
 
 export const deleteAdInvoice = async (
   invoiceId: number,
   options?: RequestInit,
-): Promise<{ ok: boolean }> =>
-  customFetch<{ ok: boolean }>(getDeleteAdInvoiceUrl(invoiceId), {
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteAdInvoiceUrl(invoiceId), {
     ...options,
     method: "DELETE",
   });
+};
 
 export const getDeleteAdInvoiceMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -2779,19 +2875,36 @@ export const getDeleteAdInvoiceMutationOptions = <
 > => {
   const mutationKey = ["deleteAdInvoice"];
   const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
       ? options
       : { ...options, mutation: { ...options.mutation, mutationKey } }
     : { mutation: { mutationKey }, request: undefined };
+
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof deleteAdInvoice>>,
     { invoiceId: number }
-  > = ({ invoiceId }) => deleteAdInvoice(invoiceId, requestOptions);
+  > = (props) => {
+    const { invoiceId } = props ?? {};
+
+    return deleteAdInvoice(invoiceId, requestOptions);
+  };
+
   return { mutationFn, ...mutationOptions };
 };
 
+export type DeleteAdInvoiceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteAdInvoice>>
+>;
+
+export type DeleteAdInvoiceMutationError = ErrorType<void>;
+
+/**
+ * @summary Delete an ad invoice (super_admin / ads_specialist only)
+ */
 export const useDeleteAdInvoice = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -2806,8 +2919,9 @@ export const useDeleteAdInvoice = <
   TError,
   { invoiceId: number },
   TContext
-> => useMutation(getDeleteAdInvoiceMutationOptions(options));
-// ────────────────────────────────────────────────────────────────────────────
+> => {
+  return useMutation(getDeleteAdInvoiceMutationOptions(options));
+};
 
 /**
  * @summary List all restaurant subscription invoices
@@ -3069,21 +3183,25 @@ export const useUpdateSubscriptionInvoice = <
   return useMutation(getUpdateSubscriptionInvoiceMutationOptions(options));
 };
 
-// ── Delete Subscription Invoice ──────────────────────────────────────────────
-export const getDeleteSubscriptionInvoiceUrl = (invoiceId: number) =>
-  `/api/admin/subscription-invoices/${invoiceId}`;
+/**
+ * @summary Delete a subscription invoice (super_admin / finance_manager only)
+ */
+export const getDeleteSubscriptionInvoiceUrl = (invoiceId: number) => {
+  return `/api/admin/subscription-invoices/${invoiceId}`;
+};
 
 export const deleteSubscriptionInvoice = async (
   invoiceId: number,
   options?: RequestInit,
-): Promise<{ ok: boolean }> =>
-  customFetch<{ ok: boolean }>(getDeleteSubscriptionInvoiceUrl(invoiceId), {
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteSubscriptionInvoiceUrl(invoiceId), {
     ...options,
     method: "DELETE",
   });
+};
 
 export const getDeleteSubscriptionInvoiceMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -3101,19 +3219,36 @@ export const getDeleteSubscriptionInvoiceMutationOptions = <
 > => {
   const mutationKey = ["deleteSubscriptionInvoice"];
   const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
       ? options
       : { ...options, mutation: { ...options.mutation, mutationKey } }
     : { mutation: { mutationKey }, request: undefined };
+
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof deleteSubscriptionInvoice>>,
     { invoiceId: number }
-  > = ({ invoiceId }) => deleteSubscriptionInvoice(invoiceId, requestOptions);
+  > = (props) => {
+    const { invoiceId } = props ?? {};
+
+    return deleteSubscriptionInvoice(invoiceId, requestOptions);
+  };
+
   return { mutationFn, ...mutationOptions };
 };
 
+export type DeleteSubscriptionInvoiceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteSubscriptionInvoice>>
+>;
+
+export type DeleteSubscriptionInvoiceMutationError = ErrorType<void>;
+
+/**
+ * @summary Delete a subscription invoice (super_admin / finance_manager only)
+ */
 export const useDeleteSubscriptionInvoice = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -3128,8 +3263,530 @@ export const useDeleteSubscriptionInvoice = <
   TError,
   { invoiceId: number },
   TContext
-> => useMutation(getDeleteSubscriptionInvoiceMutationOptions(options));
-// ────────────────────────────────────────────────────────────────────────────
+> => {
+  return useMutation(getDeleteSubscriptionInvoiceMutationOptions(options));
+};
+
+/**
+ * @summary List all owner accounts (admin only)
+ */
+export const getListAdminOwnerAccountsUrl = () => {
+  return `/api/admin/owner-accounts`;
+};
+
+export const listAdminOwnerAccounts = async (
+  options?: RequestInit,
+): Promise<AdminOwnerAccountSummary[]> => {
+  return customFetch<AdminOwnerAccountSummary[]>(
+    getListAdminOwnerAccountsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListAdminOwnerAccountsQueryKey = () => {
+  return [`/api/admin/owner-accounts`] as const;
+};
+
+export const getListAdminOwnerAccountsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAdminOwnerAccounts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminOwnerAccounts>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListAdminOwnerAccountsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAdminOwnerAccounts>>
+  > = ({ signal }) => listAdminOwnerAccounts({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminOwnerAccounts>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdminOwnerAccountsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAdminOwnerAccounts>>
+>;
+export type ListAdminOwnerAccountsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all owner accounts (admin only)
+ */
+
+export function useListAdminOwnerAccounts<
+  TData = Awaited<ReturnType<typeof listAdminOwnerAccounts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminOwnerAccounts>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminOwnerAccountsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get a single owner account with their restaurants (admin only)
+ */
+export const getGetAdminOwnerAccountUrl = (ownerId: number) => {
+  return `/api/admin/owner-accounts/${ownerId}`;
+};
+
+export const getAdminOwnerAccount = async (
+  ownerId: number,
+  options?: RequestInit,
+): Promise<AdminOwnerAccountDetail> => {
+  return customFetch<AdminOwnerAccountDetail>(
+    getGetAdminOwnerAccountUrl(ownerId),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetAdminOwnerAccountQueryKey = (ownerId: number) => {
+  return [`/api/admin/owner-accounts/${ownerId}`] as const;
+};
+
+export const getGetAdminOwnerAccountQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminOwnerAccount>>,
+  TError = ErrorType<void>,
+>(
+  ownerId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminOwnerAccount>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAdminOwnerAccountQueryKey(ownerId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminOwnerAccount>>
+  > = ({ signal }) =>
+    getAdminOwnerAccount(ownerId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!ownerId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminOwnerAccount>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminOwnerAccountQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminOwnerAccount>>
+>;
+export type GetAdminOwnerAccountQueryError = ErrorType<void>;
+
+/**
+ * @summary Get a single owner account with their restaurants (admin only)
+ */
+
+export function useGetAdminOwnerAccount<
+  TData = Awaited<ReturnType<typeof getAdminOwnerAccount>>,
+  TError = ErrorType<void>,
+>(
+  ownerId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminOwnerAccount>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminOwnerAccountQueryOptions(ownerId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Edit owner account details (super_admin only)
+ */
+export const getUpdateOwnerAccountUrl = (ownerId: number) => {
+  return `/api/admin/owner-accounts/${ownerId}`;
+};
+
+export const updateOwnerAccount = async (
+  ownerId: number,
+  updateAdminOwnerAccountRequest: UpdateAdminOwnerAccountRequest,
+  options?: RequestInit,
+): Promise<AdminOwnerAccountSummary> => {
+  return customFetch<AdminOwnerAccountSummary>(
+    getUpdateOwnerAccountUrl(ownerId),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(updateAdminOwnerAccountRequest),
+    },
+  );
+};
+
+export const getUpdateOwnerAccountMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOwnerAccount>>,
+    TError,
+    { ownerId: number; data: BodyType<UpdateAdminOwnerAccountRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateOwnerAccount>>,
+  TError,
+  { ownerId: number; data: BodyType<UpdateAdminOwnerAccountRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateOwnerAccount"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateOwnerAccount>>,
+    { ownerId: number; data: BodyType<UpdateAdminOwnerAccountRequest> }
+  > = (props) => {
+    const { ownerId, data } = props ?? {};
+
+    return updateOwnerAccount(ownerId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateOwnerAccountMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateOwnerAccount>>
+>;
+export type UpdateOwnerAccountMutationBody =
+  BodyType<UpdateAdminOwnerAccountRequest>;
+export type UpdateOwnerAccountMutationError = ErrorType<void>;
+
+/**
+ * @summary Edit owner account details (super_admin only)
+ */
+export const useUpdateOwnerAccount = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOwnerAccount>>,
+    TError,
+    { ownerId: number; data: BodyType<UpdateAdminOwnerAccountRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateOwnerAccount>>,
+  TError,
+  { ownerId: number; data: BodyType<UpdateAdminOwnerAccountRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateOwnerAccountMutationOptions(options));
+};
+
+/**
+ * @summary Delete owner account (super_admin only — owner must have no linked branches)
+ */
+export const getDeleteAdminOwnerAccountUrl = (ownerId: number) => {
+  return `/api/admin/owner-accounts/${ownerId}`;
+};
+
+export const deleteAdminOwnerAccount = async (
+  ownerId: number,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteAdminOwnerAccountUrl(ownerId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteAdminOwnerAccountMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAdminOwnerAccount>>,
+    TError,
+    { ownerId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteAdminOwnerAccount>>,
+  TError,
+  { ownerId: number },
+  TContext
+> => {
+  const mutationKey = ["deleteAdminOwnerAccount"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteAdminOwnerAccount>>,
+    { ownerId: number }
+  > = (props) => {
+    const { ownerId } = props ?? {};
+
+    return deleteAdminOwnerAccount(ownerId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteAdminOwnerAccountMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteAdminOwnerAccount>>
+>;
+
+export type DeleteAdminOwnerAccountMutationError = ErrorType<void>;
+
+/**
+ * @summary Delete owner account (super_admin only — owner must have no linked branches)
+ */
+export const useDeleteAdminOwnerAccount = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAdminOwnerAccount>>,
+    TError,
+    { ownerId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteAdminOwnerAccount>>,
+  TError,
+  { ownerId: number },
+  TContext
+> => {
+  return useMutation(getDeleteAdminOwnerAccountMutationOptions(options));
+};
+
+/**
+ * @summary Suspend or activate an owner account (super_admin only)
+ */
+export const getToggleOwnerStatusUrl = (ownerId: number) => {
+  return `/api/admin/owner-accounts/${ownerId}/toggle-status`;
+};
+
+export const toggleOwnerStatus = async (
+  ownerId: number,
+  options?: RequestInit,
+): Promise<AdminOwnerAccountSummary> => {
+  return customFetch<AdminOwnerAccountSummary>(
+    getToggleOwnerStatusUrl(ownerId),
+    {
+      ...options,
+      method: "PATCH",
+    },
+  );
+};
+
+export const getToggleOwnerStatusMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof toggleOwnerStatus>>,
+    TError,
+    { ownerId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof toggleOwnerStatus>>,
+  TError,
+  { ownerId: number },
+  TContext
+> => {
+  const mutationKey = ["toggleOwnerStatus"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof toggleOwnerStatus>>,
+    { ownerId: number }
+  > = (props) => {
+    const { ownerId } = props ?? {};
+
+    return toggleOwnerStatus(ownerId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ToggleOwnerStatusMutationResult = NonNullable<
+  Awaited<ReturnType<typeof toggleOwnerStatus>>
+>;
+
+export type ToggleOwnerStatusMutationError = ErrorType<void>;
+
+/**
+ * @summary Suspend or activate an owner account (super_admin only)
+ */
+export const useToggleOwnerStatus = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof toggleOwnerStatus>>,
+    TError,
+    { ownerId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof toggleOwnerStatus>>,
+  TError,
+  { ownerId: number },
+  TContext
+> => {
+  return useMutation(getToggleOwnerStatusMutationOptions(options));
+};
+
+/**
+ * @summary Reset an owner's password (super_admin only)
+ */
+export const getResetOwnerPasswordUrl = (ownerId: number) => {
+  return `/api/admin/owner-accounts/${ownerId}/reset-password`;
+};
+
+export const resetOwnerPassword = async (
+  ownerId: number,
+  resetOwnerPasswordRequest: ResetOwnerPasswordRequest,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getResetOwnerPasswordUrl(ownerId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(resetOwnerPasswordRequest),
+  });
+};
+
+export const getResetOwnerPasswordMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetOwnerPassword>>,
+    TError,
+    { ownerId: number; data: BodyType<ResetOwnerPasswordRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resetOwnerPassword>>,
+  TError,
+  { ownerId: number; data: BodyType<ResetOwnerPasswordRequest> },
+  TContext
+> => {
+  const mutationKey = ["resetOwnerPassword"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resetOwnerPassword>>,
+    { ownerId: number; data: BodyType<ResetOwnerPasswordRequest> }
+  > = (props) => {
+    const { ownerId, data } = props ?? {};
+
+    return resetOwnerPassword(ownerId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResetOwnerPasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resetOwnerPassword>>
+>;
+export type ResetOwnerPasswordMutationBody =
+  BodyType<ResetOwnerPasswordRequest>;
+export type ResetOwnerPasswordMutationError = ErrorType<void>;
+
+/**
+ * @summary Reset an owner's password (super_admin only)
+ */
+export const useResetOwnerPassword = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetOwnerPassword>>,
+    TError,
+    { ownerId: number; data: BodyType<ResetOwnerPasswordRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resetOwnerPassword>>,
+  TError,
+  { ownerId: number; data: BodyType<ResetOwnerPasswordRequest> },
+  TContext
+> => {
+  return useMutation(getResetOwnerPasswordMutationOptions(options));
+};
 
 /**
  * @summary Admin overview metrics and restaurant statuses
@@ -5273,243 +5930,6 @@ export type GetAdminAuditLogQueryResult = NonNullable<
   Awaited<ReturnType<typeof getAdminAuditLog>>
 >;
 export type GetAdminAuditLogQueryError = ErrorType<unknown>;
-
-// ─────────────────────────────────────────────────────────────
-// Owner accounts (admin)
-// ─────────────────────────────────────────────────────────────
-
-export type AdminOwnerAccount = {
-  id: number;
-  name: string;
-  email: string;
-  phone: string | null;
-  commercialRegNumber: string | null;
-  vatNumber: string | null;
-  commercialRegFileUrl: string | null;
-  isActive: boolean;
-  createdAt: string;
-  restaurantCount: number;
-};
-
-export type AdminOwnerAccountDetail = AdminOwnerAccount & {
-  restaurants: {
-    id: number;
-    name: string;
-    kind: string;
-    approvalStatus: string;
-    subscriptionStatus: string;
-  }[];
-};
-
-export type UpdateOwnerAccountBody = {
-  name?: string;
-  email?: string;
-  phone?: string | null;
-  commercialRegNumber?: string | null;
-  vatNumber?: string | null;
-};
-
-// List
-export const getListAdminOwnerAccountsUrl = () =>
-  `/api/admin/owner-accounts`;
-
-export const listAdminOwnerAccounts = async (
-  options?: RequestInit,
-): Promise<AdminOwnerAccount[]> =>
-  customFetch<AdminOwnerAccount[]>(getListAdminOwnerAccountsUrl(), options);
-
-export const getListAdminOwnerAccountsQueryKey = () =>
-  [getListAdminOwnerAccountsUrl()] as const;
-
-export const getListAdminOwnerAccountsQueryOptions = (options?: {
-  query?: UseQueryOptions<AdminOwnerAccount[], ErrorType<unknown>, AdminOwnerAccount[]>;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-  const queryKey = queryOptions?.queryKey ?? getListAdminOwnerAccountsQueryKey();
-  return {
-    queryKey,
-    queryFn: ({ signal }: { signal?: AbortSignal }) =>
-      listAdminOwnerAccounts({ signal, ...requestOptions }),
-    ...queryOptions,
-  } as UseQueryOptions<AdminOwnerAccount[], ErrorType<unknown>, AdminOwnerAccount[]>;
-};
-
-export function useListAdminOwnerAccounts(options?: {
-  query?: UseQueryOptions<AdminOwnerAccount[], ErrorType<unknown>, AdminOwnerAccount[]>;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<AdminOwnerAccount[], ErrorType<unknown>> & { queryKey: QueryKey } {
-  const queryOptions = getListAdminOwnerAccountsQueryOptions(options);
-  const query = useQuery(queryOptions) as UseQueryResult<AdminOwnerAccount[], ErrorType<unknown>> & { queryKey: QueryKey };
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-// Get one
-export const getAdminOwnerAccountUrl = (ownerId: number) =>
-  `/api/admin/owner-accounts/${ownerId}`;
-
-export const getAdminOwnerAccount = async (
-  ownerId: number,
-  options?: RequestInit,
-): Promise<AdminOwnerAccountDetail> =>
-  customFetch<AdminOwnerAccountDetail>(getAdminOwnerAccountUrl(ownerId), options);
-
-export const getGetAdminOwnerAccountQueryKey = (ownerId: number) =>
-  [getAdminOwnerAccountUrl(ownerId)] as const;
-
-export function useGetAdminOwnerAccount(
-  ownerId: number,
-  options?: {
-    query?: UseQueryOptions<AdminOwnerAccountDetail, ErrorType<unknown>, AdminOwnerAccountDetail>;
-    request?: SecondParameter<typeof customFetch>;
-  },
-): UseQueryResult<AdminOwnerAccountDetail, ErrorType<unknown>> & { queryKey: QueryKey } {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-  const queryKey = queryOptions?.queryKey ?? getGetAdminOwnerAccountQueryKey(ownerId);
-  const queryFn = ({ signal }: { signal?: AbortSignal }) =>
-    getAdminOwnerAccount(ownerId, { signal, ...requestOptions });
-  const query = useQuery({ queryKey, queryFn, enabled: !!ownerId, ...queryOptions }) as UseQueryResult<AdminOwnerAccountDetail, ErrorType<unknown>> & { queryKey: QueryKey };
-  return { ...query, queryKey };
-}
-
-// Edit owner account
-export const getUpdateOwnerAccountUrl = (ownerId: number) =>
-  `/api/admin/owner-accounts/${ownerId}`;
-
-export const updateOwnerAccount = async (
-  ownerId: number,
-  body: UpdateOwnerAccountBody,
-  options?: RequestInit,
-): Promise<AdminOwnerAccount> =>
-  customFetch<AdminOwnerAccount>(getUpdateOwnerAccountUrl(ownerId), {
-    ...options,
-    method: "PATCH",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(body),
-  });
-
-export const getUpdateOwnerAccountMutationOptions = (options?: {
-  mutation?: UseMutationOptions<AdminOwnerAccount, ErrorType<unknown>, { ownerId: number; data: UpdateOwnerAccountBody }>;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<AdminOwnerAccount, ErrorType<unknown>, { ownerId: number; data: UpdateOwnerAccountBody }> => {
-  const { mutation: mutationOptions, request: requestOptions } = options ?? {};
-  const mutationFn: MutationFunction<AdminOwnerAccount, { ownerId: number; data: UpdateOwnerAccountBody }> = (props) => {
-    const { ownerId, data } = props;
-    return updateOwnerAccount(ownerId, data, requestOptions);
-  };
-  return { mutationFn, ...mutationOptions };
-};
-
-export const useUpdateOwnerAccount = (options?: {
-  mutation?: UseMutationOptions<AdminOwnerAccount, ErrorType<unknown>, { ownerId: number; data: UpdateOwnerAccountBody }>;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
-  const mutationOptions = getUpdateOwnerAccountMutationOptions(options);
-  return useMutation(mutationOptions);
-};
-
-// Toggle owner status (suspend/activate)
-export const getToggleOwnerStatusUrl = (ownerId: number) =>
-  `/api/admin/owner-accounts/${ownerId}/toggle-status`;
-
-export const toggleOwnerStatus = async (
-  ownerId: number,
-  options?: RequestInit,
-): Promise<AdminOwnerAccount> =>
-  customFetch<AdminOwnerAccount>(getToggleOwnerStatusUrl(ownerId), {
-    ...options,
-    method: "PATCH",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-  });
-
-export const getToggleOwnerStatusMutationOptions = (options?: {
-  mutation?: UseMutationOptions<AdminOwnerAccount, ErrorType<unknown>, { ownerId: number }>;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<AdminOwnerAccount, ErrorType<unknown>, { ownerId: number }> => {
-  const { mutation: mutationOptions, request: requestOptions } = options ?? {};
-  const mutationFn: MutationFunction<AdminOwnerAccount, { ownerId: number }> = (props) => {
-    const { ownerId } = props;
-    return toggleOwnerStatus(ownerId, requestOptions);
-  };
-  return { mutationFn, ...mutationOptions };
-};
-
-export const useToggleOwnerStatus = (options?: {
-  mutation?: UseMutationOptions<AdminOwnerAccount, ErrorType<unknown>, { ownerId: number }>;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
-  const mutationOptions = getToggleOwnerStatusMutationOptions(options);
-  return useMutation(mutationOptions);
-};
-
-// Reset password
-export const getResetOwnerPasswordUrl = (ownerId: number) =>
-  `/api/admin/owner-accounts/${ownerId}/reset-password`;
-
-export const resetOwnerPassword = async (
-  ownerId: number,
-  body: { newPassword: string },
-  options?: RequestInit,
-): Promise<{ ok: boolean }> =>
-  customFetch<{ ok: boolean }>(getResetOwnerPasswordUrl(ownerId), {
-    ...options,
-    method: "PATCH",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(body),
-  });
-
-export const getResetOwnerPasswordMutationOptions = (options?: {
-  mutation?: UseMutationOptions<{ ok: boolean }, ErrorType<unknown>, { ownerId: number; data: { newPassword: string } }>;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<{ ok: boolean }, ErrorType<unknown>, { ownerId: number; data: { newPassword: string } }> => {
-  const { mutation: mutationOptions, request: requestOptions } = options ?? {};
-  const mutationFn: MutationFunction<{ ok: boolean }, { ownerId: number; data: { newPassword: string } }> = (props) => {
-    const { ownerId, data } = props;
-    return resetOwnerPassword(ownerId, data, requestOptions);
-  };
-  return { mutationFn, ...mutationOptions };
-};
-
-export const useResetOwnerPassword = (options?: {
-  mutation?: UseMutationOptions<{ ok: boolean }, ErrorType<unknown>, { ownerId: number; data: { newPassword: string } }>;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
-  const mutationOptions = getResetOwnerPasswordMutationOptions(options);
-  return useMutation(mutationOptions);
-};
-
-// Delete owner account
-export const getDeleteAdminOwnerAccountUrl = (ownerId: number) =>
-  `/api/admin/owner-accounts/${ownerId}`;
-
-export const deleteAdminOwnerAccount = async (
-  ownerId: number,
-  options?: RequestInit,
-): Promise<{ ok: boolean }> =>
-  customFetch<{ ok: boolean }>(getDeleteAdminOwnerAccountUrl(ownerId), {
-    ...options,
-    method: "DELETE",
-  });
-
-export const getDeleteAdminOwnerAccountMutationOptions = (options?: {
-  mutation?: UseMutationOptions<{ ok: boolean }, ErrorType<unknown>, { ownerId: number }>;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<{ ok: boolean }, ErrorType<unknown>, { ownerId: number }> => {
-  const { mutation: mutationOptions, request: requestOptions } = options ?? {};
-  const mutationFn: MutationFunction<{ ok: boolean }, { ownerId: number }> = (props) => {
-    const { ownerId } = props;
-    return deleteAdminOwnerAccount(ownerId, requestOptions);
-  };
-  return { mutationFn, ...mutationOptions };
-};
-
-export const useDeleteAdminOwnerAccount = (options?: {
-  mutation?: UseMutationOptions<{ ok: boolean }, ErrorType<unknown>, { ownerId: number }>;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
-  const mutationOptions = getDeleteAdminOwnerAccountMutationOptions(options);
-  return useMutation(mutationOptions);
-};
 
 /**
  * @summary Get admin audit log
