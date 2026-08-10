@@ -85,11 +85,23 @@ router.post("/admin/auth/login", async (req, res): Promise<void> => {
     return;
   }
 
-  req.session.adminAccountId = account.id;
-  req.session.adminRole = account.role;
-  (req.session as any).adminName = account.name;
-
-  res.json(AdminLoginResponse.parse({ id: account.id, name: account.name, email: account.email, role: account.role }));
+  // Rotate the session ID on login to prevent session fixation attacks (Task #9)
+  req.session.regenerate((err) => {
+    if (err) {
+      res.status(500).json({ error: "خطأ داخلي في الخادم" });
+      return;
+    }
+    req.session.adminAccountId = account.id;
+    req.session.adminRole = account.role;
+    (req.session as any).adminName = account.name;
+    req.session.save((saveErr) => {
+      if (saveErr) {
+        res.status(500).json({ error: "خطأ داخلي في الخادم" });
+        return;
+      }
+      res.json(AdminLoginResponse.parse({ id: account.id, name: account.name, email: account.email, role: account.role }));
+    });
+  });
 });
 
 router.post("/admin/auth/logout", (req, res): void => {

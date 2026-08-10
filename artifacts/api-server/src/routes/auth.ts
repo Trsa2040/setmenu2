@@ -87,7 +87,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     .limit(1);
 
   // Legacy: restaurant may have plaintext or bcrypt hash
-  const restaurantMatch = restaurant
+  const restaurantMatch = restaurant && restaurant.passwordHash
     ? await (isBcryptHash(restaurant.passwordHash)
         ? bcrypt.compare(password, restaurant.passwordHash)
         : Promise.resolve(restaurant.passwordHash === password))
@@ -114,12 +114,12 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     ownerId = restaurant.ownerAccountId;
   } else {
     // Hash the password when creating the owner account
-    const hashedPw = isBcryptHash(restaurant.passwordHash)
+    const hashedPw = restaurant.passwordHash && isBcryptHash(restaurant.passwordHash)
       ? restaurant.passwordHash
       : await bcrypt.hash(password, 12);
     const [created] = await db
       .insert(ownerAccountsTable)
-      .values({ name: restaurant.name, email: email, passwordHash: hashedPw })
+      .values({ name: restaurant.name ?? email, email: email, passwordHash: hashedPw })
       .returning();
     ownerId = created.id;
     await db.update(restaurantsTable).set({ ownerAccountId: ownerId }).where(eq(restaurantsTable.id, restaurant.id));
