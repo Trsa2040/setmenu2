@@ -84,7 +84,7 @@ export default function Cafes() {
 
         {cityOpen && (
           <div className="absolute top-full right-4 left-4 bg-white rounded-2xl shadow-xl border border-gray-100 z-50 overflow-hidden">
-            {[{ id: undefined, nameAr: "كل المدن" }, ...(cities ?? [])].map((city) => (
+            {[{ id: undefined, nameAr: "كل المدن" }, ...[...(cities ?? [])].sort((a, b) => a.nameAr.localeCompare(b.nameAr, "ar"))].map((city) => (
               <button
                 key={city.id ?? "all"}
                 onClick={() => { setCityId(city.id as number | undefined); setCityOpen(false); }}
@@ -147,7 +147,7 @@ export default function Cafes() {
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setCityOpen(false)} />
                 <div className="absolute top-full mt-2 right-0 bg-white rounded-2xl shadow-xl border border-gray-100 z-50 min-w-[160px] overflow-hidden">
-                  {[{ id: undefined, nameAr: "كل المدن" }, ...(cities ?? [])].map((city) => (
+                  {[{ id: undefined, nameAr: "كل المدن" }, ...[...(cities ?? [])].sort((a, b) => a.nameAr.localeCompare(b.nameAr, "ar"))].map((city) => (
                     <button
                       key={city.id ?? "all"}
                       onClick={() => { setCityId(city.id as number | undefined); setCityOpen(false); }}

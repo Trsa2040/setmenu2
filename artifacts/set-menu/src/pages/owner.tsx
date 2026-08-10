@@ -1232,14 +1232,32 @@ export default function OwnerDashboard() {
     );
   }
   const handleProfileSave = () => {
-    if (!profileForm.cuisineType) {
-      setProfileErrors((e) => ({ ...e, cuisineType: true }));
-      toast({ variant: "destructive", title: "نوع المطبخ مطلوب", description: "الرجاء اختيار نوع المطبخ قبل الحفظ" });
+    const trimmedPhone = profileForm.phone.trim().replace(/\s/g, "");
+    const trimmedMap   = profileForm.googleMapsUrl.trim();
+    const trimmedSummary = profileForm.summary.trim();
+    const errors: Record<string, boolean> = {};
+
+    if (!profileForm.cuisineType) errors.cuisineType = true;
+
+    if (trimmedPhone && !/^(\+?966|05)\d{8}$/.test(trimmedPhone)) errors.phone = true;
+
+    if (trimmedMap && !/^https:\/\/(maps\.google\.com|goo\.gl\/maps|maps\.app\.goo\.gl)/.test(trimmedMap)) errors.googleMapsUrl = true;
+
+    if (trimmedSummary.length > 500) errors.summary = true;
+
+    if (Object.keys(errors).length > 0) {
+      setProfileErrors(errors);
+      const messages: string[] = [];
+      if (errors.cuisineType)   messages.push("نوع المطبخ مطلوب");
+      if (errors.phone)         messages.push("رقم الهاتف غير صالح (مثال: 05xxxxxxxx)");
+      if (errors.googleMapsUrl) messages.push("رابط الخريطة غير صالح (يجب أن يكون من Google Maps)");
+      if (errors.summary)       messages.push("الوصف يجب ألا يتجاوز 500 حرف");
+      toast({ variant: "destructive", title: "يرجى تصحيح البيانات", description: messages.join(" • ") });
       return;
     }
     setProfileErrors({});
     updateProfile.mutate(
-      { restaurantId, data: { summary: profileForm.summary, phone: profileForm.phone, googleMapsUrl: profileForm.googleMapsUrl, logoUrl: logoUrl || undefined, cuisineType: profileForm.cuisineType || undefined, venueType: profileForm.venueType } },
+      { restaurantId, data: { summary: trimmedSummary, phone: trimmedPhone || undefined, googleMapsUrl: trimmedMap || undefined, logoUrl: logoUrl || undefined, cuisineType: profileForm.cuisineType || undefined, venueType: profileForm.venueType } },
       {
         onSuccess: (data) => {
           queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), data);
@@ -2613,6 +2631,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
           <div className="space-y-1.5">
             <Label className="font-bold text-sm">السعر (ريال) <span className="text-destructive">*</span></Label>
             <Input type="number" value={price} onChange={(e) => setPrice(e.target.value)}
+              min="0.01" step="0.01"
               className={`rounded-xl font-bold border-2 h-11 ${!price || Number(price) <= 0 ? "border-destructive/50" : ""}`} />
           </div>
           <div className="flex items-center justify-between py-1">

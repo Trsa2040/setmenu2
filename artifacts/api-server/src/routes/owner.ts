@@ -13,8 +13,12 @@ import {
   UpdateOwnerProfileBody,
 } from "@workspace/api-zod";
 import { firstOfNextMonth } from "../lib/billingCron";
+import { requireOwner } from "../middlewares/requireOwner";
 
 const router: IRouter = Router();
+
+/** Session-only auth guard — does NOT check branch ownership (used on non-branch routes). */
+const ownerSessionOnly = requireOwner({ checkOwnership: false });
 
 const MEAL_LABELS: Record<string, string> = {
   breakfast: "الفطور",
@@ -70,12 +74,7 @@ router.post("/owner/register", async (req, res): Promise<void> => {
 /* ─────────────────────────────────────────────
    PATCH /owner/auth/password  — change own password
 ───────────────────────────────────────────── */
-router.patch("/owner/auth/password", async (req, res): Promise<void> => {
-  if (!req.session.ownerAccountId) {
-    res.status(401).json({ error: "غير مسجل الدخول" });
-    return;
-  }
-
+router.patch("/owner/auth/password", ownerSessionOnly, async (req, res): Promise<void> => {
   const body = ChangeOwnerPasswordBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: "البيانات المدخلة غير صحيحة" });
@@ -102,7 +101,7 @@ router.patch("/owner/auth/password", async (req, res): Promise<void> => {
   const [owner] = await db
     .select()
     .from(ownerAccountsTable)
-    .where(eq(ownerAccountsTable.id, req.session.ownerAccountId))
+    .where(eq(ownerAccountsTable.id, req.session.ownerAccountId!))
     .limit(1);
 
   if (!owner) {
@@ -133,15 +132,11 @@ router.patch("/owner/auth/password", async (req, res): Promise<void> => {
   res.json({ ok: true });
 });
 
-router.get("/owner/profile", async (req, res): Promise<void> => {
-  if (!req.session.ownerAccountId) {
-    res.status(401).json({ error: "غير مسجل الدخول" });
-    return;
-  }
+router.get("/owner/profile", ownerSessionOnly, async (req, res): Promise<void> => {
   const [owner] = await db
     .select()
     .from(ownerAccountsTable)
-    .where(eq(ownerAccountsTable.id, req.session.ownerAccountId))
+    .where(eq(ownerAccountsTable.id, req.session.ownerAccountId!))
     .limit(1);
   if (!owner) {
     res.status(401).json({ error: "حساب غير موجود" });
@@ -159,11 +154,7 @@ router.get("/owner/profile", async (req, res): Promise<void> => {
   });
 });
 
-router.patch("/owner/profile", async (req, res): Promise<void> => {
-  if (!req.session.ownerAccountId) {
-    res.status(401).json({ error: "غير مسجل الدخول" });
-    return;
-  }
+router.patch("/owner/profile", ownerSessionOnly, async (req, res): Promise<void> => {
   const body = UpdateOwnerProfileBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: body.error.message });
@@ -180,7 +171,7 @@ router.patch("/owner/profile", async (req, res): Promise<void> => {
   const [updated] = await db
     .update(ownerAccountsTable)
     .set(updates)
-    .where(eq(ownerAccountsTable.id, req.session.ownerAccountId))
+    .where(eq(ownerAccountsTable.id, req.session.ownerAccountId!))
     .returning();
   res.json({
     id: updated.id,
@@ -194,12 +185,7 @@ router.patch("/owner/profile", async (req, res): Promise<void> => {
   });
 });
 
-router.get("/owner/branches", async (req, res): Promise<void> => {
-  if (!req.session.ownerAccountId) {
-    res.status(401).json({ error: "غير مسجل الدخول" });
-    return;
-  }
-
+router.get("/owner/branches", ownerSessionOnly, async (req, res): Promise<void> => {
   const branches = await db
     .select({
       id: restaurantsTable.id,
@@ -211,74 +197,64 @@ router.get("/owner/branches", async (req, res): Promise<void> => {
       subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
     })
     .from(restaurantsTable)
-    .where(eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId));
+    .where(eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId!));
 
   res.json(ListOwnerBranchesResponse.parse(branches));
 });
 
-router.post("/owner/branches", async (req, res): Promise<void> => {
-  if (!req.session.ownerAccountId) {
-    res.status(401).json({ error: "غير مسجل الدخول" });
-    return;
-  }
-
+router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void> => {
   const body = CreateOwnerBranchBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: body.error.message });
     return;
   }
 
-  const [owner] = await db
-    .select()
-    .from(ownerAccountsTable)
-    .where(eq(ownerAccountsTable.id, req.session.ownerAccountId))
-    .limit(1);
-
-  if (!owner) {
-    res.status(401).json({ error: "حساب المالك غير موجود" });
-    return;
-  }
-
   const kind = body.data.kind ?? "restaurant";
+  const endsAt = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().slice(0, 10); })();
 
-  const [created] = await db
-    .insert(restaurantsTable)
-    .values({
-      ownerAccountId: req.session.ownerAccountId,
-      cityId: body.data.cityId,
-      kind,
-      name: body.data.name,
-      logoUrl: "",
-      summary: "",
-      phone: body.data.phone ?? "",
-      googleMapsUrl: body.data.googleMapsUrl ?? "",
-      venueType: body.data.venueType ?? "standalone",
-      commercialRegName: body.data.commercialRegName ?? null,
-      commercialRegNumber: body.data.commercialRegNumber ?? null,
-      commercialRegImageUrl: body.data.commercialRegImageUrl ?? null,
-      shopLicenseImageUrl: body.data.shopLicenseImageUrl ?? null,
-      email: null,
-      passwordHash: null,
-      approvalStatus: "draft",
-      subscriptionStatus: "expired",
-      subscriptionEndsAt: (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().slice(0, 10); })(),
-    })
-    .returning();
+  // Wrap all inserts in a transaction to prevent partial branch creation
+  const created = await db.transaction(async (tx) => {
+    const [restaurant] = await tx
+      .insert(restaurantsTable)
+      .values({
+        ownerAccountId: req.session.ownerAccountId!,
+        cityId: body.data.cityId,
+        kind,
+        name: body.data.name,
+        logoUrl: "",
+        summary: "",
+        phone: body.data.phone ?? "",
+        googleMapsUrl: body.data.googleMapsUrl ?? "",
+        venueType: body.data.venueType ?? "standalone",
+        commercialRegName: body.data.commercialRegName ?? null,
+        commercialRegNumber: body.data.commercialRegNumber ?? null,
+        commercialRegImageUrl: body.data.commercialRegImageUrl ?? null,
+        shopLicenseImageUrl: body.data.shopLicenseImageUrl ?? null,
+        email: null,
+        passwordHash: null,
+        approvalStatus: "draft",
+        subscriptionStatus: "expired",
+        subscriptionEndsAt: endsAt,
+      })
+      .returning();
 
-  await db.insert(restaurantAnalyticsTable).values({ restaurantId: created.id });
+    await tx.insert(restaurantAnalyticsTable).values({ restaurantId: restaurant.id });
 
-  const slots = MEAL_TYPES_BY_KIND[kind] ?? MEAL_TYPES_BY_KIND.restaurant;
-  await db.insert(mealPackagesTable).values(
-    slots.map((mealType) => ({
-      restaurantId: created.id,
-      mealType,
-      title: MEAL_LABELS[mealType] ?? mealType,
-      imageUrl: "",
-      price: 0,
-      shortDescription: "",
-      isActive: false,
-    }))
-  );
+    const slots = MEAL_TYPES_BY_KIND[kind] ?? MEAL_TYPES_BY_KIND.restaurant;
+    await tx.insert(mealPackagesTable).values(
+      slots.map((mealType) => ({
+        restaurantId: restaurant.id,
+        mealType,
+        title: MEAL_LABELS[mealType] ?? mealType,
+        imageUrl: "",
+        price: 0,
+        shortDescription: "",
+        isActive: false,
+      }))
+    );
+
+    return restaurant;
+  });
 
   res.status(201).json({
     id: created.id,
@@ -291,12 +267,8 @@ router.post("/owner/branches", async (req, res): Promise<void> => {
   });
 });
 
-router.post("/owner/branches/:branchId/request-approval", async (req, res): Promise<void> => {
-  if (!req.session.ownerAccountId) {
-    res.status(401).json({ error: "غير مسجل الدخول" });
-    return;
-  }
-  const branchId = parseInt(req.params.branchId, 10);
+router.post("/owner/branches/:branchId/request-approval", ownerSessionOnly, async (req, res): Promise<void> => {
+  const branchId = parseInt(String(req.params.branchId), 10);
   if (isNaN(branchId)) {
     res.status(400).json({ error: "معرّف الفرع غير صالح" });
     return;
@@ -330,12 +302,8 @@ router.post("/owner/branches/:branchId/request-approval", async (req, res): Prom
   });
 });
 
-router.patch("/owner/branches/:branchId/subscription", async (req, res): Promise<void> => {
-  if (!req.session.ownerAccountId) {
-    res.status(401).json({ error: "غير مسجل الدخول" });
-    return;
-  }
-  const branchId = parseInt(req.params.branchId, 10);
+router.patch("/owner/branches/:branchId/subscription", ownerSessionOnly, async (req, res): Promise<void> => {
+  const branchId = parseInt(String(req.params.branchId), 10);
   if (isNaN(branchId)) {
     res.status(400).json({ error: "معرّف الفرع غير صالح" });
     return;
@@ -403,12 +371,8 @@ router.patch("/owner/branches/:branchId/subscription", async (req, res): Promise
   });
 });
 
-router.post("/owner/branches/:branchId/ads", async (req, res): Promise<void> => {
-  if (!req.session.ownerAccountId) {
-    res.status(401).json({ error: "غير مسجل الدخول" });
-    return;
-  }
-  const branchId = parseInt(req.params.branchId, 10);
+router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res): Promise<void> => {
+  const branchId = parseInt(String(req.params.branchId), 10);
   if (isNaN(branchId)) {
     res.status(400).json({ error: "معرّف الفرع غير صالح" });
     return;
@@ -450,13 +414,11 @@ router.post("/owner/branches/:branchId/ads", async (req, res): Promise<void> => 
 
 /* ── Messages ── */
 
-router.get("/owner/messages", async (req, res): Promise<void> => {
-  if (!req.session.ownerAccountId) { res.status(401).json({ error: "غير مسجل الدخول" }); return; }
-
+router.get("/owner/messages", ownerSessionOnly, async (req, res): Promise<void> => {
   const branches = await db
     .select({ id: restaurantsTable.id, name: restaurantsTable.name })
     .from(restaurantsTable)
-    .where(eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId));
+    .where(eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId!));
 
   if (branches.length === 0) { res.json([]); return; }
   const branchIds = branches.map((b) => b.id);
@@ -479,16 +441,14 @@ router.get("/owner/messages", async (req, res): Promise<void> => {
   res.json(messages);
 });
 
-router.patch("/owner/messages/:messageId/read", async (req, res): Promise<void> => {
-  if (!req.session.ownerAccountId) { res.status(401).json({ error: "غير مسجل الدخول" }); return; }
-
-  const messageId = parseInt(req.params.messageId, 10);
+router.patch("/owner/messages/:messageId/read", ownerSessionOnly, async (req, res): Promise<void> => {
+  const messageId = parseInt(String(req.params.messageId), 10);
   if (isNaN(messageId)) { res.status(400).json({ error: "معرّف غير صالح" }); return; }
 
   const branches = await db
     .select({ id: restaurantsTable.id })
     .from(restaurantsTable)
-    .where(eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId));
+    .where(eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId!));
 
   if (branches.length === 0) { res.status(404).json({ error: "لا يوجد" }); return; }
   const branchIds = branches.map((b) => b.id);
@@ -512,13 +472,11 @@ router.patch("/owner/messages/:messageId/read", async (req, res): Promise<void> 
 
 /* ── Invoices (subscription + ad combined) ── */
 
-router.get("/owner/invoices", async (req, res): Promise<void> => {
-  if (!req.session.ownerAccountId) { res.status(401).json({ error: "غير مسجل الدخول" }); return; }
-
+router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> => {
   const branches = await db
     .select({ id: restaurantsTable.id, name: restaurantsTable.name })
     .from(restaurantsTable)
-    .where(eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId));
+    .where(eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId!));
 
   if (branches.length === 0) { res.json([]); return; }
   const branchIds = branches.map((b) => b.id);
@@ -569,10 +527,7 @@ router.get("/owner/invoices", async (req, res): Promise<void> => {
 
 /* ── Messages (owner → admin) ── */
 
-router.post("/owner/messages", async (req, res): Promise<void> => {
-  const session = req.session as { ownerAccountId?: number };
-  if (!session.ownerAccountId) { res.status(401).json({ error: "غير مصرح" }); return; }
-
+router.post("/owner/messages", ownerSessionOnly, async (req, res): Promise<void> => {
   const { restaurantId, subject, body: msgBody } = req.body as { restaurantId?: unknown; subject?: unknown; body?: unknown };
   if (!restaurantId || typeof restaurantId !== "number" || !subject || typeof subject !== "string" || !msgBody || typeof msgBody !== "string") {
     res.status(400).json({ error: "البيانات ناقصة أو غير صالحة" }); return;
@@ -581,7 +536,7 @@ router.post("/owner/messages", async (req, res): Promise<void> => {
   const [branch] = await db
     .select({ id: restaurantsTable.id, name: restaurantsTable.name, ownerId: restaurantsTable.ownerAccountId })
     .from(restaurantsTable)
-    .where(and(eq(restaurantsTable.id, restaurantId), eq(restaurantsTable.ownerAccountId, session.ownerAccountId)))
+    .where(and(eq(restaurantsTable.id, restaurantId), eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId!)))
     .limit(1);
 
   if (!branch) { res.status(403).json({ error: "المنشأة غير موجودة أو غير مصرح" }); return; }

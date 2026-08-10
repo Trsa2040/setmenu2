@@ -66,16 +66,28 @@ export default function RegisterPage() {
     setForm((p) => ({ ...p, [k]: e.target.value }));
 
   const handleSubmit = async () => {
-    if (!form.companyName || !form.email || !form.phone || !form.password) {
+    const trimmedEmail = form.email.trim().toLowerCase();
+    const trimmedPhone = form.phone.trim().replace(/\s/g, "");
+    const trimmedName  = form.companyName.trim();
+
+    if (!trimmedName || !trimmedEmail || !trimmedPhone || !form.password) {
       toast({ title: "يرجى ملء جميع الحقول الإلزامية", variant: "destructive" });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      toast({ title: "البريد الإلكتروني غير صالح", variant: "destructive" });
+      return;
+    }
+    if (!/^(\+?966|05)\d{8}$/.test(trimmedPhone)) {
+      toast({ title: "رقم الهاتف غير صالح", description: "أدخل رقماً سعودياً صحيحاً (مثال: 05xxxxxxxx أو +966xxxxxxxxx)", variant: "destructive" });
       return;
     }
     if (form.password !== form.confirmPassword) {
       toast({ title: "كلمة المرور وتأكيدها غير متطابقتين", variant: "destructive" });
       return;
     }
-    if (form.password.length < 6) {
-      toast({ title: "كلمة المرور يجب أن تكون 6 أحرف على الأقل", variant: "destructive" });
+    if (form.password.length < 8) {
+      toast({ title: "كلمة المرور يجب أن تكون 8 أحرف على الأقل", variant: "destructive" });
       return;
     }
     if (!form.commercialRegNumber || form.commercialRegNumber.length !== 10) {
@@ -83,7 +95,7 @@ export default function RegisterPage() {
       return;
     }
     if (!crFileUrl) {
-      toast({ title: "يرجى رفع ملف السجل التجاري", variant: "destructive" });
+      toast({ title: "يرجى رفع صورة السجل التجاري", variant: "destructive" });
       return;
     }
     if (!termsAccepted) {
@@ -94,9 +106,9 @@ export default function RegisterPage() {
     registerMutation.mutate(
       {
         data: {
-          companyName: form.companyName,
-          email: form.email,
-          phone: form.phone,
+          companyName: trimmedName,
+          email: trimmedEmail,
+          phone: trimmedPhone,
           password: form.password,
           commercialRegNumber: form.commercialRegNumber,
           vatNumber: form.vatNumber || undefined,
@@ -109,10 +121,13 @@ export default function RegisterPage() {
           navigate("/vendor");
         },
         onError: (err) => {
+          const status = (err as { status?: number }).status;
           const msg =
-            err instanceof Error && err.message.includes("409")
-              ? "البريد الإلكتروني مسجّل مسبقاً"
-              : "حدث خطأ، حاول مرة أخرى";
+            status === 409
+              ? "البريد الإلكتروني مسجّل مسبقاً — يمكنك تسجيل الدخول مباشرةً"
+              : status === 400
+              ? "بيانات غير صالحة — يرجى مراجعة جميع الحقول"
+              : "حدث خطأ في الاتصال، حاول مرة أخرى";
           toast({ title: msg, variant: "destructive" });
         },
       }
