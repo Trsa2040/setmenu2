@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 import { useLocation } from "wouter";
 import {
   useGetRestaurant,
@@ -18,14 +19,28 @@ import {
   getGetRestaurantQueryKey,
   useListCities,
   useListOwnerMessages,
+  useListOwnerSentMessages,
+  getListOwnerSentMessagesQueryKey,
   useMarkMessageRead,
   useListOwnerInvoices,
   useSendOwnerMessage,
   getListOwnerMessagesQueryKey,
   useChangeOwnerPassword,
+  useListOwnerAds,
+  useUpdateOwnerAd,
+  useGetOwnerBranch,
+  getGetOwnerBranchQueryKey,
+  type OwnerBranchDetail,
+  getListOwnerAdsQueryKey,
+  useDeleteOwnerAd,
+  useGetOwnerBranchAnalytics,
+  getGetOwnerBranchAnalyticsQueryKey,
+  useUpdateOwnerBranchProfile,
+  useDeleteOwnerBranch,
   type RestaurantDetail,
   type MealPackage,
   type MealType,
+  type OwnerAdItem,
 } from "@workspace/api-client-react";
 import { PasswordStrengthBar } from "@/components/admin-extensions";
 import { checkPasswordStrength } from "@/components/admin-constants";
@@ -45,13 +60,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { useToast } from "@/hooks/use-toast";
 import {
   Save, Image as ImageIcon, Plus, CheckCircle2, PhoneCall, MapPin,
-  Share2, TrendingUp, LayoutDashboard, UtensilsCrossed, UserCog,
+  Share2, TrendingUp, LayoutDashboard, UtensilsCrossed, UserCog, Eye,
   LogOut, Lock, Trash2, GalleryHorizontal, Upload, ChevronLeft,
   ChevronRight, Sparkles, X, ClipboardList, GripVertical,
-  Building2, ChevronDown, GitBranch, Clock, Mail, Phone,
+  Building2, Calendar, ChevronDown, GitBranch, Clock, Mail, Phone, Star,
   Hash, Receipt, Edit3, ArrowLeft, ShieldCheck, ChevronsUpDown, Check,
   Megaphone, Camera, Loader2,
-  Bell, MessageSquare, FileCheck, Send,
+  Bell, MessageSquare, FileCheck, Send, Pencil,
 } from "lucide-react";
 import { useAuth, type Branch } from "@/lib/auth";
 import { useUpload } from "@workspace/object-storage-web";
@@ -228,31 +243,73 @@ function MainAccountDashboard({
 }) {
   const { data: profile, error: profileError, refetch: refetchProfile } = useGetOwnerProfile();
   const updateProfile = useUpdateOwnerProfile();
+  const deleteOwnerBranchMut = useDeleteOwnerBranch();
   const { data: cities } = useListCities();
   const { toast } = useToast();
+
+  const [isDeactivated, setIsDeactivated] = useState(false);
 
   useEffect(() => {
     const err = profileError as { status?: number } | null;
     if (err?.status === 401) {
       onLogout();
     }
+    if (err?.status === 403) {
+      // Show deactivation banner; log out after a short delay so the user can read it
+      setIsDeactivated(true);
+      setTimeout(() => {
+        onLogout();
+      }, 4000);
+    }
   }, [profileError, onLogout]);
 
   const { data: messages = [], refetch: refetchMessages } = useListOwnerMessages({
     query: { queryKey: getListOwnerMessagesQueryKey(), refetchInterval: 30_000, refetchOnWindowFocus: true },
   });
+  const { data: sentMessages = [] } = useListOwnerSentMessages({
+    query: { queryKey: getListOwnerSentMessagesQueryKey(), refetchInterval: 60_000, refetchOnWindowFocus: true },
+  });
   const { data: ownerInvoices = [] } = useListOwnerInvoices();
+  const { data: ownerAds = [] } = useListOwnerAds();
+  const deleteOwnerAd = useDeleteOwnerAd();
+  const updateOwnerAd = useUpdateOwnerAd();
+  const [editingAdId, setEditingAdId] = useState<number | null>(null);
+  const [adEditForm, setAdEditForm] = useState<{ title: string; description: string; startDate: string; endDate: string }>({ title: "", description: "", startDate: "", endDate: "" });
+  const ownerQueryClient = useQueryClient();
   const markRead = useMarkMessageRead();
   const sendOwnerMessage = useSendOwnerMessage();
   const unreadCount = messages.filter((m) => !m.isRead).length;
 
   const [inboxOpen, setInboxOpen] = useState(false);
-  const [inboxTab, setInboxTab] = useState<"messages" | "invoices">("messages");
+  const [inboxTab, setInboxTab] = useState<"messages" | "sent" | "invoices" | "ads">("messages");
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeForm, setComposeForm] = useState({ restaurantId: "", subject: "", body: "" });
 
+  // Listen for "owner:open-compose" events dispatched by child components (e.g. profile tab's "طلب تعديل" button)
+  useEffect(() => {
+    const handler = () => {
+      const raw = sessionStorage.getItem("owner:open-compose");
+      if (!raw) return;
+      try {
+        const { restaurantId, restaurantName } = JSON.parse(raw) as { restaurantId: number; restaurantName: string };
+        sessionStorage.removeItem("owner:open-compose");
+        setInboxOpen(true);
+        setInboxTab("messages");
+        setComposeOpen(true);
+        setComposeForm((f) => ({
+          ...f,
+          restaurantId: String(restaurantId),
+          body: f.body.trim() ? f.body : `مرحباً، أرغب في تعديل البيانات المحمية للفرع "${restaurantName}". البيانات المطلوب تعديلها: `,
+          subject: f.subject.trim() ? f.subject : "طلب تعديل بيانات محمية",
+        }));
+      } catch { /* ignore parse errors */ }
+    };
+    window.addEventListener("owner:open-compose", handler);
+    return () => window.removeEventListener("owner:open-compose", handler);
+  }, []);
+
   const [editOpen, setEditOpen] = useState(false);
-  const [editForm, setEditForm] = useState({ name: "", phone: "", vatNumber: "" });
+  const [editForm, setEditForm] = useState({ name: "", phone: "", vatNumber: "", commercialRegNumber: "", commercialRegName: "", commercialRegFileUrl: "" });
   const [showChangePwd, setShowChangePwd] = useState(false);
 
   const cityName = (cityId: number) =>
@@ -270,6 +327,9 @@ function MainAccountDashboard({
       name: profile?.name ?? "",
       phone: profile?.phone ?? "",
       vatNumber: profile?.vatNumber ?? "",
+      commercialRegNumber: profile?.commercialRegNumber ?? "",
+      commercialRegName: "",
+      commercialRegFileUrl: profile?.commercialRegFileUrl ?? "",
     });
     setEditOpen(true);
   };
@@ -278,16 +338,30 @@ function MainAccountDashboard({
     const trimmedName  = editForm.name.trim();
     const trimmedPhone = editForm.phone.trim().replace(/\s/g, "");
     const trimmedVat   = editForm.vatNumber.trim();
+    const trimmedCrn   = editForm.commercialRegNumber.trim();
+    const trimmedCrnName = editForm.commercialRegName.trim();
 
     if (!trimmedName) {
       toast({ variant: "destructive", title: "خطأ", description: "الاسم مطلوب" }); return;
     }
-    if (trimmedPhone && !/^(\+?966|05)\d{8}$/.test(trimmedPhone)) {
-      toast({ variant: "destructive", title: "رقم الجوال غير صالح", description: "أدخل رقماً سعودياً (05xxxxxxxx أو +966xxxxxxxxx)" }); return;
+    if (trimmedPhone && !/^(05\d{8}|\+9665\d{8})$/.test(trimmedPhone)) {
+      toast({ variant: "destructive", title: "رقم الجوال غير صالح", description: "أدخل رقماً سعودياً (05XXXXXXXX أو +9665XXXXXXXX)" }); return;
+    }
+    if (trimmedCrn && !/^\d{10}$/.test(trimmedCrn)) {
+      toast({ variant: "destructive", title: "رقم السجل التجاري", description: "يجب أن يتكون من 10 أرقام" }); return;
     }
 
     updateProfile.mutate(
-      { data: { name: trimmedName, phone: trimmedPhone || undefined, vatNumber: trimmedVat || undefined } },
+      {
+        data: {
+          name: trimmedName,
+          phone: trimmedPhone || undefined,
+          vatNumber: trimmedVat || undefined,
+          commercialRegNumber: trimmedCrn || undefined,
+          commercialRegName: trimmedCrnName || undefined,
+          commercialRegFileUrl: editForm.commercialRegFileUrl || undefined,
+        }
+      },
       {
         onSuccess: () => {
           toast({ title: "تم الحفظ ✓" });
@@ -301,6 +375,16 @@ function MainAccountDashboard({
 
   return (
     <div className="space-y-6 pb-24" dir="rtl">
+      {/* ── Deactivated Banner ── */}
+      {isDeactivated && (
+        <div className="rounded-2xl bg-red-50 border border-red-200 px-5 py-4 flex items-start gap-3">
+          <span className="text-2xl">⚠️</span>
+          <div>
+            <p className="font-black text-red-700 text-sm">الحساب معطّل</p>
+            <p className="text-red-600 text-xs mt-0.5">تم تعطيل حسابك من قِبل الإدارة. يرجى التواصل مع الدعم. سيتم تسجيل خروجك تلقائياً...</p>
+          </div>
+        </div>
+      )}
       {/* ── Header ── */}
       <div className="relative overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,hsl(var(--primary)/0.15),hsl(var(--primary)/0.06)_40%,hsl(var(--background))_100%)] border shadow-[0_16px_50px_-25px_hsl(var(--primary)/0.35)] p-6 md:p-8">
         <div className="absolute -top-10 left-10 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
@@ -352,7 +436,7 @@ function MainAccountDashboard({
           { icon: Phone, label: "الجوال", value: profile?.phone ?? "—" },
           { icon: Hash, label: "السجل التجاري", value: profile?.commercialRegNumber ?? "—" },
           { icon: Receipt, label: "الرقم الضريبي", value: profile?.vatNumber ?? "—" },
-          { icon: ShieldCheck, label: "عدد الفروع", value: String(branches.length) },
+          { icon: ShieldCheck, label: "الفروع النشطة", value: String(branches.filter(b => b.approvalStatus === "approved" && b.subscriptionStatus === "active" && b.subscriptionEndsAt != null && new Date(b.subscriptionEndsAt).getTime() >= Date.now()).length) + " / " + String(branches.length) },
         ].map(({ icon: Icon, label, value }) => (
           <div key={label} className="rounded-2xl border bg-card p-4 space-y-1.5">
             <div className="flex items-center gap-2 text-muted-foreground">
@@ -422,12 +506,16 @@ function MainAccountDashboard({
                     ? "border-primary/20 bg-primary/5"
                     : "border-border/60"
                 )}>
-                <div className={cn(
-                  "w-12 h-12 rounded-xl flex items-center justify-center shrink-0",
-                  branch.approvalStatus === "draft" ? "bg-primary/15" : "bg-primary/10"
-                )}>
-                  <Building2 className="h-6 w-6 text-primary" />
-                </div>
+                {branch.logoUrl ? (
+                  <img src={branch.logoUrl} alt={branch.name} className="w-12 h-12 rounded-xl object-cover shrink-0 border border-border/40" />
+                ) : (
+                  <div className={cn(
+                    "w-12 h-12 rounded-xl flex items-center justify-center shrink-0",
+                    branch.approvalStatus === "draft" ? "bg-primary/15" : "bg-primary/10"
+                  )}>
+                    <Building2 className="h-6 w-6 text-primary" />
+                  </div>
+                )}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-black text-base">{branch.name}</span>
@@ -436,10 +524,39 @@ function MainAccountDashboard({
                     </span>
                   </div>
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
-                    <span className="text-sm text-muted-foreground">{cityName(branch.cityId)}</span>
+                    <span className="text-sm text-muted-foreground">{branch.cityNameAr ?? cityName(branch.cityId)}</span>
                     <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${statusColor(branch.approvalStatus)}`}>
                       {statusLabel(branch.approvalStatus)}
                     </span>
+                    {(branch.pendingInvoiceCount ?? 0) > 0 && (
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full border text-orange-600 bg-orange-50 border-orange-200 flex items-center gap-1">
+                        <span className="inline-block w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
+                        {branch.pendingInvoiceCount} فاتورة معلقة
+                      </span>
+                    )}
+                    {branch.approvalStatus === "pending" && (
+                      <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5">
+                        قيد المراجعة من الإدارة
+                      </span>
+                    )}
+                    {branch.approvalStatus === "rejected" && branch.rejectionReason && (
+                      <span className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-full px-2 py-0.5 max-w-[200px] truncate" title={branch.rejectionReason}>
+                        ✗ {branch.rejectionReason}
+                      </span>
+                    )}
+                    {branch.rating !== undefined && branch.ratingCount !== undefined && branch.ratingCount > 0 && (
+                      <span className="text-xs flex items-center gap-0.5 text-amber-600 font-bold">
+                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                        {parseFloat(String(branch.rating)).toFixed(1)}
+                        <span className="text-muted-foreground font-normal">({branch.ratingCount})</span>
+                      </span>
+                    )}
+                    {branch.createdAt && (
+                      <span className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
+                        <Calendar className="h-3 w-3" />
+                        {new Date(branch.createdAt).toLocaleDateString("ar-SA", { year: "numeric", month: "short", day: "numeric" })}
+                      </span>
+                    )}
                     {branch.approvalStatus === "approved" && (() => {
                       const endsAt = branch.subscriptionEndsAt ? new Date(branch.subscriptionEndsAt) : null;
                       const isReallyActive = branch.subscriptionStatus === "active" && endsAt !== null && endsAt.getTime() >= Date.now();
@@ -459,34 +576,79 @@ function MainAccountDashboard({
                     })()}
                   </div>
                 </div>
-                {branch.approvalStatus === "draft" ? (
-                  <Button size="sm" onClick={() => onManageBranch(branch.id)}
-                    variant="outline"
-                    className="gap-2 rounded-xl shrink-0 border-primary/40 text-primary hover:bg-primary/5">
-                    <Edit3 className="h-4 w-4" />
-                    إكمال الإعداد
-                  </Button>
-                ) : branch.approvalStatus === "approved" ? (
-                  <Button size="sm" onClick={() => onManageBranch(branch.id)}
-                    className="gap-2 rounded-xl shrink-0 shadow-sm shadow-primary/20">
-                    <LayoutDashboard className="h-4 w-4" />
-                    إدارة الفرع
-                  </Button>
-                ) : branch.approvalStatus === "rejected" ? (
-                  <Button size="sm" onClick={() => onManageBranch(branch.id)}
-                    variant="outline"
-                    className="gap-2 rounded-xl shrink-0 border-red-300 text-red-600 hover:bg-red-50">
-                    <Edit3 className="h-4 w-4" />
-                    عرض وإعادة التقديم
-                  </Button>
-                ) : (
-                  <Button size="sm" onClick={() => onManageBranch(branch.id)}
-                    variant="outline"
-                    className="gap-2 rounded-xl shrink-0 border-amber-300 text-amber-700 hover:bg-amber-50">
-                    <Clock className="h-3.5 w-3.5" />
-                    عرض الفرع
-                  </Button>
-                )}
+                <div className="flex flex-col gap-1.5 shrink-0">
+                  {branch.approvalStatus === "draft" ? (
+                    <Button size="sm" onClick={() => onManageBranch(branch.id)}
+                      variant="outline"
+                      className="gap-2 rounded-xl border-primary/40 text-primary hover:bg-primary/5">
+                      <Edit3 className="h-4 w-4" />
+                      إكمال الإعداد
+                    </Button>
+                  ) : branch.approvalStatus === "approved" ? (
+                    <Button size="sm" onClick={() => onManageBranch(branch.id)}
+                      className="gap-2 rounded-xl shadow-sm shadow-primary/20">
+                      <LayoutDashboard className="h-4 w-4" />
+                      إدارة الفرع
+                    </Button>
+                  ) : branch.approvalStatus === "rejected" ? (
+                    <Button size="sm" onClick={() => onManageBranch(branch.id)}
+                      variant="outline"
+                      className="gap-2 rounded-xl border-red-300 text-red-600 hover:bg-red-50">
+                      <Edit3 className="h-4 w-4" />
+                      عرض وإعادة التقديم
+                    </Button>
+                  ) : (
+                    <Button size="sm" onClick={() => onManageBranch(branch.id)}
+                      variant="outline"
+                      className="gap-2 rounded-xl border-amber-300 text-amber-700 hover:bg-amber-50">
+                      <Clock className="h-3.5 w-3.5" />
+                      عرض الفرع
+                    </Button>
+                  )}
+                  {branch.approvalStatus === "approved" && (
+                    <button
+                      onClick={() => {
+                        const url = `${window.location.origin}/restaurant/${branch.id}`;
+                        if (navigator.clipboard?.writeText) {
+                          void navigator.clipboard.writeText(url).then(() => toast({ title: "تم نسخ رابط المنشأة" }));
+                        } else {
+                          toast({ title: "رابط المنشأة", description: url });
+                        }
+                      }}
+                      className="text-[10px] font-bold text-muted-foreground hover:text-primary flex items-center justify-center gap-1 transition-colors"
+                      title="نسخ رابط الصفحة العامة"
+                    >
+                      <Share2 className="h-3 w-3" />
+                      نسخ الرابط العام
+                    </button>
+                  )}
+                  {(branch.approvalStatus === "draft" || branch.approvalStatus === "rejected") && (
+                    <button
+                      onClick={() => {
+                        if (!window.confirm(`هل تريد حذف فرع "${branch.name}"؟ لا يمكن التراجع عن هذا الإجراء.`)) return;
+                        deleteOwnerBranchMut.mutate(
+                          { branchId: branch.id },
+                          {
+                            onSuccess: () => {
+                              toast({ title: "تم حذف الفرع ✓" });
+                              onBranchAdded();
+                            },
+                            onError: (err) => {
+                              const msg = (err as { message?: string }).message ?? "تعذّر حذف الفرع";
+                              toast({ variant: "destructive", title: "خطأ", description: msg });
+                            },
+                          }
+                        );
+                      }}
+                      disabled={deleteOwnerBranchMut.isPending}
+                      className="text-[10px] font-bold text-red-500 hover:text-red-600 flex items-center justify-center gap-1 transition-colors disabled:opacity-50"
+                      title="حذف الفرع"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      حذف الفرع
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -501,10 +663,10 @@ function MainAccountDashboard({
               <Edit3 className="h-5 w-5 text-primary" /> تعديل بيانات الحساب
             </DialogTitle>
             <DialogDescription className="text-muted-foreground text-sm">
-              يمكنك تعديل اسم الشركة ورقم الجوال والرقم الضريبي
+              يمكنك تعديل بيانات الحساب والسجل التجاري
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 mt-2">
+          <div className="space-y-4 mt-2 max-h-[65dvh] overflow-y-auto pl-1">
             <div className="space-y-1.5">
               <Label className="font-bold text-sm">اسم الشركة / المؤسسة</Label>
               <Input value={editForm.name} onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
@@ -519,6 +681,27 @@ function MainAccountDashboard({
               <Label className="font-bold text-sm">الرقم الضريبي (VAT)</Label>
               <Input value={editForm.vatNumber} onChange={(e) => setEditForm((f) => ({ ...f, vatNumber: e.target.value }))}
                 className="rounded-xl h-11 border-2 focus-visible:ring-primary" dir="ltr" placeholder="3XXXXXXXXXXX003" maxLength={15} />
+            </div>
+            <div className="pt-2 border-t space-y-3">
+              <p className="text-xs font-black text-muted-foreground uppercase tracking-wide">بيانات السجل التجاري</p>
+              <div className="space-y-1.5">
+                <Label className="font-bold text-sm">رقم السجل التجاري</Label>
+                <Input value={editForm.commercialRegNumber} onChange={(e) => setEditForm((f) => ({ ...f, commercialRegNumber: e.target.value }))}
+                  className="rounded-xl h-11 border-2 focus-visible:ring-primary" dir="ltr" placeholder="XXXXXXXXXX (10 أرقام)" maxLength={10} />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="font-bold text-sm">اسم السجل التجاري</Label>
+                <Input value={editForm.commercialRegName} onChange={(e) => setEditForm((f) => ({ ...f, commercialRegName: e.target.value }))}
+                  className="rounded-xl h-11 border-2 focus-visible:ring-primary" maxLength={100} placeholder="الاسم كما في السجل" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="font-bold text-sm">صورة السجل التجاري</Label>
+                <ImageUploadButton
+                  existingUrl={editForm.commercialRegFileUrl || undefined}
+                  onUploaded={(url: string) => setEditForm((f) => ({ ...f, commercialRegFileUrl: url }))}
+                  onRemove={() => setEditForm((f) => ({ ...f, commercialRegFileUrl: "" }))}
+                />
+              </div>
             </div>
             <Button onClick={handleSaveProfile} disabled={updateProfile.isPending || !editForm.name.trim()}
               className="w-full h-11 rounded-xl font-bold gap-2">
@@ -544,50 +727,60 @@ function MainAccountDashboard({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            {/* Tab Switcher */}
-            <div className="flex gap-2 px-5 pt-4 pb-3 shrink-0">
-              <button
-                onClick={() => setInboxTab("messages")}
-                className={cn("flex-1 h-9 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5",
-                  inboxTab === "messages" ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground hover:text-foreground")}
-              >
-                <MessageSquare className="h-3.5 w-3.5" />
-                الرسائل
-                {unreadCount > 0 && (
-                  <span className="w-5 h-5 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center">
-                    {unreadCount}
-                  </span>
-                )}
-              </button>
-              <button
-                onClick={() => setInboxTab("invoices")}
-                className={cn("flex-1 h-9 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5",
-                  inboxTab === "invoices" ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground hover:text-foreground")}
-              >
-                <FileCheck className="h-3.5 w-3.5" />
-                الفواتير
-                <span className={cn("w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center",
-                  inboxTab === "invoices" ? "bg-white/20 text-white" : "bg-muted-foreground/20 text-foreground/70")}>
-                  {ownerInvoices.length}
-                </span>
-              </button>
+            {/* Tab Switcher — scrollable strip so all 4 tabs fit on narrow screens */}
+            <div className="flex gap-2 px-5 pt-4 pb-3 shrink-0 overflow-x-auto scrollbar-hide">
+              {(
+                [
+                  { value: "messages" as const, icon: <MessageSquare className="h-3.5 w-3.5 shrink-0" />, label: "الرسائل", badge: unreadCount > 0 ? <span className="w-5 h-5 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center shrink-0">{unreadCount}</span> : null },
+                  { value: "sent"     as const, icon: <Send className="h-3.5 w-3.5 shrink-0" />,           label: "المُرسَلة", badge: sentMessages.length > 0 ? <span className={cn("w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0", inboxTab === "sent" ? "bg-white/20 text-white" : "bg-muted-foreground/20 text-foreground/70")}>{sentMessages.length}</span> : null },
+                  { value: "invoices" as const, icon: <FileCheck className="h-3.5 w-3.5 shrink-0" />,      label: "الفواتير",  badge: <span className={cn("w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0", inboxTab === "invoices" ? "bg-white/20 text-white" : "bg-muted-foreground/20 text-foreground/70")}>{ownerInvoices.length}</span> },
+                  { value: "ads"      as const, icon: <Megaphone className="h-3.5 w-3.5 shrink-0" />,      label: "إعلاناتي", badge: <span className={cn("w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0", inboxTab === "ads" ? "bg-white/20 text-white" : "bg-muted-foreground/20 text-foreground/70")}>{ownerAds.length}</span> },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.value}
+                  onClick={() => { setInboxTab(tab.value); setComposeOpen(false); }}
+                  className={cn(
+                    "shrink-0 h-9 px-3 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap",
+                    inboxTab === tab.value ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {tab.icon}
+                  {tab.label}
+                  {tab.badge}
+                </button>
+              ))}
             </div>
 
-            {/* Compose button (messages tab only) */}
-            {inboxTab === "messages" && (
-              <div className="px-5 pb-3 shrink-0">
+            {/* Compose + mark-all-read buttons (messages and sent tabs) */}
+            {(inboxTab === "messages" || inboxTab === "sent") && (
+              <div className="px-5 pb-3 shrink-0 flex gap-2">
                 <button
                   onClick={() => setComposeOpen((v) => !v)}
-                  className="w-full h-9 rounded-xl border-2 border-dashed border-primary/40 text-primary text-sm font-bold flex items-center justify-center gap-1.5 hover:bg-primary/5 transition-colors"
+                  className="flex-1 h-9 rounded-xl border-2 border-dashed border-primary/40 text-primary text-sm font-bold flex items-center justify-center gap-1.5 hover:bg-primary/5 transition-colors"
                 >
                   <Send className="h-3.5 w-3.5" />
                   مراسلة الإدارة
                 </button>
+                {unreadCount > 0 && (
+                  <button
+                    onClick={() => {
+                      const unread = messages.filter((m) => !m.isRead);
+                      Promise.all(
+                        unread.map((m) => markRead.mutateAsync({ messageId: m.id }))
+                      ).then(() => void refetchMessages()).catch(() => {});
+                    }}
+                    disabled={markRead.isPending}
+                    className="h-9 px-3 rounded-xl border text-xs font-bold text-muted-foreground hover:bg-muted transition-colors disabled:opacity-50 whitespace-nowrap"
+                  >
+                    قراءة الكل
+                  </button>
+                )}
               </div>
             )}
 
             {/* Compose form */}
-            {inboxTab === "messages" && composeOpen && (
+            {(inboxTab === "messages" || inboxTab === "sent") && composeOpen && (
               <div className="mx-5 mb-3 rounded-2xl border-2 border-primary/20 bg-primary/5 p-4 space-y-3 shrink-0">
                 <p className="text-xs font-black text-primary">رسالة جديدة للإدارة</p>
                 <select
@@ -610,9 +803,7 @@ function MainAccountDashboard({
                     className="w-full h-9 rounded-xl border bg-background px-3 text-sm font-medium focus:outline-none focus:border-primary"
                     dir="rtl"
                   />
-                  {composeForm.subject.length > 150 && (
-                    <p className="text-[10px] text-muted-foreground text-left">{composeForm.subject.length}/200</p>
-                  )}
+                  <p className={`text-[10px] text-left ${composeForm.subject.length > 150 ? "text-amber-600 font-bold" : "text-muted-foreground"}`}>{200 - composeForm.subject.length} حرف متبقٍ</p>
                 </div>
                 <div className="space-y-1">
                   <textarea
@@ -624,9 +815,7 @@ function MainAccountDashboard({
                     className="w-full rounded-xl border bg-background px-3 py-2 text-sm font-medium focus:outline-none focus:border-primary resize-none"
                     dir="rtl"
                   />
-                  {composeForm.body.length > 1500 && (
-                    <p className="text-[10px] text-muted-foreground text-left">{composeForm.body.length}/2000</p>
-                  )}
+                  <p className={`text-[10px] text-left ${composeForm.body.length > 1500 ? "text-amber-600 font-bold" : "text-muted-foreground"}`}>{2000 - composeForm.body.length} حرف متبقٍ</p>
                 </div>
                 <div className="flex gap-2 justify-end">
                   <button
@@ -643,6 +832,9 @@ function MainAccountDashboard({
                             toast({ title: "تم الإرسال ✓", description: "وصلت رسالتك للإدارة" });
                             setComposeOpen(false);
                             setComposeForm({ restaurantId: "", subject: "", body: "" });
+                            void ownerQueryClient.invalidateQueries({ queryKey: getListOwnerMessagesQueryKey() });
+                            void ownerQueryClient.invalidateQueries({ queryKey: getListOwnerSentMessagesQueryKey() });
+                            setInboxTab("sent");
                           },
                           onError: () => toast({ variant: "destructive", title: "خطأ في الإرسال" }),
                         }
@@ -700,6 +892,134 @@ function MainAccountDashboard({
                     </div>
                   </div>
                 ))
+              ) : inboxTab === "sent" ? (
+                sentMessages.length === 0 ? (
+                  <div className="text-center py-12 space-y-2">
+                    <Send className="h-10 w-10 text-muted-foreground/30 mx-auto" />
+                    <p className="text-muted-foreground font-bold">لا توجد رسائل مُرسَلة</p>
+                    <p className="text-xs text-muted-foreground/70">ستظهر هنا رسائلك التي أرسلتها للإدارة</p>
+                  </div>
+                ) : sentMessages.map((msg) => (
+                  <div key={msg.id} className="rounded-2xl border p-4 space-y-2 bg-card">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-black text-sm truncate">{msg.subject}</span>
+                      <span className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0">
+                        {new Date(msg.createdAt).toLocaleDateString("ar-SA")}
+                      </span>
+                    </div>
+                    <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">{msg.body}</p>
+                    <div className="flex items-center gap-1 pt-0.5">
+                      <Building2 className="h-3 w-3 text-muted-foreground/50" />
+                      <span className="text-xs text-muted-foreground">{msg.restaurantName}</span>
+                      <span className={cn("text-[10px] font-bold mr-auto", msg.isRead ? "text-emerald-600" : "text-amber-600")}>
+                        {msg.isRead ? "✓ تمت القراءة" : "قيد المراجعة"}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              ) : inboxTab === "ads" ? (
+                ownerAds.length === 0 ? (
+                  <div className="text-center py-12 space-y-2">
+                    <Megaphone className="h-10 w-10 text-muted-foreground/30 mx-auto" />
+                    <p className="text-muted-foreground font-bold">لا يوجد إعلانات بعد</p>
+                    <p className="text-xs text-muted-foreground/70">ستظهر هنا طلبات الإعلانات التي رفعتها</p>
+                  </div>
+                ) : ownerAds.map((ad: OwnerAdItem) => {
+                  const adStatusLabel: Record<string, string> = { active: "نشط", paused: "موقوف", expired: "منتهي", pending: "قيد المراجعة", rejected: "مرفوض" };
+                  const adStatusColor: Record<string, string> = {
+                    active: "bg-emerald-100 text-emerald-700",
+                    paused: "bg-amber-100 text-amber-700",
+                    expired: "bg-gray-100 text-gray-600",
+                    pending: "bg-blue-100 text-blue-700",
+                    rejected: "bg-red-100 text-red-700",
+                  };
+                  const canDelete = ad.status !== "active";
+                  const canEdit = ad.status === "paused" || ad.status === "pending";
+                  const isEditingThis = editingAdId === ad.id;
+                  return (
+                    <div key={ad.id} className="rounded-2xl border bg-card p-4 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-1 min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className={cn("text-[10px] font-black px-2 py-0.5 rounded-full", adStatusColor[ad.status] ?? "bg-gray-100 text-gray-600")}>
+                              {adStatusLabel[ad.status] ?? ad.status}
+                            </span>
+                            <span className="text-xs text-muted-foreground truncate">{ad.restaurantName}</span>
+                          </div>
+                          <p className="font-bold text-sm truncate">{ad.title}</p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                            {new Date(ad.createdAt).toLocaleDateString("ar-SA")}
+                          </span>
+                          {canEdit && !isEditingThis && (
+                            <button
+                              onClick={() => { setEditingAdId(ad.id); setAdEditForm({ title: ad.title ?? "", description: ad.description ?? "", startDate: ad.startDate?.slice(0, 10) ?? "", endDate: ad.endDate?.slice(0, 10) ?? "" }); }}
+                              className="w-7 h-7 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 flex items-center justify-center transition-colors"
+                              title="تعديل الإعلان"
+                            ><Pencil className="h-3.5 w-3.5" /></button>
+                          )}
+                          {canDelete && (
+                            <button
+                              onClick={() => {
+                                if (!confirm("هل تريد حذف هذا الإعلان؟")) return;
+                                deleteOwnerAd.mutate(
+                                  { branchId: ad.restaurantId, adId: ad.id },
+                                  {
+                                    onSuccess: () => {
+                                      void ownerQueryClient.invalidateQueries({ queryKey: getListOwnerAdsQueryKey() });
+                                      toast({ title: "تم حذف الإعلان" });
+                                    },
+                                    onError: () => toast({ variant: "destructive", title: "تعذّر حذف الإعلان" }),
+                                  }
+                                );
+                              }}
+                              disabled={deleteOwnerAd.isPending}
+                              className="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center transition-colors disabled:opacity-40"
+                              title="حذف الإعلان"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {isEditingThis ? (
+                        <div className="space-y-2 border-t pt-3 mt-1">
+                          <input className="w-full rounded-xl border px-3 py-2 text-sm bg-background" placeholder="عنوان الإعلان" value={adEditForm.title} onChange={(e) => setAdEditForm((f) => ({ ...f, title: e.target.value }))} />
+                          <textarea className="w-full rounded-xl border px-3 py-2 text-sm bg-background resize-none" rows={2} placeholder="وصف (اختياري)" value={adEditForm.description} onChange={(e) => setAdEditForm((f) => ({ ...f, description: e.target.value }))} />
+                          <div className="flex gap-2">
+                            <div className="flex-1"><label className="text-[11px] text-muted-foreground mb-1 block">من</label><input type="date" className="w-full rounded-xl border px-3 py-2 text-sm bg-background" value={adEditForm.startDate} onChange={(e) => setAdEditForm((f) => ({ ...f, startDate: e.target.value }))} /></div>
+                            <div className="flex-1"><label className="text-[11px] text-muted-foreground mb-1 block">إلى</label><input type="date" className="w-full rounded-xl border px-3 py-2 text-sm bg-background" value={adEditForm.endDate} onChange={(e) => setAdEditForm((f) => ({ ...f, endDate: e.target.value }))} /></div>
+                          </div>
+                          <div className="flex gap-2 pt-1">
+                            <button
+                              onClick={() => {
+                                updateOwnerAd.mutate(
+                                  { branchId: ad.restaurantId, adId: ad.id, data: { title: adEditForm.title, description: adEditForm.description, startDate: adEditForm.startDate || undefined, endDate: adEditForm.endDate || undefined } },
+                                  {
+                                    onSuccess: () => { void ownerQueryClient.invalidateQueries({ queryKey: getListOwnerAdsQueryKey() }); setEditingAdId(null); toast({ title: "تم تعديل الإعلان" }); },
+                                    onError: (err: unknown) => toast({ variant: "destructive", title: (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "تعذّر تعديل الإعلان" }),
+                                  }
+                                );
+                              }}
+                              disabled={updateOwnerAd.isPending || !adEditForm.title.trim()}
+                              className="flex-1 rounded-xl bg-primary text-primary-foreground text-sm font-bold py-2 disabled:opacity-40"
+                            >حفظ</button>
+                            <button onClick={() => setEditingAdId(null)} className="rounded-xl border px-4 py-2 text-sm font-bold hover:bg-muted">إلغاء</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          {ad.description && <p className="text-xs text-muted-foreground line-clamp-2">{ad.description}</p>}
+                          <div className="flex items-center gap-3 text-[11px] text-muted-foreground pt-1">
+                            <span>{new Date(ad.startDate).toLocaleDateString("ar-SA")} — {new Date(ad.endDate).toLocaleDateString("ar-SA")}</span>
+                            <span className="font-bold text-foreground">{ad.price} ريال</span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })
               ) : (
                 ownerInvoices.length === 0 ? (
                   <div className="text-center py-12 space-y-2">
@@ -850,6 +1170,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
     kind: "restaurant" as "restaurant" | "cafe",
     phone: "",
     commercialRegNumber: "",
+    commercialRegName: "",
     venueType: "standalone" as "standalone" | "hotel",
   });
   const [crFileUrl, setCrFileUrl] = useState("");
@@ -859,7 +1180,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
   const { toast } = useToast();
 
   const resetForm = () => {
-    setForm({ name: "", cityId: "", kind: "restaurant", phone: "", commercialRegNumber: "", venueType: "standalone" });
+    setForm({ name: "", cityId: "", kind: "restaurant", phone: "", commercialRegNumber: "", commercialRegName: "", venueType: "standalone" });
     setCrFileUrl("");
     setShopLicenseUrl("");
   };
@@ -877,8 +1198,8 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
       toast({ variant: "destructive", title: "خطأ", description: "رقم الجوال / واتساب مطلوب" });
       return;
     }
-    if (!/^(\+?966|05)\d{8}$/.test(trimmedPhone)) {
-      toast({ variant: "destructive", title: "رقم هاتف غير صالح", description: "أدخل رقماً سعودياً صحيحاً (مثال: 05xxxxxxxx)" });
+    if (!/^(05\d{8}|\+9665\d{8})$/.test(trimmedPhone)) {
+      toast({ variant: "destructive", title: "رقم هاتف غير صالح", description: "أدخل رقماً سعودياً صحيحاً (مثال: 05XXXXXXXX أو +9665XXXXXXXX)" });
       return;
     }
     if (!trimmedCR || trimmedCR.length !== 10) {
@@ -900,6 +1221,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
           commercialRegImageUrl: crFileUrl,
           commercialRegNumber: trimmedCR,
           venueType: form.venueType,
+          ...(form.commercialRegName.trim() ? { commercialRegName: form.commercialRegName.trim() } : {}),
           ...(shopLicenseUrl ? { shopLicenseImageUrl: shopLicenseUrl } : {}),
         },
       },
@@ -944,7 +1266,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
                   <SelectValue placeholder="اختر المدينة" />
                 </SelectTrigger>
                 <SelectContent>
-                  {cities?.map((c) => (
+                  {cities?.filter((c) => c.isActive).map((c) => (
                     <SelectItem key={c.id} value={String(c.id)}>{c.nameAr}</SelectItem>
                   ))}
                 </SelectContent>
@@ -996,6 +1318,16 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
               dir="ltr"
               inputMode="numeric"
               maxLength={10}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="font-bold text-sm">اسم السجل التجاري <span className="text-xs font-normal text-muted-foreground">(اختياري)</span></Label>
+            <Input
+              placeholder="الاسم كما في السجل التجاري"
+              value={form.commercialRegName}
+              onChange={(e) => setForm((f) => ({ ...f, commercialRegName: e.target.value }))}
+              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
+              maxLength={100}
             />
           </div>
           <div className="space-y-1.5">
@@ -1053,6 +1385,7 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
   const [imageUrl, setImageUrl] = useState("");
   const createAd = useCreateOwnerAd();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const resetForm = () => {
     setForm({ title: "", description: "", startDate: "", endDate: "" });
@@ -1100,6 +1433,7 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
       {
         onSuccess: () => {
           toast({ title: "تم إرسال الإعلان ✓", description: "سيظهر الإعلان بعد مراجعة الإدارة وتفعيله" });
+          void queryClient.invalidateQueries({ queryKey: getListOwnerAdsQueryKey() });
           setOpen(false);
           resetForm();
           onSuccess?.();
@@ -1209,10 +1543,15 @@ export default function OwnerDashboard() {
   const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, {
     query: { enabled: restaurantId > 0, queryKey: getGetRestaurantQueryKey(restaurantId) },
   });
+  // Fetch owner-specific fields not available in the public endpoint
+  const { data: ownerBranchDetail } = useGetOwnerBranch(restaurantId, {
+    query: { enabled: restaurantId > 0, queryKey: getGetOwnerBranchQueryKey(restaurantId) },
+  });
   const updateProfile = useUpdateRestaurantProfile();
   const requestApproval = useRequestBranchApproval();
   const updateOwnSubscription = useUpdateOwnBranchSubscription();
   const queryClient = useQueryClient();
+  const { data: cities } = useListCities();
   const { toast } = useToast();
   const [cuisinePopoverOpen, setCuisinePopoverOpen] = useState(false);
   const tomorrow = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 1); return d; })();
@@ -1231,12 +1570,17 @@ export default function OwnerDashboard() {
   const subscriptionDailyRate = Number(localStorage.getItem("subscriptionDailyRate") ?? "25") || 25;
 
   // All useState/useRef MUST be above any early returns (Rules of Hooks)
+  const updateBranchProfile = useUpdateOwnerBranchProfile();
   const [profileForm, setProfileForm] = useState({
+    name: "",
     summary: "",
     phone: "",
     googleMapsUrl: "",
     cuisineType: "",
     venueType: "standalone" as "standalone" | "hotel",
+    latitude: "",
+    longitude: "",
+    cityId: 0,
   });
   const [logoUrl, setLogoUrl] = useState("");
   const [profileErrors, setProfileErrors] = useState<Record<string, boolean>>({});
@@ -1251,11 +1595,15 @@ export default function OwnerDashboard() {
   useEffect(() => {
     if (restaurant && !isInit.current) {
       setProfileForm({
+        name: restaurant.name || "",
         summary: restaurant.summary || "",
         phone: restaurant.phone || "",
         googleMapsUrl: restaurant.googleMapsUrl || "",
         cuisineType: restaurant.cuisineType || "",
         venueType: (restaurant.venueType as "standalone" | "hotel") || "standalone",
+        latitude: restaurant.latitude || "",
+        longitude: restaurant.longitude || "",
+        cityId: restaurant.cityId || 0,
       });
       setLogoUrl(restaurant.logoUrl || "");
       isInit.current = true;
@@ -1284,7 +1632,12 @@ export default function OwnerDashboard() {
       return;
     }
     if (status === 409) {
-      toast({ variant: "destructive", title: "طلب قيد المراجعة", description: "يوجد طلب تجديد اشتراك قيد المراجعة. يرجى انتظار معالجة الطلب الحالي." });
+      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "";
+      if (msg.includes("نشط بالفعل")) {
+        toast({ variant: "destructive", title: "الاشتراك نشط", description: "الاشتراك الحالي لم ينته بعد. لا يمكن إرسال طلب جديد حتى يقترب الانتهاء." });
+      } else {
+        toast({ variant: "destructive", title: "طلب قيد المراجعة", description: "يوجد طلب تجديد اشتراك قيد المراجعة. يرجى انتظار معالجة الطلب الحالي." });
+      }
       return;
     }
     toast({ variant: "destructive", title: "خطأ", description: "تعذّر تحديث الاشتراك، حاول مرة أخرى" });
@@ -1311,7 +1664,7 @@ export default function OwnerDashboard() {
 
     if (!profileForm.cuisineType) errors.cuisineType = true;
 
-    if (trimmedPhone && !/^(\+?966|05)\d{8}$/.test(trimmedPhone)) errors.phone = true;
+    if (trimmedPhone && !/^(05\d{8}|\+9665\d{8})$/.test(trimmedPhone)) errors.phone = true;
 
     if (trimmedMap && !/^https:\/\/(maps\.google\.com|goo\.gl\/maps|maps\.app\.goo\.gl)/.test(trimmedMap)) errors.googleMapsUrl = true;
 
@@ -1328,11 +1681,24 @@ export default function OwnerDashboard() {
       return;
     }
     setProfileErrors({});
-    updateProfile.mutate(
-      { restaurantId, data: { summary: trimmedSummary, phone: trimmedPhone || undefined, googleMapsUrl: trimmedMap || undefined, logoUrl: logoUrl || undefined, cuisineType: profileForm.cuisineType || undefined, venueType: profileForm.venueType } },
+    updateBranchProfile.mutate(
+      { branchId: restaurantId, data: {
+        name: profileForm.name.trim() || undefined,
+        summary: trimmedSummary || undefined,
+        phone: trimmedPhone || undefined,
+        googleMapsUrl: trimmedMap || undefined,
+        logoUrl: logoUrl || undefined,
+        cuisineType: profileForm.cuisineType || undefined,
+        venueType: profileForm.venueType,
+        latitude: profileForm.latitude.trim() || undefined,
+        longitude: profileForm.longitude.trim() || undefined,
+        cityId: profileForm.cityId || undefined,
+      }},
       {
-        onSuccess: (data) => {
-          queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), data);
+        onSuccess: () => {
+          void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
+          void queryClient.invalidateQueries({ queryKey: getGetOwnerBranchQueryKey(restaurantId) });
+          void refetch();
           toast({ title: "تم الحفظ ✓", description: "تم تحديث البيانات بنجاح" });
         },
         onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل حفظ البيانات" }),
@@ -1414,10 +1780,24 @@ export default function OwnerDashboard() {
               />
             )}
           </div>
-          <h1 className="text-3xl font-black tracking-tight">{restaurant.name}</h1>
-          <p className="text-muted-foreground">أهلاً بك — إدارة عروضك اليومية وبيانات منشأتك من هنا</p>
+          <div className="flex items-center gap-4">
+            {restaurant.logoUrl ? (
+              <img src={restaurant.logoUrl} alt={restaurant.name ?? ""} className="w-14 h-14 rounded-2xl object-cover border border-border/40 shadow-sm shrink-0" />
+            ) : null}
+            <div>
+              <h1 className="text-3xl font-black tracking-tight">{restaurant.name}</h1>
+              <p className="text-muted-foreground">أهلاً بك — إدارة عروضك اليومية وبيانات منشأتك من هنا</p>
+            </div>
+          </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap shrink-0">
+          {isReallyActive && (
+            <a href={`/restaurant/${restaurantId}`} target="_blank" rel="noopener noreferrer">
+              <Button variant="outline" size="sm" className="gap-2 rounded-xl text-emerald-600 border-emerald-200 hover:bg-emerald-50">
+                <Eye className="h-4 w-4" /> عرض الصفحة العامة
+              </Button>
+            </a>
+          )}
           <AddAdDialog
             branchId={restaurantId}
             trigger={
@@ -1699,7 +2079,7 @@ export default function OwnerDashboard() {
         <div className="flex-1 min-w-0">
           <p className="font-black text-red-700 text-base mb-1">طلبك مرفوض</p>
           <p className="text-sm text-red-600 leading-relaxed">
-            {restaurant.rejectionReason || "لم يتم تقديم سبب للرفض. يرجى التواصل مع الإدارة."}
+            {ownerBranchDetail?.rejectionReason || restaurant.rejectionReason || "لم يتم تقديم سبب للرفض. يرجى التواصل مع الإدارة."}
           </p>
           <p className="text-xs text-red-400 mt-2">عدّل بياناتك ثم أعد إرسال الطلب للمراجعة.</p>
         </div>
@@ -1751,6 +2131,25 @@ export default function OwnerDashboard() {
     </div>
   );
 
+  /* ── Pending re-review banner (for previously-approved branches that went back to pending) ── */
+  const isPending = restaurant.approvalStatus === "pending";
+  const pendingReviewBanner = isPending && !isDraft && (
+    <div className="rounded-[1.5rem] border border-amber-200 bg-amber-50 px-5 py-5 space-y-3">
+      <div className="flex items-start gap-4">
+        <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0 mt-0.5">
+          <ShieldCheck className="h-5 w-5 text-amber-600" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="font-black text-amber-800 text-base mb-1">فرعك قيد المراجعة</p>
+          <p className="text-sm text-amber-700 leading-relaxed">
+            تم إرسال طلب اعتماد فرعك وهو بانتظار مراجعة الإدارة. لن يظهر الفرع للزوار حتى تتم الموافقة.
+          </p>
+          <p className="text-xs text-amber-500 mt-2">إذا أجريت تعديلات على الاسم أو المدينة، أُعيد الفرع تلقائياً للمراجعة.</p>
+        </div>
+      </div>
+    </div>
+  );
+
   /* ── Setup wizard for new restaurants ── */
   if (!isSetupComplete) {
     return (
@@ -1777,6 +2176,7 @@ export default function OwnerDashboard() {
     <div className="space-y-8 animate-in fade-in duration-500 pb-20 md:pb-0">
       {draftBanner}
       {rejectionBanner}
+      {pendingReviewBanner}
       {headerEl}
 
       <Tabs defaultValue="overview" className="w-full">
@@ -1798,40 +2198,7 @@ export default function OwnerDashboard() {
 
         {/* ── Overview ── */}
         <TabsContent value="overview" className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {[
-              { icon: PhoneCall, label: "نقرات الاتصال",   value: restaurant.analytics.callClicks,     color: "bg-primary/10 text-primary",         numColor: "text-primary" },
-              { icon: MapPin,    label: "نقرات الموقع",    value: restaurant.analytics.locationClicks, color: "bg-indigo-100 text-indigo-600",       numColor: "text-indigo-600" },
-              { icon: Share2,    label: "نقرات المشاركة",  value: restaurant.analytics.shareClicks,    color: "bg-emerald-100 text-emerald-600",     numColor: "text-emerald-600" },
-            ].map((stat) => {
-              const Icon = stat.icon;
-              return (
-                <Card key={stat.label} className="rounded-[1.5rem] border-border/60 shadow-sm bg-card/90 backdrop-blur">
-                  <CardContent className="p-6 flex items-center gap-5">
-                    <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${stat.color}`}>
-                      <Icon className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <div className={`text-3xl font-black ${stat.numColor}`}>{stat.value}</div>
-                      <div className="text-sm text-muted-foreground font-medium mt-0.5">{stat.label}</div>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-          <Card className="rounded-[1.5rem] border-border/60 shadow-sm bg-primary/5 border-primary/10">
-            <CardContent className="p-6 flex items-center gap-4">
-              <TrendingUp className="h-5 w-5 text-primary shrink-0" />
-              <p className="text-sm text-muted-foreground leading-7">
-                إجمالي التفاعل:{" "}
-                <span className="font-black text-foreground">
-                  {restaurant.analytics.callClicks + restaurant.analytics.locationClicks + restaurant.analytics.shareClicks}
-                </span>{" "}
-                ضغطة. كلما كانت عروضك أوضح وأسعارك مناسبة، زاد عدد الزوار.
-              </p>
-            </CardContent>
-          </Card>
+          <AnalyticsOverviewTab restaurantId={restaurantId} analytics={restaurant.analytics} />
         </TabsContent>
 
         {/* ── Packages ── */}
@@ -1864,7 +2231,18 @@ export default function OwnerDashboard() {
                 <div>
                   <CardTitle className="font-black text-base text-amber-800">بيانات محمية</CardTitle>
                   <CardDescription className="text-amber-600/80 text-xs mt-0.5">
-                    هذه الحقول لا يمكن تعديلها — تُدار حصراً من قِبل الإدارة المركزية
+                    هذه الحقول لا يمكن تعديلها — تُدار حصراً من قِبل الإدارة المركزية.{" "}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        // Navigate to messages tab (stored in sessionStorage for MainAccountDashboard to pick up)
+                        sessionStorage.setItem("owner:open-compose", JSON.stringify({ restaurantId: restaurant.id, restaurantName: restaurant.name }));
+                        window.dispatchEvent(new CustomEvent("owner:open-compose"));
+                      }}
+                      className="underline text-amber-700 hover:text-amber-900 font-bold"
+                    >
+                      طلب تعديل عبر الإدارة ↗
+                    </button>
                   </CardDescription>
                 </div>
               </div>
@@ -1882,10 +2260,10 @@ export default function OwnerDashboard() {
                   <span className="text-xs font-bold text-amber-700">صورة السجل التجاري</span>
                   <span className="text-[10px] text-amber-500 mr-auto">لا يُعدَّل إلا بطلب رسمي</span>
                 </div>
-                {restaurant.commercialRegImageUrl ? (
-                  <a href={restaurant.commercialRegImageUrl} target="_blank" rel="noopener noreferrer" className="block">
+                {(ownerBranchDetail?.commercialRegImageUrl || restaurant.commercialRegImageUrl) ? (
+                  <a href={ownerBranchDetail?.commercialRegImageUrl || restaurant.commercialRegImageUrl!} target="_blank" rel="noopener noreferrer" className="block">
                     <img
-                      src={restaurant.commercialRegImageUrl}
+                      src={ownerBranchDetail?.commercialRegImageUrl || restaurant.commercialRegImageUrl!}
                       alt="صورة السجل التجاري"
                       className="w-full max-h-40 object-contain rounded-lg border border-amber-100 bg-white"
                     />
@@ -2030,9 +2408,62 @@ export default function OwnerDashboard() {
                   />
                 </div>
               </div>
-              <Button onClick={handleProfileSave} disabled={updateProfile.isPending}
+              {/* Name field (now editable via PATCH /owner/branches/:id) */}
+              <div className="space-y-2">
+                <Label htmlFor="branchName" className="font-bold">اسم المنشأة</Label>
+                <Input
+                  id="branchName" value={profileForm.name}
+                  onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                  className="rounded-xl h-12 border-2 focus-visible:ring-primary"
+                  placeholder="اسم المطعم أو الكافيه"
+                  maxLength={100}
+                />
+                <p className="text-xs text-amber-600">⚠️ تغيير الاسم يعيد الفرع لقائمة الانتظار للمراجعة.</p>
+              </div>
+              {/* City selector */}
+              <div className="space-y-2">
+                <Label className="font-bold">المدينة</Label>
+                <select
+                  value={profileForm.cityId || ""}
+                  onChange={(e) => setProfileForm({ ...profileForm, cityId: Number(e.target.value) })}
+                  className="w-full rounded-xl h-12 border-2 px-3 bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  dir="rtl"
+                >
+                  <option value="">-- اختر المدينة --</option>
+                  {cities?.map((c) => (
+                    <option key={c.id} value={c.id}>{c.nameAr}</option>
+                  ))}
+                </select>
+                <p className="text-xs text-amber-600">⚠️ تغيير المدينة يعيد الفرع لقائمة الانتظار للمراجعة.</p>
+              </div>
+              {/* Lat/Lon coordinates */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="latitude" className="font-bold text-xs text-muted-foreground">خط العرض (Latitude)</Label>
+                  <Input
+                    id="latitude" value={profileForm.latitude} dir="ltr"
+                    onChange={(e) => setProfileForm({ ...profileForm, latitude: e.target.value })}
+                    className="rounded-xl h-10 border-2 focus-visible:ring-primary text-sm"
+                    placeholder="24.7136"
+                    type="number"
+                    step="any"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="longitude" className="font-bold text-xs text-muted-foreground">خط الطول (Longitude)</Label>
+                  <Input
+                    id="longitude" value={profileForm.longitude} dir="ltr"
+                    onChange={(e) => setProfileForm({ ...profileForm, longitude: e.target.value })}
+                    className="rounded-xl h-10 border-2 focus-visible:ring-primary text-sm"
+                    placeholder="46.6753"
+                    type="number"
+                    step="any"
+                  />
+                </div>
+              </div>
+              <Button onClick={handleProfileSave} disabled={updateBranchProfile.isPending}
                 className="rounded-2xl h-12 px-8 shadow-sm font-bold gap-2">
-                {updateProfile.isPending ? "جاري الحفظ..." : <><Save className="ml-2 w-4 h-4" /> حفظ التغييرات</>}
+                {updateBranchProfile.isPending ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الحفظ...</> : <><Save className="ml-2 w-4 h-4" /> حفظ التغييرات</>}
               </Button>
             </CardContent>
           </Card>
@@ -2574,6 +3005,141 @@ const MEAL_TYPES_BY_KIND: Record<string, string[]> = {
   restaurant: ["breakfast", "lunch", "dinner"],
   cafe:       ["breakfast", "evening"],
 };
+
+function AnalyticsOverviewTab({ restaurantId, analytics }: { restaurantId: number; analytics: { visitClicks?: number; callClicks: number; locationClicks: number; shareClicks: number } }) {
+  const [analyticsFrom, setAnalyticsFrom] = useState("");
+  const [analyticsTo, setAnalyticsTo] = useState("");
+  const analyticsDateError = analyticsFrom && analyticsTo && analyticsFrom > analyticsTo ? "تاريخ البداية يجب أن يكون قبل تاريخ النهاية" : "";
+  const analyticsParams = (analyticsFrom || analyticsTo) && !analyticsDateError ? { from: analyticsFrom || undefined, to: analyticsTo || undefined } : {};
+  const { data: analyticsData, isLoading: analyticsLoading, isError: analyticsError, refetch: analyticsRefetch } = useGetOwnerBranchAnalytics(restaurantId, analyticsParams, { query: { enabled: restaurantId > 0, queryKey: [...getGetOwnerBranchAnalyticsQueryKey(restaurantId), analyticsFrom, analyticsTo] } });
+  const daily = analyticsData?.daily ?? [];
+
+  if (analyticsError) {
+    return (
+      <div className="py-16 text-center space-y-3">
+        <div className="text-4xl">⚠️</div>
+        <p className="text-gray-500 font-bold">تعذّر تحميل بيانات التحليلات</p>
+        <button
+          onClick={() => analyticsRefetch()}
+          className="px-5 py-2 rounded-full bg-primary text-white text-sm font-bold active:scale-95 transition-transform"
+        >
+          إعادة المحاولة
+        </button>
+      </div>
+    );
+  }
+
+  if (analyticsLoading) {
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="rounded-[1.5rem] border h-28 bg-muted/40" />
+          ))}
+        </div>
+        <div className="rounded-[1.5rem] border h-40 bg-muted/40" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        {[
+          { icon: Eye,       label: "زيارات الصفحة",   value: analytics.visitClicks ?? 0,    color: "bg-violet-100 text-violet-600",     numColor: "text-violet-600" },
+          { icon: PhoneCall, label: "نقرات الاتصال",   value: analytics.callClicks,     color: "bg-primary/10 text-primary",       numColor: "text-primary" },
+          { icon: MapPin,    label: "نقرات الموقع",    value: analytics.locationClicks, color: "bg-indigo-100 text-indigo-600",     numColor: "text-indigo-600" },
+          { icon: Share2,    label: "نقرات المشاركة",  value: analytics.shareClicks,    color: "bg-emerald-100 text-emerald-600",   numColor: "text-emerald-600" },
+        ].map((stat) => {
+          const Icon = stat.icon;
+          return (
+            <Card key={stat.label} className="rounded-[1.5rem] border-border/60 shadow-sm bg-card/90 backdrop-blur">
+              <CardContent className="p-6 flex items-center gap-5">
+                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${stat.color}`}>
+                  <Icon className="h-6 w-6" />
+                </div>
+                <div>
+                  <div className={`text-3xl font-black ${stat.numColor}`}>{stat.value}</div>
+                  <div className="text-sm text-muted-foreground font-medium mt-0.5">{stat.label}</div>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+
+      {/* Empty state if no events recorded yet */}
+      {daily.length === 0 && (
+        <Card className="rounded-[1.5rem] border-border/60 shadow-sm bg-muted/20">
+          <CardContent className="p-8 flex flex-col items-center gap-3 text-center">
+            <TrendingUp className="h-10 w-10 text-muted-foreground/40" />
+            <p className="font-bold text-muted-foreground">لا توجد بيانات تفاعل بعد</p>
+            <p className="text-xs text-muted-foreground/70">ستظهر التفاصيل اليومية فور تفاعل الزوار مع صفحتك العامة</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Date range picker */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2">
+          <label className="text-[11px] font-bold text-muted-foreground">من</label>
+          <input type="date" value={analyticsFrom} onChange={(e) => setAnalyticsFrom(e.target.value)} className="rounded-xl border text-sm px-3 py-1.5 bg-background" />
+        </div>
+        <div className="flex items-center gap-2">
+          <label className="text-[11px] font-bold text-muted-foreground">إلى</label>
+          <input type="date" value={analyticsTo} onChange={(e) => setAnalyticsTo(e.target.value)} className="rounded-xl border text-sm px-3 py-1.5 bg-background" />
+        </div>
+        {(analyticsFrom || analyticsTo) && (
+          <button onClick={() => { setAnalyticsFrom(""); setAnalyticsTo(""); }} className="text-xs text-muted-foreground hover:text-foreground underline">إعادة تعيين</button>
+        )}
+        {(!analyticsFrom && !analyticsTo) && <span className="text-[11px] text-muted-foreground">آخر 30 يوم (افتراضي)</span>}
+      </div>
+      {analyticsDateError && (
+        <p className="text-xs text-destructive font-bold">{analyticsDateError}</p>
+      )}
+
+      {/* Daily trend chart */}
+      {daily.length > 0 && (
+        <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
+          <CardHeader className="pb-2 pt-4 px-5">
+            <CardTitle className="text-sm font-black flex items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-primary" />
+              التفاعل اليومي {analyticsFrom || analyticsTo ? `(${analyticsFrom || "..."} — ${analyticsTo || "..."})` : "— آخر 30 يوم"}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-4 pb-4">
+            <ResponsiveContainer width="100%" height={130}>
+              <BarChart data={daily} margin={{ top: 4, right: 4, left: -28, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="day" tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} tickFormatter={(v: string) => v.slice(5)} />
+                <YAxis tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} allowDecimals={false} />
+                <Tooltip contentStyle={{ borderRadius: "0.75rem", fontSize: "0.7rem", border: "1px solid var(--border)", background: "var(--background)" }} labelFormatter={(v: string) => v} />
+                <Legend iconSize={8} wrapperStyle={{ fontSize: "10px" }} />
+                <Bar dataKey="visitClicks" name="زيارة" fill="#8b5cf6" radius={[3, 3, 0, 0]} maxBarSize={12} />
+                <Bar dataKey="callClicks" name="اتصال" fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} maxBarSize={12} />
+                <Bar dataKey="locationClicks" name="موقع" fill="#6366f1" radius={[3, 3, 0, 0]} maxBarSize={12} />
+                <Bar dataKey="shareClicks" name="مشاركة" fill="#10b981" radius={[3, 3, 0, 0]} maxBarSize={12} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card className="rounded-[1.5rem] border-border/60 shadow-sm bg-primary/5 border-primary/10">
+        <CardContent className="p-6 flex items-center gap-4">
+          <TrendingUp className="h-5 w-5 text-primary shrink-0" />
+          <p className="text-sm text-muted-foreground leading-7">
+            إجمالي التفاعل:{" "}
+            <span className="font-black text-foreground">
+              {analytics.callClicks + analytics.locationClicks + analytics.shareClicks}
+            </span>{" "}
+            ضغطة. كلما كانت عروضك أوضح وأسعارك مناسبة، زاد عدد الزوار.
+          </p>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
 
 function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; packages: MealPackage[]; kind: string }) {
   const queryClient = useQueryClient();

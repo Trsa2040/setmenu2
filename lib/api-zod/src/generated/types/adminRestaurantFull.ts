@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AdminRestaurantFullOwner } from "./adminRestaurantFullOwner";
 import type { AnalyticsSummary } from "./analyticsSummary";
 import type { ImageItem } from "./imageItem";
 import type { MealPackage } from "./mealPackage";
@@ -33,10 +34,13 @@ export interface AdminRestaurantFull {
   commercialRegNumber?: string | null;
   commercialRegName?: string | null;
   shopLicenseImageUrl?: string | null;
+  adminNotes?: string | null;
+  requiresReApproval?: boolean;
   createdAt: Date;
   packages: MealPackage[];
   venueGallery: ImageItem[];
   menuGallery: ImageItem[];
   menuItems: MenuItem[];
   analytics: AnalyticsSummary;
+  owner?: AdminRestaurantFullOwner;
 }

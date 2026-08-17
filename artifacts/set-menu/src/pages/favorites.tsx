@@ -1,12 +1,15 @@
 import { useFavorites } from "@/hooks/use-favorites";
 import { useListRestaurants } from "@workspace/api-client-react";
 import { Link } from "wouter";
-import { Heart, Store, Star, Navigation } from "lucide-react";
+import { Heart, Store, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 
 export default function Favorites() {
-  const { favorites, toggleFavorite } = useFavorites();
-  const { data: restaurants, isLoading } = useListRestaurants();
+  const { favorites, toggleFavorite, clearFavorites } = useFavorites();
+  const { data: restaurants, isLoading, isError } = useListRestaurants();
+  const { toast } = useToast();
 
   const favoriteRestaurants = restaurants?.filter((r) => favorites.includes(r.id)) || [];
 
@@ -15,8 +18,21 @@ export default function Favorites() {
 
       {/* Header */}
       <div className="bg-white px-4 pt-5 pb-4 shadow-sm sticky top-0 z-40">
-        <h1 className="font-black text-2xl tracking-tight">المفضلة</h1>
-        <p className="text-gray-400 text-sm mt-0.5">مطاعمك وكفيهاتك المحفوظة</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="font-black text-2xl tracking-tight">المفضلة</h1>
+            <p className="text-gray-400 text-sm mt-0.5">مطاعمك وكفيهاتك المحفوظة</p>
+          </div>
+          {favorites.length > 0 && (
+            <button
+              onClick={() => { if (window.confirm("هل تريد مسح جميع المفضلة؟")) clearFavorites(); }}
+              className="flex items-center gap-1.5 text-[11px] font-bold text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-full transition-colors"
+            >
+              <Trash2 className="h-3 w-3" />
+              مسح الكل
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="px-4 py-5 max-w-7xl mx-auto">
@@ -31,6 +47,16 @@ export default function Favorites() {
                 </div>
               </div>
             ))}
+          </div>
+        ) : isError ? (
+          <div className="flex flex-col items-center justify-center text-center py-24 gap-4">
+            <div className="w-20 h-20 rounded-full bg-red-50 flex items-center justify-center">
+              <Heart className="w-9 h-9 text-red-300" />
+            </div>
+            <div>
+              <h2 className="font-black text-xl mb-1">تعذّر تحميل المفضلة</h2>
+              <p className="text-gray-400 text-sm">تحقق من اتصالك بالإنترنت وأعد المحاولة</p>
+            </div>
           </div>
         ) : favoriteRestaurants.length === 0 ? (
           <div className="flex flex-col items-center justify-center text-center py-24 gap-4">
@@ -82,7 +108,22 @@ export default function Favorites() {
 
                       {/* Remove fav */}
                       <button
-                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFavorite(restaurant.id); }}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const removedId = restaurant.id;
+                          const removedName = restaurant.name;
+                          toggleFavorite(removedId);
+                          toast({
+                            title: "تمت إزالة المنشأة من المفضلة",
+                            description: removedName,
+                            action: (
+                              <ToastAction altText="تراجع" onClick={() => toggleFavorite(removedId)}>
+                                تراجع
+                              </ToastAction>
+                            ),
+                          });
+                        }}
                         className="absolute top-3 left-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow-sm hover:scale-110 transition-transform"
                       >
                         <Heart aria-label="إزالة من المفضلة" className="h-4 w-4 fill-red-500 text-red-500" />

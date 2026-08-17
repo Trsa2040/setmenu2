@@ -13,6 +13,8 @@ export interface AdInvoiceWithDetails {
   restaurantId: number;
   restaurantName: string;
   adTitle: string;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
   amount: number;
   status: AdInvoiceStatus;
   dueDate: Date;

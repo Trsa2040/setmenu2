@@ -14,5 +14,6 @@ export interface OwnerProfile {
   commercialRegNumber?: string | null;
   vatNumber?: string | null;
   commercialRegFileUrl?: string | null;
+  isActive: boolean;
   createdAt?: string;
 }

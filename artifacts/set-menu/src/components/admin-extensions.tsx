@@ -10,7 +10,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ShieldCheck, Lock, UserPlus, FileText, CheckCircle, XCircle, Trash2, Edit, KeyRound, X, Users, Store, Eye, RefreshCw, Ban, MessageSquare, Send, Pencil, Save } from "lucide-react";
+import { ShieldCheck, Lock, UserPlus, FileText, CheckCircle, XCircle, Trash2, Edit, KeyRound, X, Users, Store, Eye, RefreshCw, Ban, MessageSquare, Send, Pencil, Save, MapPin, Plus, DollarSign } from "lucide-react";
 import { ACTION_LABELS, ROLE_LABELS, apiErrorMsg, syncApiErrorMsg, checkPasswordStrength } from "./admin-constants";
 import {
   useAdminLogin,
@@ -30,6 +30,11 @@ import {
   useSendAdminMessage,
   getListAdminOwnerAccountsQueryKey,
   getGetAdminOwnerAccountQueryKey,
+  useListCities,
+  useCreateCity,
+  useUpdateCity,
+  useDeleteCity,
+  getListCitiesQueryKey,
   type AdminRole,
   type AdminAccount,
 } from "@workspace/api-client-react";
@@ -143,7 +148,19 @@ export function StaffTab() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [deactivateTargetId, setDeactivateTargetId] = useState<number | null>(null);
+  const [staffSearch, setStaffSearch] = useState("");
+  const [filterActive, setFilterActive] = useState<"all" | "active" | "inactive">("all");
   const [form, setForm] = useState({ name: "", email: "", phone: "", password: "", role: "verifier" as AdminRole, isActive: true });
+
+  const filteredStaff = (staffList ?? []).filter((s) => {
+    const q = staffSearch.toLowerCase();
+    const matchesSearch = !q || s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q);
+    const matchesActive =
+      filterActive === "all" ||
+      (filterActive === "active" && s.isActive) ||
+      (filterActive === "inactive" && !s.isActive);
+    return matchesSearch && matchesActive;
+  });
 
   const resetForm = () => {
     setForm({ name: "", email: "", phone: "", password: "", role: "verifier", isActive: true });
@@ -216,14 +233,36 @@ export function StaffTab() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
-      <div className="flex justify-between items-center bg-white p-6 rounded-[1.5rem] shadow-sm border-border/60 backdrop-blur">
-        <div>
-          <h2 className="text-xl font-black flex items-center gap-2"><Lock className="w-5 h-5 text-primary" /> فريق العمل والصلاحيات</h2>
-          <p className="text-sm text-muted-foreground mt-1">إدارة حسابات الموظفين وتحديد صلاحياتهم</p>
+      <div className="bg-white p-6 rounded-[1.5rem] shadow-sm border-border/60 backdrop-blur space-y-4">
+        <div className="flex justify-between items-center">
+          <div>
+            <h2 className="text-xl font-black flex items-center gap-2"><Lock className="w-5 h-5 text-primary" /> فريق العمل والصلاحيات</h2>
+            <p className="text-sm text-muted-foreground mt-1">إدارة حسابات الموظفين وتحديد صلاحياتهم</p>
+          </div>
+          <button onClick={() => { resetForm(); setIsFormOpen(true); }} className="h-11 px-5 bg-primary text-white rounded-xl font-bold flex items-center gap-2 text-sm hover:opacity-90 transition-opacity">
+            <UserPlus className="w-4 h-4" /> إضافة موظف
+          </button>
         </div>
-        <button onClick={() => { resetForm(); setIsFormOpen(true); }} className="h-11 px-5 bg-primary text-white rounded-xl font-bold flex items-center gap-2 text-sm hover:opacity-90 transition-opacity">
-          <UserPlus className="w-4 h-4" /> إضافة موظف
-        </button>
+        <div className="flex gap-3 flex-wrap">
+          <input
+            type="text"
+            value={staffSearch}
+            onChange={(e) => setStaffSearch(e.target.value)}
+            placeholder="بحث بالاسم أو البريد..."
+            className="flex-1 min-w-48 h-10 px-4 rounded-xl border bg-muted/50 focus:bg-background focus:ring-2 focus:ring-primary outline-none text-sm"
+          />
+          <div className="flex gap-1 bg-muted/40 rounded-xl p-1">
+            {([["all", "الكل"], ["active", "نشط"], ["inactive", "معطل"]] as const).map(([val, label]) => (
+              <button
+                key={val}
+                onClick={() => setFilterActive(val)}
+                className={`h-8 px-3 rounded-lg text-xs font-black transition-colors ${filterActive === val ? "bg-white shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {isFormOpen && (
@@ -302,8 +341,8 @@ export function StaffTab() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {staffList?.map((s) => (
-              <TableRow key={s.id}>
+            {filteredStaff.map((s) => (
+              <TableRow key={s.id} className={!s.isActive ? "bg-red-50/30" : ""}>
                 <TableCell className="font-bold py-4">{s.name}</TableCell>
                 <TableCell className="text-muted-foreground text-sm" dir="ltr">{s.email}</TableCell>
                 <TableCell><Badge variant="outline" className="bg-primary/5 text-primary border-primary/20">{ROLE_LABELS[s.role] || s.role}</Badge></TableCell>
@@ -320,6 +359,13 @@ export function StaffTab() {
                 </TableCell>
               </TableRow>
             ))}
+            {filteredStaff.length === 0 && !isLoading && (
+              <TableRow>
+                <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">
+                  {staffSearch || filterActive !== "all" ? "لا توجد نتائج مطابقة" : "لا يوجد موظفون مسجلون حتى الآن"}
+                </TableCell>
+              </TableRow>
+            )}
           </TableBody>
         </Table>
       </div>
@@ -457,8 +503,27 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
 
 export function AuditTab() {
   const [offset, setOffset] = useState(0);
+  const [actionFilter, setActionFilter] = useState("");
+  const [adminNameFilter, setAdminNameFilter] = useState("");
+  const [targetNameFilter, setTargetNameFilter] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const LIMIT = 50;
-  const { data: logs, isLoading } = useGetAdminAuditLog({ limit: LIMIT, offset });
+
+  const params = {
+    limit: LIMIT,
+    offset,
+    ...(actionFilter ? { action: actionFilter } : {}),
+    ...(adminNameFilter.trim() ? { adminName: adminNameFilter.trim() } : {}),
+    ...(targetNameFilter.trim() ? { targetName: targetNameFilter.trim() } : {}),
+    ...(dateFrom ? { dateFrom } : {}),
+    ...(dateTo ? { dateTo } : {}),
+  };
+
+  const { data: logs, isLoading } = useGetAdminAuditLog(params);
+  const hasFilters = !!(actionFilter || adminNameFilter.trim() || targetNameFilter.trim() || dateFrom || dateTo);
+
+  const clearFilters = () => { setActionFilter(""); setAdminNameFilter(""); setTargetNameFilter(""); setDateFrom(""); setDateTo(""); setOffset(0); };
 
   if (isLoading) return <div className="p-8 text-center">جاري التحميل...</div>;
 
@@ -470,6 +535,54 @@ export function AuditTab() {
       </div>
 
       <div className="bg-white rounded-[1.5rem] shadow-sm border-border/60 overflow-hidden">
+        {/* Filter row */}
+        <div className="flex items-center gap-2 px-5 py-3 border-b bg-muted/10 flex-wrap">
+          <select
+            value={actionFilter}
+            onChange={(e) => { setActionFilter(e.target.value); setOffset(0); }}
+            className="h-9 pr-3 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            dir="rtl"
+          >
+            <option value="">جميع الأنشطة</option>
+            {Object.entries(ACTION_LABELS).map(([key, label]) => (
+              <option key={key} value={key}>{label}</option>
+            ))}
+          </select>
+          <input
+            value={adminNameFilter}
+            onChange={(e) => { setAdminNameFilter(e.target.value); setOffset(0); }}
+            placeholder="اسم المسؤول..."
+            className="h-9 px-3 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 w-36"
+            dir="rtl"
+          />
+          <input
+            value={targetNameFilter}
+            onChange={(e) => { setTargetNameFilter(e.target.value); setOffset(0); }}
+            placeholder="اسم المنشأة..."
+            className="h-9 px-3 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 w-36"
+            dir="rtl"
+          />
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => { setDateFrom(e.target.value); setOffset(0); }}
+            className="h-9 px-3 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+          />
+          <input
+            type="date"
+            value={dateTo}
+            onChange={(e) => { setDateTo(e.target.value); setOffset(0); }}
+            className="h-9 px-3 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+          />
+          {hasFilters && (
+            <button
+              onClick={clearFilters}
+              className="h-9 px-3 rounded-xl border bg-background text-sm text-muted-foreground hover:text-foreground transition-colors"
+            >
+              × مسح الفلاتر
+            </button>
+          )}
+        </div>
         <Table>
           <TableHeader className="bg-muted/20">
             <TableRow>
@@ -480,7 +593,7 @@ export function AuditTab() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {logs?.map((l) => (
+            {(logs ?? []).map((l) => (
               <TableRow key={l.id}>
                 <TableCell className="text-sm text-muted-foreground whitespace-nowrap" dir="ltr">
                   {new Date(l.createdAt).toLocaleString("ar-SA")}
@@ -502,7 +615,9 @@ export function AuditTab() {
             ))}
             {(!logs || logs.length === 0) && (
               <TableRow>
-                <TableCell colSpan={4} className="text-center py-12 text-muted-foreground">لا يوجد سجلات حتى الآن</TableCell>
+                <TableCell colSpan={4} className="text-center py-12 text-muted-foreground">
+                  {!hasFilters ? "لا يوجد سجلات حتى الآن" : "لا توجد نتائج لهذا الفلتر"}
+                </TableCell>
               </TableRow>
             )}
           </TableBody>
@@ -939,9 +1054,18 @@ function OwnerDetailDialog({
                     const sub = SUB_LABELS[r.subscriptionStatus] ?? { label: r.subscriptionStatus, className: "bg-slate-100 text-slate-600" };
                     return (
                       <div key={r.id} className="flex items-center justify-between gap-3 rounded-xl bg-muted/30 border px-4 py-2.5">
-                        <div>
-                          <p className="font-bold text-sm">{r.name}</p>
-                          <p className="text-xs text-muted-foreground">{r.kind === "cafe" ? "كافيه" : "مطعم"}</p>
+                        <div className="flex items-center gap-3 min-w-0">
+                          {r.logoUrl ? (
+                            <img src={r.logoUrl} alt={r.name ?? ""} className="w-9 h-9 rounded-lg object-cover border border-border/40 shrink-0" />
+                          ) : (
+                            <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                              <Store className="h-4 w-4 text-primary" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="font-bold text-sm truncate">{r.name}</p>
+                            <p className="text-xs text-muted-foreground">{r.kind === "cafe" ? "كافيه" : "مطعم"}</p>
+                          </div>
                         </div>
                         <div className="flex gap-1.5 shrink-0">
                           <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${approval.className}`}>{approval.label}</span>
@@ -953,6 +1077,34 @@ function OwnerDetailDialog({
                 </div>
               )}
             </div>
+
+            {/* Subscription Invoices */}
+            {owner.invoices && owner.invoices.length > 0 && (
+              <div>
+                <h4 className="font-black text-sm mb-2 flex items-center gap-2">
+                  <DollarSign className="h-4 w-4 text-primary" /> فواتير الاشتراك ({owner.invoices.length})
+                </h4>
+                <div className="space-y-2">
+                  {owner.invoices.slice(0, 10).map((inv) => {
+                    const statusColors: Record<string, string> = { pending: "text-amber-700 bg-amber-50 border-amber-200", paid: "text-green-700 bg-green-50 border-green-200", cancelled: "text-gray-500 bg-gray-50 border-gray-200" };
+                    const statusLabel: Record<string, string> = { pending: "معلقة", paid: "مدفوعة", cancelled: "ملغية" };
+                    return (
+                      <div key={inv.id} className="flex items-center justify-between gap-3 rounded-xl bg-muted/30 border px-4 py-2.5">
+                        <div>
+                          <p className="font-bold text-sm">SUB-{String(inv.id).padStart(4, "0")}</p>
+                          <p className="text-xs text-muted-foreground">استحقاق: {new Date(inv.dueDate).toLocaleDateString("ar-SA")}</p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-black text-sm">{inv.amount} ر.س</span>
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${statusColors[inv.status] ?? ""}`}>{statusLabel[inv.status] ?? inv.status}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {owner.invoices.length > 10 && <p className="text-xs text-muted-foreground text-center">+{owner.invoices.length - 10} فاتورة أخرى</p>}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1042,6 +1194,7 @@ export function OwnerAccountsTab() {
                 <TableHead className="text-right font-black py-4">الهاتف</TableHead>
                 <TableHead className="text-right font-black py-4">الحالة</TableHead>
                 <TableHead className="text-right font-black py-4">المنشآت</TableHead>
+                <TableHead className="text-right font-black py-4">اشتراكات نشطة</TableHead>
                 <TableHead className="text-right font-black py-4">تاريخ التسجيل</TableHead>
                 <TableHead className="text-right font-black py-4">إجراءات</TableHead>
               </TableRow>
@@ -1067,6 +1220,13 @@ export function OwnerAccountsTab() {
                       {owner.restaurantCount} منشأة
                     </Badge>
                   </TableCell>
+                  <TableCell>
+                    {(owner as { activeSubscriptionCount?: number }).activeSubscriptionCount != null ? (
+                      <Badge className={(owner as { activeSubscriptionCount?: number }).activeSubscriptionCount! > 0 ? "bg-emerald-100 text-emerald-700 border-none" : "bg-muted text-muted-foreground border-none"}>
+                        {(owner as { activeSubscriptionCount?: number }).activeSubscriptionCount}
+                      </Badge>
+                    ) : <span className="text-muted-foreground">—</span>}
+                  </TableCell>
                   <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
                     {new Date(owner.createdAt).toLocaleDateString("ar-SA")}
                   </TableCell>
@@ -1091,6 +1251,199 @@ export function OwnerAccountsTab() {
           </Table>
         )}
       </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────
+   Cities Management Tab
+───────────────────────────────────────────── */
+export function CitiesTab() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { data: cities = [], isLoading, isError, refetch: refetchCities } = useListCities();
+  const createCityMut = useCreateCity();
+  const updateCityMut = useUpdateCity();
+  const deleteCityMut = useDeleteCity();
+
+  const [form, setForm] = useState({ nameAr: "", nameEn: "" });
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editForm, setEditForm] = useState({ nameAr: "", nameEn: "", isActive: true });
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: getListCitiesQueryKey() });
+
+  const handleCreate = () => {
+    const nameAr = form.nameAr.trim();
+    const nameEn = form.nameEn.trim();
+    if (!nameAr || !nameEn) { toast({ variant: "destructive", title: "الاسمان مطلوبان" }); return; }
+    createCityMut.mutate({ data: { nameAr, nameEn } }, {
+      onSuccess: () => { setForm({ nameAr: "", nameEn: "" }); invalidate(); toast({ title: "تمت إضافة المدينة" }); },
+      onError: (e: unknown) => toast({ variant: "destructive", title: syncApiErrorMsg(e) }),
+    });
+  };
+
+  const startEdit = (c: { id: number; nameAr: string; nameEn: string; isActive: boolean }) => {
+    setEditingId(c.id);
+    setEditForm({ nameAr: c.nameAr, nameEn: c.nameEn, isActive: c.isActive });
+  };
+
+  const handleUpdate = () => {
+    if (!editingId) return;
+    const nameAr = editForm.nameAr.trim();
+    const nameEn = editForm.nameEn.trim();
+    if (!nameAr || !nameEn) { toast({ variant: "destructive", title: "الاسمان مطلوبان" }); return; }
+    updateCityMut.mutate({ cityId: editingId, data: { nameAr, nameEn, isActive: editForm.isActive } }, {
+      onSuccess: () => { setEditingId(null); invalidate(); toast({ title: "تم تحديث المدينة" }); },
+      onError: (e: unknown) => toast({ variant: "destructive", title: syncApiErrorMsg(e) }),
+    });
+  };
+
+  const handleDelete = () => {
+    if (!deletingId) return;
+    deleteCityMut.mutate({ cityId: deletingId }, {
+      onSuccess: () => { setDeletingId(null); invalidate(); toast({ title: "تم حذف المدينة" }); },
+      onError: (e: unknown) => { setDeletingId(null); toast({ variant: "destructive", title: syncApiErrorMsg(e) }); },
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <MapPin className="h-5 w-5 text-primary" />
+        <h2 className="text-lg font-black">إدارة المدن</h2>
+      </div>
+
+      {/* Add city form */}
+      <div className="border rounded-2xl p-4 bg-muted/20 space-y-3">
+        <p className="text-sm font-bold text-muted-foreground">إضافة مدينة جديدة</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input
+            value={form.nameAr} onChange={(e) => setForm({ ...form, nameAr: e.target.value })}
+            placeholder="الاسم بالعربية" maxLength={100}
+            className="h-10 px-4 rounded-xl border bg-background text-sm outline-none focus:ring-2 focus:ring-primary"
+            dir="rtl"
+          />
+          <input
+            value={form.nameEn} onChange={(e) => setForm({ ...form, nameEn: e.target.value })}
+            placeholder="English Name" maxLength={100}
+            className="h-10 px-4 rounded-xl border bg-background text-sm outline-none focus:ring-2 focus:ring-primary"
+            dir="ltr"
+          />
+        </div>
+        <button
+          onClick={handleCreate} disabled={createCityMut.isPending}
+          className="h-10 px-6 bg-primary text-primary-foreground rounded-xl text-sm font-black flex items-center gap-2 hover:opacity-90 disabled:opacity-60 transition-opacity"
+        >
+          <Plus className="h-4 w-4" />
+          إضافة
+        </button>
+      </div>
+
+      {/* Cities list */}
+      {isLoading ? (
+        <div className="text-center py-8 text-muted-foreground text-sm">جاري التحميل...</div>
+      ) : isError ? (
+        <div className="text-center py-8 space-y-3">
+          <p className="text-destructive font-bold text-sm">تعذّر تحميل المدن</p>
+          <button onClick={() => void refetchCities()} className="h-9 px-4 rounded-xl border text-sm font-bold hover:bg-muted transition-colors">
+            إعادة المحاولة
+          </button>
+        </div>
+      ) : (
+        <div className="border rounded-2xl overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-right font-bold">الاسم بالعربية</TableHead>
+                <TableHead className="text-right font-bold">English Name</TableHead>
+                <TableHead className="text-right font-bold">الحالة</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {cities.length === 0 && (
+                <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-6">لا توجد مدن مسجلة</TableCell></TableRow>
+              )}
+              {cities.map((c) =>
+                editingId === c.id ? (
+                  <TableRow key={c.id} className="bg-primary/5">
+                    <TableCell>
+                      <input value={editForm.nameAr} onChange={(e) => setEditForm({ ...editForm, nameAr: e.target.value })}
+                        maxLength={100} className="w-full h-8 px-3 rounded-lg border text-sm outline-none focus:ring-2 focus:ring-primary" dir="rtl" />
+                    </TableCell>
+                    <TableCell>
+                      <input value={editForm.nameEn} onChange={(e) => setEditForm({ ...editForm, nameEn: e.target.value })}
+                        maxLength={100} className="w-full h-8 px-3 rounded-lg border text-sm outline-none focus:ring-2 focus:ring-primary" dir="ltr" />
+                    </TableCell>
+                    <TableCell>
+                      <Select value={String(editForm.isActive)} onValueChange={(v) => setEditForm({ ...editForm, isActive: v === "true" })}>
+                        <SelectTrigger className="h-8 rounded-lg text-xs w-24"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="true">نشطة</SelectItem>
+                          <SelectItem value="false">معطلة</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <button onClick={handleUpdate} disabled={updateCityMut.isPending}
+                          className="h-7 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-black flex items-center gap-1 disabled:opacity-50">
+                          <Save className="h-3 w-3" /> حفظ
+                        </button>
+                        <button onClick={() => setEditingId(null)}
+                          className="h-7 px-3 bg-muted hover:bg-muted/80 rounded-lg text-xs font-black flex items-center gap-1">
+                          <X className="h-3 w-3" /> إلغاء
+                        </button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  <TableRow key={c.id}>
+                    <TableCell className="font-medium">{c.nameAr}</TableCell>
+                    <TableCell className="text-muted-foreground">{c.nameEn}</TableCell>
+                    <TableCell>
+                      <Badge variant={c.isActive ? "default" : "secondary"} className="text-xs">
+                        {c.isActive ? "نشطة" : "معطلة"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <button onClick={() => startEdit(c)}
+                          className="h-7 px-3 bg-muted hover:bg-muted/80 rounded-lg text-xs font-black flex items-center gap-1">
+                          <Pencil className="h-3 w-3" /> تعديل
+                        </button>
+                        <button onClick={() => setDeletingId(c.id)}
+                          className="h-7 px-3 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-xs font-black flex items-center gap-1">
+                          <Trash2 className="h-3 w-3" /> حذف
+                        </button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      {/* Delete confirm dialog */}
+      <AlertDialog open={!!deletingId} onOpenChange={(open) => !open && setDeletingId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>تأكيد حذف المدينة</AlertDialogTitle>
+            <AlertDialogDescription>
+              هل أنت متأكد من حذف هذه المدينة؟ لا يمكن التراجع عن هذا الإجراء.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-red-500 hover:bg-red-600">
+              حذف
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

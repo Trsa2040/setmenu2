@@ -15,5 +15,6 @@ export type RestaurantDetail = RestaurantCard & {
   menuGallery: ImageItem[];
   menuItems: MenuItem[];
   analytics: AnalyticsSummary;
+  rejectionReason?: string | null;
   commercialRegImageUrl?: string | null;
 };

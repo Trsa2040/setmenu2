@@ -71,6 +71,9 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   }
   // Normalize email: trim whitespace and lowercase so casing/space variants don't bypass rate-limiting or fail lookup
   const email = rawEmail.trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    res.status(400).json({ error: "البريد الإلكتروني غير صالح" }); return;
+  }
 
   const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   const rlKey = ownerLoginKey(ip, email);
@@ -191,6 +194,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
 
 router.post("/auth/logout", (req, res): void => {
   req.session.destroy(() => {
+    res.clearCookie("connect.sid");
     res.json({ ok: true });
   });
 });
@@ -207,9 +211,11 @@ router.get("/auth/me", async (req, res): Promise<void> => {
     .where(eq(ownerAccountsTable.id, req.session.ownerAccountId))
     .limit(1);
 
-  if (!owner) {
-    req.session.destroy(() => {});
-    res.status(401).json({ error: "غير مسجل الدخول" });
+  if (!owner || !owner.isActive) {
+    req.session.destroy(() => {
+      res.clearCookie("connect.sid");
+    });
+    res.status(401).json({ error: "الحساب موقوف أو غير موجود" });
     return;
   }
 

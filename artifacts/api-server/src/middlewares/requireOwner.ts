@@ -1,13 +1,16 @@
 import { Request, Response, NextFunction } from "express";
+import { db } from "@workspace/db";
+import { restaurantsTable, ownerAccountsTable } from "@workspace/db";
+import { eq, and, isNull } from "drizzle-orm";
 
 /**
  * Middleware: requires a valid owner session.
- * If `checkRestaurantOwnership` is true (default), also verifies that the
- * restaurantId in `req.params` belongs to the logged-in owner.
+ * If `checkOwnership` is true (default), also verifies via a DB lookup that
+ * the restaurantId in `req.params` belongs to the logged-in ownerAccountId.
  * Admins bypass the ownership check so they can manage any restaurant.
  */
 export function requireOwner({ checkOwnership = true } = {}) {
-  return (req: Request, res: Response, next: NextFunction): void => {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     // Admins can always proceed
     if (req.session.adminAccountId) {
       next();
@@ -20,9 +23,77 @@ export function requireOwner({ checkOwnership = true } = {}) {
     }
 
     if (checkOwnership) {
+      // Combined query: verify owner isActive AND restaurant ownership in one round-trip
       const routeRestaurantId = Number(req.params.restaurantId);
-      if (isNaN(routeRestaurantId) || req.session.restaurantId !== routeRestaurantId) {
-        res.status(403).json({ error: "ليس لديك صلاحية لتعديل هذه المنشأة" });
+      if (isNaN(routeRestaurantId)) {
+        res.status(400).json({ error: "معرّف المنشأة غير صالح" });
+        return;
+      }
+
+      try {
+        const [row] = await db
+          .select({ restaurantId: restaurantsTable.id, isActive: ownerAccountsTable.isActive, approvalStatus: restaurantsTable.approvalStatus })
+          .from(restaurantsTable)
+          .innerJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
+          .where(
+            and(
+              eq(restaurantsTable.id, routeRestaurantId),
+              eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId),
+              isNull(restaurantsTable.deletedAt),
+            ),
+          )
+          .limit(1);
+
+        if (!row) {
+          res.status(403).json({ error: "ليس لديك صلاحية لتعديل هذه المنشأة" });
+          return;
+        }
+        if (!row.isActive) {
+          req.session.destroy(() => {});
+          res.status(403).json({ error: "تم تعطيل حسابك. يرجى التواصل مع الإدارة." });
+          return;
+        }
+        // Only approved restaurants may update their content (packages, menu, gallery),
+        // EXCEPT that draft/rejected branches may still create/update packages and menu
+        // so they can prepare content before requesting approval.
+        // Rejected/draft branches cannot update gallery images or venue data.
+        const isDraftOrRejected = row.approvalStatus === "draft" || row.approvalStatus === "rejected";
+        const isPendingOrHidden = row.approvalStatus === "pending" || row.approvalStatus === "hidden";
+        const isWriteRequest = req.method !== "GET";
+        if (isWriteRequest && isPendingOrHidden) {
+          res.status(403).json({ error: "لا يمكن تعديل محتوى المنشأة أثناء مراجعة الطلب" });
+          return;
+        }
+        if (isWriteRequest && isDraftOrRejected) {
+          // Draft/rejected branches may modify profile fields (name, phone, location, etc.),
+          // packages, menu items, and gallery — all the content needed to complete their application.
+          // Only highly privileged admin-facing actions and subscription operations are blocked.
+          const blockedForDraftPaths = ["/subscription", "/invoice", "/ads"];
+          const isBlockedPath = blockedForDraftPaths.some((p) => req.path.includes(p));
+          if (isBlockedPath) {
+            res.status(403).json({ error: "لا يمكن تعديل هذه البيانات إلا بعد الاعتماد" });
+            return;
+          }
+        }
+      } catch (err) {
+        next(err);
+        return;
+      }
+    } else {
+      // Session-only path: still must verify isActive
+      try {
+        const [owner] = await db
+          .select({ isActive: ownerAccountsTable.isActive })
+          .from(ownerAccountsTable)
+          .where(eq(ownerAccountsTable.id, req.session.ownerAccountId))
+          .limit(1);
+        if (!owner || !owner.isActive) {
+          req.session.destroy(() => {});
+          res.status(403).json({ error: "تم تعطيل حسابك. يرجى التواصل مع الإدارة." });
+          return;
+        }
+      } catch (err) {
+        next(err);
         return;
       }
     }

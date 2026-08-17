@@ -12,4 +12,5 @@ export type SubscriptionStatus =
 export const SubscriptionStatus = {
   active: "active",
   expired: "expired",
+  inactive: "inactive",
 } as const;

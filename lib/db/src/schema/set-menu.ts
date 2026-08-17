@@ -1,5 +1,5 @@
 import { createInsertSchema } from "drizzle-zod";
-import { boolean, date, integer, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, date, index, integer, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 
 export const ownerAccountsTable = pgTable("set_menu_owner_accounts", {
@@ -8,7 +8,7 @@ export const ownerAccountsTable = pgTable("set_menu_owner_accounts", {
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   phone: text("phone"),
-  commercialRegNumber: text("commercial_reg_number"),
+  commercialRegNumber: text("commercial_reg_number").unique(),
   vatNumber: text("vat_number"),
   commercialRegFileUrl: text("commercial_reg_file_url"),
   isActive: boolean("is_active").notNull().default(true),
@@ -43,17 +43,24 @@ export const restaurantsTable = pgTable("set_menu_restaurants", {
   subscriptionEndsAt: date("subscription_ends_at").notNull(),
   cuisineType: text("cuisine_type"),
   venueType: text("venue_type").notNull().default("standalone"),
-  email: text("email"),
+  email: text("email").unique(),
   passwordHash: text("password_hash"),
   commercialRegImageUrl: text("commercial_reg_image_url"),
   commercialRegName: text("commercial_reg_name"),
   commercialRegNumber: text("commercial_reg_number"),
   shopLicenseImageUrl: text("shop_license_image_url"),
   rejectionReason: text("rejection_reason"),
+  adminNotes: text("admin_notes"),
+  requiresReApproval: boolean("requires_re_approval").notNull().default(false),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
-});
+}, (t) => [
+  index("idx_restaurants_deleted_at").on(t.deletedAt),
+  index("idx_restaurants_owner_account_id").on(t.ownerAccountId),
+  index("idx_restaurants_approval_status").on(t.approvalStatus),
+  index("idx_restaurants_subscription_status").on(t.subscriptionStatus),
+]);
 
 export const restaurantImagesTable = pgTable("set_menu_restaurant_images", {
   id: serial("id").primaryKey(),
@@ -87,6 +94,7 @@ export const menuItemsTable = pgTable("set_menu_menu_items", {
 export const restaurantAnalyticsTable = pgTable("set_menu_restaurant_analytics", {
   id: serial("id").primaryKey(),
   restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  visitClicks: integer("visit_clicks").notNull().default(0),
   callClicks: integer("call_clicks").notNull().default(0),
   locationClicks: integer("location_clicks").notNull().default(0),
   shareClicks: integer("share_clicks").notNull().default(0),
@@ -104,6 +112,7 @@ export const adsTable = pgTable("set_menu_ads", {
   endDate: date("end_date").notNull(),
   price: integer("price").notNull().default(0),
   status: text("status").notNull().default("active"),
+  isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
@@ -147,6 +156,16 @@ export const ownerToAdminMessagesTable = pgTable("set_menu_owner_to_admin_messag
   body: text("body").notNull(),
   isRead: boolean("is_read").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const restaurantAnalyticsDailyTable = pgTable("set_menu_restaurant_analytics_daily", {
+  id: serial("id").primaryKey(),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  day: date("day").notNull(), // YYYY-MM-DD
+  visitClicks: integer("visit_clicks").notNull().default(0),
+  callClicks: integer("call_clicks").notNull().default(0),
+  locationClicks: integer("location_clicks").notNull().default(0),
+  shareClicks: integer("share_clicks").notNull().default(0),
 });
 
 export const adminAccountsTable = pgTable("set_menu_admin_accounts", {
@@ -199,6 +218,10 @@ export type AdInvoice = typeof adInvoicesTable.$inferSelect;
 export type InsertAdInvoice = z.infer<typeof insertAdInvoiceSchema>;
 export type SubscriptionInvoice = typeof subscriptionInvoicesTable.$inferSelect;
 export type InsertSubscriptionInvoice = z.infer<typeof insertSubscriptionInvoiceSchema>;
+export const insertRestaurantAnalyticsDailySchema = createInsertSchema(restaurantAnalyticsDailyTable).omit({ id: true });
+export type RestaurantAnalyticsDaily = typeof restaurantAnalyticsDailyTable.$inferSelect;
+export type InsertRestaurantAnalyticsDaily = z.infer<typeof insertRestaurantAnalyticsDailySchema>;
+
 export const insertBranchMessageSchema = createInsertSchema(branchMessagesTable).omit({ id: true, createdAt: true });
 export type BranchMessage = typeof branchMessagesTable.$inferSelect;
 export type InsertBranchMessage = z.infer<typeof insertBranchMessageSchema>;

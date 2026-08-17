@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AnalyticsSummary } from "./analyticsSummary";
 import type { ApprovalStatus } from "./approvalStatus";
 import type { MealPackage } from "./mealPackage";
 import type { RestaurantCardVenueType } from "./restaurantCardVenueType";
@@ -28,8 +29,9 @@ export interface RestaurantCard {
   cuisineType?: string | null;
   venueType: RestaurantCardVenueType;
   approvalStatus: ApprovalStatus;
-  rejectionReason?: string | null;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: Date;
+  analytics: AnalyticsSummary;
   packages: MealPackage[];
+  createdAt?: Date;
 }

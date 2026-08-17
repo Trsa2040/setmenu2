@@ -156,6 +156,13 @@ router.patch("/admin/auth/password", async (req, res): Promise<void> => {
     return;
   }
 
+  // Rate-limit password-change attempts per admin account
+  const pwRlKey = `admin_pwd:${req.session.adminAccountId}`;
+  if (isLocked(pwRlKey)) {
+    res.status(429).json({ error: "تم تجاوز عدد المحاولات المسموح بها. يرجى المحاولة لاحقاً." });
+    return;
+  }
+
   const body = ChangeAdminPasswordBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: "البيانات المدخلة غير صحيحة" });
@@ -168,9 +175,17 @@ router.patch("/admin/auth/password", async (req, res): Promise<void> => {
     res.status(400).json({ error: "كلمة المرور الجديدة وتأكيدها غير متطابقتين" });
     return;
   }
+  if (newPassword === currentPassword) {
+    res.status(400).json({ error: "كلمة المرور الجديدة يجب أن تختلف عن الحالية" });
+    return;
+  }
 
   if (newPassword.length < 8) {
     res.status(400).json({ error: "كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل" });
+    return;
+  }
+  if (newPassword.length > 128) {
+    res.status(400).json({ error: "كلمة المرور طويلة جداً" });
     return;
   }
   if (!/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(newPassword)) {
@@ -191,7 +206,8 @@ router.patch("/admin/auth/password", async (req, res): Promise<void> => {
 
   const currentPasswordMatch = await verifyAndMaybeRehash(currentPassword, account.passwordHash, account.id);
   if (!currentPasswordMatch) {
-    // Log the failed attempt (Task #8)
+    recordFailure(pwRlKey);
+    // Log the failed attempt
     await db.insert(adminAuditLogTable).values({
       adminId: account.id,
       adminName: account.name,
@@ -205,6 +221,7 @@ router.patch("/admin/auth/password", async (req, res): Promise<void> => {
     res.status(401).json({ error: "كلمة المرور الحالية غير صحيحة" });
     return;
   }
+  reset(pwRlKey); // clear counter on success
 
   const newPasswordHash = await bcrypt.hash(newPassword, 12);
   const currentSessionId = req.sessionID;

@@ -9,6 +9,7 @@ export function ImageUploadButton({
   onUploaded,
   existingUrl,
   onRemove,
+  onUploadStart,
   label,
   required,
   compact,
@@ -19,6 +20,7 @@ export function ImageUploadButton({
   onUploaded: (url: string) => void;
   existingUrl?: string;
   onRemove?: () => void;
+  onUploadStart?: () => void;
   label?: string;
   required?: boolean;
   compact?: boolean;
@@ -38,6 +40,7 @@ export function ImageUploadButton({
         return;
       }
       try {
+        onUploadStart?.();
         const processed = await processImageForUpload(file, { maxWidth, maxHeight, aspectRatio });
         const res = await uploadFile(processed);
         if (res) onUploaded(`/api/storage/objects${res.objectPath.replace(/^\/objects/, "")}`);
@@ -46,7 +49,7 @@ export function ImageUploadButton({
         toast({ title: "فشل معالجة الصورة", variant: "destructive" });
       }
     },
-    [uploadFile, onUploaded, toast, maxWidth, maxHeight, aspectRatio]
+    [uploadFile, onUploaded, onUploadStart, toast, maxWidth, maxHeight, aspectRatio]
   );
 
   const handleDrop = useCallback(

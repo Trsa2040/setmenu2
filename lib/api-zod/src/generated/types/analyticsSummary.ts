@@ -7,6 +7,7 @@
  */
 
 export interface AnalyticsSummary {
+  visitClicks: number;
   callClicks: number;
   locationClicks: number;
   shareClicks: number;

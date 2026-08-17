@@ -5,15 +5,24 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AdminOverviewSignupTrendItem } from "./adminOverviewSignupTrendItem";
 import type { AdminRestaurantStatus } from "./adminRestaurantStatus";
 
 export interface AdminOverview {
   totalRestaurants: number;
+  totalOwnerAccounts: number;
+  deletedRestaurants?: number;
   activeSubscriptions: number;
+  expiredOrInactiveSubscriptions?: number;
   pendingApprovals: number;
+  totalVisitClicks: number;
   totalCallClicks: number;
   totalLocationClicks: number;
   totalActiveAds: number;
   pendingSubscriptionRequests: number;
+  pendingAdInvoices: number;
+  unreadMessages: number;
+  totalSubscriptionRevenue: number;
+  signupTrend: AdminOverviewSignupTrendItem[];
   restaurants: AdminRestaurantStatus[];
 }

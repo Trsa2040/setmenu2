@@ -25,6 +25,12 @@ export interface CreateCityRequest {
   nameEn: string;
 }
 
+export interface UpdateCityRequest {
+  nameAr?: string;
+  nameEn?: string;
+  isActive?: boolean;
+}
+
 export interface ImageItem {
   id: number;
   url: string;
@@ -56,8 +62,27 @@ export type AdStatus = (typeof AdStatus)[keyof typeof AdStatus];
 export const AdStatus = {
   active: "active",
   paused: "paused",
-  expired: "expired",
+  ended: "ended",
+  pending: "pending",
 } as const;
+
+export interface OwnerAdItem {
+  id: number;
+  restaurantId: number;
+  restaurantName: string;
+  title: string;
+  description?: string;
+  imageUrl: string;
+  cityId: number;
+  cityNameAr?: string | null;
+  kind: RestaurantKind;
+  status: AdStatus;
+  isActive: boolean;
+  startDate: string;
+  endDate: string;
+  price: number;
+  createdAt: string;
+}
 
 export type AdInvoiceStatus =
   (typeof AdInvoiceStatus)[keyof typeof AdInvoiceStatus];
@@ -74,6 +99,7 @@ export type SubscriptionStatus =
 export const SubscriptionStatus = {
   active: "active",
   expired: "expired",
+  inactive: "inactive",
 } as const;
 
 export type ApprovalStatus =
@@ -110,6 +136,7 @@ export interface Ad {
   endDate: string;
   price: number;
   status: AdStatus;
+  isActive: boolean;
 }
 
 export type AdWithRestaurant = Ad & {
@@ -145,6 +172,7 @@ export interface UpdateAdRequest {
   endDate?: string;
   price?: number;
   status?: AdStatus;
+  isActive?: boolean;
 }
 
 export interface AdInvoiceWithDetails {
@@ -153,6 +181,8 @@ export interface AdInvoiceWithDetails {
   restaurantId: number;
   restaurantName: string;
   adTitle: string;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
   amount: number;
   status: AdInvoiceStatus;
   dueDate: string;
@@ -178,6 +208,8 @@ export interface SubscriptionInvoiceWithDetails {
   id: number;
   restaurantId: number;
   restaurantName: string;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
   amount: number;
   status: AdInvoiceStatus;
   dueDate: string;
@@ -236,9 +268,93 @@ export interface BranchSummary {
   name: string;
   kind: RestaurantKind;
   cityId: number;
+  cityNameAr?: string | null;
+  logoUrl?: string | null;
   approvalStatus: ApprovalStatus;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: string;
+  rating?: string;
+  ratingCount?: number;
+  rejectionReason?: string | null;
+  commercialRegImageUrl?: string | null;
+  pendingInvoiceCount?: number;
+  unreadMessageCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface OwnerBranchDetail {
+  id: number;
+  name?: string | null;
+  kind: RestaurantKind;
+  email?: string | null;
+  phone?: string | null;
+  summary?: string | null;
+  googleMapsUrl?: string | null;
+  latitude?: string | null;
+  longitude?: string | null;
+  logoUrl?: string | null;
+  cityId?: number | null;
+  cuisineType?: string | null;
+  venueType?: string | null;
+  approvalStatus: ApprovalStatus;
+  subscriptionStatus: SubscriptionStatus;
+  subscriptionEndsAt?: string | null;
+  rating: string;
+  ratingCount: number;
+  rejectionReason?: string | null;
+  commercialRegImageUrl?: string | null;
+  commercialRegNumber?: string | null;
+  commercialRegName?: string | null;
+  shopLicenseImageUrl?: string | null;
+  requiresReApproval?: boolean;
+  updatedAt?: string;
+}
+
+export type UpdateOwnerBranchProfileRequestVenueType =
+  (typeof UpdateOwnerBranchProfileRequestVenueType)[keyof typeof UpdateOwnerBranchProfileRequestVenueType];
+
+export const UpdateOwnerBranchProfileRequestVenueType = {
+  standalone: "standalone",
+  hotel: "hotel",
+} as const;
+
+export interface UpdateOwnerBranchProfileRequest {
+  /** @maxLength 100 */
+  name?: string;
+  /** @maxLength 500 */
+  summary?: string;
+  phone?: string;
+  /** @maxLength 500 */
+  googleMapsUrl?: string;
+  latitude?: string;
+  longitude?: string;
+  cuisineType?: string;
+  venueType?: UpdateOwnerBranchProfileRequestVenueType;
+  /** @maxLength 1000 */
+  logoUrl?: string;
+  cityId?: number;
+  kind?: RestaurantKind;
+}
+
+export type OwnerBranchAnalyticsLifetime = {
+  visitClicks: number;
+  callClicks: number;
+  locationClicks: number;
+  shareClicks: number;
+};
+
+export type OwnerBranchAnalyticsDailyItem = {
+  day: string;
+  visitClicks: number;
+  callClicks: number;
+  locationClicks: number;
+  shareClicks: number;
+};
+
+export interface OwnerBranchAnalytics {
+  lifetime: OwnerBranchAnalyticsLifetime;
+  daily: OwnerBranchAnalyticsDailyItem[];
 }
 
 export type UpdateOwnBranchSubscriptionRequestAction =
@@ -266,6 +382,7 @@ export interface OwnerProfile {
   commercialRegNumber?: string | null;
   vatNumber?: string | null;
   commercialRegFileUrl?: string | null;
+  isActive: boolean;
   createdAt?: string;
 }
 
@@ -273,6 +390,9 @@ export interface UpdateOwnerProfileRequest {
   name?: string;
   phone?: string;
   vatNumber?: string;
+  commercialRegNumber?: string;
+  commercialRegName?: string;
+  commercialRegFileUrl?: string;
 }
 
 export interface RegisterOwnerAccountRequest {
@@ -331,6 +451,13 @@ export const RestaurantCardVenueType = {
   hotel: "hotel",
 } as const;
 
+export interface AnalyticsSummary {
+  visitClicks: number;
+  callClicks: number;
+  locationClicks: number;
+  shareClicks: number;
+}
+
 export interface RestaurantCard {
   id: number;
   cityId: number;
@@ -348,10 +475,11 @@ export interface RestaurantCard {
   cuisineType?: string | null;
   venueType: RestaurantCardVenueType;
   approvalStatus: ApprovalStatus;
-  rejectionReason?: string | null;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: string;
+  analytics: AnalyticsSummary;
   packages: MealPackage[];
+  createdAt?: string;
 }
 
 export interface MenuItem {
@@ -362,17 +490,12 @@ export interface MenuItem {
   sortOrder: number;
 }
 
-export interface AnalyticsSummary {
-  callClicks: number;
-  locationClicks: number;
-  shareClicks: number;
-}
-
 export type RestaurantDetail = RestaurantCard & {
   venueGallery: ImageItem[];
   menuGallery: ImageItem[];
   menuItems: MenuItem[];
   analytics: AnalyticsSummary;
+  rejectionReason?: string | null;
   commercialRegImageUrl?: string | null;
 };
 
@@ -451,6 +574,7 @@ export const RecordEventRequestEventType = {
   call: "call",
   location: "location",
   share: "share",
+  view: "view",
 } as const;
 
 export interface RecordEventRequest {
@@ -477,10 +601,22 @@ export interface AdminRestaurantStatus {
   commercialRegImageUrl?: string | null;
   approvalStatus: ApprovalStatus;
   rejectionReason?: string | null;
+  adminNotes?: string | null;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: string;
   analytics: AnalyticsSummary;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
+  requiresReApproval?: boolean;
 }
+
+export type AdminRestaurantFullOwner = {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string | null;
+  isActive: boolean;
+} | null;
 
 export interface AdminRestaurantFull {
   id: number;
@@ -505,12 +641,15 @@ export interface AdminRestaurantFull {
   commercialRegNumber?: string | null;
   commercialRegName?: string | null;
   shopLicenseImageUrl?: string | null;
+  adminNotes?: string | null;
+  requiresReApproval?: boolean;
   createdAt: string;
   packages: MealPackage[];
   venueGallery: ImageItem[];
   menuGallery: ImageItem[];
   menuItems: MenuItem[];
   analytics: AnalyticsSummary;
+  owner?: AdminRestaurantFullOwner;
 }
 
 export interface ArchivedRestaurantItem {
@@ -520,16 +659,31 @@ export interface ArchivedRestaurantItem {
   kind: string;
   email?: string | null;
   deletedAt: string;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
 }
+
+export type AdminOverviewSignupTrendItem = {
+  day: string;
+  count: number;
+};
 
 export interface AdminOverview {
   totalRestaurants: number;
+  totalOwnerAccounts: number;
+  deletedRestaurants?: number;
   activeSubscriptions: number;
+  expiredOrInactiveSubscriptions?: number;
   pendingApprovals: number;
+  totalVisitClicks: number;
   totalCallClicks: number;
   totalLocationClicks: number;
   totalActiveAds: number;
   pendingSubscriptionRequests: number;
+  pendingAdInvoices: number;
+  unreadMessages: number;
+  totalSubscriptionRevenue: number;
+  signupTrend: AdminOverviewSignupTrendItem[];
   restaurants: AdminRestaurantStatus[];
 }
 
@@ -664,18 +818,33 @@ export interface AdminOwnerAccountSummary {
   isActive: boolean;
   createdAt: string;
   restaurantCount: number;
+  activeSubscriptionCount?: number;
 }
 
 export interface AdminOwnerAccountRestaurantItem {
   id: number;
   name?: string | null;
   kind: string;
+  logoUrl?: string | null;
   approvalStatus: string;
   subscriptionStatus: string;
+  subscriptionEndsAt?: string | null;
+  rejectionReason?: string | null;
+}
+
+export interface AdminOwnerAccountDetailInvoice {
+  id: number;
+  restaurantId: number;
+  amount: number;
+  status: string;
+  dueDate: string;
+  paidAt?: string | null;
+  createdAt: string;
 }
 
 export type AdminOwnerAccountDetail = AdminOwnerAccountSummary & {
   restaurants: AdminOwnerAccountRestaurantItem[];
+  invoices: AdminOwnerAccountDetailInvoice[];
 };
 
 export interface UpdateAdminOwnerAccountRequest {
@@ -690,12 +859,31 @@ export interface ResetOwnerPasswordRequest {
   newPassword: string;
 }
 
+export type DeleteCity200 = {
+  ok: boolean;
+};
+
 export type ListRestaurantsParams = {
   cityId?: number;
   search?: string;
   kind?: RestaurantKind;
   cuisineType?: string;
   venueType?: ListRestaurantsVenueType;
+  /**
+   * @minimum 1
+   * @maximum 500
+   */
+  limit?: number;
+  /**
+   * @minimum 0
+   */
+  offset?: number;
+  /**
+   * @minimum 1
+   * @maximum 5
+   */
+  minRating?: number;
+  sort?: ListRestaurantsSort;
 };
 
 export type ListRestaurantsVenueType =
@@ -706,17 +894,143 @@ export const ListRestaurantsVenueType = {
   hotel: "hotel",
 } as const;
 
+export type ListRestaurantsSort =
+  (typeof ListRestaurantsSort)[keyof typeof ListRestaurantsSort];
+
+export const ListRestaurantsSort = {
+  popular: "popular",
+  rating: "rating",
+  newest: "newest",
+  name: "name",
+} as const;
+
+export type DeleteOwnerBranch200 = {
+  ok: boolean;
+};
+
+export type GetOwnerBranchAnalyticsParams = {
+  from?: string;
+  to?: string;
+};
+
+export type ListOwnerAdsParams = {
+  restaurantId?: number;
+};
+
+export type UpdateOwnerAdBody = {
+  title?: string;
+  description?: string;
+  imageUrl?: string;
+  startDate?: string;
+  endDate?: string;
+};
+
+export type DeleteOwnerAd200 = {
+  ok?: boolean;
+};
+
 export type ListAdsParams = {
   cityId?: number;
   kind?: RestaurantKind;
+  restaurantId?: number;
+  limit?: number;
+  offset?: number;
 };
+
+export type ListAdminAdsParams = {
+  restaurantId?: number;
+  status?: ListAdminAdsStatus;
+  search?: string;
+  /**
+   * @minimum 1
+   * @maximum 500
+   */
+  limit?: number;
+  /**
+   * @minimum 0
+   */
+  offset?: number;
+};
+
+export type ListAdminAdsStatus =
+  (typeof ListAdminAdsStatus)[keyof typeof ListAdminAdsStatus];
+
+export const ListAdminAdsStatus = {
+  active: "active",
+  paused: "paused",
+  ended: "ended",
+} as const;
 
 export type DeleteAd200 = {
   success: boolean;
 };
 
+export type ListAdInvoicesParams = {
+  restaurantId?: number;
+  status?: ListAdInvoicesStatus;
+  search?: string;
+  limit?: number;
+  offset?: number;
+  fromDate?: string;
+  toDate?: string;
+};
+
+export type ListAdInvoicesStatus =
+  (typeof ListAdInvoicesStatus)[keyof typeof ListAdInvoicesStatus];
+
+export const ListAdInvoicesStatus = {
+  pending: "pending",
+  paid: "paid",
+  cancelled: "cancelled",
+} as const;
+
+export type ListSubscriptionInvoicesParams = {
+  restaurantId?: number;
+  status?: ListSubscriptionInvoicesStatus;
+  search?: string;
+  limit?: number;
+  offset?: number;
+  fromDate?: string;
+  toDate?: string;
+};
+
+export type ListSubscriptionInvoicesStatus =
+  (typeof ListSubscriptionInvoicesStatus)[keyof typeof ListSubscriptionInvoicesStatus];
+
+export const ListSubscriptionInvoicesStatus = {
+  pending: "pending",
+  paid: "paid",
+  cancelled: "cancelled",
+} as const;
+
+export type GetAdminOverviewParams = {
+  approvalStatus?: GetAdminOverviewApprovalStatus;
+};
+
+export type GetAdminOverviewApprovalStatus =
+  (typeof GetAdminOverviewApprovalStatus)[keyof typeof GetAdminOverviewApprovalStatus];
+
+export const GetAdminOverviewApprovalStatus = {
+  draft: "draft",
+  pending: "pending",
+  approved: "approved",
+  rejected: "rejected",
+} as const;
+
+export type UpdateRestaurantAdminNotesBody = {
+  adminNotes: string | null;
+};
+
+export type UpdateRestaurantAdminNotes200 = {
+  ok: boolean;
+};
+
 export type GetAdminAuditLogParams = {
   limit?: number;
   offset?: number;
-  adminId?: number;
+  action?: string;
+  adminName?: string;
+  targetName?: string;
+  dateFrom?: string;
+  dateTo?: string;
 };

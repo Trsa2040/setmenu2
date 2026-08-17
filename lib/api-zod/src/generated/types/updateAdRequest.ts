@@ -15,4 +15,5 @@ export interface UpdateAdRequest {
   endDate?: Date;
   price?: number;
   status?: AdStatus;
+  isActive?: boolean;
 }

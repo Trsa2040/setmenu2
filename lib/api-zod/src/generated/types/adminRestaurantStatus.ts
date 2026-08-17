@@ -19,7 +19,11 @@ export interface AdminRestaurantStatus {
   commercialRegImageUrl?: string | null;
   approvalStatus: ApprovalStatus;
   rejectionReason?: string | null;
+  adminNotes?: string | null;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: Date;
   analytics: AnalyticsSummary;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
+  requiresReApproval?: boolean;
 }

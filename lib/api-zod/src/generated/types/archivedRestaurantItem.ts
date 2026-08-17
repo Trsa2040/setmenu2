@@ -13,4 +13,6 @@ export interface ArchivedRestaurantItem {
   kind: string;
   email?: string | null;
   deletedAt: Date;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
 }

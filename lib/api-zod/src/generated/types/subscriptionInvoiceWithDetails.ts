@@ -11,6 +11,8 @@ export interface SubscriptionInvoiceWithDetails {
   id: number;
   restaurantId: number;
   restaurantName: string;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
   amount: number;
   status: AdInvoiceStatus;
   dueDate: Date;

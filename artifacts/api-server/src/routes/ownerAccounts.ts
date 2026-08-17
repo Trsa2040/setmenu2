@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { asc, count, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import bcrypt from "bcrypt";
-import { db, ownerAccountsTable, restaurantsTable } from "@workspace/db";
+import { branchMessagesTable, db, ownerAccountsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
 
@@ -31,28 +31,49 @@ function formatOwner(
 router.get(
   "/admin/owner-accounts",
   requireAdmin(),
-  async (_req, res): Promise<void> => {
-    const rows = await db
-      .select({
-        id: ownerAccountsTable.id,
-        name: ownerAccountsTable.name,
-        email: ownerAccountsTable.email,
-        phone: ownerAccountsTable.phone,
-        commercialRegNumber: ownerAccountsTable.commercialRegNumber,
-        vatNumber: ownerAccountsTable.vatNumber,
-        commercialRegFileUrl: ownerAccountsTable.commercialRegFileUrl,
-        isActive: ownerAccountsTable.isActive,
-        createdAt: ownerAccountsTable.createdAt,
-        restaurantCount: count(restaurantsTable.id),
-      })
-      .from(ownerAccountsTable)
-      .leftJoin(
-        restaurantsTable,
-        eq(restaurantsTable.ownerAccountId, ownerAccountsTable.id),
-      )
-      .groupBy(ownerAccountsTable.id)
-      .orderBy(asc(ownerAccountsTable.id))
-      .limit(1000);
+  async (req, res): Promise<void> => {
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+    const escapedSearch = search ? search.replace(/[%_\\]/g, "\\$&") : "";
+    const searchCondition = escapedSearch
+      ? sql`(${ownerAccountsTable.name} ilike ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${ownerAccountsTable.email} ilike ${"%" + escapedSearch + "%"} ESCAPE '\\')`
+      : undefined;
+    const rawLimit  = parseInt(String(req.query.limit  ?? "200"), 10);
+    const rawOffset = parseInt(String(req.query.offset ?? "0"),   10);
+    const limit  = Number.isFinite(rawLimit)  && rawLimit  > 0 ? Math.min(rawLimit, 1000) : 200;
+    const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
+
+    const [rows, [{ total }]] = await Promise.all([
+      db
+        .select({
+          id: ownerAccountsTable.id,
+          name: ownerAccountsTable.name,
+          email: ownerAccountsTable.email,
+          phone: ownerAccountsTable.phone,
+          commercialRegNumber: ownerAccountsTable.commercialRegNumber,
+          vatNumber: ownerAccountsTable.vatNumber,
+          commercialRegFileUrl: ownerAccountsTable.commercialRegFileUrl,
+          isActive: ownerAccountsTable.isActive,
+          createdAt: ownerAccountsTable.createdAt,
+          restaurantCount: count(restaurantsTable.id),
+          activeSubscriptionCount: sql<number>`count(case when ${restaurantsTable.subscriptionStatus} = 'active' and ${restaurantsTable.subscriptionEndsAt}::date >= current_date then 1 end)`,
+        })
+        .from(ownerAccountsTable)
+        .leftJoin(
+          restaurantsTable,
+          and(eq(restaurantsTable.ownerAccountId, ownerAccountsTable.id), isNull(restaurantsTable.deletedAt)),
+        )
+        .where(searchCondition)
+        .groupBy(ownerAccountsTable.id)
+        .orderBy(asc(ownerAccountsTable.id))
+        .limit(limit)
+        .offset(offset),
+      db
+        .select({ total: count() })
+        .from(ownerAccountsTable)
+        .where(searchCondition),
+    ]);
+
+    res.setHeader("X-Total-Count", String(total));
 
     res.json(
       rows.map((r) => ({
@@ -66,6 +87,7 @@ router.get(
         isActive: r.isActive,
         createdAt: r.createdAt.toISOString(),
         restaurantCount: Number(r.restaurantCount),
+        activeSubscriptionCount: Number(r.activeSubscriptionCount ?? 0),
       })),
     );
   },
@@ -98,14 +120,44 @@ router.get(
         id: restaurantsTable.id,
         name: restaurantsTable.name,
         kind: restaurantsTable.kind,
+        logoUrl: restaurantsTable.logoUrl,
         approvalStatus: restaurantsTable.approvalStatus,
         subscriptionStatus: restaurantsTable.subscriptionStatus,
+        subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
+        rejectionReason: restaurantsTable.rejectionReason,
       })
       .from(restaurantsTable)
       .where(eq(restaurantsTable.ownerAccountId, ownerId))
       .orderBy(asc(restaurantsTable.id));
 
-    res.json({ ...formatOwner(owner, restaurants.length), restaurants });
+    const restaurantIds = restaurants.map((r) => r.id);
+    const invoices = restaurantIds.length > 0
+      ? await db
+          .select({
+            id: subscriptionInvoicesTable.id,
+            restaurantId: subscriptionInvoicesTable.restaurantId,
+            amount: subscriptionInvoicesTable.amount,
+            status: subscriptionInvoicesTable.status,
+            dueDate: subscriptionInvoicesTable.dueDate,
+            paidAt: subscriptionInvoicesTable.paidAt,
+            createdAt: subscriptionInvoicesTable.createdAt,
+          })
+          .from(subscriptionInvoicesTable)
+          .where(inArray(subscriptionInvoicesTable.restaurantId, restaurantIds))
+          .orderBy(desc(subscriptionInvoicesTable.createdAt))
+          .limit(100)
+      : [];
+
+    res.json({
+      ...formatOwner(owner, restaurants.length),
+      restaurants,
+      invoices: invoices.map((inv) => ({
+        ...inv,
+        dueDate: (inv.dueDate as unknown) instanceof Date ? (inv.dueDate as unknown as Date).toISOString() : inv.dueDate,
+        paidAt: inv.paidAt && (inv.paidAt as unknown) instanceof Date ? (inv.paidAt as unknown as Date).toISOString() : inv.paidAt,
+        createdAt: (inv.createdAt as unknown) instanceof Date ? (inv.createdAt as unknown as Date).toISOString() : inv.createdAt,
+      })),
+    });
   },
 );
 
@@ -153,6 +205,9 @@ router.patch(
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
         res.status(400).json({ error: "البريد الإلكتروني غير صالح" }); return;
       }
+      if (trimmedEmail.length > 254) {
+        res.status(400).json({ error: "البريد الإلكتروني طويل جداً" }); return;
+      }
       // Check email uniqueness if changing
       if (trimmedEmail !== existing.email) {
         const [conflict] = await db
@@ -168,8 +223,8 @@ router.patch(
     }
     if (phone !== undefined) {
       const trimmedPhone = phone?.trim().replace(/\s/g, "") ?? "";
-      if (trimmedPhone && !/^(\+?966|05)\d{8}$/.test(trimmedPhone)) {
-        res.status(400).json({ error: "رقم الجوال غير صالح" }); return;
+      if (trimmedPhone && !/^(05\d{8}|\+9665\d{8})$/.test(trimmedPhone)) {
+        res.status(400).json({ error: "رقم الجوال غير صالح. أدخل رقماً سعودياً (05XXXXXXXX أو +9665XXXXXXXX)" }); return;
       }
       updates.phone = trimmedPhone || null;
     }
@@ -239,12 +294,33 @@ router.patch(
       .where(eq(ownerAccountsTable.id, ownerId))
       .returning();
 
-    await logAudit(req, newStatus ? "activate_owner_account" : "suspend_owner_account", {
-      targetType: "owner_account",
-      targetId: ownerId,
-      targetName: existing.name,
-      details: newStatus ? "تم تفعيل حساب المالك" : "تم تعليق حساب المالك",
-    });
+    // Notify owner's branches when account is reactivated
+    const notifyTasks: Promise<unknown>[] = [
+      logAudit(req, newStatus ? "activate_owner_account" : "suspend_owner_account", {
+        targetType: "owner_account",
+        targetId: ownerId,
+        targetName: existing.name,
+        details: newStatus ? "تم تفعيل حساب المالك" : "تم تعليق حساب المالك",
+      }),
+    ];
+    if (newStatus) {
+      // Send a notification to all branches of the reactivated owner
+      const branches = await db
+        .select({ id: restaurantsTable.id })
+        .from(restaurantsTable)
+        .where(and(eq(restaurantsTable.ownerAccountId, ownerId), isNull(restaurantsTable.deletedAt)));
+      for (const branch of branches) {
+        notifyTasks.push(
+          db.insert(branchMessagesTable).values({
+            restaurantId: branch.id,
+            subject: "✅ تم تفعيل حسابك",
+            body: "مرحباً،\n\nيسعدنا إبلاغك بأن حسابك في منصة سيت منيو قد تم تفعيله مجدداً. يمكنك تسجيل الدخول والاستفادة من جميع خدمات المنصة.\n\nشكراً لثقتك بنا.",
+            isRead: false,
+          }),
+        );
+      }
+    }
+    await Promise.all(notifyTasks);
 
     res.json(formatOwner(updated));
   },

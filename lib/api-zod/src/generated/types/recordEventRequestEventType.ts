@@ -13,4 +13,5 @@ export const RecordEventRequestEventType = {
   call: "call",
   location: "location",
   share: "share",
+  view: "view",
 } as const;

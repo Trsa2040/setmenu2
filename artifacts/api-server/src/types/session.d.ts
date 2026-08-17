@@ -9,5 +9,7 @@ declare module "express-session" {
     adminAccountId?: number;
     adminRole?: string;
     adminName?: string;
+    /** Restaurant IDs this visitor has already rated (session-scoped dedup) */
+    ratedRestaurantIds?: number[];
   }
 }

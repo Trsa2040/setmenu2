@@ -7,6 +7,7 @@ import {
   useGetAdminRestaurantFull,
   useUpdateRestaurantApproval,
   useUpdateRestaurantSubscription,
+  useUpdateRestaurantAdminNotes,
   useDeleteRestaurant,
   usePermanentDeleteRestaurant,
   useRestoreRestaurant,
@@ -28,6 +29,7 @@ import {
   useSendAdminMessage,
   useListAdminInbox,
   useMarkInboxMessageRead,
+  useResetRestaurantRating,
   getGetAdminOverviewQueryKey,
   getGetAdminRestaurantFullQueryKey,
   getListAdminAdsQueryKey,
@@ -42,7 +44,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, useEffect } from "react";
-import { AdminLoginScreen, StaffTab, AuditTab, ChangePasswordModal, OwnerAccountsTab } from "@/components/admin-extensions";
+import { AdminLoginScreen, StaffTab, AuditTab, ChangePasswordModal, OwnerAccountsTab, CitiesTab } from "@/components/admin-extensions";
 import { ROLE_LABELS } from "@/components/admin-constants";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -93,8 +95,73 @@ import {
   ChevronRight,
   Printer,
   Download,
+  Search,
+  TrendingUp,
+  DollarSign,
+  RefreshCw,
+  Receipt,
 } from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { ImageUploadButton } from "@/components/image-upload";
+
+function RestaurantInvoicesTab({ restaurantId, restaurantName, adminRole }: { restaurantId: number; restaurantName: string; adminRole?: string }) {
+  const canManageSub = ["super_admin", "finance_manager"].includes(adminRole || "");
+  const { data: subInvoices, isLoading: subLoading } = useListSubscriptionInvoices({ restaurantId });
+  const { data: adInvoices, isLoading: adLoading } = useListAdInvoices({ restaurantId });
+  const SUB_STATUS: Record<string, string> = { pending: "معلقة", paid: "مدفوعة", cancelled: "ملغية" };
+  const SUB_STATUS_COLOR: Record<string, string> = { pending: "text-amber-700 bg-amber-50 border-amber-200", paid: "text-green-700 bg-green-50 border-green-200", cancelled: "text-gray-500 bg-gray-50 border-gray-200" };
+  const fmt = (d?: string | null) => d ? new Date(d).toLocaleDateString("ar-SA", { year: "numeric", month: "short", day: "numeric" }) : "—";
+  return (
+    <div className="p-5 space-y-6">
+      <div>
+        <h3 className="font-black text-sm mb-3 flex items-center gap-2"><Receipt className="h-4 w-4 text-primary" /> فواتير الاشتراك</h3>
+        {subLoading ? <div className="text-xs text-muted-foreground">جاري التحميل…</div> : (
+          (!subInvoices || subInvoices.length === 0)
+            ? <p className="text-xs text-muted-foreground">لا توجد فواتير اشتراك لهذه المنشأة</p>
+            : <div className="space-y-2">
+                {subInvoices.map(inv => (
+                  <div key={inv.id} className="flex items-center justify-between rounded-xl border p-3 text-xs gap-2">
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span className="font-bold">SUB-{String(inv.id).padStart(4, "0")}</span>
+                      <span className="text-muted-foreground">استحقاق: {fmt(inv.dueDate)}</span>
+                      {inv.paidAt && <span className="text-muted-foreground">دفع: {fmt(inv.paidAt)}</span>}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-black text-sm">{inv.amount} ر.س</span>
+                      <span className={`px-2 py-0.5 rounded-full border font-bold ${SUB_STATUS_COLOR[inv.status] ?? ""}`}>{SUB_STATUS[inv.status] ?? inv.status}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+        )}
+      </div>
+      {canManageSub && (
+        <div>
+          <h3 className="font-black text-sm mb-3 flex items-center gap-2"><Megaphone className="h-4 w-4 text-primary" /> فواتير الإعلانات</h3>
+          {adLoading ? <div className="text-xs text-muted-foreground">جاري التحميل…</div> : (
+            (!adInvoices || adInvoices.length === 0)
+              ? <p className="text-xs text-muted-foreground">لا توجد فواتير إعلانات لهذه المنشأة</p>
+              : <div className="space-y-2">
+                  {adInvoices.map(inv => (
+                    <div key={inv.id} className="flex items-center justify-between rounded-xl border p-3 text-xs gap-2">
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <span className="font-bold">AD-{String(inv.id).padStart(4, "0")}</span>
+                        <span className="text-muted-foreground truncate max-w-[160px]">{inv.adTitle ?? "—"}</span>
+                        <span className="text-muted-foreground">استحقاق: {fmt(inv.dueDate)}</span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-black text-sm">{inv.amount} ر.س</span>
+                        <span className={`px-2 py-0.5 rounded-full border font-bold ${SUB_STATUS_COLOR[inv.status] ?? ""}`}>{SUB_STATUS[inv.status] ?? inv.status}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const MEAL_ICONS: Record<string, typeof Sun> = { breakfast: Sun, lunch: UtensilsCrossed, dinner: Moon, evening: Coffee, coffee: Coffee };
 const MEAL_LABELS: Record<string, string> = { breakfast: "فطور", lunch: "غداء", dinner: "عشاء", evening: "قهوة مساء", coffee: "قهوة" };
@@ -516,7 +583,7 @@ function RestaurantPreviewModal({
   );
 }
 
-type DetailTab = "overview" | "media" | "packages" | "admin";
+type DetailTab = "overview" | "media" | "packages" | "admin" | "invoices";
 
 const APPROVAL_LABELS: Record<string, { label: string; color: string }> = {
   approved: { label: "معتمد", color: "bg-emerald-100 text-emerald-700" },
@@ -601,6 +668,53 @@ function InfoRow({ icon: Icon, label, value, href }: { icon: React.ElementType; 
   );
 }
 
+function RatingResetButton({ restaurantId, restaurantName }: { restaurantId: number; restaurantName: string }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const resetRating = useResetRestaurantRating();
+  const [confirm, setConfirm] = useState(false);
+
+  if (!confirm) {
+    return (
+      <button
+        type="button"
+        onClick={() => setConfirm(true)}
+        className="mt-1 flex items-center gap-1.5 text-xs font-bold text-red-600 hover:text-red-800 transition-colors"
+      >
+        <RefreshCw className="h-3 w-3" />
+        إعادة تعيين التقييم
+      </button>
+    );
+  }
+
+  return (
+    <div className="mt-1 flex items-center gap-2 p-2 rounded-xl bg-red-50 border border-red-200">
+      <span className="text-xs text-red-700 font-bold flex-1">هل أنت متأكد؟ سيُصبح التقييم صفراً.</span>
+      <button type="button" onClick={() => setConfirm(false)} className="text-xs font-bold text-gray-600 hover:text-gray-800">إلغاء</button>
+      <button
+        type="button"
+        disabled={resetRating.isPending}
+        onClick={() => {
+          resetRating.mutate(
+            { restaurantId },
+            {
+              onSuccess: () => {
+                toast({ title: "تم إعادة التعيين", description: `تم إعادة تعيين تقييم "${restaurantName}" إلى صفر` });
+                setConfirm(false);
+                void qc.invalidateQueries({ queryKey: getGetAdminRestaurantFullQueryKey(restaurantId) });
+              },
+              onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل إعادة تعيين التقييم" }),
+            }
+          );
+        }}
+        className="text-xs font-bold text-red-700 hover:text-red-900"
+      >
+        {resetRating.isPending ? "جاري..." : "نعم، إعادة تعيين"}
+      </button>
+    </div>
+  );
+}
+
 function AdminRestaurantDetailPanel({
   restaurantId,
   onClose,
@@ -620,6 +734,14 @@ function AdminRestaurantDetailPanel({
   const [detailTab, setDetailTab] = useState<DetailTab>("overview");
   const [rejectReason, setRejectReason] = useState("");
   const [showRejectField, setShowRejectField] = useState(false);
+  const [adminNotesText, setAdminNotesText] = useState<string>("");
+  const [notesSaved, setNotesSaved] = useState(false);
+  const updateNotes = useUpdateRestaurantAdminNotes();
+
+  // Sync adminNotes from fetched data
+  React.useEffect(() => {
+    if (r?.adminNotes !== undefined) setAdminNotesText(r.adminNotes ?? "");
+  }, [r?.adminNotes]);
 
   const kindLabel = r?.kind === "cafe" ? "مقهى" : "مطعم";
   const venueLabel = r?.venueType === "hotel" ? "فندقي" : "مستقل";
@@ -627,12 +749,14 @@ function AdminRestaurantDetailPanel({
   
   const canManageApproval = ["super_admin", "verifier"].includes(adminRole || "");
   const canManageSub = ["super_admin", "finance_manager"].includes(adminRole || "");
+  const isSuperAdmin = adminRole === "super_admin";
 
   const tabs: { id: DetailTab; label: string; icon: React.ElementType }[] = [
-    { id: "overview",  label: "نظرة عامة", icon: Info },
-    { id: "media",     label: "الوسائط",   icon: Image },
-    { id: "packages",  label: "العروض والمنيو", icon: ClipboardList },
-    { id: "admin",     label: "الإدارة",   icon: ShieldCheck },
+    { id: "overview",  label: "نظرة عامة",      icon: Info },
+    { id: "media",     label: "الوسائط",         icon: Image },
+    { id: "packages",  label: "العروض والمنيو",  icon: ClipboardList },
+    { id: "invoices",  label: "الفواتير",        icon: Receipt },
+    { id: "admin",     label: "الإدارة",         icon: ShieldCheck },
   ];
 
   return (
@@ -708,9 +832,21 @@ function AdminRestaurantDetailPanel({
                 <InfoRow icon={User}      label="البريد الإلكتروني"    value={r.email ?? undefined} href={r.email ? `mailto:${r.email}` : undefined} />
                 <InfoRow icon={Globe}     label="رابط الموقع على الخريطة" value={r.googleMapsUrl} href={r.googleMapsUrl} />
                 <InfoRow icon={Star}      label="التقييم"               value={`${parseFloat(r.rating).toFixed(1)} ⭐ (${r.ratingCount} تقييم)`} />
+                {isSuperAdmin && <RatingResetButton restaurantId={r.id} restaurantName={r.name} />}
                 <InfoRow icon={Calendar}  label="تاريخ التسجيل"         value={new Date(r.createdAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })} />
                 <InfoRow icon={Calendar}  label="انتهاء الاشتراك"       value={new Date(r.subscriptionEndsAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })} />
               </div>
+
+              {/* Owner account info */}
+              {r.owner && (
+                <div className="bg-muted/30 rounded-2xl p-4">
+                  <h3 className="font-black text-sm mb-3 flex items-center gap-2"><User className="h-4 w-4 text-primary" /> حساب المالك</h3>
+                  <InfoRow icon={User}    label="الاسم"             value={r.owner.name} />
+                  <InfoRow icon={User}    label="البريد الإلكتروني" value={r.owner.email} href={`mailto:${r.owner.email}`} />
+                  {r.owner.phone && <InfoRow icon={Phone} label="رقم الجوال" value={r.owner.phone} href={`tel:${r.owner.phone}`} />}
+                  <InfoRow icon={Info}    label="حالة الحساب"       value={r.owner.isActive ? "نشط ✅" : "معطّل ❌"} />
+                </div>
+              )}
 
               {/* Commercial reg / Shop license */}
               <div className="bg-muted/30 rounded-2xl p-4">
@@ -873,13 +1009,27 @@ function AdminRestaurantDetailPanel({
             </div>
           )}
 
+          {r && detailTab === "invoices" && (
+            <RestaurantInvoicesTab restaurantId={r.id} restaurantName={r.name} adminRole={adminRole} />
+          )}
+
           {r && detailTab === "admin" && (
             <div className="p-5 space-y-5">
+              {/* View public page */}
+              {r.approvalStatus === "approved" && r.subscriptionStatus === "active" && (
+                <a href={`/restaurant/${r.id}`} target="_blank" rel="noopener noreferrer"
+                  className="flex items-center gap-2 text-xs font-bold text-primary hover:text-primary/80 bg-primary/5 hover:bg-primary/10 border border-primary/20 rounded-xl px-4 py-2.5 transition-colors w-full">
+                  <Eye className="h-4 w-4" />
+                  فتح الصفحة العامة للزوار
+                </a>
+              )}
+
               {/* Analytics */}
               <div className="bg-muted/30 rounded-2xl p-4">
                 <h3 className="font-black text-sm mb-4 flex items-center gap-2"><BarChart3 className="h-4 w-4 text-primary" /> الإحصائيات</h3>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-4 gap-3">
                   {[
+                    { icon: Eye,      label: "زيارات",  value: r.analytics.visitClicks, color: "text-primary bg-primary/10" },
                     { icon: PhoneCall, label: "اتصالات", value: r.analytics.callClicks, color: "text-emerald-600 bg-emerald-50" },
                     { icon: MapPin,    label: "موقع",    value: r.analytics.locationClicks, color: "text-indigo-600 bg-indigo-50" },
                     { icon: Share2,   label: "مشاركة",  value: r.analytics.shareClicks, color: "text-amber-600 bg-amber-50" },
@@ -979,6 +1129,38 @@ function AdminRestaurantDetailPanel({
                 />
               </div>
               )}
+
+              {/* Admin internal notes */}
+              <div className="bg-muted/30 rounded-2xl p-4">
+                <h3 className="font-black text-sm mb-3 flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-primary" /> ملاحظات داخلية
+                </h3>
+                <textarea
+                  className="w-full rounded-xl border bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
+                  rows={4}
+                  placeholder="ملاحظات للاستخدام الداخلي فقط (لا تظهر للمنشأة)…"
+                  value={adminNotesText}
+                  onChange={e => { setAdminNotesText(e.target.value.slice(0, 5000)); setNotesSaved(false); }}
+                  maxLength={5000}
+                  dir="rtl"
+                />
+                <div className="flex items-center justify-between mt-2">
+                  <span className="text-xs text-muted-foreground">{adminNotesText.length}/5000</span>
+                  <button
+                    onClick={() => {
+                      updateNotes.mutate(
+                        { restaurantId: r.id, data: { adminNotes: adminNotesText.trim() || null } },
+                        { onSuccess: () => setNotesSaved(true) },
+                      );
+                    }}
+                    disabled={updateNotes.isPending}
+                    className="h-8 px-4 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary/90 disabled:opacity-50 transition-colors"
+                  >
+                    {updateNotes.isPending ? "جاري الحفظ…" : notesSaved ? "✓ محفوظ" : "حفظ"}
+                  </button>
+                </div>
+              </div>
+
             </div>
           )}
         </div>
@@ -987,7 +1169,7 @@ function AdminRestaurantDetailPanel({
   );
 }
 
-type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "subscription-invoices" | "archive" | "messages" | "staff" | "owners" | "audit";
+type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "subscription-invoices" | "archive" | "messages" | "staff" | "owners" | "audit" | "cities";
 
 function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [tab, setTab] = useState<AdminTab>("restaurants");
@@ -1010,8 +1192,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
   const { data: overview, isLoading } = useGetAdminOverview();
   const { data: allAds, isLoading: adsLoading } = useListAdminAds();
-  const { data: invoices, isLoading: invoicesLoading } = useListAdInvoices();
-  const { data: subscriptionInvoices, isLoading: subscriptionInvoicesLoading } = useListSubscriptionInvoices();
   const { data: cities } = useListCities();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -1038,11 +1218,34 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const sendMessage = useSendAdminMessage();
   const markInboxRead = useMarkInboxMessageRead();
 
+  const [restaurantSearch, setRestaurantSearch] = useState("");
+  const [restaurantStatusFilter, setRestaurantStatusFilter] = useState<"all" | "pending" | "approved" | "rejected" | "hidden" | "draft">("all");
+  const [expiryFilter, setExpiryFilter] = useState<"all" | "expiring30" | "expired">("all");
+  const [subInvoiceFilter, setSubInvoiceFilter] = useState<"all" | "pending" | "paid" | "cancelled">("all");
+  const [subInvoiceSearch, setSubInvoiceSearch] = useState("");
+  const [adInvoiceFilter, setAdInvoiceFilter] = useState<"all" | "pending" | "paid" | "cancelled">("all");
+  const [adInvoiceSearch, setAdInvoiceSearch] = useState("");
+
+  // Invoice hooks — params are passed server-side so filtering is done on the DB, not client-side
+  const { data: invoices, isLoading: invoicesLoading } = useListAdInvoices({
+    ...(adInvoiceFilter !== "all" ? { status: adInvoiceFilter as "pending" | "paid" | "cancelled" } : {}),
+    ...(adInvoiceSearch.trim() ? { search: adInvoiceSearch.trim() } : {}),
+  });
+  const { data: subscriptionInvoices, isLoading: subscriptionInvoicesLoading } = useListSubscriptionInvoices({
+    ...(subInvoiceFilter !== "all" ? { status: subInvoiceFilter as "pending" | "paid" | "cancelled" } : {}),
+    ...(subInvoiceSearch.trim() ? { search: subInvoiceSearch.trim() } : {}),
+  });
+  const [adPayConfirm, setAdPayConfirm] = useState<{ invoiceId: number; restaurantName: string; amount: number } | null>(null);
+  const [adsListSearch, setAdsListSearch] = useState("");
+  const [adsListFilter, setAdsListFilter] = useState<"all" | "active" | "paused" | "expired">("all");
+  const [deleteAdConfirm, setDeleteAdConfirm] = useState<{ adId: number; title: string; restaurantName: string } | null>(null);
+  const [messagesSearch, setMessagesSearch] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [confirmDeleteName, setConfirmDeleteName] = useState("");
   const [permanentDeleteId, setPermanentDeleteId] = useState<number | null>(null);
   const [restoreId, setRestoreId] = useState<number | null>(null);
   const [restoreName, setRestoreName] = useState("");
+  const [subPayConfirm, setSubPayConfirm] = useState<{ invoiceId: number; restaurantName: string; days: number; amount: number } | null>(null);
   const [confirmDeleteInvoiceId, setConfirmDeleteInvoiceId] = useState<number | null>(null);
   const [confirmDeleteInvoiceType, setConfirmDeleteInvoiceType] = useState<"ad" | "sub">("ad");
   const [rejectDialog, setRejectDialog] = useState<{ restaurantId: number; restaurantName: string } | null>(null);
@@ -1256,7 +1459,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     );
   };
 
-  const handleAdStatus = (adId: number, status: "active" | "paused" | "expired") => {
+  const handleAdStatus = (adId: number, status: "active" | "paused" | "ended" | "pending") => {
     updateAd.mutate(
       { adId, data: { status } },
       {
@@ -1267,21 +1470,47 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   };
 
   const handleDeleteAd = (adId: number) => {
+    const ad = (allAds ?? []).find((a) => a.id === adId);
+    setDeleteAdConfirm({ adId, title: ad?.title ?? "الإعلان", restaurantName: ad?.restaurantName ?? "" });
+  };
+
+  const confirmDeleteAd = () => {
+    if (!deleteAdConfirm) return;
     deleteAd.mutate(
-      { adId },
+      { adId: deleteAdConfirm.adId },
       {
-        onSuccess: () => { invalidateAll(); toast({ title: "تم حذف الإعلان" }); },
+        onSuccess: () => { invalidateAll(); toast({ title: "تم حذف الإعلان" }); setDeleteAdConfirm(null); },
         onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر حذف الإعلان" }),
       }
     );
   };
 
   const handleInvoiceStatus = (invoiceId: number, status: "paid" | "cancelled") => {
+    if (status === "paid") {
+      const inv = (invoices ?? []).find((i) => i.id === invoiceId);
+      setAdPayConfirm({ invoiceId, restaurantName: inv?.restaurantName ?? "المنشأة", amount: Number(inv?.amount ?? 0) });
+      return;
+    }
     updateInvoice.mutate(
       { invoiceId, data: { status } },
       {
-        onSuccess: () => { invalidateAll(); toast({ title: status === "paid" ? "تم تسجيل الدفع" : "تم إلغاء الفاتورة" }); },
+        onSuccess: () => { invalidateAll(); toast({ title: "تم إلغاء الفاتورة" }); },
         onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر تحديث حالة الفاتورة" }),
+      }
+    );
+  };
+
+  const confirmAdPay = () => {
+    if (!adPayConfirm) return;
+    updateInvoice.mutate(
+      { invoiceId: adPayConfirm.invoiceId, data: { status: "paid" } },
+      {
+        onSuccess: () => {
+          invalidateAll();
+          toast({ title: `✅ تم تسجيل دفع الفاتورة — ${adPayConfirm.amount.toLocaleString("ar-SA")} ريال` });
+          setAdPayConfirm(null);
+        },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر تسجيل الدفع" }),
       }
     );
   };
@@ -1372,9 +1601,29 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     const daysMatch = inv?.notes?.match(/(\d+)\s*يوم/);
     const days = daysMatch ? Number(daysMatch[1]) : 30;
     const amount = status === "paid" ? days * Number(subscriptionDailyRate || 25) : undefined;
+    if (status === "paid") {
+      setSubPayConfirm({ invoiceId, restaurantName: inv?.restaurantName ?? "المنشأة", days, amount: amount ?? 0 });
+      return;
+    }
     updateSubscriptionInvoice.mutate(
       { invoiceId, data: { status, ...(amount !== undefined ? { amount } : {}) } },
-      { onSuccess: () => { invalidateAll(); toast({ title: status === "paid" ? `تم تفعيل الاشتراك — ${days} يوم | ${amount} ريال` : "تم إلغاء الفاتورة" }); } }
+      { onSuccess: () => { invalidateAll(); toast({ title: "تم إلغاء الفاتورة" }); } }
+    );
+  };
+
+  const confirmSubPay = () => {
+    if (!subPayConfirm) return;
+    const { invoiceId, days, amount } = subPayConfirm;
+    updateSubscriptionInvoice.mutate(
+      { invoiceId, data: { status: "paid", amount } },
+      {
+        onSuccess: () => {
+          invalidateAll();
+          toast({ title: `✅ تم تفعيل الاشتراك — ${days} يوم | ${amount.toLocaleString("ar-SA")} ريال` });
+          setSubPayConfirm(null);
+        },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر تفعيل الاشتراك" }),
+      }
     );
   };
 
@@ -1444,6 +1693,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     ...(canAccessStaff ? [
       { key: "staff" as const, label: "فريق العمل", icon: User },
       { key: "owners" as const, label: "الحسابات المشتركة", icon: User },
+      { key: "cities" as const, label: "المدن", icon: MapPin },
     ] : []),
     { key: "audit" as const, label: "سجل الأنشطة", icon: ClipboardList },
   ];
@@ -1507,6 +1757,26 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               <span className="text-xs font-bold text-primary mt-0.5">{ROLE_LABELS[me.role] || me.role}</span>
             </div>
             <div className="w-px h-10 bg-black/10 mx-1" />
+            {(me.role === "super_admin" || me.role === "finance_manager") && (
+              <div className="flex items-center gap-2">
+                {me.role === "super_admin" && (
+                  <a
+                    href={`${import.meta.env.BASE_URL}api/admin/export/restaurants`}
+                    download
+                    className="h-9 px-3 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-black text-[11px] transition-colors flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" /> CSV المنشآت
+                  </a>
+                )}
+                <a
+                  href={`${import.meta.env.BASE_URL}api/admin/export/invoices`}
+                  download
+                  className="h-9 px-3 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 font-black text-[11px] transition-colors flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" /> CSV الفواتير
+                </a>
+              </div>
+            )}
             <button onClick={() => setShowChangePassword(true)} className="h-10 px-4 rounded-xl bg-primary/10 text-primary hover:bg-primary hover:text-white font-black text-xs transition-colors flex items-center gap-2">
               <Lock className="w-4 h-4" /> تغيير كلمة المرور
             </button>
@@ -1519,21 +1789,28 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
       {/* KPI Cards */}
       {me.role === "super_admin" && (
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        {[
-          { label: "إجمالي المنشآت", value: overview.totalRestaurants, icon: Store, color: "bg-primary/10 text-primary", numColor: "" },
-          { label: "اشتراكات نشطة", value: overview.activeSubscriptions, icon: ShieldCheck, color: "bg-emerald-100 text-emerald-600", numColor: "text-emerald-600" },
-          { label: "إجمالي النقرات", value: overview.totalCallClicks + overview.totalLocationClicks, icon: Activity, color: "bg-blue-100 text-blue-600", numColor: "text-blue-600" },
-          { label: "طلبات معلقة", value: overview.pendingApprovals, icon: Calendar, color: "bg-amber-100 text-amber-600", numColor: "text-amber-600" },
-          { label: "إعلانات نشطة", value: overview.totalActiveAds, icon: Megaphone, color: "bg-rose-100 text-rose-600", numColor: "text-rose-600" },
-        ].map((kpi) => {
+      <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
+        {([
+          { label: "إجمالي المنشآت", value: overview.totalRestaurants, icon: Store, color: "bg-primary/10 text-primary", numColor: "", format: "number" },
+          { label: "اشتراكات نشطة", value: overview.activeSubscriptions, icon: ShieldCheck, color: "bg-emerald-100 text-emerald-600", numColor: "text-emerald-600", format: "number" },
+         { label: "اشتراكات منتهية/غير نشطة", value: overview.expiredOrInactiveSubscriptions ?? 0, icon: EyeOff, color: "bg-red-100 text-red-600", numColor: "text-red-600", format: "number" },
+         { label: "منشآت محذوفة", value: overview.deletedRestaurants ?? 0, icon: Trash2, color: "bg-zinc-100 text-zinc-600", numColor: "text-zinc-500", format: "number" },
+          { label: "إيرادات الاشتراكات", value: overview.totalSubscriptionRevenue ?? 0, icon: DollarSign, color: "bg-teal-100 text-teal-600", numColor: "text-teal-600", format: "currency" },
+          { label: "إجمالي الزيارات", value: (overview as { totalVisitClicks?: number }).totalVisitClicks ?? 0, icon: Eye, color: "bg-violet-100 text-violet-600", numColor: "text-violet-600", format: "number" },
+          { label: "نقرات التفاعل", value: overview.totalCallClicks + overview.totalLocationClicks, icon: Activity, color: "bg-blue-100 text-blue-600", numColor: "text-blue-600", format: "number" },
+          { label: "طلبات معلقة", value: overview.pendingApprovals, icon: Calendar, color: "bg-amber-100 text-amber-600", numColor: "text-amber-600", format: "number" },
+          { label: "إعلانات نشطة", value: overview.totalActiveAds, icon: Megaphone, color: "bg-rose-100 text-rose-600", numColor: "text-rose-600", format: "number" },
+        ] as const).map((kpi) => {
           const Icon = kpi.icon;
+          const displayValue = kpi.format === "currency"
+            ? `${Number(kpi.value).toLocaleString("ar-SA")} ر.س`
+            : Number(kpi.value).toLocaleString("ar-SA");
           return (
             <Card key={kpi.label} className="rounded-[1.5rem] border-border/60 shadow-sm bg-card/90 backdrop-blur">
               <CardContent className="p-4 flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground mb-0.5">{kpi.label}</p>
-                  <h3 className={`text-2xl font-black ${kpi.numColor}`}>{kpi.value}</h3>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-muted-foreground mb-0.5 truncate">{kpi.label}</p>
+                  <h3 className={`text-xl font-black truncate ${kpi.numColor}`}>{displayValue}</h3>
                 </div>
                 <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${kpi.color}`}>
                   <Icon className="h-4 w-4" />
@@ -1543,6 +1820,34 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           );
         })}
       </div>
+      )}
+
+      {/* Signup Trend Chart */}
+      {me.role === "super_admin" && overview.signupTrend && overview.signupTrend.length > 0 && (
+        <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
+          <CardHeader className="pb-2 pt-4 px-5">
+            <CardTitle className="text-sm font-black flex items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-primary" />
+              التسجيلات — آخر 30 يوم
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-4 pb-4">
+            <ResponsiveContainer width="100%" height={120}>
+              <BarChart data={overview.signupTrend} margin={{ top: 4, right: 4, left: -28, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="day" tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false}
+                  tickFormatter={(v: string) => v.slice(5)} />
+                <YAxis tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} allowDecimals={false} />
+                <Tooltip
+                  contentStyle={{ borderRadius: "0.75rem", fontSize: "0.75rem", border: "1px solid var(--border)", background: "var(--background)" }}
+                  labelFormatter={(v: string) => v}
+                  formatter={(v: number) => [v, "منشآت جديدة"]}
+                />
+                <Bar dataKey="count" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} maxBarSize={24} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
       )}
 
       {/* ── Pending Subscription Requests Banner ── */}
@@ -1615,14 +1920,19 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 {n > 99 ? "99+" : n}
               </span>
             ) : null; })()}
+            {key === "invoices" && (overview.pendingAdInvoices ?? 0) > 0 && (
+              <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] rounded-full bg-amber-500 text-white text-[10px] font-black flex items-center justify-center px-1 shadow">
+                {(overview.pendingAdInvoices ?? 0) > 99 ? "99+" : overview.pendingAdInvoices}
+              </span>
+            )}
             {key === "subscription-invoices" && (overview.pendingSubscriptionRequests ?? 0) > 0 && (
               <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] rounded-full bg-amber-500 text-white text-[10px] font-black flex items-center justify-center px-1 shadow">
                 {(overview.pendingSubscriptionRequests ?? 0) > 99 ? "99+" : overview.pendingSubscriptionRequests}
               </span>
             )}
-            {key === "messages" && inboxUnread > 0 && (
+            {key === "messages" && (overview.unreadMessages ?? inboxUnread) > 0 && (
               <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center px-1 shadow">
-                {inboxUnread > 99 ? "99+" : inboxUnread}
+                {(overview.unreadMessages ?? inboxUnread) > 99 ? "99+" : (overview.unreadMessages ?? inboxUnread)}
               </span>
             )}
           </button>
@@ -1631,16 +1941,80 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
       {/* ── SHARED TABLE: Restaurants and Cafes ── */}
       {(tab === "restaurants" || tab === "cafes") && (() => {
-        const rows = overview.restaurants.filter((r) => tab === "restaurants" ? r.kind !== "cafe" : r.kind === "cafe");
+        const q = restaurantSearch.trim().toLowerCase();
+        const byKind = overview.restaurants.filter((r) => tab === "restaurants" ? r.kind !== "cafe" : r.kind === "cafe");
+        const byStatus = restaurantStatusFilter === "all" ? byKind : byKind.filter((r) => r.approvalStatus === restaurantStatusFilter);
+        const byExpiry = expiryFilter === "all" ? byStatus : byStatus.filter((r) => {
+          if (expiryFilter === "expired") {
+            if (r.subscriptionStatus === "inactive" || r.subscriptionStatus === "expired") return true;
+            const days = Math.ceil((new Date(r.subscriptionEndsAt).getTime() - Date.now()) / 86_400_000);
+            return days < 0;
+          }
+          // expiring30: active subscription ending within next 30 days
+          if (r.subscriptionStatus !== "active") return false;
+          const days = Math.ceil((new Date(r.subscriptionEndsAt).getTime() - Date.now()) / 86_400_000);
+          return days >= 0 && days <= 30;
+        });
+        const rows = q
+          ? byExpiry.filter((r) =>
+              r.name.toLowerCase().includes(q) ||
+              (r.cityNameAr ?? "").toLowerCase().includes(q) ||
+              (r.email ?? "").toLowerCase().includes(q) ||
+              (r.ownerName ?? "").toLowerCase().includes(q) ||
+              (r.ownerEmail ?? "").toLowerCase().includes(q)
+            )
+          : byExpiry;
+        const allRows = byKind;
         const emptyLabel = tab === "restaurants" ? "لا يوجد مطاعم حالياً" : "لا يوجد كفيهات حالياً";
         return (
           <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
             <CardHeader className="bg-muted/30 border-b px-6 py-4">
-              <CardTitle className="font-black text-xl flex items-center gap-2">
-                <Store className="h-5 w-5 text-primary" />
-                {tab === "restaurants" ? "إدارة المطاعم" : "إدارة الكفيهات"}
-                <Badge variant="outline" className="rounded-full text-xs mr-2">{rows.length}</Badge>
-              </CardTitle>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between flex-wrap">
+                <CardTitle className="font-black text-xl flex items-center gap-2">
+                  <Store className="h-5 w-5 text-primary" />
+                  {tab === "restaurants" ? "إدارة المطاعم" : "إدارة الكفيهات"}
+                  <Badge variant="outline" className="rounded-full text-xs mr-2">{allRows.length}</Badge>
+                  {rows.length !== allRows.length && (
+                    <span className="text-xs font-normal text-muted-foreground">({rows.length} نتيجة)</span>
+                  )}
+                </CardTitle>
+                <div className="flex gap-2 flex-wrap">
+                  <select
+                    value={restaurantStatusFilter}
+                    onChange={(e) => setRestaurantStatusFilter(e.target.value as typeof restaurantStatusFilter)}
+                    className="h-9 pr-3 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    dir="rtl"
+                  >
+                    <option value="all">جميع الحالات</option>
+                    <option value="pending">معلق</option>
+                    <option value="approved">معتمد</option>
+                    <option value="rejected">مرفوض</option>
+                    <option value="hidden">مخفي</option>
+                    <option value="draft">مسودة</option>
+                  </select>
+                  <select
+                    value={expiryFilter}
+                    onChange={(e) => setExpiryFilter(e.target.value as typeof expiryFilter)}
+                    className="h-9 pr-3 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    dir="rtl"
+                  >
+                    <option value="all">جميع الاشتراكات</option>
+                    <option value="expiring30">تنتهي خلال 30 يوم</option>
+                    <option value="expired">منتهية</option>
+                  </select>
+                  <div className="relative w-full sm:w-64">
+                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="بحث باسم المنشأة أو المالك أو البريد..."
+                      value={restaurantSearch}
+                      onChange={(e) => setRestaurantSearch(e.target.value)}
+                      className="w-full h-9 pr-9 pl-3 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      dir="rtl"
+                    />
+                  </div>
+                </div>
+              </div>
             </CardHeader>
             <div className="overflow-x-auto">
               <Table>
@@ -1658,12 +2032,21 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 <TableBody>
                   {rows.map((restaurant) => (
                     <React.Fragment key={restaurant.id}>
-                      <TableRow className="hover:bg-muted/20 transition-colors">
+                      <TableRow className={cn("hover:bg-muted/20 transition-colors", (() => {
+                        if (restaurant.subscriptionStatus !== "active") return "";
+                        const days = Math.ceil((new Date(restaurant.subscriptionEndsAt).getTime() - Date.now()) / 86_400_000);
+                        return days < 0 ? "bg-red-50/40" : days <= 7 ? "bg-amber-50/40" : "";
+                      })())}>
                         <TableCell className="font-bold whitespace-nowrap">
                           <div>
                             {restaurant.name}
                             {restaurant.email && (
                               <p className="text-xs text-muted-foreground font-normal mt-0.5">{restaurant.email}</p>
+                            )}
+                            {restaurant.ownerName && (
+                              <p className="text-xs text-primary/70 font-normal mt-0.5 flex items-center gap-1">
+                                <span className="opacity-60">👤</span>{restaurant.ownerName}
+                              </p>
                             )}
                           </div>
                         </TableCell>
@@ -1695,12 +2078,20 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           )}
                         </TableCell>
                         <TableCell>
-                          {restaurant.subscriptionStatus === "active" ? (
-                            <div className="text-xs">
-                              <span className="text-emerald-600 font-black block">نشط</span>
-                              <span className="text-muted-foreground">{new Date(restaurant.subscriptionEndsAt).toLocaleDateString("ar-SA")}</span>
-                            </div>
-                          ) : (
+                          {restaurant.subscriptionStatus === "active" ? (() => {
+                            const endsAt = new Date(restaurant.subscriptionEndsAt);
+                            const daysLeft = Math.ceil((endsAt.getTime() - Date.now()) / 86400000);
+                            const isExpiring = daysLeft >= 0 && daysLeft <= 7;
+                            const isExpired = daysLeft < 0;
+                            return (
+                              <div className="text-xs space-y-0.5">
+                                <span className={`font-black block ${isExpired ? "text-red-600" : isExpiring ? "text-amber-600" : "text-emerald-600"}`}>
+                                  {isExpired ? "منتهي" : isExpiring ? `⚠ ${daysLeft} يوم` : "نشط"}
+                                </span>
+                                <span className={isExpired ? "text-red-500" : isExpiring ? "text-amber-500" : "text-muted-foreground"}>{endsAt.toLocaleDateString("ar-SA")}</span>
+                              </div>
+                            );
+                          })() : (
                             <Badge variant="destructive" className="rounded-full px-3">غير مشترك</Badge>
                           )}
                         </TableCell>
@@ -1998,6 +2389,40 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               </div>
             )}
 
+            {/* Ads filter row */}
+            <div className="flex items-center gap-2 flex-wrap px-6 py-3 border-b bg-muted/10">
+              <select
+                value={adsListFilter}
+                onChange={(e) => setAdsListFilter(e.target.value as typeof adsListFilter)}
+                className="h-9 pr-3 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                dir="rtl"
+              >
+                <option value="all">جميع الإعلانات</option>
+                <option value="active">نشطة</option>
+                <option value="paused">موقوفة</option>
+                <option value="expired">منتهية</option>
+              </select>
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="بحث بالعنوان أو المنشأة..."
+                  value={adsListSearch}
+                  onChange={(e) => setAdsListSearch(e.target.value)}
+                  className="w-full h-9 pr-9 pl-3 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  dir="rtl"
+                />
+              </div>
+              {(adsListFilter !== "all" || adsListSearch.trim()) && (
+                <span className="text-xs text-muted-foreground">
+                  {(allAds ?? [])
+                    .filter((a) => adsListFilter === "all" || a.status === adsListFilter)
+                    .filter((a) => !adsListSearch.trim() || a.title.toLowerCase().includes(adsListSearch.trim().toLowerCase()) || a.restaurantName.toLowerCase().includes(adsListSearch.trim().toLowerCase()))
+                    .length} / {(allAds ?? []).length}
+                </span>
+              )}
+            </div>
+
             <div className="overflow-x-auto">
               {adsLoading ? (
                 <div className="p-8 text-center text-muted-foreground">جاري التحميل...</div>
@@ -2017,7 +2442,10 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {(allAds ?? []).map((ad) => (
+                    {(allAds ?? [])
+                      .filter((a) => adsListFilter === "all" || a.status === adsListFilter)
+                      .filter((a) => !adsListSearch.trim() || a.title.toLowerCase().includes(adsListSearch.trim().toLowerCase()) || a.restaurantName.toLowerCase().includes(adsListSearch.trim().toLowerCase()))
+                      .map((ad) => (
                       <TableRow key={ad.id} className="hover:bg-muted/20 transition-colors">
                         <TableCell>
                           {ad.imageUrl && (
@@ -2071,7 +2499,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             >
                               <Eye className="h-3.5 w-3.5" />
                             </button>
-                            <Select onValueChange={(v: string) => handleAdStatus(ad.id, v as "active" | "paused" | "expired")} defaultValue={ad.status}>
+                            <Select onValueChange={(v: string) => handleAdStatus(ad.id, v as "active" | "paused" | "ended" | "pending")} defaultValue={ad.status}>
                               <SelectTrigger className="h-8 w-28 text-xs rounded-xl border-2">
                                 <SelectValue />
                               </SelectTrigger>
@@ -2098,13 +2526,19 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         </TableCell>
                       </TableRow>
                     ))}
-                    {(allAds ?? []).length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
-                          لا توجد إعلانات — أنشئ إعلانك الأول
-                        </TableCell>
-                      </TableRow>
-                    )}
+                    {(() => {
+                      const filtered = (allAds ?? [])
+                        .filter((a) => adsListFilter === "all" || a.status === adsListFilter)
+                        .filter((a) => !adsListSearch.trim() || a.title.toLowerCase().includes(adsListSearch.trim().toLowerCase()) || a.restaurantName.toLowerCase().includes(adsListSearch.trim().toLowerCase()));
+                      if (filtered.length === 0) return (
+                        <TableRow>
+                          <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
+                            {(allAds ?? []).length === 0 ? "لا توجد إعلانات — أنشئ إعلانك الأول" : "لا توجد نتائج تطابق الفلتر الحالي"}
+                          </TableCell>
+                        </TableRow>
+                      );
+                      return null;
+                    })()}
                   </TableBody>
                 </Table>
               )}
@@ -2116,14 +2550,41 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {/* ── TAB: Invoices ── */}
       {tab === "invoices" && (
         <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
-          <CardHeader className="bg-muted/30 border-b px-6 py-4">
-            <CardTitle className="font-black text-xl flex items-center gap-2">
-              <FileText className="h-5 w-5 text-primary" />
-              فواتير الإعلانات
-              <Badge className="bg-primary/10 text-primary border-none rounded-full text-xs mr-2">
+          <CardHeader className="bg-muted/30 border-b px-6 py-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <CardTitle className="font-black text-xl flex items-center gap-2">
+                <FileText className="h-5 w-5 text-primary" />
+                فواتير الإعلانات
+                <Badge variant="outline" className="rounded-full text-xs mr-2">{(invoices ?? []).length}</Badge>
+              </CardTitle>
+              <Badge className="bg-primary/10 text-primary border-none rounded-full text-xs">
                 مستقلة عن الاشتراكات
               </Badge>
-            </CardTitle>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <select
+                value={adInvoiceFilter}
+                onChange={(e) => setAdInvoiceFilter(e.target.value as typeof adInvoiceFilter)}
+                className="h-9 pr-3 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                dir="rtl"
+              >
+                <option value="all">جميع الفواتير</option>
+                <option value="pending">معلقة فقط</option>
+                <option value="paid">مدفوعة</option>
+                <option value="cancelled">ملغاة</option>
+              </select>
+              <div className="relative w-full sm:w-56">
+                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="بحث باسم المنشأة..."
+                  value={adInvoiceSearch}
+                  onChange={(e) => setAdInvoiceSearch(e.target.value)}
+                  className="w-full h-9 pr-9 pl-3 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  dir="rtl"
+                />
+              </div>
+            </div>
           </CardHeader>
           <div className="overflow-x-auto">
             {invoicesLoading ? (
@@ -2144,10 +2605,18 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(invoices ?? []).map((inv) => (
+                  {(invoices ?? [])
+                    .map((inv) => (
                     <TableRow key={inv.id} className="hover:bg-muted/20 transition-colors">
                       <TableCell className="font-black text-primary">#INV-{String(inv.id).padStart(4, "0")}</TableCell>
-                      <TableCell className="font-bold whitespace-nowrap">{inv.restaurantName}</TableCell>
+                      <TableCell className="font-bold whitespace-nowrap">
+                        <div>
+                          {inv.restaurantName}
+                          {inv.ownerName && (
+                            <p className="text-xs text-primary/70 font-normal mt-0.5">👤 {inv.ownerName}</p>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell className="text-muted-foreground max-w-[140px] truncate">{inv.adTitle}</TableCell>
                       <TableCell className="font-black whitespace-nowrap">{Number.isFinite(Number(inv.amount)) ? Number(inv.amount).toLocaleString("ar-SA") : "—"} ريال</TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
@@ -2216,13 +2685,21 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       </TableCell>
                     </TableRow>
                   ))}
-                  {(invoices ?? []).length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
-                        لا توجد فواتير إعلانات بعد — أنشئ إعلاناً وأصدر له فاتورة
-                      </TableCell>
-                    </TableRow>
-                  )}
+                  {(() => {
+                    const filtered = (invoices ?? [])
+                      .filter((inv) => adInvoiceFilter === "all" || inv.status === adInvoiceFilter)
+                      .filter((inv) => { const q3 = adInvoiceSearch.trim().toLowerCase(); return !q3 || inv.restaurantName.toLowerCase().includes(q3) || (inv.ownerName ?? "").toLowerCase().includes(q3); });
+                    if (filtered.length === 0) return (
+                      <TableRow>
+                        <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
+                          {(invoices ?? []).length === 0
+                            ? "لا توجد فواتير إعلانات بعد — أنشئ إعلاناً وأصدر له فاتورة"
+                            : "لا توجد نتائج تطابق الفلتر الحالي"}
+                        </TableCell>
+                      </TableRow>
+                    );
+                    return null;
+                  })()}
                 </TableBody>
               </Table>
             )}
@@ -2232,10 +2709,12 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
       {tab === "subscription-invoices" && (
         <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
-          <CardHeader className="bg-muted/30 border-b px-6 py-4 flex flex-row items-center justify-between gap-4 flex-wrap">
+          <CardHeader className="bg-muted/30 border-b px-6 py-4 flex flex-col gap-3">
+            <div className="flex flex-row items-center justify-between gap-4 flex-wrap">
             <CardTitle className="font-black text-xl flex items-center gap-2">
               <FileText className="h-5 w-5 text-primary" />
               فواتير الاشتراكات
+              <Badge variant="outline" className="rounded-full text-xs mr-2">{(subscriptionInvoices ?? []).length}</Badge>
             </CardTitle>
             <div className="flex items-center gap-2 flex-wrap">
               {/* Subscription daily rate control */}
@@ -2268,6 +2747,32 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               >
                 {showSubscriptionInvoiceForm ? "إلغاء" : "+ إصدار فاتورة اشتراك"}
               </button>
+            </div>
+            </div>
+            {/* Filter row */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <select
+                value={subInvoiceFilter}
+                onChange={(e) => setSubInvoiceFilter(e.target.value as typeof subInvoiceFilter)}
+                className="h-9 pr-3 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                dir="rtl"
+              >
+                <option value="all">جميع الفواتير</option>
+                <option value="pending">معلقة فقط</option>
+                <option value="paid">مدفوعة</option>
+                <option value="cancelled">ملغاة</option>
+              </select>
+              <div className="relative w-full sm:w-56">
+                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="بحث باسم المنشأة..."
+                  value={subInvoiceSearch}
+                  onChange={(e) => setSubInvoiceSearch(e.target.value)}
+                  className="w-full h-9 pr-9 pl-3 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  dir="rtl"
+                />
+              </div>
             </div>
           </CardHeader>
 
@@ -2318,6 +2823,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   onChange={(e) => setSubscriptionInvoiceForm((f) => ({ ...f, notes: e.target.value }))}
                   className="w-full h-10 px-3 rounded-xl border bg-white text-sm"
                   placeholder="اختياري"
+                  maxLength={500}
                 />
               </div>
               <div className="md:col-span-4 flex justify-end">
@@ -2350,10 +2856,18 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(subscriptionInvoices ?? []).map((inv) => (
+                  {(subscriptionInvoices ?? [])
+                    .map((inv) => (
                     <TableRow key={inv.id} className="hover:bg-muted/20 transition-colors">
                       <TableCell className="font-black text-primary">#SUB-{String(inv.id).padStart(4, "0")}</TableCell>
-                      <TableCell className="font-bold whitespace-nowrap">{inv.restaurantName}</TableCell>
+                      <TableCell className="font-bold whitespace-nowrap">
+                        <div>
+                          {inv.restaurantName}
+                          {inv.ownerName && (
+                            <p className="text-xs text-primary/70 font-normal mt-0.5">👤 {inv.ownerName}</p>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell className="font-black whitespace-nowrap">{Number.isFinite(Number(inv.amount)) ? Number(inv.amount).toLocaleString("ar-SA") : "—"} ريال</TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                         {(() => { const d = new Date(inv.dueDate); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })()}
@@ -2428,13 +2942,21 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       </TableCell>
                     </TableRow>
                   ))}
-                  {(subscriptionInvoices ?? []).length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
-                        لا توجد فواتير اشتراكات بعد — أصدر فاتورة اشتراك لمنشأة
-                      </TableCell>
-                    </TableRow>
-                  )}
+                  {(() => {
+                    const filtered = (subscriptionInvoices ?? [])
+                      .filter((inv) => subInvoiceFilter === "all" || inv.status === subInvoiceFilter)
+                      .filter((inv) => !subInvoiceSearch.trim() || inv.restaurantName.toLowerCase().includes(subInvoiceSearch.trim().toLowerCase()));
+                    if (filtered.length === 0) return (
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
+                          {(subscriptionInvoices ?? []).length === 0
+                            ? "لا توجد فواتير اشتراكات بعد — أصدر فاتورة اشتراك لمنشأة"
+                            : "لا توجد نتائج تطابق الفلتر الحالي"}
+                        </TableCell>
+                      </TableRow>
+                    );
+                    return null;
+                  })()}
                 </TableBody>
               </Table>
             )}
@@ -2473,7 +2995,17 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   {(archivedRestaurants ?? []).map((r) => (
                     <TableRow key={r.id} className="hover:bg-muted/20 transition-colors opacity-80">
                       <TableCell className="text-muted-foreground text-xs font-mono">{r.id}</TableCell>
-                      <TableCell className="font-bold">{r.name}</TableCell>
+                      <TableCell className="font-bold">
+                        <div>
+                          {r.name}
+                          {r.ownerName && (
+                            <p className="text-xs text-primary/70 font-normal mt-0.5">👤 {r.ownerName}</p>
+                          )}
+                          {r.ownerEmail && (
+                            <p className="text-xs text-muted-foreground font-normal">✉️ {r.ownerEmail}</p>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell className="text-muted-foreground">{r.cityNameAr}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className="rounded-full text-xs">
@@ -2529,7 +3061,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
           {/* ── Left: Accounts list ── */}
           <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden md:col-span-1">
-            <CardHeader className="bg-muted/30 border-b px-5 py-4">
+            <CardHeader className="bg-muted/30 border-b px-5 py-4 space-y-3">
               <CardTitle className="font-black text-base flex items-center gap-2">
                 <MessageSquare className="h-4 w-4 text-primary" />
                 صناديق الحسابات
@@ -2539,13 +3071,24 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   </span>
                 )}
               </CardTitle>
+              <div className="relative">
+                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="بحث..."
+                  value={messagesSearch}
+                  onChange={(e) => setMessagesSearch(e.target.value)}
+                  className="w-full h-8 pr-8 pl-3 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  dir="rtl"
+                />
+              </div>
             </CardHeader>
             <div className="divide-y max-h-[600px] overflow-y-auto">
-              {accountList.length === 0 ? (
+              {accountList.filter((a) => !messagesSearch.trim() || a.name.toLowerCase().includes(messagesSearch.trim().toLowerCase())).length === 0 ? (
                 <div className="text-center py-10">
-                  <p className="text-sm text-muted-foreground font-medium">لا يوجد حسابات</p>
+                  <p className="text-sm text-muted-foreground font-medium">{accountList.length === 0 ? "لا يوجد حسابات" : "لا توجد نتائج"}</p>
                 </div>
-              ) : accountList.map((acc) => (
+              ) : accountList.filter((a) => !messagesSearch.trim() || a.name.toLowerCase().includes(messagesSearch.trim().toLowerCase())).map((acc) => (
                 <button
                   key={acc.id}
                   onClick={() => {
@@ -2879,6 +3422,144 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         </div>
       )}
 
+      {/* ── Delete Ad Confirmation Dialog ── */}
+      {deleteAdConfirm && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
+          <div className="bg-background rounded-[1.5rem] border shadow-2xl max-w-sm w-full p-6 space-y-5 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center shrink-0">
+                <Trash2 className="h-6 w-6 text-red-600" />
+              </div>
+              <div>
+                <h3 className="font-black text-lg text-red-700">حذف الإعلان</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">لا يمكن التراجع عن هذا الإجراء</p>
+              </div>
+            </div>
+            <div className="bg-red-50 border border-red-200 rounded-xl p-4 space-y-2">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">العنوان</span>
+                <span className="font-black truncate max-w-[180px]">{deleteAdConfirm.title}</span>
+              </div>
+              {deleteAdConfirm.restaurantName && (
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">المنشأة</span>
+                  <span className="font-bold">{deleteAdConfirm.restaurantName}</span>
+                </div>
+              )}
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={confirmDeleteAd}
+                disabled={deleteAd.isPending}
+                className="flex-1 h-11 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+              >
+                {deleteAd.isPending
+                  ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الحذف...</>
+                  : <><Trash2 className="h-4 w-4" /> حذف الإعلان</>}
+              </button>
+              <button
+                onClick={() => setDeleteAdConfirm(null)}
+                className="flex-1 h-11 rounded-xl border-2 font-bold text-sm hover:bg-muted transition-colors"
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Ad Invoice Pay Confirmation Dialog ── */}
+      {adPayConfirm && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
+          <div className="bg-background rounded-[1.5rem] border shadow-2xl max-w-sm w-full p-6 space-y-5 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
+                <CheckCircle className="h-6 w-6 text-blue-600" />
+              </div>
+              <div>
+                <h3 className="font-black text-lg text-blue-700">تأكيد تسجيل الدفع</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">تسجيل دفع فاتورة إعلان</p>
+              </div>
+            </div>
+            <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-2">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">المنشأة</span>
+                <span className="font-black">{adPayConfirm.restaurantName}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm border-t border-blue-200 pt-2 mt-2">
+                <span className="text-muted-foreground font-bold">المبلغ</span>
+                <span className="font-black text-blue-800 text-base">{adPayConfirm.amount.toLocaleString("ar-SA")} ريال</span>
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={confirmAdPay}
+                disabled={updateInvoice.isPending}
+                className="flex-1 h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+              >
+                {updateInvoice.isPending
+                  ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري...</>
+                  : <><CheckCircle className="h-4 w-4" /> تأكيد الدفع</>}
+              </button>
+              <button
+                onClick={() => setAdPayConfirm(null)}
+                className="flex-1 h-11 rounded-xl border-2 font-bold text-sm hover:bg-muted transition-colors"
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Subscription Pay Confirmation Dialog ── */}
+      {subPayConfirm && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
+          <div className="bg-background rounded-[1.5rem] border shadow-2xl max-w-sm w-full p-6 space-y-5 animate-in zoom-in-95 duration-200">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
+                <CheckCircle className="h-6 w-6 text-emerald-600" />
+              </div>
+              <div>
+                <h3 className="font-black text-lg text-emerald-700">تأكيد تفعيل الاشتراك</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">هذا الإجراء سيفعّل الاشتراك فوراً</p>
+              </div>
+            </div>
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-2">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">المنشأة</span>
+                <span className="font-black">{subPayConfirm.restaurantName}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">مدة الاشتراك</span>
+                <span className="font-bold text-emerald-700">{subPayConfirm.days} يوم</span>
+              </div>
+              <div className="flex items-center justify-between text-sm border-t border-emerald-200 pt-2 mt-2">
+                <span className="text-muted-foreground font-bold">المبلغ المحتسب</span>
+                <span className="font-black text-emerald-800 text-base">{subPayConfirm.amount.toLocaleString("ar-SA")} ريال</span>
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={confirmSubPay}
+                disabled={updateSubscriptionInvoice.isPending}
+                className="flex-1 h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+              >
+                {updateSubscriptionInvoice.isPending
+                  ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري التفعيل...</>
+                  : <><CheckCircle className="h-4 w-4" /> تأكيد الدفع والتفعيل</>}
+              </button>
+              <button
+                onClick={() => setSubPayConfirm(null)}
+                className="flex-1 h-11 rounded-xl border-2 font-bold text-sm hover:bg-muted transition-colors"
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Restore Confirmation Dialog ── */}
       {restoreId !== null && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
@@ -3104,6 +3785,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
       {/* ── Owner Accounts Tab ── */}
       {tab === "owners" && <OwnerAccountsTab />}
+
+      {/* ── Cities Tab ── */}
+      {tab === "cities" && <CitiesTab />}
 
       {/* ── Audit Tab ── */}
       {tab === "audit" && <AuditTab />}

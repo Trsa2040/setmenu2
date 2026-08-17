@@ -14,7 +14,17 @@ export interface BranchSummary {
   name: string;
   kind: RestaurantKind;
   cityId: number;
+  cityNameAr?: string | null;
+  logoUrl?: string | null;
   approvalStatus: ApprovalStatus;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: Date;
+  rating?: string;
+  ratingCount?: number;
+  rejectionReason?: string | null;
+  commercialRegImageUrl?: string | null;
+  pendingInvoiceCount?: number;
+  unreadMessageCount?: number;
+  createdAt?: Date;
+  updatedAt?: Date;
 }

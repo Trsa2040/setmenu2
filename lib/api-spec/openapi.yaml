@@ -66,6 +66,51 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/City"
+  /cities/{cityId}:
+    patch:
+      operationId: updateCity
+      tags: [admin]
+      summary: Update a city (super_admin only)
+      parameters:
+        - in: path
+          name: cityId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCityRequest"
+      responses:
+        "200":
+          description: Updated city
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/City"
+    delete:
+      operationId: deleteCity
+      tags: [admin]
+      summary: Delete a city (super_admin only)
+      parameters:
+        - in: path
+          name: cityId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required: [ok]
   /restaurants:
     post:
       operationId: createRestaurant
@@ -110,6 +155,28 @@ paths:
           schema:
             type: string
             enum: [standalone, hotel]
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            minimum: 0
+        - in: query
+          name: minRating
+          schema:
+            type: number
+            minimum: 1
+            maximum: 5
+        - in: query
+          name: sort
+          schema:
+            type: string
+            enum: [popular, rating, newest, name]
       responses:
         "200":
           description: Restaurants
@@ -416,6 +483,108 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BranchSummary"
+  /owner/branches/{branchId}:
+    get:
+      operationId: getOwnerBranch
+      tags: [restaurants]
+      summary: Get full branch detail for the owner (includes sensitive fields)
+      parameters:
+        - in: path
+          name: branchId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Branch detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerBranchDetail"
+        "403":
+          description: Not owner's branch
+        "404":
+          description: Branch not found
+    delete:
+      operationId: deleteOwnerBranch
+      tags: [restaurants]
+      summary: Soft-delete a pending branch (only before admin approval)
+      parameters:
+        - in: path
+          name: branchId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+        "400":
+          description: Branch already approved
+        "403":
+          description: Not owner's branch
+        "404":
+          description: Branch not found
+    patch:
+      operationId: updateOwnerBranchProfile
+      tags: [restaurants]
+      summary: Update the profile fields of an owned branch
+      parameters:
+        - in: path
+          name: branchId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOwnerBranchProfileRequest"
+      responses:
+        "200":
+          description: Updated branch summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSummary"
+        "400":
+          description: Validation error
+        "403":
+          description: Not owner's branch
+  /owner/branches/{branchId}/analytics:
+    get:
+      operationId: getOwnerBranchAnalytics
+      tags: [restaurants]
+      summary: Get lifetime + daily analytics for an owned branch
+      parameters:
+        - in: path
+          name: branchId
+          required: true
+          schema:
+            type: integer
+        - in: query
+          name: from
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Branch analytics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerBranchAnalytics"
+        "403":
+          description: Not owner's branch
   /owner/branches/{branchId}/request-approval:
     post:
       operationId: requestBranchApproval
@@ -466,6 +635,24 @@ paths:
           description: Invalid request
         "403":
           description: Branch does not belong to this owner
+  /owner/ads:
+    get:
+      operationId: listOwnerAds
+      tags: [restaurants]
+      summary: List all ads submitted by the logged-in owner across all branches
+      parameters:
+        - in: query
+          name: restaurantId
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Owner's ad list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OwnerAdItem"
   /owner/branches/{branchId}/ads:
     post:
       operationId: createOwnerAd
@@ -494,11 +681,86 @@ paths:
           description: Invalid request
         "403":
           description: Branch does not belong to this owner
+  /owner/branches/{branchId}/ads/{adId}:
+    patch:
+      operationId: updateOwnerAd
+      tags: [restaurants]
+      summary: Owner edits a pending/paused ad they created
+      parameters:
+        - in: path
+          name: branchId
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: adId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                imageUrl:
+                  type: string
+                startDate:
+                  type: string
+                endDate:
+                  type: string
+      responses:
+        "200":
+          description: Updated ad
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerAdItem"
+        "400":
+          description: Validation error or ad is active
+        "403":
+          description: Not owner's branch
+        "404":
+          description: Ad not found
+    delete:
+      operationId: deleteOwnerAd
+      tags: [restaurants]
+      summary: Owner cancels/deletes a pending ad they created
+      parameters:
+        - in: path
+          name: branchId
+          required: true
+          schema:
+            type: integer
+        - in: path
+          name: adId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+        "403":
+          description: Branch does not belong to this owner
+        "404":
+          description: Ad not found
   /ads:
     get:
       operationId: listAds
       tags: [ads]
-      summary: List active ads filtered by city and kind
+      summary: List active ads filtered by city, kind, and restaurant
       parameters:
         - in: query
           name: cityId
@@ -508,6 +770,18 @@ paths:
           name: kind
           schema:
             $ref: "#/components/schemas/RestaurantKind"
+        - in: query
+          name: restaurantId
+          schema:
+            type: integer
+        - in: query
+          name: limit
+          schema:
+            type: integer
+        - in: query
+          name: offset
+          schema:
+            type: integer
       responses:
         "200":
           description: Ads
@@ -522,9 +796,28 @@ paths:
       operationId: listAdminAds
       tags: [admin]
       summary: List all ads (admin)
+      parameters:
+        - in: query
+          name: restaurantId
+          schema: { type: integer }
+        - in: query
+          name: status
+          schema: { type: string, enum: [active, paused, ended] }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
       responses:
         "200":
           description: All ads
+          headers:
+            X-Total-Count:
+              schema: { type: integer }
           content:
             application/json:
               schema:
@@ -590,9 +883,34 @@ paths:
       operationId: listAdInvoices
       tags: [admin]
       summary: List all ad invoices
+      parameters:
+        - in: query
+          name: restaurantId
+          schema: { type: integer }
+        - in: query
+          name: status
+          schema: { type: string, enum: [pending, paid, cancelled] }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer }
+        - in: query
+          name: offset
+          schema: { type: integer }
+        - in: query
+          name: fromDate
+          schema: { type: string, format: date }
+        - in: query
+          name: toDate
+          schema: { type: string, format: date }
       responses:
         "200":
           description: Ad invoices
+          headers:
+            X-Total-Count:
+              schema: { type: integer }
           content:
             application/json:
               schema:
@@ -656,9 +974,34 @@ paths:
       operationId: listSubscriptionInvoices
       tags: [admin]
       summary: List all restaurant subscription invoices
+      parameters:
+        - in: query
+          name: restaurantId
+          schema: { type: integer }
+        - in: query
+          name: status
+          schema: { type: string, enum: [pending, paid, cancelled] }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer }
+        - in: query
+          name: offset
+          schema: { type: integer }
+        - in: query
+          name: fromDate
+          schema: { type: string, format: date }
+        - in: query
+          name: toDate
+          schema: { type: string, format: date }
       responses:
         "200":
           description: Subscription invoices
+          headers:
+            X-Total-Count:
+              schema: { type: integer }
           content:
             application/json:
               schema:
@@ -826,6 +1169,12 @@ paths:
       operationId: getAdminOverview
       tags: [admin]
       summary: Admin overview metrics and restaurant statuses
+      parameters:
+        - in: query
+          name: approvalStatus
+          schema:
+            type: string
+            enum: [draft, pending, approved, rejected]
       responses:
         "200":
           description: Admin overview
@@ -897,6 +1246,18 @@ paths:
                 $ref: "#/components/schemas/AdminRestaurantFull"
         "404":
           description: Not found
+  /admin/restaurants/{restaurantId}/reset-rating:
+    post:
+      operationId: resetRestaurantRating
+      tags: [admin]
+      summary: Reset a restaurant's rating and rating count to zero (super_admin only)
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      responses:
+        "200":
+          description: Rating reset successfully
+        "404":
+          description: Restaurant not found
   /admin/restaurants/{restaurantId}/approval:
     patch:
       operationId: updateRestaurantApproval
@@ -985,6 +1346,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OwnerToAdminMessage"
+  /owner/sent-messages:
+    get:
+      operationId: listOwnerSentMessages
+      tags: [owner]
+      summary: List messages sent by the owner to admin
+      responses:
+        "200":
+          description: Sent messages list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OwnerToAdminMessage"
   /owner/messages/{messageId}/read:
     patch:
       operationId: markMessageRead
@@ -1080,6 +1455,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BranchMessage"
+  /admin/restaurants/{restaurantId}/notes:
+    patch:
+      operationId: updateRestaurantAdminNotes
+      tags: [admin]
+      summary: Update internal admin notes for a restaurant
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                adminNotes:
+                  type: string
+                  nullable: true
+              required: [adminNotes]
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required: [ok]
   /admin/restaurants/{restaurantId}/subscription:
     patch:
       operationId: updateRestaurantSubscription
@@ -1252,10 +1656,28 @@ paths:
           schema:
             type: integer
             default: 0
-        - name: adminId
+        - name: action
           in: query
           schema:
-            type: integer
+            type: string
+        - name: adminName
+          in: query
+          schema:
+            type: string
+        - name: targetName
+          in: query
+          schema:
+            type: string
+        - name: dateFrom
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: dateTo
+          in: query
+          schema:
+            type: string
+            format: date
       responses:
         "200":
           description: Audit log entries
@@ -1324,6 +1746,15 @@ components:
         nameEn:
           type: string
       required: [nameAr, nameEn]
+    UpdateCityRequest:
+      type: object
+      properties:
+        nameAr:
+          type: string
+        nameEn:
+          type: string
+        isActive:
+          type: boolean
     ImageItem:
       type: object
       properties:
@@ -1342,15 +1773,50 @@ components:
     RestaurantKind:
       type: string
       enum: [restaurant, cafe]
+    OwnerAdItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        restaurantId:
+          type: integer
+        restaurantName:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        imageUrl:
+          type: string
+        cityId:
+          type: integer
+        cityNameAr:
+          type: string
+          nullable: true
+        kind:
+          $ref: "#/components/schemas/RestaurantKind"
+        status:
+          $ref: "#/components/schemas/AdStatus"
+        isActive:
+          type: boolean
+        startDate:
+          type: string
+        endDate:
+          type: string
+        price:
+          type: integer
+        createdAt:
+          type: string
+      required: [id, restaurantId, restaurantName, title, imageUrl, cityId, kind, status, isActive, startDate, endDate, price, createdAt]
     AdStatus:
       type: string
-      enum: [active, paused, expired]
+      enum: [active, paused, ended, pending]
     AdInvoiceStatus:
       type: string
       enum: [pending, paid, cancelled]
     SubscriptionStatus:
       type: string
-      enum: [active, expired]
+      enum: [active, expired, inactive]
     ApprovalStatus:
       type: string
       enum: [draft, pending, approved, hidden, rejected]
@@ -1401,7 +1867,9 @@ components:
           type: integer
         status:
           $ref: "#/components/schemas/AdStatus"
-      required: [id, restaurantId, cityId, kind, imageUrl, title, description, startDate, endDate, price, status]
+        isActive:
+          type: boolean
+      required: [id, restaurantId, cityId, kind, imageUrl, title, description, startDate, endDate, price, status, isActive]
     AdWithRestaurant:
       allOf:
         - $ref: "#/components/schemas/Ad"
@@ -1471,6 +1939,8 @@ components:
           type: integer
         status:
           $ref: "#/components/schemas/AdStatus"
+        isActive:
+          type: boolean
     AdInvoiceWithDetails:
       type: object
       properties:
@@ -1484,6 +1954,12 @@ components:
           type: string
         adTitle:
           type: string
+        ownerName:
+          type: string
+          nullable: true
+        ownerEmail:
+          type: string
+          nullable: true
         amount:
           type: integer
         status:
@@ -1531,6 +2007,12 @@ components:
           type: integer
         restaurantName:
           type: string
+        ownerName:
+          type: string
+          nullable: true
+        ownerEmail:
+          type: string
+          nullable: true
         amount:
           type: integer
         status:
@@ -1643,6 +2125,12 @@ components:
           $ref: "#/components/schemas/RestaurantKind"
         cityId:
           type: integer
+        cityNameAr:
+          type: string
+          nullable: true
+        logoUrl:
+          type: string
+          nullable: true
         approvalStatus:
           $ref: "#/components/schemas/ApprovalStatus"
         subscriptionStatus:
@@ -1650,7 +2138,161 @@ components:
         subscriptionEndsAt:
           type: string
           format: date
+        rating:
+          type: string
+        ratingCount:
+          type: integer
+        rejectionReason:
+          type: string
+          nullable: true
+        commercialRegImageUrl:
+          type: string
+          nullable: true
+        pendingInvoiceCount:
+          type: integer
+        unreadMessageCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
       required: [id, name, kind, cityId, approvalStatus, subscriptionStatus, subscriptionEndsAt]
+    OwnerBranchDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          nullable: true
+        kind:
+          $ref: "#/components/schemas/RestaurantKind"
+        email:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        summary:
+          type: string
+          nullable: true
+        googleMapsUrl:
+          type: string
+          nullable: true
+        latitude:
+          type: string
+          nullable: true
+        longitude:
+          type: string
+          nullable: true
+        logoUrl:
+          type: string
+          nullable: true
+        cityId:
+          type: integer
+          nullable: true
+        cuisineType:
+          type: string
+          nullable: true
+        venueType:
+          type: string
+          nullable: true
+        approvalStatus:
+          $ref: "#/components/schemas/ApprovalStatus"
+        subscriptionStatus:
+          $ref: "#/components/schemas/SubscriptionStatus"
+        subscriptionEndsAt:
+          type: string
+          nullable: true
+        rating:
+          type: string
+        ratingCount:
+          type: integer
+        rejectionReason:
+          type: string
+          nullable: true
+        commercialRegImageUrl:
+          type: string
+          nullable: true
+        commercialRegNumber:
+          type: string
+          nullable: true
+        commercialRegName:
+          type: string
+          nullable: true
+        shopLicenseImageUrl:
+          type: string
+          nullable: true
+        requiresReApproval:
+          type: boolean
+          default: false
+        updatedAt:
+          type: string
+      required: [id, kind, approvalStatus, subscriptionStatus, rating, ratingCount]
+    UpdateOwnerBranchProfileRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        summary:
+          type: string
+          maxLength: 500
+        phone:
+          type: string
+        googleMapsUrl:
+          type: string
+          maxLength: 500
+        latitude:
+          type: string
+        longitude:
+          type: string
+        cuisineType:
+          type: string
+        venueType:
+          type: string
+          enum: [standalone, hotel]
+        logoUrl:
+          type: string
+          maxLength: 1000
+        cityId:
+          type: integer
+        kind:
+          $ref: "#/components/schemas/RestaurantKind"
+    OwnerBranchAnalytics:
+      type: object
+      properties:
+        lifetime:
+          type: object
+          properties:
+            visitClicks:
+              type: integer
+            callClicks:
+              type: integer
+            locationClicks:
+              type: integer
+            shareClicks:
+              type: integer
+          required: [visitClicks, callClicks, locationClicks, shareClicks]
+        daily:
+          type: array
+          items:
+            type: object
+            properties:
+              day:
+                type: string
+              visitClicks:
+                type: integer
+              callClicks:
+                type: integer
+              locationClicks:
+                type: integer
+              shareClicks:
+                type: integer
+            required: [day, visitClicks, callClicks, locationClicks, shareClicks]
+      required: [lifetime, daily]
     UpdateOwnBranchSubscriptionRequest:
       type: object
       properties:
@@ -1683,9 +2325,11 @@ components:
         commercialRegFileUrl:
           type: string
           nullable: true
+        isActive:
+          type: boolean
         createdAt:
           type: string
-      required: [id, name, email]
+      required: [id, name, email, isActive]
     UpdateOwnerProfileRequest:
       type: object
       properties:
@@ -1694,6 +2338,12 @@ components:
         phone:
           type: string
         vatNumber:
+          type: string
+        commercialRegNumber:
+          type: string
+        commercialRegName:
+          type: string
+        commercialRegFileUrl:
           type: string
     RegisterOwnerAccountRequest:
       type: object
@@ -1808,19 +2458,21 @@ components:
           enum: [standalone, hotel]
         approvalStatus:
           $ref: "#/components/schemas/ApprovalStatus"
-        rejectionReason:
-          type: string
-          nullable: true
         subscriptionStatus:
           $ref: "#/components/schemas/SubscriptionStatus"
         subscriptionEndsAt:
           type: string
           format: date
+        analytics:
+          $ref: "#/components/schemas/AnalyticsSummary"
         packages:
           type: array
           items:
             $ref: "#/components/schemas/MealPackage"
-      required: [id, cityId, cityNameAr, kind, name, logoUrl, summary, phone, googleMapsUrl, rating, ratingCount, venueType, approvalStatus, subscriptionStatus, subscriptionEndsAt, packages]
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, cityId, cityNameAr, kind, name, logoUrl, summary, phone, googleMapsUrl, rating, ratingCount, venueType, approvalStatus, subscriptionStatus, subscriptionEndsAt, analytics, packages]
     RestaurantDetail:
       allOf:
         - $ref: "#/components/schemas/RestaurantCard"
@@ -1840,6 +2492,9 @@ components:
                 $ref: "#/components/schemas/MenuItem"
             analytics:
               $ref: "#/components/schemas/AnalyticsSummary"
+            rejectionReason:
+              type: string
+              nullable: true
             commercialRegImageUrl:
               type: string
               nullable: true
@@ -1861,13 +2516,15 @@ components:
     AnalyticsSummary:
       type: object
       properties:
+        visitClicks:
+          type: integer
         callClicks:
           type: integer
         locationClicks:
           type: integer
         shareClicks:
           type: integer
-      required: [callClicks, locationClicks, shareClicks]
+      required: [visitClicks, callClicks, locationClicks, shareClicks]
     UpdateRestaurantProfileRequest:
       type: object
       properties:
@@ -1968,7 +2625,7 @@ components:
       properties:
         eventType:
           type: string
-          enum: [call, location, share]
+          enum: [call, location, share, view]
       required: [eventType]
     UpdateApprovalRequest:
       type: object
@@ -2013,6 +2670,9 @@ components:
         rejectionReason:
           type: string
           nullable: true
+        adminNotes:
+          type: string
+          nullable: true
         subscriptionStatus:
           $ref: "#/components/schemas/SubscriptionStatus"
         subscriptionEndsAt:
@@ -2020,6 +2680,15 @@ components:
           format: date
         analytics:
           $ref: "#/components/schemas/AnalyticsSummary"
+        ownerName:
+          type: string
+          nullable: true
+        ownerEmail:
+          type: string
+          nullable: true
+        requiresReApproval:
+          type: boolean
+          default: false
       required: [id, name, cityNameAr, kind, approvalStatus, subscriptionStatus, subscriptionEndsAt, analytics]
     AdminRestaurantFull:
       type: object
@@ -2076,6 +2745,12 @@ components:
         shopLicenseImageUrl:
           type: string
           nullable: true
+        adminNotes:
+          type: string
+          nullable: true
+        requiresReApproval:
+          type: boolean
+          default: false
         createdAt:
           type: string
           format: date-time
@@ -2097,6 +2772,22 @@ components:
             $ref: "#/components/schemas/MenuItem"
         analytics:
           $ref: "#/components/schemas/AnalyticsSummary"
+        owner:
+          nullable: true
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            email:
+              type: string
+            phone:
+              type: string
+              nullable: true
+            isActive:
+              type: boolean
+          required: [id, name, email, isActive]
       required: [id, name, phone, cityId, cityNameAr, kind, venueType, summary, googleMapsUrl, logoUrl, rating, ratingCount, approvalStatus, subscriptionStatus, subscriptionEndsAt, packages, venueGallery, menuGallery, menuItems, analytics, createdAt]
     ArchivedRestaurantItem:
       type: object
@@ -2115,15 +2806,32 @@ components:
         deletedAt:
           type: string
           format: date-time
+        ownerName:
+          type: string
+          nullable: true
+        ownerEmail:
+          type: string
+          nullable: true
       required: [id, name, cityNameAr, kind, deletedAt]
     AdminOverview:
       type: object
       properties:
         totalRestaurants:
           type: integer
+        totalOwnerAccounts:
+          type: integer
+          default: 0
+        deletedRestaurants:
+          type: integer
+          default: 0
         activeSubscriptions:
           type: integer
+        expiredOrInactiveSubscriptions:
+          type: integer
+          default: 0
         pendingApprovals:
+          type: integer
+        totalVisitClicks:
           type: integer
         totalCallClicks:
           type: integer
@@ -2134,11 +2842,30 @@ components:
         pendingSubscriptionRequests:
           type: integer
           default: 0
+        pendingAdInvoices:
+          type: integer
+          default: 0
+        unreadMessages:
+          type: integer
+          default: 0
+        totalSubscriptionRevenue:
+          type: number
+          default: 0
+        signupTrend:
+          type: array
+          items:
+            type: object
+            properties:
+              day:
+                type: string
+              count:
+                type: integer
+            required: [day, count]
         restaurants:
           type: array
           items:
             $ref: "#/components/schemas/AdminRestaurantStatus"
-      required: [totalRestaurants, activeSubscriptions, pendingApprovals, totalCallClicks, totalLocationClicks, totalActiveAds, pendingSubscriptionRequests, restaurants]
+      required: [totalRestaurants, totalOwnerAccounts, activeSubscriptions, pendingApprovals, totalVisitClicks, totalCallClicks, totalLocationClicks, totalActiveAds, pendingSubscriptionRequests, pendingAdInvoices, unreadMessages, totalSubscriptionRevenue, signupTrend, restaurants]
     BranchMessage:
       type: object
       properties:
@@ -2363,6 +3090,8 @@ components:
           type: string
         restaurantCount:
           type: integer
+        activeSubscriptionCount:
+          type: integer
       required: [id, name, email, isActive, createdAt, restaurantCount]
     AdminOwnerAccountRestaurantItem:
       type: object
@@ -2374,11 +3103,39 @@ components:
           nullable: true
         kind:
           type: string
+        logoUrl:
+          type: string
+          nullable: true
         approvalStatus:
           type: string
         subscriptionStatus:
           type: string
+        subscriptionEndsAt:
+          type: string
+          nullable: true
+        rejectionReason:
+          type: string
+          nullable: true
       required: [id, kind, approvalStatus, subscriptionStatus]
+    AdminOwnerAccountDetailInvoice:
+      type: object
+      properties:
+        id:
+          type: integer
+        restaurantId:
+          type: integer
+        amount:
+          type: number
+        status:
+          type: string
+        dueDate:
+          type: string
+        paidAt:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required: [id, restaurantId, amount, status, dueDate, createdAt]
     AdminOwnerAccountDetail:
       allOf:
         - $ref: "#/components/schemas/AdminOwnerAccountSummary"
@@ -2388,7 +3145,11 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/AdminOwnerAccountRestaurantItem"
-          required: [restaurants]
+            invoices:
+              type: array
+              items:
+                $ref: "#/components/schemas/AdminOwnerAccountDetailInvoice"
+          required: [restaurants, invoices]
     UpdateAdminOwnerAccountRequest:
       type: object
       properties:

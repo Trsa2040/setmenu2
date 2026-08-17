@@ -9,5 +9,9 @@
 export type GetAdminAuditLogParams = {
   limit?: number;
   offset?: number;
-  adminId?: number;
+  action?: string;
+  adminName?: string;
+  targetName?: string;
+  dateFrom?: Date;
+  dateTo?: Date;
 };

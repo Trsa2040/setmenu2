@@ -11,5 +11,6 @@ export type AdStatus = (typeof AdStatus)[keyof typeof AdStatus];
 export const AdStatus = {
   active: "active",
   paused: "paused",
-  expired: "expired",
+  ended: "ended",
+  pending: "pending",
 } as const;

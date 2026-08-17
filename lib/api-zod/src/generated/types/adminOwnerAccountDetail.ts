@@ -5,9 +5,11 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AdminOwnerAccountDetailInvoice } from "./adminOwnerAccountDetailInvoice";
 import type { AdminOwnerAccountRestaurantItem } from "./adminOwnerAccountRestaurantItem";
 import type { AdminOwnerAccountSummary } from "./adminOwnerAccountSummary";
 
 export type AdminOwnerAccountDetail = AdminOwnerAccountSummary & {
   restaurants: AdminOwnerAccountRestaurantItem[];
+  invoices: AdminOwnerAccountDetailInvoice[];
 };

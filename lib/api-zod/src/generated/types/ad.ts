@@ -20,4 +20,5 @@ export interface Ad {
   endDate: Date;
   price: number;
   status: AdStatus;
+  isActive: boolean;
 }

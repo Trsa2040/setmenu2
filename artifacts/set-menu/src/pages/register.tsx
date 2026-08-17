@@ -1,5 +1,5 @@
 import { useRegisterOwnerAccount } from "@workspace/api-client-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -43,14 +43,21 @@ const Field = ({
 export default function RegisterPage() {
   const { toast } = useToast();
   const registerMutation = useRegisterOwnerAccount();
-  const { refetch } = useAuth();
+  const { user, refetch } = useAuth();
   const [, navigate] = useLocation();
+
+  // Redirect already-authenticated owners to their dashboard
+  useEffect(() => {
+    if (user) navigate("/vendor", { replace: true });
+  }, [user]);
 
   const [showPass, setShowPass] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [confirmBlurred, setConfirmBlurred] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [crFileUrl, setCrFileUrl] = useState("");
+  const [isUploadingCr, setIsUploadingCr] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [form, setForm] = useState({
     companyName: "",
@@ -70,38 +77,23 @@ export default function RegisterPage() {
     const trimmedPhone = form.phone.trim().replace(/\s/g, "");
     const trimmedName  = form.companyName.trim();
 
-    if (!trimmedName || !trimmedEmail || !trimmedPhone || !form.password) {
-      toast({ title: "يرجى ملء جميع الحقول الإلزامية", variant: "destructive" });
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      toast({ title: "البريد الإلكتروني غير صالح", variant: "destructive" });
-      return;
-    }
-    if (!/^(\+?966|05)\d{8}$/.test(trimmedPhone)) {
-      toast({ title: "رقم الهاتف غير صالح", description: "أدخل رقماً سعودياً صحيحاً (مثال: 05xxxxxxxx أو +966xxxxxxxxx)", variant: "destructive" });
-      return;
-    }
-    if (form.password !== form.confirmPassword) {
-      toast({ title: "كلمة المرور وتأكيدها غير متطابقتين", variant: "destructive" });
-      return;
-    }
-    if (form.password.length < 8) {
-      toast({ title: "كلمة المرور يجب أن تكون 8 أحرف على الأقل", variant: "destructive" });
-      return;
-    }
-    if (!form.commercialRegNumber || form.commercialRegNumber.length !== 10) {
-      toast({ title: "رقم السجل التجاري يجب أن يكون 10 أرقام", variant: "destructive" });
-      return;
-    }
-    if (!crFileUrl) {
-      toast({ title: "يرجى رفع صورة السجل التجاري", variant: "destructive" });
-      return;
-    }
-    if (!termsAccepted) {
-      toast({ title: "يرجى الموافقة على الشروط والأحكام", variant: "destructive" });
-      return;
-    }
+    const errs: Record<string, string> = {};
+    if (!trimmedName)      errs.companyName = "اسم الشركة مطلوب";
+    if (!trimmedEmail)     errs.email = "البريد الإلكتروني مطلوب";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) errs.email = "البريد الإلكتروني غير صالح";
+    if (!trimmedPhone)     errs.phone = "رقم الهاتف مطلوب";
+    else if (!/^(05\d{8}|\+9665\d{8})$/.test(trimmedPhone)) errs.phone = "أدخل رقماً سعودياً (05XXXXXXXX أو +9665XXXXXXXX)";
+    if (!form.password)    errs.password = "كلمة المرور مطلوبة";
+    else if (form.password.length < 8) errs.password = "8 أحرف على الأقل";
+    else if (form.password.length > 128) errs.password = "كلمة المرور طويلة جداً";
+    else if (!/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?]/.test(form.password)) errs.password = "يجب أن تحتوي على رقم أو رمز خاص";
+    if (form.password && form.confirmPassword && form.password !== form.confirmPassword) errs.confirmPassword = "كلمتا المرور غير متطابقتين";
+    if (!form.commercialRegNumber || form.commercialRegNumber.length !== 10) errs.commercialRegNumber = "السجل التجاري يجب أن يكون 10 أرقام";
+    if (!crFileUrl)        errs.crFile = "يرجى رفع صورة السجل التجاري";
+    if (!termsAccepted)    errs.terms = "يرجى الموافقة على الشروط";
+
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) return;
 
     registerMutation.mutate(
       {
@@ -196,36 +188,38 @@ export default function RegisterPage() {
             <Field label="البريد الإلكتروني" required filled={!!form.email} icon={Mail}
               hint="للدخول واستلام الفواتير والإشعارات القانونية">
               <input
-                className={inputCls}
+                className={cn(inputCls, fieldErrors.email && "border-red-400 focus:border-red-400")}
                 placeholder="you@company.com"
                 type="email"
                 value={form.email}
-                onChange={set("email")}
+                onChange={(e) => { set("email")(e); if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: "" })); }}
                 dir="ltr"
                 maxLength={254}
               />
+              {fieldErrors.email && <p className="text-xs text-red-500 mt-1">{fieldErrors.email}</p>}
             </Field>
 
             <Field label="رقم الجوال الرئيسي" required filled={!!form.phone} icon={Phone}
               hint="للتواصل وإرسال تنبيهات النظام">
               <input
-                className={inputCls}
+                className={cn(inputCls, fieldErrors.phone && "border-red-400 focus:border-red-400")}
                 placeholder="05XXXXXXXX"
                 value={form.phone}
-                onChange={set("phone")}
+                onChange={(e) => { set("phone")(e); if (fieldErrors.phone) setFieldErrors((p) => ({ ...p, phone: "" })); }}
                 dir="ltr"
                 maxLength={15}
               />
+              {fieldErrors.phone && <p className="text-xs text-red-500 mt-1">{fieldErrors.phone}</p>}
             </Field>
 
             <Field label="كلمة المرور" required filled={!!form.password} icon={Lock}>
               <div className="relative">
                 <input
-                  className={cn(inputCls, "pl-10")}
-                  placeholder="8 أحرف على الأقل"
+                  className={cn(inputCls, "pl-10", fieldErrors.password && "border-red-400 focus:border-red-400")}
+                  placeholder="8 أحرف + رقم أو رمز"
                   type={showPass ? "text" : "password"}
                   value={form.password}
-                  onChange={set("password")}
+                  onChange={(e) => { set("password")(e); if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: "" })); }}
                   dir="ltr"
                 />
                 <button
@@ -236,6 +230,7 @@ export default function RegisterPage() {
                   {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+              {fieldErrors.password && <p className="text-xs text-red-500 mt-1">{fieldErrors.password}</p>}
             </Field>
 
             <Field
@@ -339,12 +334,14 @@ export default function RegisterPage() {
             <Field label="ملف السجل التجاري" required filled={!!crFileUrl} icon={FileText} col2
               hint="PDF أو صورة — للتحقق من قِبل الإدارة المركزية">
               <ImageUploadButton
-                onUploaded={setCrFileUrl}
+                onUploaded={(url) => { setCrFileUrl(url); setIsUploadingCr(false); if (fieldErrors.crFile) setFieldErrors((p) => ({ ...p, crFile: "" })); }}
                 existingUrl={crFileUrl}
                 onRemove={() => setCrFileUrl("")}
+                onUploadStart={() => setIsUploadingCr(true)}
                 label="ارفع ملف السجل التجاري (PDF أو صورة)"
                 required
               />
+              {fieldErrors.crFile && <p className="text-xs text-red-500 mt-1">{fieldErrors.crFile}</p>}
             </Field>
           </div>
         </CardContent>
@@ -357,7 +354,7 @@ export default function RegisterPage() {
             <Checkbox
               id="terms"
               checked={termsAccepted}
-              onCheckedChange={(v) => setTermsAccepted(!!v)}
+              onCheckedChange={(v) => { setTermsAccepted(!!v); if (fieldErrors.terms) setFieldErrors((p) => ({ ...p, terms: "" })); }}
               className="mt-0.5"
             />
             <label htmlFor="terms" className="text-sm leading-6 cursor-pointer select-none">
@@ -366,6 +363,7 @@ export default function RegisterPage() {
               الخاصة بمنصة Set Menu.
             </label>
           </div>
+          {fieldErrors.terms && <p className="text-xs text-red-500 mt-1 mr-7">{fieldErrors.terms}</p>}
         </CardContent>
       </Card>
 
@@ -373,7 +371,7 @@ export default function RegisterPage() {
       <div className="space-y-3">
         <Button
           onClick={() => { void handleSubmit(); }}
-          disabled={registerMutation.isPending || !termsAccepted}
+          disabled={registerMutation.isPending || !termsAccepted || isUploadingCr}
           className="w-full h-12 rounded-2xl font-bold text-base shadow-lg shadow-primary/25 gap-2"
         >
           {registerMutation.isPending ? (

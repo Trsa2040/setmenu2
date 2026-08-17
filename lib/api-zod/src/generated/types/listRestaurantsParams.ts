@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ListRestaurantsSort } from "./listRestaurantsSort";
 import type { ListRestaurantsVenueType } from "./listRestaurantsVenueType";
 import type { RestaurantKind } from "./restaurantKind";
 
@@ -14,4 +15,19 @@ export type ListRestaurantsParams = {
   kind?: RestaurantKind;
   cuisineType?: string;
   venueType?: ListRestaurantsVenueType;
+  /**
+   * @minimum 1
+   * @maximum 500
+   */
+  limit?: number;
+  /**
+   * @minimum 0
+   */
+  offset?: number;
+  /**
+   * @minimum 1
+   * @maximum 5
+   */
+  minRating?: number;
+  sort?: ListRestaurantsSort;
 };

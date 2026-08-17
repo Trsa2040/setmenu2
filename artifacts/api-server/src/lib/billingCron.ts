@@ -1,5 +1,5 @@
 import cron from "node-cron";
-import { eq, and, isNull } from "drizzle-orm";
+import { eq, and, isNull, lt, sql } from "drizzle-orm";
 import { db, restaurantsTable, subscriptionInvoicesTable, branchMessagesTable } from "@workspace/db";
 import { logger } from "./logger";
 
@@ -10,11 +10,41 @@ export function firstOfNextMonth(): string {
   return d.toISOString().slice(0, 10);
 }
 
+export async function expireOverdueSubscriptions(): Promise<void> {
+  // Find and expire overdue subscriptions
+  const expired = await db
+    .update(restaurantsTable)
+    .set({ subscriptionStatus: "expired" })
+    .where(and(
+      eq(restaurantsTable.subscriptionStatus, "active"),
+      isNull(restaurantsTable.deletedAt),
+      sql`${restaurantsTable.subscriptionEndsAt}::date < CURRENT_DATE`,
+    ))
+    .returning({ id: restaurantsTable.id, name: restaurantsTable.name, subscriptionEndsAt: restaurantsTable.subscriptionEndsAt });
+
+  if (expired.length === 0) return;
+
+  logger.info({ count: expired.length }, "billingCron: expired overdue subscriptions");
+
+  // Notify each affected restaurant via in-app inbox
+  for (const r of expired) {
+    await db.insert(branchMessagesTable).values({
+      restaurantId: r.id,
+      subject: "انتهى اشتراكك",
+      body: `مرحباً،\n\nانتهى اشتراكك في منصة سيت منيو بتاريخ ${r.subscriptionEndsAt}.\n\nلإعادة تفعيل اشتراكك وإظهار منشأتك للزوار، يرجى التواصل مع الإدارة.\n\nشكراً — فريق سيت منيو`,
+      isRead: false,
+    });
+  }
+}
+
 export async function generateMonthlyInvoices(): Promise<void> {
+  // First, expire any subscriptions whose end date has already passed
+  await expireOverdueSubscriptions();
+
   const dueDate = firstOfNextMonth();
   const monthLabel = new Date().toLocaleDateString("ar-SA", { year: "numeric", month: "long" });
 
-  // All active, non-deleted restaurants
+  // All still-active, non-deleted restaurants
   const restaurants = await db
     .select({
       id: restaurantsTable.id,

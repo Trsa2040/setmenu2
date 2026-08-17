@@ -10,4 +10,7 @@ import type { RestaurantKind } from "./restaurantKind";
 export type ListAdsParams = {
   cityId?: number;
   kind?: RestaurantKind;
+  restaurantId?: number;
+  limit?: number;
+  offset?: number;
 };

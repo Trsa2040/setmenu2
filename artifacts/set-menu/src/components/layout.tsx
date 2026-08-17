@@ -1,6 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { Heart, UtensilsCrossed, Coffee, User, LayoutDashboard } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useFavorites } from "@/hooks/use-favorites";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -12,6 +13,8 @@ interface LayoutProps {
 ───────────────────────────────────────────── */
 export function VisitorLayout({ children }: LayoutProps) {
   const [location] = useLocation();
+  const { favorites } = useFavorites();
+  const favCount = favorites.length;
 
   const navItems = [
     { href: "/", icon: UtensilsCrossed, label: "مطاعم" },
@@ -39,6 +42,7 @@ export function VisitorLayout({ children }: LayoutProps) {
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href);
+              const isFav = item.href === "/favorites";
               return (
                 <Link
                   key={item.href}
@@ -52,6 +56,11 @@ export function VisitorLayout({ children }: LayoutProps) {
                 >
                   <Icon className="h-4 w-4" />
                   {item.label}
+                  {isFav && favCount > 0 && (
+                    <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-black flex items-center justify-center">
+                      {favCount}
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -71,6 +80,7 @@ export function VisitorLayout({ children }: LayoutProps) {
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
+            const isFav = item.href === "/favorites";
             return (
               <Link
                 key={item.href}
@@ -78,13 +88,18 @@ export function VisitorLayout({ children }: LayoutProps) {
                 className="flex flex-col items-center justify-center w-full h-full gap-1"
               >
                 <div className={cn(
-                  "w-11 h-7 flex items-center justify-center rounded-full transition-all",
+                  "w-11 h-7 flex items-center justify-center rounded-full transition-all relative",
                   active ? "bg-primary/15" : ""
                 )}>
                   <Icon
                     className={cn("h-5 w-5 transition-colors", active ? "text-primary" : "text-gray-400")}
                     strokeWidth={active ? 2.5 : 2}
                   />
+                  {isFav && favCount > 0 && (
+                    <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-primary text-primary-foreground text-[9px] font-black flex items-center justify-center">
+                      {favCount > 9 ? "9+" : favCount}
+                    </span>
+                  )}
                 </div>
                 <span className={cn("text-[10px] font-bold transition-colors", active ? "text-primary" : "text-gray-400")}>
                   {item.label}

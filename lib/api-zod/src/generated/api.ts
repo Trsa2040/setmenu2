@@ -34,6 +34,37 @@ export const CreateCityBody = zod.object({
 });
 
 /**
+ * @summary Update a city (super_admin only)
+ */
+export const UpdateCityParams = zod.object({
+  cityId: zod.coerce.number(),
+});
+
+export const UpdateCityBody = zod.object({
+  nameAr: zod.string().optional(),
+  nameEn: zod.string().optional(),
+  isActive: zod.boolean().optional(),
+});
+
+export const UpdateCityResponse = zod.object({
+  id: zod.number(),
+  nameAr: zod.string(),
+  nameEn: zod.string(),
+  isActive: zod.boolean(),
+});
+
+/**
+ * @summary Delete a city (super_admin only)
+ */
+export const DeleteCityParams = zod.object({
+  cityId: zod.coerce.number(),
+});
+
+export const DeleteCityResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
  * @summary Register a new restaurant or cafe
  */
 
@@ -78,12 +109,30 @@ export const CreateRestaurantBody = zod.object({
 /**
  * @summary List public restaurants
  */
+export const listRestaurantsQueryLimitMax = 500;
+
+export const listRestaurantsQueryOffsetMin = 0;
+
+export const listRestaurantsQueryMinRatingMax = 5;
+
 export const ListRestaurantsQueryParams = zod.object({
   cityId: zod.coerce.number().optional(),
   search: zod.coerce.string().optional(),
   kind: zod.enum(["restaurant", "cafe"]).optional(),
   cuisineType: zod.coerce.string().optional(),
   venueType: zod.enum(["standalone", "hotel"]).optional(),
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listRestaurantsQueryLimitMax)
+    .optional(),
+  offset: zod.coerce.number().min(listRestaurantsQueryOffsetMin).optional(),
+  minRating: zod.coerce
+    .number()
+    .min(1)
+    .max(listRestaurantsQueryMinRatingMax)
+    .optional(),
+  sort: zod.enum(["popular", "rating", "newest", "name"]).optional(),
 });
 
 export const ListRestaurantsResponseItem = zod.object({
@@ -109,9 +158,14 @@ export const ListRestaurantsResponseItem = zod.object({
     "hidden",
     "rejected",
   ]),
-  rejectionReason: zod.string().nullish(),
-  subscriptionStatus: zod.enum(["active", "expired"]),
+  subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
   subscriptionEndsAt: zod.coerce.date(),
+  analytics: zod.object({
+    visitClicks: zod.number(),
+    callClicks: zod.number(),
+    locationClicks: zod.number(),
+    shareClicks: zod.number(),
+  }),
   packages: zod.array(
     zod.object({
       id: zod.number(),
@@ -131,6 +185,7 @@ export const ListRestaurantsResponseItem = zod.object({
       isActive: zod.boolean(),
     }),
   ),
+  createdAt: zod.coerce.date().optional(),
 });
 export const ListRestaurantsResponse = zod.array(ListRestaurantsResponseItem);
 
@@ -165,9 +220,14 @@ export const GetRestaurantResponse = zod
       "hidden",
       "rejected",
     ]),
-    rejectionReason: zod.string().nullish(),
-    subscriptionStatus: zod.enum(["active", "expired"]),
+    subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
     subscriptionEndsAt: zod.coerce.date(),
+    analytics: zod.object({
+      visitClicks: zod.number(),
+      callClicks: zod.number(),
+      locationClicks: zod.number(),
+      shareClicks: zod.number(),
+    }),
     packages: zod.array(
       zod.object({
         id: zod.number(),
@@ -187,6 +247,7 @@ export const GetRestaurantResponse = zod
         isActive: zod.boolean(),
       }),
     ),
+    createdAt: zod.coerce.date().optional(),
   })
   .and(
     zod.object({
@@ -216,10 +277,12 @@ export const GetRestaurantResponse = zod
         }),
       ),
       analytics: zod.object({
+        visitClicks: zod.number(),
         callClicks: zod.number(),
         locationClicks: zod.number(),
         shareClicks: zod.number(),
       }),
+      rejectionReason: zod.string().nullish(),
       commercialRegImageUrl: zod.string().nullish(),
     }),
   );
@@ -264,9 +327,14 @@ export const UpdateRestaurantProfileResponse = zod
       "hidden",
       "rejected",
     ]),
-    rejectionReason: zod.string().nullish(),
-    subscriptionStatus: zod.enum(["active", "expired"]),
+    subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
     subscriptionEndsAt: zod.coerce.date(),
+    analytics: zod.object({
+      visitClicks: zod.number(),
+      callClicks: zod.number(),
+      locationClicks: zod.number(),
+      shareClicks: zod.number(),
+    }),
     packages: zod.array(
       zod.object({
         id: zod.number(),
@@ -286,6 +354,7 @@ export const UpdateRestaurantProfileResponse = zod
         isActive: zod.boolean(),
       }),
     ),
+    createdAt: zod.coerce.date().optional(),
   })
   .and(
     zod.object({
@@ -315,10 +384,12 @@ export const UpdateRestaurantProfileResponse = zod
         }),
       ),
       analytics: zod.object({
+        visitClicks: zod.number(),
         callClicks: zod.number(),
         locationClicks: zod.number(),
         shareClicks: zod.number(),
       }),
+      rejectionReason: zod.string().nullish(),
       commercialRegImageUrl: zod.string().nullish(),
     }),
   );
@@ -364,9 +435,14 @@ export const ReplaceRestaurantGalleryResponse = zod
       "hidden",
       "rejected",
     ]),
-    rejectionReason: zod.string().nullish(),
-    subscriptionStatus: zod.enum(["active", "expired"]),
+    subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
     subscriptionEndsAt: zod.coerce.date(),
+    analytics: zod.object({
+      visitClicks: zod.number(),
+      callClicks: zod.number(),
+      locationClicks: zod.number(),
+      shareClicks: zod.number(),
+    }),
     packages: zod.array(
       zod.object({
         id: zod.number(),
@@ -386,6 +462,7 @@ export const ReplaceRestaurantGalleryResponse = zod
         isActive: zod.boolean(),
       }),
     ),
+    createdAt: zod.coerce.date().optional(),
   })
   .and(
     zod.object({
@@ -415,10 +492,12 @@ export const ReplaceRestaurantGalleryResponse = zod
         }),
       ),
       analytics: zod.object({
+        visitClicks: zod.number(),
         callClicks: zod.number(),
         locationClicks: zod.number(),
         shareClicks: zod.number(),
       }),
+      rejectionReason: zod.string().nullish(),
       commercialRegImageUrl: zod.string().nullish(),
     }),
   );
@@ -464,9 +543,14 @@ export const ReplaceMenuGalleryResponse = zod
       "hidden",
       "rejected",
     ]),
-    rejectionReason: zod.string().nullish(),
-    subscriptionStatus: zod.enum(["active", "expired"]),
+    subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
     subscriptionEndsAt: zod.coerce.date(),
+    analytics: zod.object({
+      visitClicks: zod.number(),
+      callClicks: zod.number(),
+      locationClicks: zod.number(),
+      shareClicks: zod.number(),
+    }),
     packages: zod.array(
       zod.object({
         id: zod.number(),
@@ -486,6 +570,7 @@ export const ReplaceMenuGalleryResponse = zod
         isActive: zod.boolean(),
       }),
     ),
+    createdAt: zod.coerce.date().optional(),
   })
   .and(
     zod.object({
@@ -515,10 +600,12 @@ export const ReplaceMenuGalleryResponse = zod
         }),
       ),
       analytics: zod.object({
+        visitClicks: zod.number(),
         callClicks: zod.number(),
         locationClicks: zod.number(),
         shareClicks: zod.number(),
       }),
+      rejectionReason: zod.string().nullish(),
       commercialRegImageUrl: zod.string().nullish(),
     }),
   );
@@ -565,9 +652,14 @@ export const ReplaceMenuItemsResponse = zod
       "hidden",
       "rejected",
     ]),
-    rejectionReason: zod.string().nullish(),
-    subscriptionStatus: zod.enum(["active", "expired"]),
+    subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
     subscriptionEndsAt: zod.coerce.date(),
+    analytics: zod.object({
+      visitClicks: zod.number(),
+      callClicks: zod.number(),
+      locationClicks: zod.number(),
+      shareClicks: zod.number(),
+    }),
     packages: zod.array(
       zod.object({
         id: zod.number(),
@@ -587,6 +679,7 @@ export const ReplaceMenuItemsResponse = zod
         isActive: zod.boolean(),
       }),
     ),
+    createdAt: zod.coerce.date().optional(),
   })
   .and(
     zod.object({
@@ -616,10 +709,12 @@ export const ReplaceMenuItemsResponse = zod
         }),
       ),
       analytics: zod.object({
+        visitClicks: zod.number(),
         callClicks: zod.number(),
         locationClicks: zod.number(),
         shareClicks: zod.number(),
       }),
+      rejectionReason: zod.string().nullish(),
       commercialRegImageUrl: zod.string().nullish(),
     }),
   );
@@ -697,7 +792,7 @@ export const RecordRestaurantEventParams = zod.object({
 });
 
 export const RecordRestaurantEventBody = zod.object({
-  eventType: zod.enum(["call", "location", "share"]),
+  eventType: zod.enum(["call", "location", "share", "view"]),
 });
 
 /**
@@ -742,6 +837,7 @@ export const GetOwnerProfileResponse = zod.object({
   commercialRegNumber: zod.string().nullish(),
   vatNumber: zod.string().nullish(),
   commercialRegFileUrl: zod.string().nullish(),
+  isActive: zod.boolean(),
   createdAt: zod.string().optional(),
 });
 
@@ -752,6 +848,9 @@ export const UpdateOwnerProfileBody = zod.object({
   name: zod.string().optional(),
   phone: zod.string().optional(),
   vatNumber: zod.string().optional(),
+  commercialRegNumber: zod.string().optional(),
+  commercialRegName: zod.string().optional(),
+  commercialRegFileUrl: zod.string().optional(),
 });
 
 export const UpdateOwnerProfileResponse = zod.object({
@@ -762,6 +861,7 @@ export const UpdateOwnerProfileResponse = zod.object({
   commercialRegNumber: zod.string().nullish(),
   vatNumber: zod.string().nullish(),
   commercialRegFileUrl: zod.string().nullish(),
+  isActive: zod.boolean(),
   createdAt: zod.string().optional(),
 });
 
@@ -786,6 +886,8 @@ export const ListOwnerBranchesResponseItem = zod.object({
   name: zod.string(),
   kind: zod.enum(["restaurant", "cafe"]),
   cityId: zod.number(),
+  cityNameAr: zod.string().nullish(),
+  logoUrl: zod.string().nullish(),
   approvalStatus: zod.enum([
     "draft",
     "pending",
@@ -793,8 +895,16 @@ export const ListOwnerBranchesResponseItem = zod.object({
     "hidden",
     "rejected",
   ]),
-  subscriptionStatus: zod.enum(["active", "expired"]),
+  subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
   subscriptionEndsAt: zod.coerce.date(),
+  rating: zod.string().optional(),
+  ratingCount: zod.number().optional(),
+  rejectionReason: zod.string().nullish(),
+  commercialRegImageUrl: zod.string().nullish(),
+  pendingInvoiceCount: zod.number().optional(),
+  unreadMessageCount: zod.number().optional(),
+  createdAt: zod.coerce.date().optional(),
+  updatedAt: zod.coerce.date().optional(),
 });
 export const ListOwnerBranchesResponse = zod.array(
   ListOwnerBranchesResponseItem,
@@ -817,6 +927,150 @@ export const CreateOwnerBranchBody = zod.object({
 });
 
 /**
+ * @summary Get full branch detail for the owner (includes sensitive fields)
+ */
+export const GetOwnerBranchParams = zod.object({
+  branchId: zod.coerce.number(),
+});
+
+export const getOwnerBranchResponseRequiresReApprovalDefault = false;
+
+export const GetOwnerBranchResponse = zod.object({
+  id: zod.number(),
+  name: zod.string().nullish(),
+  kind: zod.enum(["restaurant", "cafe"]),
+  email: zod.string().nullish(),
+  phone: zod.string().nullish(),
+  summary: zod.string().nullish(),
+  googleMapsUrl: zod.string().nullish(),
+  latitude: zod.string().nullish(),
+  longitude: zod.string().nullish(),
+  logoUrl: zod.string().nullish(),
+  cityId: zod.number().nullish(),
+  cuisineType: zod.string().nullish(),
+  venueType: zod.string().nullish(),
+  approvalStatus: zod.enum([
+    "draft",
+    "pending",
+    "approved",
+    "hidden",
+    "rejected",
+  ]),
+  subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
+  subscriptionEndsAt: zod.string().nullish(),
+  rating: zod.string(),
+  ratingCount: zod.number(),
+  rejectionReason: zod.string().nullish(),
+  commercialRegImageUrl: zod.string().nullish(),
+  commercialRegNumber: zod.string().nullish(),
+  commercialRegName: zod.string().nullish(),
+  shopLicenseImageUrl: zod.string().nullish(),
+  requiresReApproval: zod
+    .boolean()
+    .default(getOwnerBranchResponseRequiresReApprovalDefault),
+  updatedAt: zod.string().optional(),
+});
+
+/**
+ * @summary Soft-delete a pending branch (only before admin approval)
+ */
+export const DeleteOwnerBranchParams = zod.object({
+  branchId: zod.coerce.number(),
+});
+
+export const DeleteOwnerBranchResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
+ * @summary Update the profile fields of an owned branch
+ */
+export const UpdateOwnerBranchProfileParams = zod.object({
+  branchId: zod.coerce.number(),
+});
+
+export const updateOwnerBranchProfileBodyNameMax = 100;
+
+export const updateOwnerBranchProfileBodySummaryMax = 500;
+
+export const updateOwnerBranchProfileBodyGoogleMapsUrlMax = 500;
+
+export const updateOwnerBranchProfileBodyLogoUrlMax = 1000;
+
+export const UpdateOwnerBranchProfileBody = zod.object({
+  name: zod.string().max(updateOwnerBranchProfileBodyNameMax).optional(),
+  summary: zod.string().max(updateOwnerBranchProfileBodySummaryMax).optional(),
+  phone: zod.string().optional(),
+  googleMapsUrl: zod
+    .string()
+    .max(updateOwnerBranchProfileBodyGoogleMapsUrlMax)
+    .optional(),
+  latitude: zod.string().optional(),
+  longitude: zod.string().optional(),
+  cuisineType: zod.string().optional(),
+  venueType: zod.enum(["standalone", "hotel"]).optional(),
+  logoUrl: zod.string().max(updateOwnerBranchProfileBodyLogoUrlMax).optional(),
+  cityId: zod.number().optional(),
+  kind: zod.enum(["restaurant", "cafe"]).optional(),
+});
+
+export const UpdateOwnerBranchProfileResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  kind: zod.enum(["restaurant", "cafe"]),
+  cityId: zod.number(),
+  cityNameAr: zod.string().nullish(),
+  logoUrl: zod.string().nullish(),
+  approvalStatus: zod.enum([
+    "draft",
+    "pending",
+    "approved",
+    "hidden",
+    "rejected",
+  ]),
+  subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
+  subscriptionEndsAt: zod.coerce.date(),
+  rating: zod.string().optional(),
+  ratingCount: zod.number().optional(),
+  rejectionReason: zod.string().nullish(),
+  commercialRegImageUrl: zod.string().nullish(),
+  pendingInvoiceCount: zod.number().optional(),
+  unreadMessageCount: zod.number().optional(),
+  createdAt: zod.coerce.date().optional(),
+  updatedAt: zod.coerce.date().optional(),
+});
+
+/**
+ * @summary Get lifetime + daily analytics for an owned branch
+ */
+export const GetOwnerBranchAnalyticsParams = zod.object({
+  branchId: zod.coerce.number(),
+});
+
+export const GetOwnerBranchAnalyticsQueryParams = zod.object({
+  from: zod.date().optional(),
+  to: zod.date().optional(),
+});
+
+export const GetOwnerBranchAnalyticsResponse = zod.object({
+  lifetime: zod.object({
+    visitClicks: zod.number(),
+    callClicks: zod.number(),
+    locationClicks: zod.number(),
+    shareClicks: zod.number(),
+  }),
+  daily: zod.array(
+    zod.object({
+      day: zod.string(),
+      visitClicks: zod.number(),
+      callClicks: zod.number(),
+      locationClicks: zod.number(),
+      shareClicks: zod.number(),
+    }),
+  ),
+});
+
+/**
  * @summary Submit a draft branch for admin approval
  */
 export const RequestBranchApprovalParams = zod.object({
@@ -828,6 +1082,8 @@ export const RequestBranchApprovalResponse = zod.object({
   name: zod.string(),
   kind: zod.enum(["restaurant", "cafe"]),
   cityId: zod.number(),
+  cityNameAr: zod.string().nullish(),
+  logoUrl: zod.string().nullish(),
   approvalStatus: zod.enum([
     "draft",
     "pending",
@@ -835,8 +1091,16 @@ export const RequestBranchApprovalResponse = zod.object({
     "hidden",
     "rejected",
   ]),
-  subscriptionStatus: zod.enum(["active", "expired"]),
+  subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
   subscriptionEndsAt: zod.coerce.date(),
+  rating: zod.string().optional(),
+  ratingCount: zod.number().optional(),
+  rejectionReason: zod.string().nullish(),
+  commercialRegImageUrl: zod.string().nullish(),
+  pendingInvoiceCount: zod.number().optional(),
+  unreadMessageCount: zod.number().optional(),
+  createdAt: zod.coerce.date().optional(),
+  updatedAt: zod.coerce.date().optional(),
 });
 
 /**
@@ -862,6 +1126,8 @@ export const UpdateOwnBranchSubscriptionResponse = zod.object({
   name: zod.string(),
   kind: zod.enum(["restaurant", "cafe"]),
   cityId: zod.number(),
+  cityNameAr: zod.string().nullish(),
+  logoUrl: zod.string().nullish(),
   approvalStatus: zod.enum([
     "draft",
     "pending",
@@ -869,9 +1135,43 @@ export const UpdateOwnBranchSubscriptionResponse = zod.object({
     "hidden",
     "rejected",
   ]),
-  subscriptionStatus: zod.enum(["active", "expired"]),
+  subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
   subscriptionEndsAt: zod.coerce.date(),
+  rating: zod.string().optional(),
+  ratingCount: zod.number().optional(),
+  rejectionReason: zod.string().nullish(),
+  commercialRegImageUrl: zod.string().nullish(),
+  pendingInvoiceCount: zod.number().optional(),
+  unreadMessageCount: zod.number().optional(),
+  createdAt: zod.coerce.date().optional(),
+  updatedAt: zod.coerce.date().optional(),
 });
+
+/**
+ * @summary List all ads submitted by the logged-in owner across all branches
+ */
+export const ListOwnerAdsQueryParams = zod.object({
+  restaurantId: zod.coerce.number().optional(),
+});
+
+export const ListOwnerAdsResponseItem = zod.object({
+  id: zod.number(),
+  restaurantId: zod.number(),
+  restaurantName: zod.string(),
+  title: zod.string(),
+  description: zod.string().optional(),
+  imageUrl: zod.string(),
+  cityId: zod.number(),
+  cityNameAr: zod.string().nullish(),
+  kind: zod.enum(["restaurant", "cafe"]),
+  status: zod.enum(["active", "paused", "ended", "pending"]),
+  isActive: zod.boolean(),
+  startDate: zod.string(),
+  endDate: zod.string(),
+  price: zod.number(),
+  createdAt: zod.string(),
+});
+export const ListOwnerAdsResponse = zod.array(ListOwnerAdsResponseItem);
 
 /**
  * @summary Owner submits a new ad request for their own branch
@@ -889,11 +1189,60 @@ export const CreateOwnerAdBody = zod.object({
 });
 
 /**
- * @summary List active ads filtered by city and kind
+ * @summary Owner edits a pending/paused ad they created
+ */
+export const UpdateOwnerAdParams = zod.object({
+  branchId: zod.coerce.number(),
+  adId: zod.coerce.number(),
+});
+
+export const UpdateOwnerAdBody = zod.object({
+  title: zod.string().optional(),
+  description: zod.string().optional(),
+  imageUrl: zod.string().optional(),
+  startDate: zod.string().optional(),
+  endDate: zod.string().optional(),
+});
+
+export const UpdateOwnerAdResponse = zod.object({
+  id: zod.number(),
+  restaurantId: zod.number(),
+  restaurantName: zod.string(),
+  title: zod.string(),
+  description: zod.string().optional(),
+  imageUrl: zod.string(),
+  cityId: zod.number(),
+  cityNameAr: zod.string().nullish(),
+  kind: zod.enum(["restaurant", "cafe"]),
+  status: zod.enum(["active", "paused", "ended", "pending"]),
+  isActive: zod.boolean(),
+  startDate: zod.string(),
+  endDate: zod.string(),
+  price: zod.number(),
+  createdAt: zod.string(),
+});
+
+/**
+ * @summary Owner cancels/deletes a pending ad they created
+ */
+export const DeleteOwnerAdParams = zod.object({
+  branchId: zod.coerce.number(),
+  adId: zod.coerce.number(),
+});
+
+export const DeleteOwnerAdResponse = zod.object({
+  ok: zod.boolean().optional(),
+});
+
+/**
+ * @summary List active ads filtered by city, kind, and restaurant
  */
 export const ListAdsQueryParams = zod.object({
   cityId: zod.coerce.number().optional(),
   kind: zod.enum(["restaurant", "cafe"]).optional(),
+  restaurantId: zod.coerce.number().optional(),
+  limit: zod.coerce.number().optional(),
+  offset: zod.coerce.number().optional(),
 });
 
 export const ListAdsResponseItem = zod.object({
@@ -907,13 +1256,35 @@ export const ListAdsResponseItem = zod.object({
   startDate: zod.coerce.date(),
   endDate: zod.coerce.date(),
   price: zod.number(),
-  status: zod.enum(["active", "paused", "expired"]),
+  status: zod.enum(["active", "paused", "ended", "pending"]),
+  isActive: zod.boolean(),
 });
 export const ListAdsResponse = zod.array(ListAdsResponseItem);
 
 /**
  * @summary List all ads (admin)
  */
+export const listAdminAdsQueryLimitDefault = 100;
+export const listAdminAdsQueryLimitMax = 500;
+
+export const listAdminAdsQueryOffsetDefault = 0;
+export const listAdminAdsQueryOffsetMin = 0;
+
+export const ListAdminAdsQueryParams = zod.object({
+  restaurantId: zod.coerce.number().optional(),
+  status: zod.enum(["active", "paused", "ended"]).optional(),
+  search: zod.coerce.string().optional(),
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listAdminAdsQueryLimitMax)
+    .default(listAdminAdsQueryLimitDefault),
+  offset: zod.coerce
+    .number()
+    .min(listAdminAdsQueryOffsetMin)
+    .default(listAdminAdsQueryOffsetDefault),
+});
+
 export const ListAdminAdsResponseItem = zod
   .object({
     id: zod.number(),
@@ -926,7 +1297,8 @@ export const ListAdminAdsResponseItem = zod
     startDate: zod.coerce.date(),
     endDate: zod.coerce.date(),
     price: zod.number(),
-    status: zod.enum(["active", "paused", "expired"]),
+    status: zod.enum(["active", "paused", "ended", "pending"]),
+    isActive: zod.boolean(),
   })
   .and(
     zod.object({
@@ -965,7 +1337,8 @@ export const UpdateAdBody = zod.object({
   startDate: zod.coerce.date().optional(),
   endDate: zod.coerce.date().optional(),
   price: zod.number().optional(),
-  status: zod.enum(["active", "paused", "expired"]).optional(),
+  status: zod.enum(["active", "paused", "ended", "pending"]).optional(),
+  isActive: zod.boolean().optional(),
 });
 
 export const UpdateAdResponse = zod.object({
@@ -979,7 +1352,8 @@ export const UpdateAdResponse = zod.object({
   startDate: zod.coerce.date(),
   endDate: zod.coerce.date(),
   price: zod.number(),
-  status: zod.enum(["active", "paused", "expired"]),
+  status: zod.enum(["active", "paused", "ended", "pending"]),
+  isActive: zod.boolean(),
 });
 
 /**
@@ -996,12 +1370,24 @@ export const DeleteAdResponse = zod.object({
 /**
  * @summary List all ad invoices
  */
+export const ListAdInvoicesQueryParams = zod.object({
+  restaurantId: zod.coerce.number().optional(),
+  status: zod.enum(["pending", "paid", "cancelled"]).optional(),
+  search: zod.coerce.string().optional(),
+  limit: zod.coerce.number().optional(),
+  offset: zod.coerce.number().optional(),
+  fromDate: zod.date().optional(),
+  toDate: zod.date().optional(),
+});
+
 export const ListAdInvoicesResponseItem = zod.object({
   id: zod.number(),
   adId: zod.number(),
   restaurantId: zod.number(),
   restaurantName: zod.string(),
   adTitle: zod.string(),
+  ownerName: zod.string().nullish(),
+  ownerEmail: zod.string().nullish(),
   amount: zod.number(),
   status: zod.enum(["pending", "paid", "cancelled"]),
   dueDate: zod.coerce.date(),
@@ -1040,6 +1426,8 @@ export const UpdateAdInvoiceResponse = zod.object({
   restaurantId: zod.number(),
   restaurantName: zod.string(),
   adTitle: zod.string(),
+  ownerName: zod.string().nullish(),
+  ownerEmail: zod.string().nullish(),
   amount: zod.number(),
   status: zod.enum(["pending", "paid", "cancelled"]),
   dueDate: zod.coerce.date(),
@@ -1062,10 +1450,22 @@ export const DeleteAdInvoiceResponse = zod.object({
 /**
  * @summary List all restaurant subscription invoices
  */
+export const ListSubscriptionInvoicesQueryParams = zod.object({
+  restaurantId: zod.coerce.number().optional(),
+  status: zod.enum(["pending", "paid", "cancelled"]).optional(),
+  search: zod.coerce.string().optional(),
+  limit: zod.coerce.number().optional(),
+  offset: zod.coerce.number().optional(),
+  fromDate: zod.date().optional(),
+  toDate: zod.date().optional(),
+});
+
 export const ListSubscriptionInvoicesResponseItem = zod.object({
   id: zod.number(),
   restaurantId: zod.number(),
   restaurantName: zod.string(),
+  ownerName: zod.string().nullish(),
+  ownerEmail: zod.string().nullish(),
   amount: zod.number(),
   status: zod.enum(["pending", "paid", "cancelled"]),
   dueDate: zod.coerce.date(),
@@ -1107,6 +1507,8 @@ export const UpdateSubscriptionInvoiceResponse = zod.object({
   id: zod.number(),
   restaurantId: zod.number(),
   restaurantName: zod.string(),
+  ownerName: zod.string().nullish(),
+  ownerEmail: zod.string().nullish(),
   amount: zod.number(),
   status: zod.enum(["pending", "paid", "cancelled"]),
   dueDate: zod.coerce.date(),
@@ -1140,6 +1542,7 @@ export const ListAdminOwnerAccountsResponseItem = zod.object({
   isActive: zod.boolean(),
   createdAt: zod.string(),
   restaurantCount: zod.number(),
+  activeSubscriptionCount: zod.number().optional(),
 });
 export const ListAdminOwnerAccountsResponse = zod.array(
   ListAdminOwnerAccountsResponseItem,
@@ -1164,6 +1567,7 @@ export const GetAdminOwnerAccountResponse = zod
     isActive: zod.boolean(),
     createdAt: zod.string(),
     restaurantCount: zod.number(),
+    activeSubscriptionCount: zod.number().optional(),
   })
   .and(
     zod.object({
@@ -1172,8 +1576,22 @@ export const GetAdminOwnerAccountResponse = zod
           id: zod.number(),
           name: zod.string().nullish(),
           kind: zod.string(),
+          logoUrl: zod.string().nullish(),
           approvalStatus: zod.string(),
           subscriptionStatus: zod.string(),
+          subscriptionEndsAt: zod.string().nullish(),
+          rejectionReason: zod.string().nullish(),
+        }),
+      ),
+      invoices: zod.array(
+        zod.object({
+          id: zod.number(),
+          restaurantId: zod.number(),
+          amount: zod.number(),
+          status: zod.string(),
+          dueDate: zod.string(),
+          paidAt: zod.string().nullish(),
+          createdAt: zod.string(),
         }),
       ),
     }),
@@ -1205,6 +1623,7 @@ export const UpdateOwnerAccountResponse = zod.object({
   isActive: zod.boolean(),
   createdAt: zod.string(),
   restaurantCount: zod.number(),
+  activeSubscriptionCount: zod.number().optional(),
 });
 
 /**
@@ -1236,6 +1655,7 @@ export const ToggleOwnerStatusResponse = zod.object({
   isActive: zod.boolean(),
   createdAt: zod.string(),
   restaurantCount: zod.number(),
+  activeSubscriptionCount: zod.number().optional(),
 });
 
 /**
@@ -1256,18 +1676,56 @@ export const ResetOwnerPasswordResponse = zod.object({
 /**
  * @summary Admin overview metrics and restaurant statuses
  */
+export const GetAdminOverviewQueryParams = zod.object({
+  approvalStatus: zod
+    .enum(["draft", "pending", "approved", "rejected"])
+    .optional(),
+});
+
+export const getAdminOverviewResponseTotalOwnerAccountsDefault = 0;
+export const getAdminOverviewResponseDeletedRestaurantsDefault = 0;
+export const getAdminOverviewResponseExpiredOrInactiveSubscriptionsDefault = 0;
 export const getAdminOverviewResponsePendingSubscriptionRequestsDefault = 0;
+export const getAdminOverviewResponsePendingAdInvoicesDefault = 0;
+export const getAdminOverviewResponseUnreadMessagesDefault = 0;
+export const getAdminOverviewResponseTotalSubscriptionRevenueDefault = 0;
+export const getAdminOverviewResponseRestaurantsItemRequiresReApprovalDefault = false;
 
 export const GetAdminOverviewResponse = zod.object({
   totalRestaurants: zod.number(),
+  totalOwnerAccounts: zod
+    .number()
+    .default(getAdminOverviewResponseTotalOwnerAccountsDefault),
+  deletedRestaurants: zod
+    .number()
+    .default(getAdminOverviewResponseDeletedRestaurantsDefault),
   activeSubscriptions: zod.number(),
+  expiredOrInactiveSubscriptions: zod
+    .number()
+    .default(getAdminOverviewResponseExpiredOrInactiveSubscriptionsDefault),
   pendingApprovals: zod.number(),
+  totalVisitClicks: zod.number(),
   totalCallClicks: zod.number(),
   totalLocationClicks: zod.number(),
   totalActiveAds: zod.number(),
   pendingSubscriptionRequests: zod
     .number()
     .default(getAdminOverviewResponsePendingSubscriptionRequestsDefault),
+  pendingAdInvoices: zod
+    .number()
+    .default(getAdminOverviewResponsePendingAdInvoicesDefault),
+  unreadMessages: zod
+    .number()
+    .default(getAdminOverviewResponseUnreadMessagesDefault),
+  totalSubscriptionRevenue: zod
+    .number()
+    .default(getAdminOverviewResponseTotalSubscriptionRevenueDefault),
+  signupTrend: zod.array(
+    zod.object({
+      day: zod.string(),
+      count: zod.number(),
+    }),
+  ),
   restaurants: zod.array(
     zod.object({
       id: zod.number(),
@@ -1285,13 +1743,22 @@ export const GetAdminOverviewResponse = zod.object({
         "rejected",
       ]),
       rejectionReason: zod.string().nullish(),
-      subscriptionStatus: zod.enum(["active", "expired"]),
+      adminNotes: zod.string().nullish(),
+      subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
       subscriptionEndsAt: zod.coerce.date(),
       analytics: zod.object({
+        visitClicks: zod.number(),
         callClicks: zod.number(),
         locationClicks: zod.number(),
         shareClicks: zod.number(),
       }),
+      ownerName: zod.string().nullish(),
+      ownerEmail: zod.string().nullish(),
+      requiresReApproval: zod
+        .boolean()
+        .default(
+          getAdminOverviewResponseRestaurantsItemRequiresReApprovalDefault,
+        ),
     }),
   ),
 });
@@ -1313,6 +1780,8 @@ export const GetArchivedRestaurantsResponseItem = zod.object({
   kind: zod.string(),
   email: zod.string().nullish(),
   deletedAt: zod.coerce.date(),
+  ownerName: zod.string().nullish(),
+  ownerEmail: zod.string().nullish(),
 });
 export const GetArchivedRestaurantsResponse = zod.array(
   GetArchivedRestaurantsResponseItem,
@@ -1339,6 +1808,8 @@ export const GetAdminRestaurantFullParams = zod.object({
   restaurantId: zod.coerce.number(),
 });
 
+export const getAdminRestaurantFullResponseRequiresReApprovalDefault = false;
+
 export const GetAdminRestaurantFullResponse = zod.object({
   id: zod.number(),
   name: zod.string(),
@@ -1362,6 +1833,10 @@ export const GetAdminRestaurantFullResponse = zod.object({
   commercialRegNumber: zod.string().nullish(),
   commercialRegName: zod.string().nullish(),
   shopLicenseImageUrl: zod.string().nullish(),
+  adminNotes: zod.string().nullish(),
+  requiresReApproval: zod
+    .boolean()
+    .default(getAdminRestaurantFullResponseRequiresReApprovalDefault),
   createdAt: zod.coerce.date(),
   packages: zod.array(
     zod.object({
@@ -1408,10 +1883,27 @@ export const GetAdminRestaurantFullResponse = zod.object({
     }),
   ),
   analytics: zod.object({
+    visitClicks: zod.number(),
     callClicks: zod.number(),
     locationClicks: zod.number(),
     shareClicks: zod.number(),
   }),
+  owner: zod
+    .object({
+      id: zod.number(),
+      name: zod.string(),
+      email: zod.string(),
+      phone: zod.string().nullish(),
+      isActive: zod.boolean(),
+    })
+    .nullish(),
+});
+
+/**
+ * @summary Reset a restaurant's rating and rating count to zero (super_admin only)
+ */
+export const ResetRestaurantRatingParams = zod.object({
+  restaurantId: zod.coerce.number(),
 });
 
 /**
@@ -1456,9 +1948,14 @@ export const UpdateRestaurantApprovalResponse = zod
       "hidden",
       "rejected",
     ]),
-    rejectionReason: zod.string().nullish(),
-    subscriptionStatus: zod.enum(["active", "expired"]),
+    subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
     subscriptionEndsAt: zod.coerce.date(),
+    analytics: zod.object({
+      visitClicks: zod.number(),
+      callClicks: zod.number(),
+      locationClicks: zod.number(),
+      shareClicks: zod.number(),
+    }),
     packages: zod.array(
       zod.object({
         id: zod.number(),
@@ -1478,6 +1975,7 @@ export const UpdateRestaurantApprovalResponse = zod
         isActive: zod.boolean(),
       }),
     ),
+    createdAt: zod.coerce.date().optional(),
   })
   .and(
     zod.object({
@@ -1507,10 +2005,12 @@ export const UpdateRestaurantApprovalResponse = zod
         }),
       ),
       analytics: zod.object({
+        visitClicks: zod.number(),
         callClicks: zod.number(),
         locationClicks: zod.number(),
         shareClicks: zod.number(),
       }),
+      rejectionReason: zod.string().nullish(),
       commercialRegImageUrl: zod.string().nullish(),
     }),
   );
@@ -1560,6 +2060,22 @@ export const SendOwnerMessageBody = zod.object({
   subject: zod.string(),
   body: zod.string(),
 });
+
+/**
+ * @summary List messages sent by the owner to admin
+ */
+export const ListOwnerSentMessagesResponseItem = zod.object({
+  id: zod.number(),
+  restaurantId: zod.number(),
+  restaurantName: zod.string(),
+  subject: zod.string(),
+  body: zod.string(),
+  isRead: zod.boolean(),
+  createdAt: zod.coerce.date(),
+});
+export const ListOwnerSentMessagesResponse = zod.array(
+  ListOwnerSentMessagesResponseItem,
+);
 
 /**
  * @summary Mark a message as read
@@ -1654,6 +2170,21 @@ export const SendAdminMessageBody = zod.object({
 });
 
 /**
+ * @summary Update internal admin notes for a restaurant
+ */
+export const UpdateRestaurantAdminNotesParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+export const UpdateRestaurantAdminNotesBody = zod.object({
+  adminNotes: zod.string().nullable(),
+});
+
+export const UpdateRestaurantAdminNotesResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
  * @summary Update restaurant subscription
  */
 export const UpdateRestaurantSubscriptionParams = zod.object({
@@ -1661,7 +2192,7 @@ export const UpdateRestaurantSubscriptionParams = zod.object({
 });
 
 export const UpdateRestaurantSubscriptionBody = zod.object({
-  subscriptionStatus: zod.enum(["active", "expired"]),
+  subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
   subscriptionEndsAt: zod.coerce.date(),
 });
 
@@ -1689,9 +2220,14 @@ export const UpdateRestaurantSubscriptionResponse = zod
       "hidden",
       "rejected",
     ]),
-    rejectionReason: zod.string().nullish(),
-    subscriptionStatus: zod.enum(["active", "expired"]),
+    subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
     subscriptionEndsAt: zod.coerce.date(),
+    analytics: zod.object({
+      visitClicks: zod.number(),
+      callClicks: zod.number(),
+      locationClicks: zod.number(),
+      shareClicks: zod.number(),
+    }),
     packages: zod.array(
       zod.object({
         id: zod.number(),
@@ -1711,6 +2247,7 @@ export const UpdateRestaurantSubscriptionResponse = zod
         isActive: zod.boolean(),
       }),
     ),
+    createdAt: zod.coerce.date().optional(),
   })
   .and(
     zod.object({
@@ -1740,10 +2277,12 @@ export const UpdateRestaurantSubscriptionResponse = zod
         }),
       ),
       analytics: zod.object({
+        visitClicks: zod.number(),
         callClicks: zod.number(),
         locationClicks: zod.number(),
         shareClicks: zod.number(),
       }),
+      rejectionReason: zod.string().nullish(),
       commercialRegImageUrl: zod.string().nullish(),
     }),
   );
@@ -1906,7 +2445,11 @@ export const getAdminAuditLogQueryOffsetDefault = 0;
 export const GetAdminAuditLogQueryParams = zod.object({
   limit: zod.coerce.number().default(getAdminAuditLogQueryLimitDefault),
   offset: zod.coerce.number().default(getAdminAuditLogQueryOffsetDefault),
-  adminId: zod.coerce.number().optional(),
+  action: zod.coerce.string().optional(),
+  adminName: zod.coerce.string().optional(),
+  targetName: zod.coerce.string().optional(),
+  dateFrom: zod.date().optional(),
+  dateTo: zod.date().optional(),
 });
 
 export const GetAdminAuditLogResponseItem = zod.object({

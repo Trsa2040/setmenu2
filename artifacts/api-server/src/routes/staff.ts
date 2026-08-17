@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { db, adminAccountsTable, adminAuditLogTable } from "@workspace/db";
 import { requireAdmin } from "../middlewares/requireAdmin";
@@ -30,12 +30,19 @@ function formatAccount(a: typeof adminAccountsTable.$inferSelect) {
 }
 
 /* ── List staff ── */
-router.get("/admin/staff", requireAdmin(), async (_req, res): Promise<void> => {
-  const accounts = await db
-    .select()
-    .from(adminAccountsTable)
-    .orderBy(asc(adminAccountsTable.id))
-    .limit(200);
+router.get("/admin/staff", requireAdmin(), async (req, res): Promise<void> => {
+  const rawLimit  = Number(req.query.limit  ?? 100);
+  const rawOffset = Number(req.query.offset ?? 0);
+  const limit  = Number.isFinite(rawLimit)  && rawLimit  > 0 ? Math.min(rawLimit, 500) : 100;
+  const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
+  const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
+  const escapedSearch = search ? search.replace(/[%_\\]/g, "\\$&") : "";
+  const searchCondition = escapedSearch ? sql`(${adminAccountsTable.name} ilike ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${adminAccountsTable.email} ilike ${"%" + escapedSearch + "%"} ESCAPE '\\')` : undefined;
+  const [accounts, [{ total }]] = await Promise.all([
+    db.select().from(adminAccountsTable).where(searchCondition).orderBy(asc(adminAccountsTable.id)).limit(limit).offset(offset),
+    db.select({ total: count() }).from(adminAccountsTable).where(searchCondition),
+  ]);
+  res.setHeader("X-Total-Count", String(total));
   res.json(accounts.map(formatAccount));
 });
 
@@ -51,8 +58,14 @@ router.post("/admin/staff", superAdminOnly, async (req, res): Promise<void> => {
     res.status(400).json({ error: "الاسم والبريد والكلمة والدور مطلوبة" });
     return;
   }
+  if (trimmedName.length > 100) {
+    res.status(400).json({ error: "الاسم لا يتجاوز 100 حرف" }); return;
+  }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
     res.status(400).json({ error: "البريد الإلكتروني غير صالح" }); return;
+  }
+  if (trimmedEmail.length > 254) {
+    res.status(400).json({ error: "البريد الإلكتروني طويل جداً" }); return;
   }
 
   if (password.length < 8) {
@@ -63,8 +76,12 @@ router.post("/admin/staff", superAdminOnly, async (req, res): Promise<void> => {
     res.status(400).json({ error: "كلمة المرور طويلة جداً" });
     return;
   }
-  if (!/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
-    res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم أو رمز خاص واحد على الأقل" });
+  if (!/[0-9]/.test(password)) {
+    res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم واحد على الأقل" });
+    return;
+  }
+  if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(password)) {
+    res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رمز خاص واحد على الأقل (!@#$%...)" });
     return;
   }
 
@@ -81,10 +98,16 @@ router.post("/admin/staff", superAdminOnly, async (req, res): Promise<void> => {
     return;
   }
 
+  // Phone validation (optional field)
+  const trimmedPhone = phone?.trim().replace(/\s/g, "") ?? "";
+  if (trimmedPhone && !/^(05\d{8}|\+9665\d{8})$/.test(trimmedPhone)) {
+    res.status(400).json({ error: "رقم الجوال غير صالح. أدخل رقماً سعودياً (05XXXXXXXX أو +9665XXXXXXXX)" }); return;
+  }
+
   const passwordHash = await bcrypt.hash(password, 12);
   const [created] = await db
     .insert(adminAccountsTable)
-    .values({ name: trimmedName, email: trimmedEmail, phone: phone?.trim() ?? null, passwordHash, role })
+    .values({ name: trimmedName, email: trimmedEmail, phone: trimmedPhone || null, passwordHash, role })
     .returning();
 
   await logAudit(req, "create_staff", {
@@ -120,9 +143,16 @@ router.patch("/admin/staff/:staffId", superAdminOnly, async (req, res): Promise<
   if (name !== undefined) {
     const trimmedName = name.trim();
     if (!trimmedName) { res.status(400).json({ error: "الاسم مطلوب" }); return; }
+    if (trimmedName.length > 100) { res.status(400).json({ error: "الاسم لا يتجاوز 100 حرف" }); return; }
     updates.name = trimmedName;
   }
-  if (phone !== undefined) updates.phone = phone?.trim() || null;
+  if (phone !== undefined) {
+    const trimmedPhone = phone?.trim().replace(/\s/g, "") ?? "";
+    if (trimmedPhone && !/^(05\d{8}|\+9665\d{8})$/.test(trimmedPhone)) {
+      res.status(400).json({ error: "رقم الجوال غير صالح. أدخل رقماً سعودياً (05XXXXXXXX أو +9665XXXXXXXX)" }); return;
+    }
+    updates.phone = trimmedPhone || null;
+  }
   if (role !== undefined) {
     const validRoles = ["super_admin", "verifier", "support_agent", "ads_specialist", "finance_manager"];
     if (!validRoles.includes(role)) { res.status(400).json({ error: "الدور المحدد غير صالح" }); return; }
@@ -138,8 +168,12 @@ router.patch("/admin/staff/:staffId", superAdminOnly, async (req, res): Promise<
       res.status(400).json({ error: "كلمة المرور طويلة جداً" });
       return;
     }
-    if (!/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
-      res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم أو رمز خاص واحد على الأقل" });
+    if (!/[0-9]/.test(password)) {
+      res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم واحد على الأقل" });
+      return;
+    }
+    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
+      res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رمز خاص واحد على الأقل" });
       return;
     }
     updates.passwordHash = await bcrypt.hash(password, 12);
@@ -202,12 +236,44 @@ router.get("/admin/audit-log", requireAdmin(), async (req, res): Promise<void> =
   const limit  = Number.isFinite(rawLimit)  && rawLimit  > 0 ? Math.min(rawLimit, 200)  : 50;
   const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
 
-  const entries = await db
-    .select()
-    .from(adminAuditLogTable)
-    .orderBy(desc(adminAuditLogTable.createdAt))
-    .limit(limit)
-    .offset(offset);
+  const filterAction     = typeof req.query.action      === "string" && req.query.action.trim()      ? req.query.action.trim()      : null;
+  const filterAdminName  = typeof req.query.adminName   === "string" && req.query.adminName.trim()   ? req.query.adminName.trim()   : null;
+  const filterTargetName = typeof req.query.targetName  === "string" && req.query.targetName.trim()  ? req.query.targetName.trim()  : null;
+  const isValidDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
+  const rawDateFrom = typeof req.query.dateFrom === "string" ? req.query.dateFrom.trim() : "";
+  const rawDateTo   = typeof req.query.dateTo   === "string" ? req.query.dateTo.trim()   : "";
+  if (rawDateFrom && !isValidDate(rawDateFrom)) { res.status(400).json({ error: "dateFrom يجب أن يكون بصيغة YYYY-MM-DD" }); return; }
+  if (rawDateTo   && !isValidDate(rawDateTo))   { res.status(400).json({ error: "dateTo يجب أن يكون بصيغة YYYY-MM-DD" });   return; }
+  const filterDateFrom = rawDateFrom || null;
+  const filterDateTo   = rawDateTo   || null;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const conditions: any[] = [];
+  if (filterAction)     conditions.push(eq(adminAuditLogTable.actionType, filterAction));
+  const escapedAdmin  = filterAdminName  ? filterAdminName.replace(/[%_\\]/g, "\\$&")  : null;
+  const escapedTarget = filterTargetName ? filterTargetName.replace(/[%_\\]/g, "\\$&") : null;
+  if (escapedAdmin)  conditions.push(sql`${adminAuditLogTable.adminName} ILIKE ${"%" + escapedAdmin + "%"} ESCAPE '\\'`);
+  if (escapedTarget) conditions.push(sql`${adminAuditLogTable.targetName} ILIKE ${"%" + escapedTarget + "%"} ESCAPE '\\'`);
+  if (filterDateFrom)   conditions.push(sql`${adminAuditLogTable.createdAt} >= ${filterDateFrom}::timestamptz`);
+  if (filterDateTo)     conditions.push(sql`${adminAuditLogTable.createdAt} < (${filterDateTo}::date + interval '1 day')`);
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [entries, [{ total }]] = await Promise.all([
+    db
+      .select()
+      .from(adminAuditLogTable)
+      .where(whereClause)
+      .orderBy(desc(adminAuditLogTable.createdAt))
+      .limit(limit)
+      .offset(offset),
+    db
+      .select({ total: count() })
+      .from(adminAuditLogTable)
+      .where(whereClause),
+  ]);
+
+  res.setHeader("X-Total-Count", total);
 
   res.json(entries.map((e) => ({
     id: e.id,

@@ -6,3 +6,9 @@
 - [OpenAPI spec + codegen workflow](openapi-spec-workflow.md) — edit openapi.yaml → run `cd lib/api-spec && pnpm run codegen` to regenerate api-client-react + api-zod hooks via orval.
 - [Orval response schema reuse](orval-response-reuse.md) — Orval dedupes identical $ref response schemas across operations, reusing the first-defined name instead of generating a new one per operationId.
 - [Fast Refresh separation rule](fast-refresh-rule.md) — non-component exports (constants, plain functions) must live in admin-constants.ts; only JSX components in admin-extensions.tsx.
+- [Audit coverage map](audit-coverage-map.md) — comprehensive audit logging across all routes; see topic file for full action list and coverage notes.
+- [Password strength rules](password-strength-rules.md) — all registration/creation routes enforce min 8, max 128, at least one digit, at least one special char; restaurants.ts POST had only min-8 (fixed).
+- [Branch create validations](branch-create-validations.md) — owner branch create (POST /owner/branches) validates: name max 100, CR 10 digits, phone Saudi regex, commercialRegName max 100, googleMapsUrl max 500 + must start with https://, imageUrls max 1000.
+- [Input validation conventions](input-validation-conventions.md) — email max 254 (RFC), imageUrl/fileUrl max 1000, alt max 200, logoUrl max 1000; IP rate limit on all public write routes (register, rate, events); recordFailure on all validation errors in rate-limited routes.
+- [Deactivated owner flow](deactivated-owner-flow.md) — requireOwner middleware checks isActive DB field; 403 destroys session; frontend owner 403 handler calls onLogout + toast.
+- [Soft-delete cascade rules](soft-delete-cascade.md) — admin soft-delete sets subscriptionStatus="inactive" + cancels pending subscriptionInvoices; owner self-delete (unapproved only) does same; permanent delete removes all child rows.

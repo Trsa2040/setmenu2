@@ -25,7 +25,9 @@ export function useFavorites() {
     );
   };
 
+  const clearFavorites = () => setFavorites([]);
+
   const isFavorite = (id: number) => favorites.includes(id);
 
-  return { favorites, toggleFavorite, isFavorite };
+  return { favorites, toggleFavorite, isFavorite, clearFavorites };
 }

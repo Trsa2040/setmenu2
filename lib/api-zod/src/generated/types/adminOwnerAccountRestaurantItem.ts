@@ -10,6 +10,9 @@ export interface AdminOwnerAccountRestaurantItem {
   id: number;
   name?: string | null;
   kind: string;
+  logoUrl?: string | null;
   approvalStatus: string;
   subscriptionStatus: string;
+  subscriptionEndsAt?: string | null;
+  rejectionReason?: string | null;
 }

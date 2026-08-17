@@ -3,6 +3,7 @@ import {
   db,
   mealPackagesTable,
   menuItemsTable,
+  ownerAccountsTable,
   restaurantAnalyticsTable,
   restaurantImagesTable,
   restaurantsTable,
@@ -14,11 +15,14 @@ export async function getRestaurantForAdmin(id: number) {
     return undefined;
   }
 
-  const [packages, images, analyticsRows, menuItems] = await Promise.all([
+  const [packages, images, analyticsRows, menuItems, ownerRows] = await Promise.all([
     db.select().from(mealPackagesTable).where(eq(mealPackagesTable.restaurantId, id)).orderBy(asc(mealPackagesTable.id)),
     db.select().from(restaurantImagesTable).where(eq(restaurantImagesTable.restaurantId, id)).orderBy(asc(restaurantImagesTable.sortOrder)),
     db.select().from(restaurantAnalyticsTable).where(eq(restaurantAnalyticsTable.restaurantId, id)),
     db.select().from(menuItemsTable).where(eq(menuItemsTable.restaurantId, id)).orderBy(asc(menuItemsTable.sortOrder)),
+    restaurant.ownerAccountId
+      ? db.select({ id: ownerAccountsTable.id, name: ownerAccountsTable.name, email: ownerAccountsTable.email, phone: ownerAccountsTable.phone, isActive: ownerAccountsTable.isActive }).from(ownerAccountsTable).where(eq(ownerAccountsTable.id, restaurant.ownerAccountId)).limit(1)
+      : Promise.resolve([] as { id: number; name: string; email: string; phone: string | null; isActive: boolean }[]),
   ]);
 
   return {
@@ -45,5 +49,6 @@ export async function getRestaurantForAdmin(id: number) {
     menuGallery: images.filter((item) => item.imageType === "menu").map(({ imageType, restaurantId, ...image }) => image),
     menuItems: menuItems.map(({ restaurantId, ...item }) => item),
     analytics: analyticsRows[0] ?? { callClicks: 0, locationClicks: 0, shareClicks: 0 },
+    owner: ownerRows[0] ?? null,
   };
 }

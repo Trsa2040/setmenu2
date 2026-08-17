@@ -5,9 +5,17 @@ export interface Branch {
   name: string;
   kind: string;
   cityId: number;
+  logoUrl?: string | null;
   approvalStatus: string;
   subscriptionStatus: string;
   subscriptionEndsAt: string;
+  createdAt?: string;
+  rating?: string;
+  ratingCount?: number;
+  cityNameAr?: string;
+  rejectionReason?: string | null;
+  commercialRegImageUrl?: string | null;
+  pendingInvoiceCount?: number;
 }
 
 interface AuthUser {
