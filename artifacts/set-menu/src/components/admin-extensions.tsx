@@ -109,6 +109,7 @@ export function AdminLoginScreen({ onLoginSuccess }: { onLoginSuccess: () => voi
                 className="w-full h-12 px-4 rounded-xl border bg-muted/50 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all text-sm text-left"
                 dir="ltr"
                 maxLength={254}
+                autoComplete="username"
                 required
               />
             </div>
@@ -121,6 +122,7 @@ export function AdminLoginScreen({ onLoginSuccess }: { onLoginSuccess: () => voi
                 className="w-full h-12 px-4 rounded-xl border bg-muted/50 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all text-sm text-left"
                 dir="ltr"
                 maxLength={128}
+                autoComplete="current-password"
                 required
               />
             </div>

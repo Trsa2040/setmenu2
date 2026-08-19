@@ -794,8 +794,23 @@ function AdminPackagesPanel({
   const [showAdd, setShowAdd] = useState(false);
   const [editPkg, setEditPkg] = useState<typeof packages[0] | null>(null);
   const [addForm, setAddForm] = useState({ mealType: mealTypes[0] ?? "breakfast", title: "", imageUrl: "", price: "", shortDescription: "", isActive: true });
+  const [packageMealTypeFilter, setPackageMealTypeFilter] = useState("all");
+  const [packageStatusFilter, setPackageStatusFilter] = useState<"all" | "active" | "inactive">("all");
+  const [packageSort, setPackageSort] = useState<"default" | "priceAsc" | "priceDesc" | "name">("default");
 
   const invalidate = () => void qc.invalidateQueries({ queryKey: ["admin-full", restaurantId] });
+  const filteredPackages = useMemo(() => {
+    const result = packages.filter((pkg) =>
+      (packageMealTypeFilter === "all" || pkg.mealType === packageMealTypeFilter) &&
+      (packageStatusFilter === "all" || (packageStatusFilter === "active" ? pkg.isActive : !pkg.isActive))
+    );
+    if (packageSort === "default") return result;
+    return [...result].sort((a, b) => {
+      if (packageSort === "priceAsc") return a.price - b.price || a.title.localeCompare(b.title, "ar");
+      if (packageSort === "priceDesc") return b.price - a.price || a.title.localeCompare(b.title, "ar");
+      return a.title.localeCompare(b.title, "ar");
+    });
+  }, [packages, packageMealTypeFilter, packageStatusFilter, packageSort]);
 
   const createPkg = useAdminCreateRestaurantPackage({ mutation: { onSuccess: () => { toast({ title: "تم إضافة الباقة" }); setShowAdd(false); invalidate(); }, onError: () => toast({ title: "خطأ في إضافة الباقة", variant: "destructive" }) } });
   const updatePkg = useAdminUpdateRestaurantPackage({ mutation: { onSuccess: () => { toast({ title: "تم تعديل الباقة" }); setEditPkg(null); invalidate(); }, onError: () => toast({ title: "خطأ في تعديل الباقة", variant: "destructive" }) } });
@@ -804,11 +819,43 @@ function AdminPackagesPanel({
   return (
     <div className="bg-muted/30 rounded-2xl p-4">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="font-black text-sm flex items-center gap-2"><UtensilsCrossed className="h-4 w-4 text-primary" /> عروض الوجبات ({packages.length})</h3>
+        <h3 className="font-black text-sm flex items-center gap-2"><UtensilsCrossed className="h-4 w-4 text-primary" /> عروض الوجبات ({filteredPackages.length}/{packages.length})</h3>
         {canManage && (
           <button onClick={() => { setAddForm({ mealType: mealTypes[0] ?? "breakfast", title: "", imageUrl: "", price: "", shortDescription: "", isActive: true }); setShowAdd(true); }}
             className="text-xs font-bold text-primary border border-primary/30 rounded-xl px-3 py-1 hover:bg-primary/5 transition-colors">+ إضافة باقة</button>
         )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <select
+          aria-label="تصفية حسب نوع الوجبة"
+          className="border rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white"
+          value={packageMealTypeFilter}
+          onChange={(e) => setPackageMealTypeFilter(e.target.value)}
+        >
+          <option value="all">كل أنواع الوجبات</option>
+          {mealTypes.map((mt) => <option key={mt} value={mt}>{MEAL_LABELS[mt] ?? mt}</option>)}
+        </select>
+        <select
+          aria-label="تصفية حسب حالة الباقة"
+          className="border rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white"
+          value={packageStatusFilter}
+          onChange={(e) => setPackageStatusFilter(e.target.value as typeof packageStatusFilter)}
+        >
+          <option value="all">كل الحالات</option>
+          <option value="active">النشطة فقط</option>
+          <option value="inactive">المعطّلة فقط</option>
+        </select>
+        <select
+          aria-label="ترتيب الباقات"
+          className="border rounded-xl px-2.5 py-1.5 text-xs font-bold bg-white"
+          value={packageSort}
+          onChange={(e) => setPackageSort(e.target.value as typeof packageSort)}
+        >
+          <option value="default">الترتيب الافتراضي</option>
+          <option value="priceAsc">السعر: من الأقل للأعلى</option>
+          <option value="priceDesc">السعر: من الأعلى للأقل</option>
+          <option value="name">الاسم: أبجدي</option>
+        </select>
       </div>
 
       {/* Add form */}
@@ -898,10 +945,12 @@ function AdminPackagesPanel({
 
       {packages.length === 0
         ? <p className="text-sm text-muted-foreground">لا توجد عروض مضافة</p>
-        : <div className="space-y-3">
+        : filteredPackages.length === 0
+          ? <p className="text-sm text-muted-foreground bg-white/70 border border-dashed rounded-xl p-4 text-center">لا توجد باقات مطابقة للفلاتر الحالية</p>
+          : <div className="space-y-3">
             {mealTypes.map(mt => {
               const Icon = MEAL_ICONS[mt] ?? Sun;
-              const pkgs = packages.filter(p => p.mealType === mt);
+              const pkgs = filteredPackages.filter(p => p.mealType === mt);
               return (
                 <div key={mt}>
                   <p className="text-xs font-black text-muted-foreground mb-2 flex items-center gap-1.5">
