@@ -13,4 +13,5 @@ export const ListAdInvoicesStatus = {
   pending: "pending",
   paid: "paid",
   cancelled: "cancelled",
+  overdue: "overdue",
 } as const;

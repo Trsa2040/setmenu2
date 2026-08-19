@@ -5,17 +5,15 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { AnalyticsSummary } from "./analyticsSummary";
-import type { ApprovalStatus } from "./approvalStatus";
 import type { MealPackage } from "./mealPackage";
 import type { RestaurantCardVenueType } from "./restaurantCardVenueType";
 import type { RestaurantKind } from "./restaurantKind";
-import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export interface RestaurantCard {
   id: number;
   cityId: number;
   cityNameAr: string;
+  cityNameEn?: string;
   kind: RestaurantKind;
   name: string;
   logoUrl: string;
@@ -28,10 +26,8 @@ export interface RestaurantCard {
   ratingCount: number;
   cuisineType?: string | null;
   venueType: RestaurantCardVenueType;
-  approvalStatus: ApprovalStatus;
-  subscriptionStatus: SubscriptionStatus;
-  subscriptionEndsAt: Date;
-  analytics: AnalyticsSummary;
+  /** URL of the first venue image (populated in list view only; null in detail view) */
+  coverImageUrl?: string | null;
   packages: MealPackage[];
   createdAt?: Date;
 }

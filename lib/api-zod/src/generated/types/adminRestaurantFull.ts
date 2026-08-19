@@ -5,7 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { Ad } from "./ad";
+import type { AdminRestaurantFullDailyAnalyticsItem } from "./adminRestaurantFullDailyAnalyticsItem";
 import type { AdminRestaurantFullOwner } from "./adminRestaurantFullOwner";
+import type { AdminRestaurantFullRecentNotificationsItem } from "./adminRestaurantFullRecentNotificationsItem";
 import type { AnalyticsSummary } from "./analyticsSummary";
 import type { ImageItem } from "./imageItem";
 import type { MealPackage } from "./mealPackage";
@@ -14,7 +17,7 @@ import type { MenuItem } from "./menuItem";
 export interface AdminRestaurantFull {
   id: number;
   name: string;
-  email?: string | null;
+  email: string | null;
   phone: string;
   cityId: number;
   cityNameAr: string;
@@ -22,7 +25,9 @@ export interface AdminRestaurantFull {
   venueType: string;
   cuisineType?: string | null;
   summary: string;
-  googleMapsUrl: string;
+  googleMapsUrl: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   logoUrl: string;
   rating: string;
   ratingCount: number;
@@ -34,13 +39,26 @@ export interface AdminRestaurantFull {
   commercialRegNumber?: string | null;
   commercialRegName?: string | null;
   shopLicenseImageUrl?: string | null;
-  adminNotes?: string | null;
-  requiresReApproval?: boolean;
+  adminNotes: string | null;
+  requiresReApproval: boolean;
+  /** First venue image URL */
+  coverImageUrl?: string | null;
+  /** Total SAR collected from paid subscription invoices for this restaurant */
+  totalPaidRevenue?: number;
+  /** Number of restaurants owned by the same owner (includes this one) */
+  siblingRestaurantsCount?: number;
+  /** Last 30 days of daily analytics for this restaurant */
+  dailyAnalytics?: AdminRestaurantFullDailyAnalyticsItem[];
   createdAt: Date;
+  updatedAt?: Date | null;
   packages: MealPackage[];
   venueGallery: ImageItem[];
   menuGallery: ImageItem[];
   menuItems: MenuItem[];
   analytics: AnalyticsSummary;
+  /** All ads for this restaurant (admin view) */
+  ads: Ad[];
   owner?: AdminRestaurantFullOwner;
+  /** Last 20 admin-to-branch notifications (branch messages) for this restaurant */
+  recentNotifications: AdminRestaurantFullRecentNotificationsItem[];
 }

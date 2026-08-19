@@ -5,14 +5,22 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ArchivedRestaurantItemVenueType } from "./archivedRestaurantItemVenueType";
+import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export interface ArchivedRestaurantItem {
   id: number;
   name: string;
   cityNameAr: string;
   kind: string;
+  cuisineType?: string | null;
+  venueType?: ArchivedRestaurantItemVenueType;
   email?: string | null;
   deletedAt: Date;
+  subscriptionStatus?: SubscriptionStatus;
+  subscriptionEndsAt?: Date | null;
   ownerName?: string | null;
   ownerEmail?: string | null;
+  rating: string;
+  ratingCount: number;
 }

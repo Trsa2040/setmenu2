@@ -8,5 +8,16 @@
 import type { GetAdminOverviewApprovalStatus } from "./getAdminOverviewApprovalStatus";
 
 export type GetAdminOverviewParams = {
+  /**
+   * Filter embedded restaurant list by approval status
+   */
   approvalStatus?: GetAdminOverviewApprovalStatus;
+  /**
+   * Case-insensitive substring search on restaurant name
+   */
+  name?: string;
+  /**
+   * Filter to restaurants that require re-approval after a profile update
+   */
+  requiresReApproval?: boolean;
 };

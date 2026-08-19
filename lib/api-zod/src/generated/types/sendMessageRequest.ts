@@ -8,6 +8,8 @@
 
 export interface SendMessageRequest {
   restaurantId: number;
+  /** @maxLength 200 */
   subject: string;
+  /** @maxLength 2000 */
   body: string;
 }

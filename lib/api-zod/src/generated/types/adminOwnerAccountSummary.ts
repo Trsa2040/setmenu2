@@ -17,5 +17,6 @@ export interface AdminOwnerAccountSummary {
   isActive: boolean;
   createdAt: string;
   restaurantCount: number;
-  activeSubscriptionCount?: number;
+  activeSubscriptionCount: number;
+  totalRevenuePaid?: number;
 }

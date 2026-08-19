@@ -5,16 +5,31 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { Ad } from "./ad";
 import type { AnalyticsSummary } from "./analyticsSummary";
+import type { ApprovalStatus } from "./approvalStatus";
 import type { ImageItem } from "./imageItem";
 import type { MenuItem } from "./menuItem";
 import type { RestaurantCard } from "./restaurantCard";
+import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export type RestaurantDetail = RestaurantCard & {
   venueGallery: ImageItem[];
   menuGallery: ImageItem[];
   menuItems: MenuItem[];
-  analytics: AnalyticsSummary;
+  analytics?: AnalyticsSummary;
+  /** Currently active ads for this restaurant (detail view only) */
+  ads?: Ad[];
   rejectionReason?: string | null;
   commercialRegImageUrl?: string | null;
+  shopLicenseImageUrl?: string | null;
+  commercialRegNumber?: string | null;
+  commercialRegName?: string | null;
+  requiresReApproval: boolean;
+  /** Only present for authenticated owners/admins */
+  approvalStatus?: ApprovalStatus;
+  /** Only present for authenticated owners/admins */
+  subscriptionStatus?: SubscriptionStatus;
+  /** Only present for authenticated owners/admins */
+  subscriptionEndsAt?: Date | null;
 };

@@ -16,6 +16,7 @@ export interface Branch {
   rejectionReason?: string | null;
   commercialRegImageUrl?: string | null;
   pendingInvoiceCount?: number;
+  requiresReApproval?: boolean | null;
 }
 
 interface AuthUser {

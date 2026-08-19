@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ListSubscriptionInvoicesSort } from "./listSubscriptionInvoicesSort";
 import type { ListSubscriptionInvoicesStatus } from "./listSubscriptionInvoicesStatus";
 
 export type ListSubscriptionInvoicesParams = {
@@ -13,6 +14,24 @@ export type ListSubscriptionInvoicesParams = {
   search?: string;
   limit?: number;
   offset?: number;
-  fromDate?: Date;
-  toDate?: Date;
+  /**
+   * Sort order (all descending). Default is createdAt.
+   */
+  sort?: ListSubscriptionInvoicesSort;
+  /**
+   * Filter by owner account name (ILIKE)
+   */
+  ownerName?: string;
+  /**
+   * Filter by owner account email (ILIKE)
+   */
+  ownerEmail?: string;
+  /**
+   * Filter invoices with dueDate on or after this date (YYYY-MM-DD)
+   */
+  dateFrom?: Date;
+  /**
+   * Filter invoices with dueDate up to and including this date (YYYY-MM-DD)
+   */
+  dateTo?: Date;
 };

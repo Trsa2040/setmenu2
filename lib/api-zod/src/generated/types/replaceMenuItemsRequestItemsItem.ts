@@ -9,6 +9,7 @@
 export type ReplaceMenuItemsRequestItemsItem = {
   category: string;
   name: string;
+  /** @minimum 0 */
   price: number;
   sortOrder: number;
 };

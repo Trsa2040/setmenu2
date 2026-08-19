@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, asc, count, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { adInvoicesTable, adsTable, branchMessagesTable, citiesTable, db, ownerAccountsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import { firstOfNextMonth } from "../lib/billingCron";
 import { requireAdmin } from "../middlewares/requireAdmin";
@@ -11,7 +12,6 @@ import {
   DeleteAdParams,
   DeleteAdResponse,
   ListAdInvoicesResponse,
-  ListAdminAdsResponse,
   ListAdsQueryParams,
   ListAdsResponse,
   ListSubscriptionInvoicesResponse,
@@ -31,6 +31,8 @@ const router: IRouter = Router();
 const today = () => new Date().toISOString().split("T")[0];
 
 router.get("/ads", async (req, res): Promise<void> => {
+  const pubAdsRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("public_ads_list", pubAdsRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const query = ListAdsQueryParams.safeParse(req.query);
   if (!query.success) {
     res.status(400).json({ error: query.error.message });
@@ -57,12 +59,21 @@ router.get("/ads", async (req, res): Promise<void> => {
 });
 
 router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {
+  const adminAdsRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_ads_list", adminAdsRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const rawRestaurantId = req.query.restaurantId ? parseInt(String(req.query.restaurantId), 10) : null;
   if (rawRestaurantId !== null && (!Number.isInteger(rawRestaurantId) || isNaN(rawRestaurantId) || rawRestaurantId <= 0)) {
     res.status(400).json({ error: "restaurantId غير صالح" }); return;
   }
   const filterRestaurantId = rawRestaurantId;
-  const filterStatus = typeof req.query.status === "string" && req.query.status.trim() ? req.query.status.trim() : null;
+  const validAdStatuses = ["active", "paused", "ended"] as const;
+  const rawStatus = typeof req.query.status === "string" ? req.query.status.trim() : "";
+  if (rawStatus && !validAdStatuses.includes(rawStatus as typeof validAdStatuses[number])) {
+    res.status(400).json({ error: `status غير صالح. القيم المتاحة: ${validAdStatuses.join(", ")}` }); return;
+  }
+  const filterStatus = rawStatus && validAdStatuses.includes(rawStatus as typeof validAdStatuses[number]) ? rawStatus as typeof validAdStatuses[number] : null;
+  const rawCityId = req.query.cityId ? parseInt(String(req.query.cityId), 10) : null;
+  const filterCityId = rawCityId !== null && !isNaN(rawCityId) && rawCityId > 0 ? rawCityId : null;
   const rawSearch = typeof req.query.search === "string" ? req.query.search.trim() : "";
   const escapedSearch = rawSearch ? rawSearch.replace(/[%_\\]/g, "\\$&") : "";
   const rawLimit  = Number(req.query.limit  ?? 100);
@@ -70,10 +81,36 @@ router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {
   const adLimit  = Number.isFinite(rawLimit)  && rawLimit  > 0 ? Math.min(rawLimit,  500) : 100;
   const adOffset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
 
+  // isActive filter: only ads where today is between startDate and endDate
+  const filterIsActive = req.query.isActive === "true" ? true : req.query.isActive === "false" ? false : null;
+
+  const isValidDateAd = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
+  const rawAdDateFrom = typeof req.query.dateFrom === "string" ? req.query.dateFrom.trim() : "";
+  const rawAdDateTo   = typeof req.query.dateTo   === "string" ? req.query.dateTo.trim()   : "";
+  if (rawAdDateFrom && !isValidDateAd(rawAdDateFrom)) { res.status(400).json({ error: "dateFrom يجب أن يكون بصيغة YYYY-MM-DD" }); return; }
+  if (rawAdDateTo   && !isValidDateAd(rawAdDateTo))   { res.status(400).json({ error: "dateTo يجب أن يكون بصيغة YYYY-MM-DD" });   return; }
+
+  const validAdListSorts: Record<string, ReturnType<typeof desc>> = {
+    createdAt: desc(adsTable.createdAt),
+    startDate: desc(adsTable.startDate),
+    endDate: desc(adsTable.endDate),
+    price: desc(adsTable.price),
+  };
+  const rawAdListSort = typeof req.query.sort === "string" ? req.query.sort.trim() : "createdAt";
+  if (rawAdListSort && !validAdListSorts[rawAdListSort]) {
+    res.status(400).json({ error: `sort غير صالح. القيم المتاحة: ${Object.keys(validAdListSorts).join(", ")}` }); return;
+  }
+  const adListOrderBy = validAdListSorts[rawAdListSort] ?? validAdListSorts.createdAt;
+
   const adConditions = [];
   if (filterRestaurantId !== null) adConditions.push(eq(adsTable.restaurantId, filterRestaurantId));
-  if (filterStatus) adConditions.push(eq(adsTable.status, filterStatus as "active" | "paused" | "ended"));
+  if (filterCityId !== null) adConditions.push(eq(adsTable.cityId, filterCityId));
+  if (filterStatus) adConditions.push(eq(adsTable.status, filterStatus));
+  if (filterIsActive === true)  adConditions.push(sql`${adsTable.startDate}::date <= CURRENT_DATE AND ${adsTable.endDate}::date >= CURRENT_DATE`);
+  if (filterIsActive === false) adConditions.push(sql`NOT (${adsTable.startDate}::date <= CURRENT_DATE AND ${adsTable.endDate}::date >= CURRENT_DATE)`);
   if (escapedSearch) adConditions.push(sql`(${adsTable.title} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${restaurantsTable.name} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\')`);
+  if (rawAdDateFrom) adConditions.push(sql`${adsTable.startDate}::date >= ${rawAdDateFrom}::date`);
+  if (rawAdDateTo)   adConditions.push(sql`${adsTable.startDate}::date <= ${rawAdDateTo}::date`);
   const whereClause = adConditions.length > 0 ? and(...adConditions) : undefined;
 
   const [rows, [{ total }]] = await Promise.all([
@@ -92,27 +129,46 @@ router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {
         status: adsTable.status,
         isActive: adsTable.isActive,
         restaurantName: restaurantsTable.name,
+        logoUrl: restaurantsTable.logoUrl,
+        ownerName: ownerAccountsTable.name,
+        ownerEmail: ownerAccountsTable.email,
         cityNameAr: citiesTable.nameAr,
+        invoiceStatus: adInvoicesTable.status,
+        invoiceId: adInvoicesTable.id,
+        createdAt: adsTable.createdAt,
+        coverImageUrl: sql<string | null>`(SELECT url FROM set_menu_restaurant_images WHERE restaurant_id = ${restaurantsTable.id} AND image_type = 'venue' ORDER BY sort_order ASC LIMIT 1)`,
       })
       .from(adsTable)
       .innerJoin(restaurantsTable, eq(restaurantsTable.id, adsTable.restaurantId))
+      .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
       .innerJoin(citiesTable, eq(citiesTable.id, adsTable.cityId))
+      .leftJoin(adInvoicesTable, eq(adInvoicesTable.adId, adsTable.id))
       .where(whereClause)
-      .orderBy(desc(adsTable.createdAt))
+      .orderBy(adListOrderBy)
       .limit(adLimit)
       .offset(adOffset),
     db
-      .select({ total: count() })
+      .select({ total: sql<number>`count(distinct ${adsTable.id})` })
       .from(adsTable)
       .innerJoin(restaurantsTable, eq(restaurantsTable.id, adsTable.restaurantId))
+      .innerJoin(citiesTable, eq(citiesTable.id, adsTable.cityId))
       .where(whereClause),
   ]);
 
   res.setHeader("X-Total-Count", String(total));
-  res.json(ListAdminAdsResponse.parse(rows));
+  res.json(rows.map((r) => ({
+    ...r,
+    invoiceStatus: r.invoiceStatus ?? null,
+    invoiceId: r.invoiceId ?? null,
+    startDate:  (r.startDate  as unknown) instanceof Date ? (r.startDate  as unknown as Date).toISOString() : r.startDate,
+    endDate:    (r.endDate    as unknown) instanceof Date ? (r.endDate    as unknown as Date).toISOString() : r.endDate,
+    createdAt:  r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt,
+  })));
 });
 
 router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
+  const postAdRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_ads_post", postAdRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const body = CreateAdBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: body.error.message });
@@ -135,14 +191,27 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
   if (body.data.imageUrl && body.data.imageUrl.length > 1000) { res.status(400).json({ error: "رابط صورة الإعلان طويل جداً" }); return; }
   if (body.data.imageUrl && !body.data.imageUrl.startsWith("https://")) { res.status(400).json({ error: "رابط صورة الإعلان يجب أن يبدأ بـ https://" }); return; }
 
-  // Validate that the target restaurant exists and is not deleted
+  // Enforce per-restaurant active ad cap (max 10 active ads per restaurant)
+  if (body.data.restaurantId) {
+    const [{ adCount }] = await db
+      .select({ adCount: sql<number>`count(*)` })
+      .from(adsTable)
+      .where(and(eq(adsTable.restaurantId, body.data.restaurantId), eq(adsTable.status, "active")));
+    if (Number(adCount) >= 10) {
+      res.status(409).json({ error: "لا يمكن إنشاء أكثر من 10 إعلانات نشطة لنفس المنشأة" });
+      return;
+    }
+  }
+
+  // Validate that the target restaurant exists, is not deleted, and is approved
   if (body.data.restaurantId) {
     const [targetRestaurant] = await db
-      .select({ id: restaurantsTable.id })
+      .select({ id: restaurantsTable.id, approvalStatus: restaurantsTable.approvalStatus })
       .from(restaurantsTable)
       .where(and(eq(restaurantsTable.id, body.data.restaurantId), isNull(restaurantsTable.deletedAt)))
       .limit(1);
     if (!targetRestaurant) { res.status(404).json({ error: "المنشأة المختارة غير موجودة أو محذوفة" }); return; }
+    if (targetRestaurant.approvalStatus !== "approved") { res.status(409).json({ error: "لا يمكن إنشاء إعلان لمنشأة غير معتمدة" }); return; }
   }
   // Validate cityId if provided
   if (body.data.cityId) {
@@ -163,6 +232,8 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
       endDate: body.data.endDate.toISOString(),
       price: body.data.price,
       status: "active",
+      // Compute isActive from dates: only active today (not future-dated)
+      isActive: body.data.startDate.toISOString().slice(0, 10) <= new Date().toISOString().slice(0, 10) && body.data.endDate.toISOString().slice(0, 10) >= new Date().toISOString().slice(0, 10),
     })
     .returning();
 
@@ -177,6 +248,8 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
 });
 
 router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
+  const patchAdRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_ads_patch", patchAdRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const params = UpdateAdParams.safeParse(req.params);
   const body = UpdateAdBody.safeParse(req.body);
   if (!params.success || !body.success) {
@@ -184,9 +257,15 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
     return;
   }
 
-  // Verify ad exists
-  const [existing] = await db.select({ id: adsTable.id }).from(adsTable).where(eq(adsTable.id, params.data.adId)).limit(1);
+  // Verify ad exists (also fetch status/isActive to guard against editing ended ads and auto-recompute isActive)
+  const [existing] = await db.select({ id: adsTable.id, status: adsTable.status, isActive: adsTable.isActive }).from(adsTable).where(eq(adsTable.id, params.data.adId)).limit(1);
   if (!existing) { res.status(404).json({ error: "الإعلان غير موجود" }); return; }
+
+  // Prevent any update to an already-ended ad (treat as immutable)
+  if (existing?.status === "ended") {
+    res.status(409).json({ error: "لا يمكن تعديل إعلان انتهى. أنشئ إعلاناً جديداً." });
+    return;
+  }
 
   const updates: Record<string, unknown> = {};
   if (body.data.imageUrl !== undefined) {
@@ -216,29 +295,66 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
     if (!Number.isFinite(body.data.price) || body.data.price < 0) { res.status(400).json({ error: "السعر يجب أن يكون رقماً موجباً أو صفراً" }); return; }
     updates.price = body.data.price;
   }
-  if (body.data.status   !== undefined) updates.status   = body.data.status;
+  if (body.data.status !== undefined) {
+    // Prevent reactivating an ended ad
+    if (existing && body.data.status !== "ended") {
+      const [currentStatus] = await db.select({ status: adsTable.status }).from(adsTable).where(eq(adsTable.id, params.data.adId)).limit(1);
+      if (currentStatus?.status === "ended") {
+        res.status(409).json({ error: "لا يمكن إعادة تفعيل إعلان انتهى. أنشئ إعلاناً جديداً." });
+        return;
+      }
+    }
+    // When activating an ad, ensure its dates are still valid (startDate <= today <= endDate)
+    if (body.data.status === "active") {
+      const [adDates] = await db.select({ startDate: adsTable.startDate, endDate: adsTable.endDate }).from(adsTable).where(eq(adsTable.id, params.data.adId)).limit(1);
+      const effectiveStartForActive = body.data.startDate ? body.data.startDate.toISOString().slice(0, 10) : (adDates?.startDate ? String(adDates.startDate).slice(0, 10) : null);
+      const effectiveEndForActive   = body.data.endDate   ? body.data.endDate.toISOString().slice(0, 10)   : (adDates?.endDate   ? String(adDates.endDate).slice(0, 10)   : null);
+      const todayForActive = new Date().toISOString().slice(0, 10);
+      if (effectiveEndForActive && effectiveEndForActive < todayForActive) {
+        res.status(409).json({ error: "لا يمكن تفعيل إعلان انتهت صلاحيته. عدّل تاريخ الانتهاء أولاً." }); return;
+      }
+      if (effectiveStartForActive && effectiveStartForActive > todayForActive) {
+        res.status(409).json({ error: "لا يمكن تفعيل إعلان قبل تاريخ بدايته." }); return;
+      }
+    }
+    updates.status = body.data.status;
+  }
   if (body.data.isActive !== undefined) updates.isActive = body.data.isActive;
+
+  // Auto-recompute isActive when startDate/endDate change (unless status is explicitly set or ad is paused)
+  const existingStatus = existing?.status;
+  if ((body.data.startDate !== undefined || body.data.endDate !== undefined) && body.data.isActive === undefined && existingStatus !== "paused" && existingStatus !== "ended") {
+    const todayCompute = new Date().toISOString().slice(0, 10);
+    const effStart = body.data.startDate ? body.data.startDate.toISOString().slice(0, 10) : (currentAd?.startDate ? String(currentAd.startDate).slice(0, 10) : null);
+    const effEnd   = body.data.endDate   ? body.data.endDate.toISOString().slice(0, 10)   : (currentAd?.endDate   ? String(currentAd.endDate).slice(0, 10)   : null);
+    if (effStart && effEnd) {
+      updates.isActive = effStart <= todayCompute && effEnd >= todayCompute;
+    }
+  }
 
   // Date ordering check — compare against persisted dates when only one side is provided
   const effectiveStart = body.data.startDate ?? (currentAd?.startDate ? new Date(currentAd.startDate as string) : undefined);
   const effectiveEnd   = body.data.endDate   ?? (currentAd?.endDate   ? new Date(currentAd.endDate   as string) : undefined);
-  if (effectiveStart && effectiveEnd && effectiveEnd < effectiveStart) {
+  if (effectiveStart && effectiveEnd && effectiveEnd <= effectiveStart) {
     res.status(400).json({ error: "تاريخ انتهاء الإعلان يجب أن يكون بعد تاريخ البداية" }); return;
   }
 
   const [ad] = await db.update(adsTable).set(updates).where(eq(adsTable.id, params.data.adId)).returning();
 
-  // Log status changes (activate / pause) and notify owner when ad becomes active
+  // Always log the update, noting which fields were changed
+  const changedFields = Object.keys(updates).join(", ");
+  const postTasks: Promise<unknown>[] = [
+    logAudit(req, "update_ad", {
+      targetType: "ad",
+      targetId: ad.id,
+      targetName: ad.title,
+      details: `تعديل إعلان — الحقول المُعدَّلة: ${changedFields || "لا شيء"}`,
+    }),
+  ];
+
+  // Additional notification for status transitions
   if (body.data.status !== undefined) {
     const statusLabel = body.data.status === "active" ? "تفعيل إعلان" : body.data.status === "paused" ? "إيقاف إعلان مؤقت" : "تحديث حالة إعلان";
-    const postTasks: Promise<unknown>[] = [
-      logAudit(req, "update_ad_status", {
-        targetType: "ad",
-        targetId: ad.id,
-        targetName: ad.title,
-        details: `${statusLabel} — الحالة الجديدة: ${body.data.status}`,
-      }),
-    ];
     if (body.data.status === "active") {
       postTasks.push(
         db.insert(branchMessagesTable).values({
@@ -258,13 +374,23 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
         }),
       );
     }
-    await Promise.all(postTasks);
+    postTasks.push(
+      logAudit(req, "update_ad_status", {
+        targetType: "ad",
+        targetId: ad.id,
+        targetName: ad.title,
+        details: `${statusLabel} — الحالة الجديدة: ${body.data.status}`,
+      }),
+    );
   }
+  await Promise.all(postTasks);
 
   res.json(UpdateAdResponse.parse(ad));
 });
 
 router.delete("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
+  const delAdRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_ads_delete", delAdRlIp), 15, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const params = DeleteAdParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -287,31 +413,67 @@ router.delete("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"]
 });
 
 router.get("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
-  const filterRestaurantId = req.query.restaurantId ? parseInt(String(req.query.restaurantId), 10) : null;
+  const adInvRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_ad_invoices_list", adInvRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const rawAdInvRestId = req.query.restaurantId ? String(req.query.restaurantId).trim() : null;
+  const filterRestaurantId = rawAdInvRestId ? (/^\d+$/.test(rawAdInvRestId) ? parseInt(rawAdInvRestId, 10) : null) : null;
+  if (rawAdInvRestId && (filterRestaurantId === null || filterRestaurantId <= 0)) {
+    res.status(400).json({ error: "restaurantId يجب أن يكون رقماً صحيحاً موجباً" }); return;
+  }
   const filterStatus = typeof req.query.status === "string" && req.query.status.trim() ? req.query.status.trim() : null;
   const rawSearch = typeof req.query.search === "string" ? req.query.search.trim() : "";
-  if (filterRestaurantId !== null && isNaN(filterRestaurantId)) {
-    res.status(400).json({ error: "restaurantId غير صالح" }); return;
-  }
   const escapedSearch = rawSearch ? rawSearch.replace(/[%_\\]/g, "\\$&") : "";
   const rawInvLimit  = parseInt(String(req.query.limit  ?? "200"), 10);
   const rawInvOffset = parseInt(String(req.query.offset ?? "0"),   10);
   const invLimit  = Number.isFinite(rawInvLimit)  && rawInvLimit  > 0 ? Math.min(rawInvLimit, 500) : 200;
   const invOffset = Number.isFinite(rawInvOffset) && rawInvOffset >= 0 ? rawInvOffset : 0;
 
-  const rawFromDate = typeof req.query.fromDate === "string" ? req.query.fromDate.trim() : null;
-  const rawToDate   = typeof req.query.toDate   === "string" ? req.query.toDate.trim()   : null;
-  const fromDateValid = rawFromDate && /^\d{4}-\d{2}-\d{2}$/.test(rawFromDate) ? rawFromDate : null;
-  const toDateValid   = rawToDate   && /^\d{4}-\d{2}-\d{2}$/.test(rawToDate)   ? rawToDate   : null;
+  const rawFromDate = (typeof req.query.dateFrom === "string" ? req.query.dateFrom.trim() : null) ?? (typeof req.query.fromDate === "string" ? req.query.fromDate.trim() : null);
+  const rawToDate   = (typeof req.query.dateTo   === "string" ? req.query.dateTo.trim()   : null) ?? (typeof req.query.toDate   === "string" ? req.query.toDate.trim()   : null);
+  const isValidAdDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
+  if (rawFromDate && !isValidAdDate(rawFromDate)) { res.status(400).json({ error: "dateFrom يجب أن يكون بصيغة YYYY-MM-DD" }); return; }
+  if (rawToDate   && !isValidAdDate(rawToDate))   { res.status(400).json({ error: "dateTo يجب أن يكون بصيغة YYYY-MM-DD" });   return; }
+  const fromDateValid = rawFromDate || null;
+  const toDateValid   = rawToDate   || null;
+
+  const validAdInvSorts: Record<string, ReturnType<typeof desc>> = {
+    createdAt: desc(adInvoicesTable.createdAt),
+    dueDate: desc(adInvoicesTable.dueDate),
+    amount: desc(adInvoicesTable.amount),
+  };
+  const rawAdInvSort = typeof req.query.sort === "string" ? req.query.sort.trim() : "createdAt";
+  if (rawAdInvSort && !validAdInvSorts[rawAdInvSort]) {
+    res.status(400).json({ error: `sort غير صالح. القيم المتاحة: ${Object.keys(validAdInvSorts).join(", ")}` }); return;
+  }
+  const adInvOrderBy = validAdInvSorts[rawAdInvSort] ?? validAdInvSorts.createdAt;
+
+  if (filterStatus && !["pending", "paid", "cancelled", "overdue"].includes(filterStatus)) {
+    res.status(400).json({ error: `قيمة status غير صالحة. القيم المتاحة: pending, paid, cancelled, overdue` }); return;
+  }
+
+  // Dedicated ownerName / ownerEmail filters
+  const filterAdOwnerName  = typeof req.query.ownerName  === "string" && req.query.ownerName.trim()  ? req.query.ownerName.trim()  : null;
+  const filterAdOwnerEmail = typeof req.query.ownerEmail === "string" && req.query.ownerEmail.trim() ? req.query.ownerEmail.trim() : null;
 
   const conditions = [];
   if (filterRestaurantId !== null) conditions.push(eq(adInvoicesTable.restaurantId, filterRestaurantId));
-  if (filterStatus) conditions.push(eq(adInvoicesTable.status, filterStatus as "pending" | "paid" | "cancelled"));
-  if (escapedSearch) conditions.push(sql`(${restaurantsTable.name} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${adInvoicesTable.notes} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\')`);
+  if (filterStatus === "overdue") {
+    const overdueToday = new Date().toISOString().slice(0, 10);
+    conditions.push(and(
+      eq(adInvoicesTable.status, "pending"),
+      sql`${adInvoicesTable.dueDate} < ${overdueToday}::date`,
+    ));
+  } else if (filterStatus) {
+    conditions.push(eq(adInvoicesTable.status, filterStatus as "pending" | "paid" | "cancelled"));
+  }
+  if (escapedSearch) conditions.push(sql`(${restaurantsTable.name} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${restaurantsTable.phone} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${adInvoicesTable.notes} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${adsTable.title} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${ownerAccountsTable.name} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${ownerAccountsTable.email} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${ownerAccountsTable.phone} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\')`);
+  if (filterAdOwnerName)  conditions.push(sql`${ownerAccountsTable.name}  ILIKE ${"%" + filterAdOwnerName.replace(/[%_\\]/g, "\\$&")  + "%"} ESCAPE '\\'`);
+  if (filterAdOwnerEmail) conditions.push(sql`${ownerAccountsTable.email} ILIKE ${"%" + filterAdOwnerEmail.replace(/[%_\\]/g, "\\$&") + "%"} ESCAPE '\\'`);
   if (fromDateValid) conditions.push(sql`${adInvoicesTable.dueDate} >= ${fromDateValid}`);
   if (toDateValid)   conditions.push(sql`${adInvoicesTable.dueDate} <= ${toDateValid}`);
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
+  // Both queries join ownerAccountsTable because search/filter can reference it
   const [rows, [{ total: invTotal }]] = await Promise.all([
     db
       .select({
@@ -325,16 +487,18 @@ router.get("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"])
         notes: adInvoicesTable.notes,
         createdAt: adInvoicesTable.createdAt,
         restaurantName: restaurantsTable.name,
+        restaurantPhone: restaurantsTable.phone,
         adTitle: adsTable.title,
         ownerName: ownerAccountsTable.name,
         ownerEmail: ownerAccountsTable.email,
+        ownerPhone: ownerAccountsTable.phone,
       })
       .from(adInvoicesTable)
       .innerJoin(restaurantsTable, eq(restaurantsTable.id, adInvoicesTable.restaurantId))
       .innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId))
       .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
       .where(whereClause)
-      .orderBy(desc(adInvoicesTable.createdAt))
+      .orderBy(adInvOrderBy)
       .limit(invLimit)
       .offset(invOffset),
     db
@@ -342,20 +506,26 @@ router.get("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"])
       .from(adInvoicesTable)
       .innerJoin(restaurantsTable, eq(restaurantsTable.id, adInvoicesTable.restaurantId))
       .innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId))
+      .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
       .where(whereClause),
   ]);
 
   res.setHeader("X-Total-Count", String(invTotal));
   res.json(ListAdInvoicesResponse.parse(rows.map((r) => ({
     ...r,
+    restaurantPhone: r.restaurantPhone ?? null,
     ownerName: r.ownerName ?? null,
     ownerEmail: r.ownerEmail ?? null,
+    ownerPhone: r.ownerPhone ?? null,
+    dueDate: r.dueDate ? String(r.dueDate).slice(0, 10) : null,
     createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt,
     paidAt: r.paidAt instanceof Date ? r.paidAt.toISOString() : r.paidAt,
   }))));
 });
 
 router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
+  const postAdInvRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_ad_invoices_post", postAdInvRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const body = CreateAdInvoiceBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: body.error.message });
@@ -394,18 +564,26 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
     res.status(400).json({ error: "الإعلان لا ينتمي لهذا المطعم" }); return;
   }
 
-  // Prevent duplicate pending ad invoices for the same ad
+  // Prevent duplicate pending ad invoices: same ad OR same restaurant+dueDate (upcoming billing period)
+  // firstOfNextMonth() returns a string like "YYYY-MM-DD"
+  const nextDueDateStr: string = firstOfNextMonth();
   const [existingAdPending] = await db
     .select({ id: adInvoicesTable.id })
     .from(adInvoicesTable)
     .where(and(
-      eq(adInvoicesTable.adId, body.data.adId),
+      eq(adInvoicesTable.restaurantId, body.data.restaurantId),
       eq(adInvoicesTable.status, "pending"),
+      sql`DATE(${adInvoicesTable.dueDate}) = ${nextDueDateStr}`,
     ))
     .limit(1);
   if (existingAdPending) {
-    res.status(409).json({ error: "يوجد فاتورة إعلان معلقة بالفعل لهذا الإعلان" }); return;
+    res.status(409).json({ error: "يوجد فاتورة إعلان معلقة بالفعل لهذا المطعم في نفس فترة الفوترة" }); return;
   }
+
+  // Allow admin to create an already-paid ad invoice (e.g. retroactive billing)
+  const rawAdInvStatus = typeof (req.body as Record<string, unknown>).status === "string" ? (req.body as Record<string, unknown>).status as string : null;
+  const adInvStatus = rawAdInvStatus === "paid" ? "paid" : rawAdInvStatus === "cancelled" ? "cancelled" : "pending";
+  const adInvPaidAt = adInvStatus === "paid" ? new Date() : null;
 
   const [invoice] = await db
     .insert(adInvoicesTable)
@@ -415,9 +593,21 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
       amount: body.data.amount,
       dueDate: firstOfNextMonth(),
       notes: body.data.notes ?? "",
-      status: "pending",
+      status: adInvStatus,
+      ...(adInvPaidAt ? { paidAt: adInvPaidAt } : {}),
     })
     .returning();
+
+  // Notify owner of new pending ad invoice
+  if (adInvStatus === "pending") {
+    const [adRestaurant] = await db.select({ name: restaurantsTable.name }).from(restaurantsTable).where(eq(restaurantsTable.id, body.data.restaurantId)).limit(1);
+    await db.insert(branchMessagesTable).values({
+      restaurantId: body.data.restaurantId,
+      subject: "فاتورة إعلان جديدة 📄",
+      body: `مرحباً،\n\nتم إصدار فاتورة إعلان جديدة لمنشأتك «${adRestaurant?.name ?? ""}».\n\nالمبلغ: ${body.data.amount} ر.س\nتاريخ الاستحقاق: ${firstOfNextMonth()}\n\nيرجى سداد المبلغ في الموعد المحدد. شكراً لثقتك بنا.`,
+      isRead: false,
+    });
+  }
 
   const [row] = await db
     .select({
@@ -449,6 +639,8 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
 });
 
 router.patch("/admin/ad-invoices/:invoiceId", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
+  const patchAdInvRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_ad_invoices_patch", patchAdInvRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const params = UpdateAdInvoiceParams.safeParse(req.params);
   const body = UpdateAdInvoiceBody.safeParse(req.body);
   if (!params.success || !body.success) {
@@ -519,6 +711,8 @@ router.patch("/admin/ad-invoices/:invoiceId", requireAdmin(["super_admin", "ads_
 });
 
 router.get("/admin/subscription-invoices", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
+  const adsSubInvRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_sub_invoices_ads", adsSubInvRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const filterRestaurantId = req.query.restaurantId ? parseInt(String(req.query.restaurantId), 10) : null;
   const filterStatus = typeof req.query.status === "string" && req.query.status.trim() ? req.query.status.trim() : null;
   const rawSearch = typeof req.query.search === "string" ? req.query.search.trim() : "";
@@ -531,8 +725,8 @@ router.get("/admin/subscription-invoices", requireAdmin(["super_admin", "finance
   const subLimit  = Number.isFinite(rawSubLimit)  && rawSubLimit  > 0 ? Math.min(rawSubLimit, 500) : 200;
   const subOffset = Number.isFinite(rawSubOffset) && rawSubOffset >= 0 ? rawSubOffset : 0;
 
-  const rawSubFromDate = typeof req.query.fromDate === "string" ? req.query.fromDate.trim() : null;
-  const rawSubToDate   = typeof req.query.toDate   === "string" ? req.query.toDate.trim()   : null;
+  const rawSubFromDate = (typeof req.query.dateFrom === "string" ? req.query.dateFrom.trim() : null) ?? (typeof req.query.fromDate === "string" ? req.query.fromDate.trim() : null);
+  const rawSubToDate   = (typeof req.query.dateTo   === "string" ? req.query.dateTo.trim()   : null) ?? (typeof req.query.toDate   === "string" ? req.query.toDate.trim()   : null);
   const subFromDateValid = rawSubFromDate && /^\d{4}-\d{2}-\d{2}$/.test(rawSubFromDate) ? rawSubFromDate : null;
   const subToDateValid   = rawSubToDate   && /^\d{4}-\d{2}-\d{2}$/.test(rawSubToDate)   ? rawSubToDate   : null;
 
@@ -584,6 +778,8 @@ router.get("/admin/subscription-invoices", requireAdmin(["super_admin", "finance
 });
 
 router.post("/admin/subscription-invoices", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
+  const adsSubInvPostRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("ads_sub_inv_post", adsSubInvPostRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const body = CreateSubscriptionInvoiceBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: body.error.message });
@@ -595,10 +791,18 @@ router.post("/admin/subscription-invoices", requireAdmin(["super_admin", "financ
   if (body.data.notes && body.data.notes.length > 500) {
     res.status(400).json({ error: "الملاحظات لا تتجاوز 500 حرف" }); return;
   }
+  // dueDate must not be in the past
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const dueDateStr = body.data.dueDate instanceof Date
+    ? body.data.dueDate.toISOString().slice(0, 10)
+    : String(body.data.dueDate);
+  if (dueDateStr < todayStr) {
+    res.status(400).json({ error: "تاريخ الاستحقاق يجب أن يكون اليوم أو في المستقبل" }); return;
+  }
 
   // Verify restaurant exists, is approved, and not deleted
   const [restaurant] = await db
-    .select({ id: restaurantsTable.id, approvalStatus: restaurantsTable.approvalStatus })
+    .select({ id: restaurantsTable.id, approvalStatus: restaurantsTable.approvalStatus, subscriptionStatus: restaurantsTable.subscriptionStatus })
     .from(restaurantsTable)
     .where(and(eq(restaurantsTable.id, body.data.restaurantId), isNull(restaurantsTable.deletedAt)))
     .limit(1);
@@ -607,6 +811,9 @@ router.post("/admin/subscription-invoices", requireAdmin(["super_admin", "financ
   }
   if (restaurant.approvalStatus !== "approved") {
     res.status(400).json({ error: "لا يمكن إنشاء فاتورة لمطعم لم يُعتمد بعد" }); return;
+  }
+  if (restaurant.subscriptionStatus === "inactive") {
+    res.status(400).json({ error: "لا يمكن إنشاء فاتورة لمنشأة غير نشطة" }); return;
   }
 
   // Prevent duplicate pending invoices for the same restaurant
@@ -669,6 +876,8 @@ router.post("/admin/subscription-invoices", requireAdmin(["super_admin", "financ
 });
 
 router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
+  const adsSubInvPatchRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("ads_sub_inv_patch", adsSubInvPatchRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const params = UpdateSubscriptionInvoiceParams.safeParse(req.params);
   const body = UpdateSubscriptionInvoiceBody.safeParse(req.body);
   if (!params.success || !body.success) {
@@ -688,6 +897,9 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
   if (body.data.notes !== undefined && body.data.notes.length > 500) {
     res.status(400).json({ error: "الملاحظات لا تتجاوز 500 حرف" }); return;
   }
+  if (body.data.amount !== undefined && (body.data.amount <= 0 || !Number.isFinite(body.data.amount))) {
+    res.status(400).json({ error: "مبلغ الفاتورة يجب أن يكون رقماً موجباً" }); return;
+  }
 
   const updates: Record<string, unknown> = { status: body.data.status };
   if (body.data.notes !== undefined) updates.notes = body.data.notes;
@@ -696,7 +908,7 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
 
   await db.update(subscriptionInvoicesTable).set(updates).where(eq(subscriptionInvoicesTable.id, params.data.invoiceId));
 
-  // When marked as paid: activate the restaurant subscription
+  // When marked as paid: activate the restaurant subscription (only for approved restaurants)
   if (body.data.status === "paid") {
     // Extract the number of days from notes (e.g. "تفعيل ذاتي — 9 يوم")
     const notesStr = (body.data.notes ?? existing.notes) ?? "";
@@ -704,7 +916,7 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
     const days = daysMatch ? Number(daysMatch[1]) : 30;
     // Extend from the current end date if it's still in the future; otherwise extend from today
     const [currentSub] = await db
-      .select({ subscriptionEndsAt: restaurantsTable.subscriptionEndsAt })
+      .select({ subscriptionEndsAt: restaurantsTable.subscriptionEndsAt, approvalStatus: restaurantsTable.approvalStatus })
       .from(restaurantsTable)
       .where(eq(restaurantsTable.id, existing.restaurantId))
       .limit(1);
@@ -717,9 +929,12 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
     const endsAt = new Date(baseDate);
     endsAt.setDate(endsAt.getDate() + days);
     const endsAtStr = endsAt.toISOString().slice(0, 10);
-    await db.update(restaurantsTable)
-      .set({ subscriptionStatus: "active", subscriptionEndsAt: endsAtStr })
-      .where(eq(restaurantsTable.id, existing.restaurantId));
+    // Only activate subscription for approved restaurants
+    if (currentSub?.approvalStatus === "approved") {
+      await db.update(restaurantsTable)
+        .set({ subscriptionStatus: "active", subscriptionEndsAt: endsAtStr })
+        .where(eq(restaurantsTable.id, existing.restaurantId));
+    }
     // Notify the owner
     await db.insert(branchMessagesTable).values({
       restaurantId: existing.restaurantId,
@@ -779,6 +994,8 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
 });
 
 router.delete("/admin/ad-invoices/:invoiceId", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
+  const delAdInvRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_ad_invoices_delete", delAdInvRlIp), 15, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const params = UpdateAdInvoiceParams.safeParse(req.params);
   if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
 
@@ -797,6 +1014,8 @@ router.delete("/admin/ad-invoices/:invoiceId", requireAdmin(["super_admin", "ads
 });
 
 router.delete("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
+  const adsSubInvDelRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("ads_sub_inv_delete", adsSubInvDelRlIp), 15, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const params = UpdateSubscriptionInvoiceParams.safeParse(req.params);
   if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
 
@@ -811,6 +1030,101 @@ router.delete("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_ad
     targetName: `فاتورة اشتراك #${params.data.invoiceId}`,
     details: "حذف فاتورة اشتراك",
   });
+  res.json({ ok: true });
+});
+
+/* ── Owner: update own ad (title, imageUrl, description only — no date/price changes) ── */
+router.patch("/owner/ads/:adId", async (req, res): Promise<void> => {
+  const ownerId = req.session?.ownerAccountId;
+  if (!ownerId) { res.status(401).json({ error: "غير مصرح" }); return; }
+  const adsOwnerPatchRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("ads_owner_patch", adsOwnerPatchRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const adId = parseInt(String(req.params.adId), 10);
+  if (!Number.isInteger(adId) || adId <= 0) { res.status(400).json({ error: "معرّف الإعلان غير صالح" }); return; }
+
+  // Verify owner account is active
+  const [ownerAccount] = await db.select({ id: ownerAccountsTable.id, isActive: ownerAccountsTable.isActive })
+    .from(ownerAccountsTable).where(eq(ownerAccountsTable.id, ownerId)).limit(1);
+  if (!ownerAccount || !ownerAccount.isActive) { res.status(403).json({ error: "الحساب غير نشط" }); return; }
+
+  // Verify ad belongs to a restaurant owned by this owner
+  const [existing] = await db
+    .select({ id: adsTable.id, title: adsTable.title, status: adsTable.status, restaurantId: adsTable.restaurantId, ownerAccountId: restaurantsTable.ownerAccountId })
+    .from(adsTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, adsTable.restaurantId))
+    .where(and(eq(adsTable.id, adId), eq(restaurantsTable.ownerAccountId, ownerId), isNull(restaurantsTable.deletedAt)))
+    .limit(1);
+  if (!existing) { res.status(404).json({ error: "الإعلان غير موجود أو لا ينتمي إلى حسابك" }); return; }
+  if (existing.status === "ended") { res.status(409).json({ error: "لا يمكن تعديل إعلان انتهى" }); return; }
+
+  const b = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
+  const updates: Record<string, unknown> = {};
+
+  if (typeof b.title === "string") {
+    const trimmedTitle = b.title.trim();
+    if (!trimmedTitle || trimmedTitle.length > 100) { res.status(400).json({ error: "عنوان الإعلان مطلوب ولا يتجاوز 100 حرف" }); return; }
+    updates.title = trimmedTitle;
+  }
+  if (typeof b.description === "string") {
+    const trimmedDesc = b.description.trim();
+    if (trimmedDesc.length > 300) { res.status(400).json({ error: "وصف الإعلان لا يتجاوز 300 حرف" }); return; }
+    updates.description = trimmedDesc;
+  }
+  if (typeof b.imageUrl === "string") {
+    const trimmedUrl = b.imageUrl.trim();
+    if (trimmedUrl && (!trimmedUrl.startsWith("https://") || trimmedUrl.length > 1000)) {
+      res.status(400).json({ error: "رابط الصورة يجب أن يبدأ بـ https:// ولا يتجاوز 1000 حرف" }); return;
+    }
+    updates.imageUrl = trimmedUrl || null;
+  }
+
+  if (Object.keys(updates).length === 0) { res.status(400).json({ error: "لم يتم توفير أي حقول للتحديث" }); return; }
+
+  const [updated] = await db.update(adsTable).set(updates).where(eq(adsTable.id, adId)).returning();
+  res.json({
+    ...updated,
+    startDate: (updated.startDate as unknown) instanceof Date ? (updated.startDate as unknown as Date).toISOString() : updated.startDate,
+    endDate:   (updated.endDate   as unknown) instanceof Date ? (updated.endDate   as unknown as Date).toISOString() : updated.endDate,
+    createdAt: updated.createdAt instanceof Date ? updated.createdAt.toISOString() : updated.createdAt,
+  });
+});
+
+/* ── Owner: delete own ad (only if pending or paused — not yet active/ended) ── */
+router.delete("/owner/ads/:adId", async (req, res): Promise<void> => {
+  const ownerId = req.session?.ownerAccountId;
+  if (!ownerId) { res.status(401).json({ error: "غير مصرح" }); return; }
+  const adsOwnerDelRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("ads_owner_delete", adsOwnerDelRlIp), 10, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+
+  const adId = parseInt(String(req.params.adId), 10);
+  if (!Number.isInteger(adId) || adId <= 0) { res.status(400).json({ error: "معرّف الإعلان غير صالح" }); return; }
+
+  // Verify owner account is active
+  const [ownerAccDel] = await db.select({ id: ownerAccountsTable.id, isActive: ownerAccountsTable.isActive })
+    .from(ownerAccountsTable).where(eq(ownerAccountsTable.id, ownerId)).limit(1);
+  if (!ownerAccDel || !ownerAccDel.isActive) { res.status(403).json({ error: "الحساب غير نشط" }); return; }
+
+  // Verify ad belongs to a restaurant owned by this owner
+  const [existing] = await db
+    .select({ id: adsTable.id, title: adsTable.title, status: adsTable.status, startDate: adsTable.startDate, restaurantId: adsTable.restaurantId, ownerAccountId: restaurantsTable.ownerAccountId })
+    .from(adsTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, adsTable.restaurantId))
+    .where(and(eq(adsTable.id, adId), eq(restaurantsTable.ownerAccountId, ownerId), isNull(restaurantsTable.deletedAt)))
+    .limit(1);
+  if (!existing) { res.status(404).json({ error: "الإعلان غير موجود أو لا ينتمي إلى حسابك" }); return; }
+
+  // Only allow deletion of paused or future-dated active ads — not ended or currently running ads
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const startDateStr = (existing.startDate as unknown) instanceof Date
+    ? (existing.startDate as unknown as Date).toISOString().slice(0, 10)
+    : String(existing.startDate ?? "").slice(0, 10);
+  const isRunning = existing.status === "active" && startDateStr <= todayStr;
+  if (existing.status === "ended" || isRunning) {
+    res.status(409).json({ error: "لا يمكن حذف إعلان جارٍ أو منتهٍ. تواصل مع الدعم لإيقافه." });
+    return;
+  }
+
+  await db.delete(adsTable).where(eq(adsTable.id, adId));
   res.json({ ok: true });
 });
 

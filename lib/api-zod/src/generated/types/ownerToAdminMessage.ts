@@ -10,6 +10,8 @@ export interface OwnerToAdminMessage {
   id: number;
   restaurantId: number;
   restaurantName: string;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
   subject: string;
   body: string;
   isRead: boolean;

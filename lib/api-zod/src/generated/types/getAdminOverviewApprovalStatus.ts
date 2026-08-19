@@ -14,4 +14,5 @@ export const GetAdminOverviewApprovalStatus = {
   pending: "pending",
   approved: "approved",
   rejected: "rejected",
+  hidden: "hidden",
 } as const;

@@ -8,6 +8,12 @@
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export interface UpdateSubscriptionRequest {
-  subscriptionStatus: SubscriptionStatus;
-  subscriptionEndsAt: Date;
+  subscriptionStatus?: SubscriptionStatus;
+  subscriptionEndsAt?: Date;
+  /**
+   * When provided, extends the subscription by this many months from today (or from the current subscription end if active and in the future). Takes precedence over subscriptionEndsAt; subscriptionStatus and subscriptionEndsAt may be omitted.
+   * @minimum 1
+   * @maximum 24
+   */
+  subscriptionMonths?: number;
 }

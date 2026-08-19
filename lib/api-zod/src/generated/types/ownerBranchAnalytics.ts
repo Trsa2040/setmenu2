@@ -9,6 +9,10 @@ import type { OwnerBranchAnalyticsDailyItem } from "./ownerBranchAnalyticsDailyI
 import type { OwnerBranchAnalyticsLifetime } from "./ownerBranchAnalyticsLifetime";
 
 export interface OwnerBranchAnalytics {
+  /** Start of the analytics period (YYYY-MM-DD) */
+  from: Date;
+  /** End of the analytics period (YYYY-MM-DD) */
+  to: Date;
   lifetime: OwnerBranchAnalyticsLifetime;
   daily: OwnerBranchAnalyticsDailyItem[];
 }

@@ -8,4 +8,6 @@
 
 export type UpdateRestaurantAdminNotes200 = {
   ok: boolean;
+  adminNotes?: string | null;
+  rejectionReason?: string | null;
 };

@@ -19,4 +19,6 @@ export interface CreateBranchRequest {
   commercialRegImageUrl: string;
   shopLicenseImageUrl?: string;
   venueType: CreateBranchRequestVenueType;
+  /** @maxLength 254 */
+  email?: string | null;
 }

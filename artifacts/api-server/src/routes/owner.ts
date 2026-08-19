@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
-import { and, asc, count, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import bcrypt from "bcrypt";
-import { adsTable, adInvoicesTable, adminAuditLogTable, branchMessagesTable, citiesTable, db, pool, mealPackagesTable, ownerAccountsTable, ownerToAdminMessagesTable, restaurantAnalyticsTable, restaurantAnalyticsDailyTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
+import { adsTable, adInvoicesTable, adminAuditLogTable, branchMessagesTable, citiesTable, db, menuItemsTable, pool, mealPackagesTable, ownerAccountsTable, ownerToAdminMessagesTable, restaurantAnalyticsTable, restaurantAnalyticsDailyTable, restaurantImagesTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import {
   ChangeOwnerPasswordBody,
   CreateOwnerAdBody,
@@ -15,6 +15,7 @@ import {
 import { firstOfNextMonth } from "../lib/billingCron";
 import { requireOwner } from "../middlewares/requireOwner";
 import { isLocked, recordFailure, reset } from "../lib/loginRateLimiter";
+import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { logAudit } from "../lib/adminAuditLog";
 
 const router: IRouter = Router();
@@ -140,6 +141,12 @@ router.post("/owner/register", async (req, res): Promise<void> => {
    PATCH /owner/auth/password  — change own password
 ───────────────────────────────────────────── */
 router.patch("/owner/auth/password", ownerSessionOnly, async (req, res): Promise<void> => {
+  // Rate-limit by ownerAccountId: max 5 attempts per 15-minute window
+  const pwChangeKey = `owner-pw-change:${req.session.ownerAccountId ?? req.ip}`;
+  if (isLocked(pwChangeKey)) {
+    res.status(429).json({ error: "محاولات كثيرة جداً، حاول بعد 15 دقيقة" });
+    return;
+  }
   const body = ChangeOwnerPasswordBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: "البيانات المدخلة غير صحيحة" });
@@ -185,9 +192,11 @@ router.patch("/owner/auth/password", ownerSessionOnly, async (req, res): Promise
 
   const currentPasswordMatch = await bcrypt.compare(currentPassword, owner.passwordHash);
   if (!currentPasswordMatch) {
+    recordFailure(pwChangeKey);
     res.status(401).json({ error: "كلمة المرور الحالية غير صحيحة" });
     return;
   }
+  reset(pwChangeKey);
 
   const newPasswordHash = await bcrypt.hash(newPassword, 12);
   const currentSessionId = req.sessionID;
@@ -225,7 +234,90 @@ router.patch("/owner/auth/password", ownerSessionOnly, async (req, res): Promise
   res.json({ ok: true });
 });
 
+/* ── Owner self-service account deletion ── */
+router.delete("/owner/account", ownerSessionOnly, async (req, res): Promise<void> => {
+  const delAccRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_delete_account", delAccRlIp), 5, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const ownerId = req.session.ownerAccountId!;
+
+  // Only allow self-deletion when the owner has no approved+active branches
+  const [activeBranch] = await db
+    .select({ id: restaurantsTable.id })
+    .from(restaurantsTable)
+    .where(and(
+      eq(restaurantsTable.ownerAccountId, ownerId),
+      isNull(restaurantsTable.deletedAt),
+      eq(restaurantsTable.approvalStatus, "approved"),
+      eq(restaurantsTable.subscriptionStatus, "active"),
+    ))
+    .limit(1);
+
+  if (activeBranch) {
+    res.status(409).json({ error: "لا يمكن حذف الحساب وهناك فروع نشطة ومعتمدة. يُرجى التواصل مع الإدارة." });
+    return;
+  }
+
+  // Fetch active branches BEFORE soft-deleting them, so we can send final notifications
+  const activeBranchesBeforeDelete = await db
+    .select({ id: restaurantsTable.id, name: restaurantsTable.name })
+    .from(restaurantsTable)
+    .where(and(eq(restaurantsTable.ownerAccountId, ownerId), isNull(restaurantsTable.deletedAt)));
+
+  // Soft-delete all non-active branches before removing the owner account
+  const deletedAt = new Date();
+  await db.update(restaurantsTable)
+    .set({ deletedAt, subscriptionStatus: "inactive" })
+    .where(and(eq(restaurantsTable.ownerAccountId, ownerId), isNull(restaurantsTable.deletedAt)));
+
+  // End all ads and cancel all pending invoices for this owner's branches
+  if (activeBranchesBeforeDelete.length > 0) {
+    const branchIds = activeBranchesBeforeDelete.map((b) => b.id);
+    await Promise.all([
+      db.update(adsTable)
+        .set({ status: "ended", endDate: deletedAt.toISOString().slice(0, 10) })
+        .where(and(inArray(adsTable.restaurantId, branchIds), sql`${adsTable.status} IN ('active', 'paused')`)),
+      db.update(adInvoicesTable)
+        .set({ status: "cancelled" })
+        .where(and(inArray(adInvoicesTable.restaurantId, branchIds), eq(adInvoicesTable.status, "pending"))),
+      db.update(subscriptionInvoicesTable)
+        .set({ status: "cancelled" })
+        .where(and(inArray(subscriptionInvoicesTable.restaurantId, branchIds), eq(subscriptionInvoicesTable.status, "pending"))),
+    ]);
+  }
+
+  // Send a final notification message to each branch that was just deleted
+  if (activeBranchesBeforeDelete.length > 0) {
+    await db.insert(branchMessagesTable).values(
+      activeBranchesBeforeDelete.map((b) => ({
+        restaurantId: b.id,
+        subject: "تم إغلاق الحساب بناءً على طلبك",
+        body: `مرحباً،\n\nتم إغلاق حساب منشأتك «${b.name}» بناءً على طلبك. لن تتمكن من الوصول إلى المنصة بعد الآن.\n\nإذا كان هذا خطأ، يرجى التواصل مع فريق الدعم.\n\nشكراً لاستخدامك سيت منيو.`,
+        isRead: false,
+      })),
+    );
+  }
+
+  // Mark account inactive first so future session checks fail
+  await db.update(ownerAccountsTable)
+    .set({ isActive: false })
+    .where(eq(ownerAccountsTable.id, ownerId));
+
+  // Destroy all active sessions for this owner by deleting from the session store table
+  // (express-session with pg store uses the 'session' table keyed by sid; we delete by owner id in sess JSON)
+  try {
+    await db.execute(sql`DELETE FROM session WHERE sess->>'ownerAccountId' = ${String(ownerId)}`);
+  } catch { /* session table may not exist in dev — ignore */ }
+
+  req.session.destroy(() => { /* ignore */ });
+
+  await logAudit(req, "owner_self_delete", { targetType: "owner", targetId: ownerId, details: "Owner requested account deletion" });
+
+  res.json({ ok: true });
+});
+
 router.get("/owner/profile", ownerSessionOnly, async (req, res): Promise<void> => {
+  const profileRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_profile", profileRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const [owner] = await db
     .select()
     .from(ownerAccountsTable)
@@ -235,6 +327,22 @@ router.get("/owner/profile", ownerSessionOnly, async (req, res): Promise<void> =
     res.status(401).json({ error: "حساب غير موجود" });
     return;
   }
+
+  // Count unread branch messages across all of this owner's branches
+  const branches = await db
+    .select({ id: restaurantsTable.id })
+    .from(restaurantsTable)
+    .where(eq(restaurantsTable.ownerAccountId, owner.id));
+  let unreadMessageCount = 0;
+  if (branches.length > 0) {
+    const branchIds = branches.map((b) => b.id);
+    const [{ cnt }] = await db
+      .select({ cnt: count() })
+      .from(branchMessagesTable)
+      .where(and(inArray(branchMessagesTable.restaurantId, branchIds), eq(branchMessagesTable.isRead, false)));
+    unreadMessageCount = cnt;
+  }
+
   res.json({
     id: owner.id,
     name: owner.name,
@@ -244,11 +352,19 @@ router.get("/owner/profile", ownerSessionOnly, async (req, res): Promise<void> =
     commercialRegNumber: owner.commercialRegNumber ?? null,
     vatNumber: owner.vatNumber ?? null,
     commercialRegFileUrl: owner.commercialRegFileUrl ?? null,
-    createdAt: owner.createdAt,
+    createdAt: owner.createdAt instanceof Date ? owner.createdAt.toISOString() : owner.createdAt,
+    unreadMessageCount,
   });
 });
 
 router.patch("/owner/profile", ownerSessionOnly, async (req, res): Promise<void> => {
+  // Rate limit: 20 profile updates per minute per IP
+  const ip = (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0].trim() ?? req.socket.remoteAddress ?? "unknown";
+  if (!allowRequest(ipKey("owner-profile", ip), 20, 60_000)) {
+    res.status(429).json({ error: "طلبات كثيرة. حاول لاحقاً." });
+    return;
+  }
+
   const body = UpdateOwnerProfileBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: body.error.message });
@@ -261,10 +377,32 @@ router.patch("/owner/profile", ownerSessionOnly, async (req, res): Promise<void>
     if (trimmedName.length > 100) { res.status(400).json({ error: "اسم الشركة لا يتجاوز 100 حرف" }); return; }
     updates.name = trimmedName;
   }
+  if (body.data.email !== undefined) {
+    const trimmedEmail = body.data.email.trim().toLowerCase();
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      res.status(400).json({ error: "البريد الإلكتروني غير صالح" }); return;
+    }
+    if (trimmedEmail.length > 254) { res.status(400).json({ error: "البريد الإلكتروني طويل جداً" }); return; }
+    const [emailConflict] = await db
+      .select({ id: ownerAccountsTable.id })
+      .from(ownerAccountsTable)
+      .where(and(eq(ownerAccountsTable.email, trimmedEmail), sql`${ownerAccountsTable.id} <> ${req.session.ownerAccountId!}`))
+      .limit(1);
+    if (emailConflict) { res.status(409).json({ error: "البريد الإلكتروني مسجّل مسبقاً لحساب آخر" }); return; }
+    updates.email = trimmedEmail;
+  }
   if (body.data.phone !== undefined) {
     const trimmedPhone = body.data.phone.trim().replace(/\s/g, "");
     if (trimmedPhone && !/^(05\d{8}|\+9665\d{8})$/.test(trimmedPhone)) {
       res.status(400).json({ error: "رقم الجوال غير صالح. أدخل رقماً سعودياً (05XXXXXXXX أو +9665XXXXXXXX)" }); return;
+    }
+    if (trimmedPhone) {
+      const [phoneConflict] = await db
+        .select({ id: ownerAccountsTable.id })
+        .from(ownerAccountsTable)
+        .where(and(eq(ownerAccountsTable.phone, trimmedPhone), sql`${ownerAccountsTable.id} <> ${req.session.ownerAccountId!}`))
+        .limit(1);
+      if (phoneConflict) { res.status(409).json({ error: "رقم الجوال مسجّل مسبقاً لحساب آخر" }); return; }
     }
     updates.phone = trimmedPhone || null;
   }
@@ -291,11 +429,6 @@ router.patch("/owner/profile", ownerSessionOnly, async (req, res): Promise<void>
       }
     }
     updates.commercialRegNumber = trimmedCrn || null;
-  }
-  if (body.data.commercialRegName !== undefined) {
-    const trimmedName = body.data.commercialRegName.trim();
-    if (trimmedName.length > 100) { res.status(400).json({ error: "اسم السجل التجاري لا يتجاوز 100 حرف" }); return; }
-    updates.commercialRegName = trimmedName || null;
   }
   if (body.data.commercialRegFileUrl !== undefined) {
     if (body.data.commercialRegFileUrl) {
@@ -363,13 +496,17 @@ router.patch("/owner/profile", ownerSessionOnly, async (req, res): Promise<void>
 });
 
 router.get("/owner/branches", ownerSessionOnly, async (req, res): Promise<void> => {
+  const brIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_branches_list", brIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const branches = await db
     .select({
       id: restaurantsTable.id,
       name: restaurantsTable.name,
+      email: restaurantsTable.email,
       kind: restaurantsTable.kind,
       cityId: restaurantsTable.cityId,
       cityNameAr: citiesTable.nameAr,
+      cityNameEn: citiesTable.nameEn,
       approvalStatus: restaurantsTable.approvalStatus,
       subscriptionStatus: restaurantsTable.subscriptionStatus,
       subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
@@ -380,6 +517,10 @@ router.get("/owner/branches", ownerSessionOnly, async (req, res): Promise<void> 
       commercialRegImageUrl: restaurantsTable.commercialRegImageUrl,
       createdAt: restaurantsTable.createdAt,
       updatedAt: restaurantsTable.updatedAt,
+      requiresReApproval: restaurantsTable.requiresReApproval,
+      commercialRegNumber: restaurantsTable.commercialRegNumber,
+      venueType: restaurantsTable.venueType,
+      adminNotes: restaurantsTable.adminNotes,
     })
     .from(restaurantsTable)
     .leftJoin(citiesTable, eq(citiesTable.id, restaurantsTable.cityId))
@@ -387,9 +528,9 @@ router.get("/owner/branches", ownerSessionOnly, async (req, res): Promise<void> 
     .orderBy(asc(restaurantsTable.id))
     .limit(10); // hard cap at 10 — per-owner branch cap is also 10
 
-  // Attach pending invoice counts and unread admin message counts per branch
+  // Attach pending invoice counts, unread message counts, and cover images per branch
   const branchIds = branches.map(b => b.id);
-  const [pendingCounts, unreadMsgCounts] = branchIds.length > 0
+  const [pendingCounts, unreadMsgCounts, coverImgs] = branchIds.length > 0
     ? await Promise.all([
         db
           .select({ restaurantId: subscriptionInvoicesTable.restaurantId, cnt: count() })
@@ -407,16 +548,30 @@ router.get("/owner/branches", ownerSessionOnly, async (req, res): Promise<void> 
             eq(branchMessagesTable.isRead, false),
           ))
           .groupBy(branchMessagesTable.restaurantId),
+        db
+          .select({ restaurantId: restaurantImagesTable.restaurantId, url: restaurantImagesTable.url, sortOrder: restaurantImagesTable.sortOrder })
+          .from(restaurantImagesTable)
+          .where(and(inArray(restaurantImagesTable.restaurantId, branchIds), eq(restaurantImagesTable.imageType, "venue")))
+          .orderBy(asc(restaurantImagesTable.sortOrder)),
       ])
-    : [[], []];
+    : [[], [], []];
 
   const pendingMap  = Object.fromEntries(pendingCounts.map(r => [r.restaurantId, Number(r.cnt)]));
   const unreadMap   = Object.fromEntries(unreadMsgCounts.map(r => [r.restaurantId, Number(r.cnt)]));
+  const coverMap    = new Map<number, string>();
+  for (const img of coverImgs) { if (!coverMap.has(img.restaurantId)) coverMap.set(img.restaurantId, img.url); }
 
-  res.json(ListOwnerBranchesResponse.parse(branches.map(b => ({ ...b, pendingInvoiceCount: pendingMap[b.id] ?? 0, unreadMessageCount: unreadMap[b.id] ?? 0 }))));
+  res.json(ListOwnerBranchesResponse.parse(branches.map(b => ({
+    ...b,
+    pendingInvoiceCount: pendingMap[b.id] ?? 0,
+    unreadMessageCount: unreadMap[b.id] ?? 0,
+    coverImageUrl: coverMap.get(b.id) ?? null,
+  }))));
 });
 
 router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void> => {
+  const postBranchRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_post_branch", postBranchRlIp), 10, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const body = CreateOwnerBranchBody.safeParse(req.body);
   if (!body.success) {
     res.status(400).json({ error: body.error.message });
@@ -440,6 +595,11 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
   if (branchPhone && !/^(05\d{8}|\+9665\d{8})$/.test(branchPhone)) {
     res.status(400).json({ error: "رقم الجوال غير صالح. أدخل رقماً سعودياً (05XXXXXXXX أو +9665XXXXXXXX)" }); return;
   }
+  if (branchPhone) {
+    const [phoneConflictBranch] = await db.select({ id: restaurantsTable.id }).from(restaurantsTable)
+      .where(and(eq(restaurantsTable.phone, branchPhone), isNull(restaurantsTable.deletedAt))).limit(1);
+    if (phoneConflictBranch) { res.status(409).json({ error: "رقم الهاتف مستخدم من قِبَل منشأة أخرى" }); return; }
+  }
   const branchCR = (body.data.commercialRegNumber ?? "").trim();
   if (branchCR && !/^\d{10}$/.test(branchCR)) {
     res.status(400).json({ error: "رقم السجل التجاري يجب أن يكون 10 أرقام" }); return;
@@ -454,6 +614,11 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
   }
   if (branchGoogleMapsUrl && !branchGoogleMapsUrl.startsWith("https://")) {
     res.status(400).json({ error: "رابط خرائط جوجل يجب أن يبدأ بـ https://" }); return;
+  }
+  const branchEmail = body.data.email ? body.data.email.trim().toLowerCase() : null;
+  if (branchEmail) {
+    if (branchEmail.length > 254) { res.status(400).json({ error: "البريد الإلكتروني لا يتجاوز 254 حرفاً" }); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(branchEmail)) { res.status(400).json({ error: "البريد الإلكتروني غير صالح" }); return; }
   }
 
   // Enforce per-owner branch cap (max 10 active branches)
@@ -475,6 +640,31 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
       .limit(1);
     if (existingCR) {
       res.status(409).json({ error: "رقم السجل التجاري مسجّل مسبقاً لفرع آخر" }); return;
+    }
+  }
+
+  // Check branch name uniqueness platform-wide (case-insensitive)
+  const [existingName] = await db
+    .select({ id: restaurantsTable.id })
+    .from(restaurantsTable)
+    .where(and(
+      isNull(restaurantsTable.deletedAt),
+      sql`LOWER(TRIM(${restaurantsTable.name})) = LOWER(TRIM(${body.data.name}))`,
+    ))
+    .limit(1);
+  if (existingName) {
+    res.status(409).json({ error: "هذا الاسم مستخدم من قِبل منشأة أخرى" }); return;
+  }
+
+  // Check branch email uniqueness (if provided)
+  if (branchEmail) {
+    const [existingEmail] = await db
+      .select({ id: restaurantsTable.id })
+      .from(restaurantsTable)
+      .where(and(eq(restaurantsTable.email, branchEmail), isNull(restaurantsTable.deletedAt)))
+      .limit(1);
+    if (existingEmail) {
+      res.status(409).json({ error: "البريد الإلكتروني مسجّل مسبقاً لفرع آخر" }); return;
     }
   }
 
@@ -503,12 +693,12 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
         summary: "",
         phone: branchPhone,
         googleMapsUrl: branchGoogleMapsUrl,
-        venueType: body.data.venueType ?? "standalone",
+        venueType: (body.data.venueType === "hotel" ? "hotel" : "standalone"),
         commercialRegName: branchRegName || null,
         commercialRegNumber: branchCR || null,
         commercialRegImageUrl: body.data.commercialRegImageUrl ?? null,
         shopLicenseImageUrl: body.data.shopLicenseImageUrl ?? null,
-        email: null,
+        email: branchEmail,
         passwordHash: null,
         approvalStatus: "draft",
         subscriptionStatus: "expired",
@@ -547,6 +737,12 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
       body: `مرحباً،\n\nتم استلام طلب تسجيل منشأتك «${created.name}» بنجاح وهو قيد المراجعة من قِبل فريق سيت منيو.\n\n📋 الخطوات التالية:\n1. أكمل بيانات ملف المنشأة (الشعار، الوصف، الجوال، الموقع).\n2. أضف قائمتك وصورها.\n3. انتظر موافقة الإدارة — سيتم إشعارك فور اتخاذ أي قرار.\n\nشكراً لتسجيلك معنا، يسعدنا خدمتك!`,
       isRead: false,
     }),
+    // Notify admin inbox so they are aware of the new branch registration
+    db.insert(ownerToAdminMessagesTable).values({
+      restaurantId: created.id,
+      subject: `🆕 تسجيل فرع جديد — ${created.name}`,
+      body: `قام مالك (${req.session.ownerAccountId ?? "غير معروف"}) بتسجيل منشأة/فرع جديد بعنوان «${created.name}» (النوع: ${kind}). يرجى مراجعة الطلب واتخاذ القرار المناسب.`,
+    }),
   ]);
 
   res.status(201).json({
@@ -554,14 +750,43 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
     name: created.name,
     kind: created.kind,
     cityId: created.cityId,
+    venueType: created.venueType,
     approvalStatus: created.approvalStatus,
     subscriptionStatus: created.subscriptionStatus,
     subscriptionEndsAt: created.subscriptionEndsAt,
+    createdAt: created.createdAt instanceof Date ? created.createdAt.toISOString() : created.createdAt,
   });
 });
 
 /* ── Get single branch detail for the owner (includes sensitive fields) ── */
+/* ── Owner: get menu items for a branch ── */
+router.get("/owner/branches/:branchId/menu-items", ownerSessionOnly, async (req, res): Promise<void> => {
+  const menuRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_branch_menu", menuRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const branchId = parseInt(String(req.params.branchId), 10);
+  if (!Number.isInteger(branchId) || branchId <= 0) { res.status(400).json({ error: "معرّف الفرع غير صالح" }); return; }
+
+  const [branch] = await db.select({ id: restaurantsTable.id, ownerAccountId: restaurantsTable.ownerAccountId, deletedAt: restaurantsTable.deletedAt })
+    .from(restaurantsTable).where(eq(restaurantsTable.id, branchId)).limit(1);
+  if (!branch || branch.deletedAt) { res.status(404).json({ error: "الفرع غير موجود" }); return; }
+  if (branch.ownerAccountId !== req.session.ownerAccountId) { res.status(403).json({ error: "لا تملك صلاحية الاطلاع على هذا الفرع" }); return; }
+
+  const category = typeof req.query.category === "string" ? req.query.category.trim() : null;
+  const items = await db
+    .select()
+    .from(menuItemsTable)
+    .where(and(
+      eq(menuItemsTable.restaurantId, branchId),
+      category ? eq(menuItemsTable.category, category) : undefined,
+    ))
+    .orderBy(asc(menuItemsTable.sortOrder))
+    .limit(300);
+  res.json(items);
+});
+
 router.get("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Promise<void> => {
+  const branchGetRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_branch_get", branchGetRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const branchId = parseInt(String(req.params.branchId), 10);
   if (isNaN(branchId)) { res.status(400).json({ error: "معرّف الفرع غير صالح" }); return; }
 
@@ -579,6 +804,7 @@ router.get("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Prom
       logoUrl: restaurantsTable.logoUrl,
       cityId: restaurantsTable.cityId,
       cityNameAr: citiesTable.nameAr,
+      cityNameEn: citiesTable.nameEn,
       cuisineType: restaurantsTable.cuisineType,
       venueType: restaurantsTable.venueType,
       approvalStatus: restaurantsTable.approvalStatus,
@@ -603,6 +829,24 @@ router.get("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Prom
   if (!branch) { res.status(404).json({ error: "الفرع غير موجود" }); return; }
   if (branch.ownerAccountId !== req.session.ownerAccountId) { res.status(403).json({ error: "لا تملك صلاحية الاطلاع على هذا الفرع" }); return; }
 
+  const [packages, venueImages, analyticsRows] = await Promise.all([
+    db
+      .select({ id: mealPackagesTable.id, mealType: mealPackagesTable.mealType, title: mealPackagesTable.title, imageUrl: mealPackagesTable.imageUrl, price: mealPackagesTable.price, shortDescription: mealPackagesTable.shortDescription, isActive: mealPackagesTable.isActive })
+      .from(mealPackagesTable)
+      .where(eq(mealPackagesTable.restaurantId, branchId))
+      .orderBy(mealPackagesTable.id),
+    db
+      .select({ id: restaurantImagesTable.id, url: restaurantImagesTable.url, alt: restaurantImagesTable.alt, sortOrder: restaurantImagesTable.sortOrder })
+      .from(restaurantImagesTable)
+      .where(eq(restaurantImagesTable.restaurantId, branchId))
+      .orderBy(restaurantImagesTable.sortOrder),
+    db
+      .select({ visitClicks: restaurantAnalyticsTable.visitClicks, callClicks: restaurantAnalyticsTable.callClicks, locationClicks: restaurantAnalyticsTable.locationClicks, shareClicks: restaurantAnalyticsTable.shareClicks })
+      .from(restaurantAnalyticsTable)
+      .where(eq(restaurantAnalyticsTable.restaurantId, branchId))
+      .limit(1),
+  ]);
+
   const subEndsAtRaw = branch.subscriptionEndsAt as unknown;
   const subEndsAt = subEndsAtRaw instanceof Date
     ? subEndsAtRaw.toISOString().slice(0, 10)
@@ -613,11 +857,18 @@ router.get("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Prom
     ...branch,
     subscriptionEndsAt: subEndsAt,
     updatedAt: (branch.updatedAt as unknown) instanceof Date ? (branch.updatedAt as unknown as Date).toISOString() : branch.updatedAt,
+    packages,
+    venueGallery: venueImages,
+    analytics: analyticsRows[0] ?? { visitClicks: 0, callClicks: 0, locationClicks: 0, shareClicks: 0 },
   });
 });
 
 // ── Update branch profile (name, summary, phone, googleMapsUrl, lat/lon, cuisineType, venueType) ──
 router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Promise<void> => {
+  const branchPatchIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_branch_patch", branchPatchIp), 30, 60 * 1000)) {
+    res.status(429).json({ error: "طلبات كثيرة جداً" }); return;
+  }
   const branchId = parseInt(String(req.params.branchId), 10);
   if (isNaN(branchId)) { res.status(400).json({ error: "معرّف الفرع غير صالح" }); return; }
 
@@ -635,6 +886,9 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
       longitude: restaurantsTable.longitude,
       cuisineType: restaurantsTable.cuisineType,
       venueType: restaurantsTable.venueType,
+      logoUrl: restaurantsTable.logoUrl,
+      commercialRegNumber: restaurantsTable.commercialRegNumber,
+      email: restaurantsTable.email,
     })
     .from(restaurantsTable)
     .where(and(eq(restaurantsTable.id, branchId), isNull(restaurantsTable.deletedAt)))
@@ -643,7 +897,7 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
   if (!branch) { res.status(404).json({ error: "الفرع غير موجود" }); return; }
   if (branch.ownerAccountId !== req.session.ownerAccountId) { res.status(403).json({ error: "لا تملك صلاحية تعديل هذا الفرع" }); return; }
 
-  const { name, kind, summary, phone, googleMapsUrl, latitude, longitude, cuisineType, venueType, logoUrl, cityId, commercialRegImageUrl, shopLicenseImageUrl, commercialRegNumber: newCRNumber } = req.body as Record<string, unknown>;
+  const { name, kind, summary, phone, email: branchEmail, googleMapsUrl, latitude, longitude, cuisineType, venueType, logoUrl, cityId, commercialRegImageUrl, shopLicenseImageUrl, commercialRegNumber: newCRNumber } = req.body as Record<string, unknown>;
   const updates: Partial<typeof restaurantsTable.$inferInsert> = {};
   // Track whether significant fields that require re-approval were changed
   let requiresReApproval = false;
@@ -653,8 +907,19 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
     if (!trimmedName) { res.status(400).json({ error: "اسم الفرع لا يمكن أن يكون فارغاً" }); return; }
     if (trimmedName.length > 100) { res.status(400).json({ error: "اسم الفرع لا يتجاوز 100 حرف" }); return; }
     if (trimmedName !== branch.name) {
+      // Enforce case-insensitive uniqueness across all active restaurants platform-wide (excluding self)
+      const [nameDup] = await db
+        .select({ id: restaurantsTable.id })
+        .from(restaurantsTable)
+        .where(and(
+          isNull(restaurantsTable.deletedAt),
+          sql`LOWER(TRIM(${restaurantsTable.name})) = LOWER(TRIM(${trimmedName}))`,
+          sql`${restaurantsTable.id} != ${branchId}`,
+        ))
+        .limit(1);
+      if (nameDup) { res.status(409).json({ error: "هذا الاسم مستخدم من قِبل منشأة أخرى" }); return; }
       updates.name = trimmedName;
-      // Name change does not require re-approval; only location/contact/identity fields do
+      requiresReApproval = true; // Name (brand identity) change requires re-approval
     }
   }
   if (typeof kind === "string" && (kind === "restaurant" || kind === "cafe") && kind !== branch.kind) {
@@ -664,10 +929,27 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
   if (cityId !== undefined) {
     const cid = typeof cityId === "number" ? cityId : Number(cityId);
     if (!Number.isInteger(cid) || cid <= 0) { res.status(400).json({ error: "معرّف المدينة غير صالح" }); return; }
-    const [city] = await db.select({ id: citiesTable.id }).from(citiesTable).where(eq(citiesTable.id, cid)).limit(1);
+    const [city] = await db.select({ id: citiesTable.id, isActive: citiesTable.isActive }).from(citiesTable).where(eq(citiesTable.id, cid)).limit(1);
     if (!city) { res.status(400).json({ error: "المدينة المختارة غير موجودة" }); return; }
+    if (!city.isActive) { res.status(400).json({ error: "المدينة المختارة غير متاحة حالياً" }); return; }
     if (cid !== branch.cityId) {
       updates.cityId = cid;
+      requiresReApproval = true;
+    }
+  }
+  if (typeof branchEmail === "string" && branchEmail.trim()) {
+    const normalizedEmail = branchEmail.trim().toLowerCase();
+    if (normalizedEmail.length > 254) { res.status(400).json({ error: "البريد الإلكتروني لا يتجاوز 254 حرفاً" }); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) { res.status(400).json({ error: "البريد الإلكتروني غير صالح" }); return; }
+    // Check uniqueness across all restaurants except this one
+    const [emailConflict] = await db
+      .select({ id: restaurantsTable.id })
+      .from(restaurantsTable)
+      .where(and(eq(restaurantsTable.email, normalizedEmail), sql`${restaurantsTable.id} != ${branchId}`, isNull(restaurantsTable.deletedAt)))
+      .limit(1);
+    if (emailConflict) { res.status(409).json({ error: "هذا البريد الإلكتروني مستخدم من قِبل منشأة أخرى" }); return; }
+    if (normalizedEmail !== (branch.email ?? "").toLowerCase()) {
+      updates.email = normalizedEmail;
       requiresReApproval = true;
     }
   }
@@ -675,6 +957,13 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
   if (typeof phone === "string" && phone.trim()) {
     if (!/^(?:\+9665|05)\d{8}$/.test(phone.trim())) { res.status(400).json({ error: "رقم الهاتف غير صالح" }); return; }
     if (phone.trim() !== branch.phone) {
+      // Enforce phone uniqueness across all non-deleted restaurants
+      const [phoneConflict] = await db
+        .select({ id: restaurantsTable.id })
+        .from(restaurantsTable)
+        .where(and(eq(restaurantsTable.phone, phone.trim()), isNull(restaurantsTable.deletedAt), ne(restaurantsTable.id, branchId)))
+        .limit(1);
+      if (phoneConflict) { res.status(409).json({ error: "رقم الهاتف مستخدم من قِبَل منشأة أخرى" }); return; }
       updates.phone = phone.trim();
       requiresReApproval = true;
     }
@@ -687,24 +976,32 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
       requiresReApproval = true;
     }
   }
-  if (typeof latitude === "string" && latitude.trim()) {
-    const lat = parseFloat(latitude);
-    if (isNaN(lat) || lat < -90 || lat > 90) { res.status(400).json({ error: "خط العرض يجب أن يكون بين -90 و 90" }); return; }
-    if (latitude.trim() !== branch.latitude) {
-      updates.latitude = latitude.trim();
-      requiresReApproval = true;
+  if (latitude !== undefined) {
+    if (typeof latitude === "string" && !latitude.trim()) {
+      // empty string → clear the coordinate
+      if (branch.latitude !== null) { updates.latitude = null; requiresReApproval = true; }
+    } else {
+      const lat = typeof latitude === "number" ? latitude : parseFloat(String(latitude));
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90) { res.status(400).json({ error: "خط العرض يجب أن يكون بين -90 و 90" }); return; }
+      const latStr = String(lat);
+      if (latStr !== branch.latitude) { updates.latitude = latStr; requiresReApproval = true; }
     }
   }
-  if (typeof longitude === "string" && longitude.trim()) {
-    const lon = parseFloat(longitude);
-    if (isNaN(lon) || lon < -180 || lon > 180) { res.status(400).json({ error: "خط الطول يجب أن يكون بين -180 و 180" }); return; }
-    if (longitude.trim() !== branch.longitude) {
-      updates.longitude = longitude.trim();
-      requiresReApproval = true;
+  if (longitude !== undefined) {
+    if (typeof longitude === "string" && !longitude.trim()) {
+      if (branch.longitude !== null) { updates.longitude = null; requiresReApproval = true; }
+    } else {
+      const lon = typeof longitude === "number" ? longitude : parseFloat(String(longitude));
+      if (!Number.isFinite(lon) || lon < -180 || lon > 180) { res.status(400).json({ error: "خط الطول يجب أن يكون بين -180 و 180" }); return; }
+      const lonStr = String(lon);
+      if (lonStr !== branch.longitude) { updates.longitude = lonStr; requiresReApproval = true; }
     }
   }
   if (typeof cuisineType === "string") {
     const trimmedCuisine = cuisineType.trim() || null;
+    if (trimmedCuisine && trimmedCuisine.length > 100) {
+      res.status(400).json({ error: "نوع المطبخ لا يتجاوز 100 حرف" }); return;
+    }
     if (trimmedCuisine !== branch.cuisineType) {
       updates.cuisineType = trimmedCuisine;
       requiresReApproval = true;
@@ -717,35 +1014,43 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
   if (typeof logoUrl === "string") {
     if (logoUrl.trim().length > 1000) { res.status(400).json({ error: "رابط الشعار لا يتجاوز 1000 حرف" }); return; }
     if (logoUrl.trim() && !logoUrl.trim().startsWith("https://")) { res.status(400).json({ error: "رابط الشعار يجب أن يبدأ بـ https://" }); return; }
-    updates.logoUrl = logoUrl.trim();
+    if (logoUrl.trim() !== (branch.logoUrl ?? "")) {
+      updates.logoUrl = logoUrl.trim();
+      requiresReApproval = true; // Logo (brand identity) change requires re-approval
+    }
   }
   if (typeof commercialRegImageUrl === "string") {
     if (commercialRegImageUrl.trim().length > 1000) { res.status(400).json({ error: "رابط صورة السجل التجاري لا يتجاوز 1000 حرف" }); return; }
     if (commercialRegImageUrl.trim() && !commercialRegImageUrl.trim().startsWith("https://")) { res.status(400).json({ error: "رابط صورة السجل التجاري يجب أن يبدأ بـ https://" }); return; }
     updates.commercialRegImageUrl = commercialRegImageUrl.trim() || null;
+    requiresReApproval = true; // Commercial reg document change requires re-approval
   }
   if (typeof shopLicenseImageUrl === "string") {
     if (shopLicenseImageUrl.trim().length > 1000) { res.status(400).json({ error: "رابط صورة رخصة المحل لا يتجاوز 1000 حرف" }); return; }
     if (shopLicenseImageUrl.trim() && !shopLicenseImageUrl.trim().startsWith("https://")) { res.status(400).json({ error: "رابط صورة رخصة المحل يجب أن يبدأ بـ https://" }); return; }
     updates.shopLicenseImageUrl = shopLicenseImageUrl.trim() || null;
+    requiresReApproval = true; // Shop license document change requires re-approval
   }
   if (typeof newCRNumber === "string" && newCRNumber.trim()) {
     const crTrim = newCRNumber.trim();
     if (!/^\d{10}$/.test(crTrim)) { res.status(400).json({ error: "رقم السجل التجاري يجب أن يكون 10 أرقام" }); return; }
-    // Uniqueness check against other branches
-    const [dupCR] = await db
-      .select({ id: restaurantsTable.id })
-      .from(restaurantsTable)
-      .where(and(eq(restaurantsTable.commercialRegNumber, crTrim), isNull(restaurantsTable.deletedAt), sql`${restaurantsTable.id} <> ${branchId}`))
-      .limit(1);
-    if (dupCR) { res.status(409).json({ error: "رقم السجل التجاري مسجّل مسبقاً لفرع آخر" }); return; }
-    updates.commercialRegNumber = crTrim;
-    requiresReApproval = true;
+    // Only flag for re-approval if value actually changed
+    if (crTrim !== (branch.commercialRegNumber ?? "")) {
+      // Uniqueness check against other branches
+      const [dupCR] = await db
+        .select({ id: restaurantsTable.id })
+        .from(restaurantsTable)
+        .where(and(eq(restaurantsTable.commercialRegNumber, crTrim), isNull(restaurantsTable.deletedAt), sql`${restaurantsTable.id} <> ${branchId}`))
+        .limit(1);
+      if (dupCR) { res.status(409).json({ error: "رقم السجل التجاري مسجّل مسبقاً لفرع آخر" }); return; }
+      updates.commercialRegNumber = crTrim;
+      requiresReApproval = true;
+    }
   }
 
   if (Object.keys(updates).length === 0) { res.status(400).json({ error: "لا يوجد بيانات للتحديث" }); return; }
 
-  // When significant fields change, always record the flag so admin can see pending review items
+  // When significant fields change, flag for re-approval. When no re-approval fields changed, preserve the existing flag.
   if (requiresReApproval) {
     updates.requiresReApproval = true;
     // Only move back to pending if currently approved or hidden
@@ -756,7 +1061,7 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
 
   const [updated] = await db
     .update(restaurantsTable)
-    .set(updates)
+    .set({ ...updates, updatedAt: new Date() })
     .where(eq(restaurantsTable.id, branchId))
     .returning();
 
@@ -790,6 +1095,14 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
         : `تم حفظ التعديلات على بيانات منشأتك «${branch.name}» بنجاح.`,
       isRead: false,
     })] : []),
+    // Notify admin when significant fields trigger re-approval (all cases, not just approved→pending)
+    ...(requiresReApproval ? [
+      db.insert(ownerToAdminMessagesTable).values({
+        restaurantId: branchId,
+        subject: `🔄 طلب إعادة مراجعة — ${branch.name}`,
+        body: `قام مالك المنشأة «${branch.name}» بتحديث بيانات جوهرية (مثل المدينة أو نوع المنشأة أو معلومات التواصل) وتحتاج إلى إعادة الموافقة.\n\nيرجى مراجعة الملف واتخاذ الإجراء المناسب.`,
+      }),
+    ] : []),
   ]);
 
   res.json({
@@ -808,6 +1121,8 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
 
 // ── Owner soft-delete a pending branch (before admin approval) ──
 router.delete("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Promise<void> => {
+  const delBranchRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_delete_branch", delBranchRlIp), 10, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const branchId = parseInt(String(req.params.branchId), 10);
   if (isNaN(branchId)) { res.status(400).json({ error: "معرّف الفرع غير صالح" }); return; }
 
@@ -850,6 +1165,8 @@ router.delete("/owner/branches/:branchId", ownerSessionOnly, async (req, res): P
 
 // ── Branch analytics (daily — last 30 days) ──
 router.get("/owner/branches/:branchId/analytics", ownerSessionOnly, async (req, res): Promise<void> => {
+  const analyRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_branch_analytics", analyRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const branchId = parseInt(String(req.params.branchId), 10);
   if (isNaN(branchId)) { res.status(400).json({ error: "معرّف الفرع غير صالح" }); return; }
 
@@ -868,6 +1185,13 @@ router.get("/owner/branches/:branchId/analytics", ownerSessionOnly, async (req, 
   if (rawFrom && !isValidDateStr(rawFrom)) { res.status(400).json({ error: "from يجب أن يكون بصيغة YYYY-MM-DD" }); return; }
   if (rawTo   && !isValidDateStr(rawTo))   { res.status(400).json({ error: "to يجب أن يكون بصيغة YYYY-MM-DD" });   return; }
   if (rawFrom && rawTo && rawFrom > rawTo) { res.status(400).json({ error: "تاريخ البداية يجب أن يكون قبل تاريخ النهاية" }); return; }
+  // Cap the date range at 366 days to prevent excessively large queries
+  if (rawFrom && rawTo) {
+    const diffMs = Date.parse(rawTo) - Date.parse(rawFrom);
+    if (diffMs > 366 * 24 * 60 * 60 * 1000) {
+      res.status(400).json({ error: "نطاق التاريخ لا يتجاوز 366 يوماً" }); return;
+    }
+  }
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
   const fromDate = rawFrom || thirtyDaysAgo.toISOString().slice(0, 10);
@@ -895,6 +1219,8 @@ router.get("/owner/branches/:branchId/analytics", ownerSessionOnly, async (req, 
 });
 
 router.post("/owner/branches/:branchId/request-approval", ownerSessionOnly, async (req, res): Promise<void> => {
+  const reqApprRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_request_approval", reqApprRlIp), 10, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const branchId = parseInt(String(req.params.branchId), 10);
   if (isNaN(branchId)) {
     res.status(400).json({ error: "معرّف الفرع غير صالح" });
@@ -913,7 +1239,11 @@ router.post("/owner/branches/:branchId/request-approval", ownerSessionOnly, asyn
     res.status(403).json({ error: "لا تملك صلاحية إدارة هذا الفرع" });
     return;
   }
-  if (branch.approvalStatus !== "draft" && branch.approvalStatus !== "rejected" && branch.approvalStatus !== "pending") {
+  if (branch.approvalStatus === "pending") {
+    res.status(400).json({ error: "طلب الاعتماد قيد المراجعة بالفعل. يرجى الانتظار حتى يتم البت في الطلب الحالي." });
+    return;
+  }
+  if (branch.approvalStatus !== "draft" && branch.approvalStatus !== "rejected") {
     res.status(400).json({ error: "لا يمكن إرسال طلب الاعتماد في الحالة الحالية" });
     return;
   }
@@ -959,12 +1289,19 @@ router.post("/owner/branches/:branchId/request-approval", ownerSessionOnly, asyn
     .where(eq(restaurantsTable.id, branchId))
     .returning();
 
-  await logAudit(req, "owner_request_approval", {
-    targetType: "restaurant",
-    targetId: branchId,
-    targetName: branch.name,
-    details: "طلب المالك اعتماد الفرع",
-  });
+  await Promise.all([
+    logAudit(req, "owner_request_approval", {
+      targetType: "restaurant",
+      targetId: branchId,
+      targetName: branch.name,
+      details: "طلب المالك اعتماد الفرع",
+    }),
+    db.insert(ownerToAdminMessagesTable).values({
+      restaurantId: branchId,
+      subject: `📋 طلب اعتماد جديد — ${branch.name}`,
+      body: `قدّمت المنشأة «${branch.name}» طلب اعتماد لنشرها على المنصة.\n\nيرجى مراجعة البيانات والاعتماد أو الرفض من لوحة التحكم.`,
+    }),
+  ]);
 
   res.json({
     id: updated.id,
@@ -978,6 +1315,8 @@ router.post("/owner/branches/:branchId/request-approval", ownerSessionOnly, asyn
 });
 
 router.patch("/owner/branches/:branchId/subscription", ownerSessionOnly, async (req, res): Promise<void> => {
+  const subPatchRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_branch_sub_patch", subPatchRlIp), 15, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const branchId = parseInt(String(req.params.branchId), 10);
   if (isNaN(branchId)) {
     res.status(400).json({ error: "معرّف الفرع غير صالح" });
@@ -1081,7 +1420,49 @@ router.patch("/owner/branches/:branchId/subscription", ownerSessionOnly, async (
   });
 });
 
+router.get("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res): Promise<void> => {
+  const brAdsRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_branch_ads", brAdsRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const branchId = parseInt(String(req.params.branchId), 10);
+  if (isNaN(branchId)) { res.status(400).json({ error: "معرّف الفرع غير صالح" }); return; }
+
+  const [branch] = await db
+    .select({ id: restaurantsTable.id, ownerAccountId: restaurantsTable.ownerAccountId })
+    .from(restaurantsTable)
+    .where(and(eq(restaurantsTable.id, branchId), isNull(restaurantsTable.deletedAt)))
+    .limit(1);
+  if (!branch || branch.ownerAccountId !== req.session.ownerAccountId) {
+    res.status(403).json({ error: "لا تملك صلاحية الوصول لهذا الفرع" }); return;
+  }
+
+  const status = typeof req.query.status === "string" ? req.query.status : "all";
+  const limit  = Math.min(200, Math.max(1, parseInt(String(req.query.limit  ?? "50"), 10)));
+  const offset = Math.max(0, parseInt(String(req.query.offset ?? "0"), 10));
+
+  const whereClause = status === "all"
+    ? eq(adsTable.restaurantId, branchId)
+    : and(eq(adsTable.restaurantId, branchId), eq(adsTable.status, status as "active" | "paused" | "ended"));
+
+  const ads = await db
+    .select()
+    .from(adsTable)
+    .where(whereClause)
+    .orderBy(desc(adsTable.id))
+    .limit(limit)
+    .offset(offset);
+
+  const toIsoSafe = (v: unknown) => v instanceof Date ? v.toISOString() : (v ? String(v) : null);
+  res.json(ads.map(a => ({
+    ...a,
+    startDate: toIsoSafe(a.startDate),
+    endDate:   toIsoSafe(a.endDate),
+    createdAt: toIsoSafe(a.createdAt),
+  })));
+});
+
 router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res): Promise<void> => {
+  const branchAdsPostRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_branch_ads_post", branchAdsPostRlIp), 10, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const branchId = parseInt(String(req.params.branchId), 10);
   if (isNaN(branchId)) {
     res.status(400).json({ error: "معرّف الفرع غير صالح" });
@@ -1199,20 +1580,21 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
 
 /* ── Update an owner ad (title, description, imageUrl, dates) ── */
 
-router.patch("/owner/branches/:branchId/ads/:adId", ownerSessionOnly, async (req, res): Promise<void> => {
-  const branchId = parseInt(String(req.params.branchId), 10);
+router.patch("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<void> => {
+  const ownerAdPatchRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_ads_patch", ownerAdPatchRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const adId = parseInt(String(req.params.adId), 10);
-  if (isNaN(branchId) || isNaN(adId)) { res.status(400).json({ error: "معرّفات غير صالحة" }); return; }
+  if (isNaN(adId)) { res.status(400).json({ error: "معرّف الإعلان غير صالح" }); return; }
 
   const [ad] = await db
     .select({ id: adsTable.id, restaurantId: adsTable.restaurantId, status: adsTable.status, startDate: adsTable.startDate, endDate: adsTable.endDate })
     .from(adsTable).where(eq(adsTable.id, adId)).limit(1);
   if (!ad) { res.status(404).json({ error: "الإعلان غير موجود" }); return; }
-  if (ad.restaurantId !== branchId) { res.status(403).json({ error: "هذا الإعلان لا ينتمي للفرع المحدد" }); return; }
 
+  // Verify ownership via the ad's restaurant
   const [branch] = await db
     .select({ ownerAccountId: restaurantsTable.ownerAccountId, name: restaurantsTable.name })
-    .from(restaurantsTable).where(and(eq(restaurantsTable.id, branchId), isNull(restaurantsTable.deletedAt))).limit(1);
+    .from(restaurantsTable).where(and(eq(restaurantsTable.id, ad.restaurantId), isNull(restaurantsTable.deletedAt))).limit(1);
   if (!branch || branch.ownerAccountId !== req.session.ownerAccountId) { res.status(403).json({ error: "لا تملك صلاحية إدارة هذا الإعلان" }); return; }
 
   if (ad.status === "active") { res.status(400).json({ error: "لا يمكن تعديل إعلان نشط. تواصل مع الإدارة لإجراء التعديل" }); return; }
@@ -1244,47 +1626,60 @@ router.patch("/owner/branches/:branchId/ads/:adId", ownerSessionOnly, async (req
     const effectiveStart = sDate ?? (ad.startDate ? new Date(String(ad.startDate)) : undefined);
     const effectiveEnd   = eDate ?? (ad.endDate   ? new Date(String(ad.endDate))   : undefined);
     if (effectiveStart && effectiveEnd && effectiveEnd < effectiveStart) { res.status(400).json({ error: "تاريخ النهاية يجب أن يكون بعد تاريخ البداية" }); return; }
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    if (sDate && sDate < today) { res.status(400).json({ error: "تاريخ البداية لا يمكن أن يكون في الماضي" }); return; }
     if (sDate) updates.startDate = sDate.toISOString();
     if (eDate) updates.endDate = eDate.toISOString();
   }
 
   if (Object.keys(updates).length === 0) { res.status(400).json({ error: "لا يوجد بيانات للتحديث" }); return; }
 
+  // Re-check the active-ad cap if dates are being changed (an update could push a draft into an active window)
+  if (startDate !== undefined || endDate !== undefined) {
+    const [{ activeCount }] = await db
+      .select({ activeCount: count() })
+      .from(adsTable)
+      .where(and(
+        eq(adsTable.restaurantId, ad.restaurantId),
+        eq(adsTable.status, "active"),
+        sql`${adsTable.id} != ${adId}`,
+      ));
+    if (activeCount >= 10) {
+      res.status(409).json({ error: "وصل عدد الإعلانات النشطة للحد الأقصى (10 إعلانات). يرجى إنهاء أحد الإعلانات أولاً." });
+      return;
+    }
+  }
+
   const [updated] = await db.update(adsTable).set(updates).where(eq(adsTable.id, adId)).returning();
-  await logAudit(req, "owner_update_ad", { targetType: "restaurant", targetId: branchId, targetName: branch.name, details: `تعديل إعلان #${adId}` });
+  await logAudit(req, "owner_update_ad", { targetType: "restaurant", targetId: ad.restaurantId, targetName: branch.name, details: `تعديل إعلان #${adId}` });
   res.json(UpdateAdResponse.parse(updated));
 });
 
 /* ── Delete an owner ad ── */
 
-router.delete("/owner/branches/:branchId/ads/:adId", ownerSessionOnly, async (req, res): Promise<void> => {
-  const branchId = parseInt(String(req.params.branchId), 10);
+router.delete("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<void> => {
+  const delOwnerAdRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_ads_delete", delOwnerAdRlIp), 10, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const adId = parseInt(String(req.params.adId), 10);
-  if (isNaN(branchId) || isNaN(adId)) {
-    res.status(400).json({ error: "معرّفات غير صالحة" }); return;
-  }
-
-  const [branch] = await db
-    .select({ id: restaurantsTable.id, ownerAccountId: restaurantsTable.ownerAccountId })
-    .from(restaurantsTable)
-    .where(and(eq(restaurantsTable.id, branchId), isNull(restaurantsTable.deletedAt)))
-    .limit(1);
-
-  if (!branch) {
-    res.status(404).json({ error: "الفرع غير موجود" }); return;
-  }
-  if (branch.ownerAccountId !== req.session.ownerAccountId) {
-    res.status(403).json({ error: "لا تملك صلاحية إدارة هذا الفرع" }); return;
-  }
+  if (isNaN(adId)) { res.status(400).json({ error: "معرّف الإعلان غير صالح" }); return; }
 
   const [ad] = await db
-    .select({ id: adsTable.id, status: adsTable.status })
+    .select({ id: adsTable.id, status: adsTable.status, restaurantId: adsTable.restaurantId })
     .from(adsTable)
-    .where(and(eq(adsTable.id, adId), eq(adsTable.restaurantId, branchId)))
+    .where(eq(adsTable.id, adId))
     .limit(1);
 
-  if (!ad) {
-    res.status(404).json({ error: "الإعلان غير موجود" }); return;
+  if (!ad) { res.status(404).json({ error: "الإعلان غير موجود" }); return; }
+
+  // Verify ownership via the ad's restaurant
+  const [branch] = await db
+    .select({ ownerAccountId: restaurantsTable.ownerAccountId })
+    .from(restaurantsTable)
+    .where(and(eq(restaurantsTable.id, ad.restaurantId), isNull(restaurantsTable.deletedAt)))
+    .limit(1);
+
+  if (!branch || branch.ownerAccountId !== req.session.ownerAccountId) {
+    res.status(403).json({ error: "لا تملك صلاحية إدارة هذا الإعلان" }); return;
   }
 
   // Only allow deletion of pending/rejected ads; active ads cannot be unilaterally cancelled
@@ -1298,16 +1693,23 @@ router.delete("/owner/branches/:branchId/ads/:adId", ownerSessionOnly, async (re
     .set({ status: "cancelled" })
     .where(and(eq(adInvoicesTable.adId, adId), eq(adInvoicesTable.status, "pending")));
 
-  await db.delete(adsTable).where(and(eq(adsTable.id, adId), eq(adsTable.restaurantId, branchId)));
+  await db.delete(adsTable).where(eq(adsTable.id, adId));
   res.json({ ok: true });
 });
 
 /* ── Owner Ads list ── */
 
 router.get("/owner/ads", ownerSessionOnly, async (req, res): Promise<void> => {
+  const ownerAdsRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_ads_list", ownerAdsRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const filterBranchId = req.query.restaurantId ? parseInt(String(req.query.restaurantId), 10) : null;
   if (filterBranchId !== null && isNaN(filterBranchId)) {
     res.status(400).json({ error: "restaurantId غير صالح" }); return;
+  }
+  const filterStatus = typeof req.query.status === "string" && req.query.status.trim() ? req.query.status.trim() : null;
+  const validAdStatuses = ["active", "paused", "pending", "all"];
+  if (filterStatus && !validAdStatuses.includes(filterStatus)) {
+    res.status(400).json({ error: "status غير صالح" }); return;
   }
 
   const branches = await db
@@ -1332,7 +1734,22 @@ router.get("/owner/ads", ownerSessionOnly, async (req, res): Promise<void> => {
     res.status(403).json({ error: "لا تملك صلاحية الاطلاع على هذا الفرع" }); return;
   }
 
+  const isValidOwnerAdsDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
+  const rawOwnerAdsDateFrom = typeof req.query.dateFrom === "string" ? req.query.dateFrom.trim() : "";
+  const rawOwnerAdsDateTo   = typeof req.query.dateTo   === "string" ? req.query.dateTo.trim()   : "";
+  if (rawOwnerAdsDateFrom && !isValidOwnerAdsDate(rawOwnerAdsDateFrom)) { res.status(400).json({ error: "dateFrom يجب أن يكون بصيغة YYYY-MM-DD" }); return; }
+  if (rawOwnerAdsDateTo   && !isValidOwnerAdsDate(rawOwnerAdsDateTo))   { res.status(400).json({ error: "dateTo يجب أن يكون بصيغة YYYY-MM-DD" });   return; }
+
   const idsToQuery = filterBranchId !== null ? [filterBranchId] : branchIds;
+
+  // Restrict to isActive=true by default unless an explicit status filter is given (status='all' fetches everything)
+  const filterStatusAll = filterStatus === "all";
+  const ownerAdBaseConditions = [
+    inArray(adsTable.restaurantId, idsToQuery),
+    ...(filterStatus && !filterStatusAll ? [eq(adsTable.status, filterStatus)] : filterStatusAll ? [] : [eq(adsTable.isActive, true)]),
+  ];
+  if (rawOwnerAdsDateFrom) ownerAdBaseConditions.push(sql`${adsTable.startDate}::date >= ${rawOwnerAdsDateFrom}::date`);
+  if (rawOwnerAdsDateTo)   ownerAdBaseConditions.push(sql`${adsTable.startDate}::date <= ${rawOwnerAdsDateTo}::date`);
 
   const [ads, [{ total: adTotal }]] = await Promise.all([
     db
@@ -1352,23 +1769,29 @@ router.get("/owner/ads", ownerSessionOnly, async (req, res): Promise<void> => {
         endDate: adsTable.endDate,
         price: adsTable.price,
         createdAt: adsTable.createdAt,
+        invoiceStatus: adInvoicesTable.status,
+        invoiceId: adInvoicesTable.id,
       })
       .from(adsTable)
       .innerJoin(restaurantsTable, eq(restaurantsTable.id, adsTable.restaurantId))
       .leftJoin(citiesTable, eq(citiesTable.id, adsTable.cityId))
-      .where(inArray(adsTable.restaurantId, idsToQuery))
+      .leftJoin(adInvoicesTable, eq(adInvoicesTable.adId, adsTable.id))
+      .where(and(...ownerAdBaseConditions))
       .orderBy(desc(adsTable.createdAt))
       .limit(adLimit)
       .offset(adOffset),
     db
-      .select({ total: count() })
+      .select({ total: sql<number>`count(distinct ${adsTable.id})` })
       .from(adsTable)
-      .where(inArray(adsTable.restaurantId, idsToQuery)),
+      .leftJoin(adInvoicesTable, eq(adInvoicesTable.adId, adsTable.id))
+      .where(and(...ownerAdBaseConditions)),
   ]);
 
   res.setHeader("X-Total-Count", String(adTotal));
   res.json(ads.map((a) => ({
     ...a,
+    invoiceStatus: a.invoiceStatus ?? null,
+    invoiceId: a.invoiceId ?? null,
     startDate: (a.startDate as unknown) instanceof Date ? (a.startDate as unknown as Date).toISOString() : a.startDate,
     endDate:   (a.endDate   as unknown) instanceof Date ? (a.endDate   as unknown as Date).toISOString() : a.endDate,
     createdAt: (a.createdAt as unknown) instanceof Date ? (a.createdAt as unknown as Date).toISOString() : a.createdAt,
@@ -1378,6 +1801,8 @@ router.get("/owner/ads", ownerSessionOnly, async (req, res): Promise<void> => {
 /* ── Messages ── */
 
 router.get("/owner/messages", ownerSessionOnly, async (req, res): Promise<void> => {
+  const msgRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_messages_list", msgRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const rawLimit  = Number(req.query.limit  ?? 50);
   const rawOffset = Number(req.query.offset ?? 0);
   const limit  = Number.isFinite(rawLimit)  && rawLimit  > 0 ? Math.min(rawLimit, 200) : 50;
@@ -1396,11 +1821,23 @@ router.get("/owner/messages", ownerSessionOnly, async (req, res): Promise<void> 
   }
   const branchIds = branches.map((b) => b.id);
 
+  // Optional filter: narrow messages to a specific branch the owner owns
+  const rawMsgBranchId = req.query.restaurantId ? String(req.query.restaurantId).trim() : null;
+  const msgBranchIdFilter = rawMsgBranchId ? (/^\d+$/.test(rawMsgBranchId) ? parseInt(rawMsgBranchId, 10) : null) : null;
+  if (rawMsgBranchId && (msgBranchIdFilter === null || msgBranchIdFilter <= 0 || !branchIds.includes(msgBranchIdFilter))) {
+    res.status(400).json({ error: "restaurantId غير صالح أو لا ينتمي لحسابك" }); return;
+  }
   const rawSearch = typeof req.query.search === "string" ? req.query.search.trim() : "";
   const escapedSearch = rawSearch ? rawSearch.replace(/[%_\\]/g, "\\$&") : "";
-  const msgBaseCondition = inArray(branchMessagesTable.restaurantId, branchIds);
-  const msgWhereClause = escapedSearch
-    ? and(msgBaseCondition, sql`(${branchMessagesTable.subject} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${branchMessagesTable.body} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\')`)
+  const filterIsRead = req.query.isRead === "true" ? true : req.query.isRead === "false" ? false : null;
+  const msgBaseCondition = msgBranchIdFilter
+    ? eq(branchMessagesTable.restaurantId, msgBranchIdFilter)
+    : inArray(branchMessagesTable.restaurantId, branchIds);
+  const extraConditions = [];
+  if (escapedSearch) extraConditions.push(sql`(${branchMessagesTable.subject} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${branchMessagesTable.body} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\')`);
+  if (filterIsRead !== null) extraConditions.push(eq(branchMessagesTable.isRead, filterIsRead));
+  const msgWhereClause = extraConditions.length > 0
+    ? and(msgBaseCondition, ...extraConditions)
     : msgBaseCondition;
 
   const [messages, [{ total }]] = await Promise.all([
@@ -1431,6 +1868,8 @@ router.get("/owner/messages", ownerSessionOnly, async (req, res): Promise<void> 
 });
 
 router.get("/owner/sent-messages", ownerSessionOnly, async (req, res): Promise<void> => {
+  const sentMsgRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_sent_messages", sentMsgRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const rawLimit  = Number(req.query.limit  ?? 50);
   const rawOffset = Number(req.query.offset ?? 0);
   const limit  = Number.isFinite(rawLimit)  && rawLimit  > 0 ? Math.min(rawLimit, 200) : 50;
@@ -1483,7 +1922,34 @@ router.get("/owner/sent-messages", ownerSessionOnly, async (req, res): Promise<v
   res.json(sent.map((r) => ({ ...r, createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt })));
 });
 
+router.patch("/owner/messages/read-all", ownerSessionOnly, async (req, res): Promise<void> => {
+  const rdAllRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_messages_read_all", rdAllRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const branches = await db
+    .select({ id: restaurantsTable.id })
+    .from(restaurantsTable)
+    .where(eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId!));
+
+  if (branches.length === 0) { res.json({ updated: 0 }); return; }
+  const branchIds = branches.map((b) => b.id);
+
+  const optRestaurantId = req.query.restaurantId ? parseInt(String(req.query.restaurantId), 10) : null;
+  const baseWhere = optRestaurantId && !isNaN(optRestaurantId) && branchIds.includes(optRestaurantId)
+    ? and(eq(branchMessagesTable.restaurantId, optRestaurantId), eq(branchMessagesTable.isRead, false))
+    : and(inArray(branchMessagesTable.restaurantId, branchIds), eq(branchMessagesTable.isRead, false));
+
+  const updated = await db
+    .update(branchMessagesTable)
+    .set({ isRead: true, updatedAt: new Date() })
+    .where(baseWhere)
+    .returning({ id: branchMessagesTable.id });
+
+  res.json({ updated: updated.length });
+});
+
 router.patch("/owner/messages/:messageId/read", ownerSessionOnly, async (req, res): Promise<void> => {
+  const msgReadRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_message_read", msgReadRlIp), 60, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const messageId = parseInt(String(req.params.messageId), 10);
   if (isNaN(messageId)) { res.status(400).json({ error: "معرّف غير صالح" }); return; }
 
@@ -1497,7 +1963,7 @@ router.patch("/owner/messages/:messageId/read", ownerSessionOnly, async (req, re
 
   const [updated] = await db
     .update(branchMessagesTable)
-    .set({ isRead: true })
+    .set({ isRead: true, updatedAt: new Date() })
     .where(and(eq(branchMessagesTable.id, messageId), inArray(branchMessagesTable.restaurantId, branchIds)))
     .returning();
 
@@ -1515,32 +1981,46 @@ router.patch("/owner/messages/:messageId/read", ownerSessionOnly, async (req, re
 /* ── Invoices (subscription + ad combined) ── */
 
 router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> => {
+  const invRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_invoices", invRlIp), 60, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const rawLimit  = parseInt(String(req.query.limit  ?? "50"), 10);
+  const rawOffset = parseInt(String(req.query.offset ?? "0"),  10);
+  const invLimit  = Number.isFinite(rawLimit)  && rawLimit  > 0 ? Math.min(rawLimit, 200) : 50;
+  const invOffset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
+  const typeFilter = typeof req.query.type === "string" && ["subscription", "ad"].includes(req.query.type.trim()) ? req.query.type.trim() : null;
+  const statusFilterRaw = typeof req.query.status === "string" ? req.query.status.trim() : null;
+  if (statusFilterRaw && !["pending", "paid", "cancelled", "overdue"].includes(statusFilterRaw)) {
+    res.status(400).json({ error: "قيمة status غير صالحة. القيم المتاحة: pending, paid, cancelled, overdue" }); return;
+  }
+  const statusFilter = statusFilterRaw;
+
   // Include soft-deleted branches so historical invoices remain visible
   const branches = await db
     .select({ id: restaurantsTable.id, name: restaurantsTable.name })
     .from(restaurantsTable)
     .where(eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId!));
 
-  if (branches.length === 0) { res.json([]); return; }
+  if (branches.length === 0) {
+    res.setHeader("X-Total-Count", "0");
+    res.json([]);
+    return;
+  }
   const branchIds = branches.map((b) => b.id);
   const nameMap: Record<number, string> = Object.fromEntries(branches.map((b) => [b.id, b.name]));
 
+  // Fetch both types concurrently; each is ordered and limited, then merged and paginated
+  const fetchSub = typeFilter !== "ad";
+  const fetchAd  = typeFilter !== "subscription";
+
+  // Cap per-type at a generous limit to avoid unbounded memory; real pagination happens after merge
+  const perTypeCap = Math.min((invOffset + invLimit) * 5 + 200, 2000);
   const [subInvoices, adInvs] = await Promise.all([
-    db
-      .select()
-      .from(subscriptionInvoicesTable)
-      .where(inArray(subscriptionInvoicesTable.restaurantId, branchIds))
-      .orderBy(desc(subscriptionInvoicesTable.createdAt))
-      .limit(200),
-    db
-      .select()
-      .from(adInvoicesTable)
-      .where(inArray(adInvoicesTable.restaurantId, branchIds))
-      .orderBy(desc(adInvoicesTable.createdAt))
-      .limit(200),
+    fetchSub ? db.select().from(subscriptionInvoicesTable).where(inArray(subscriptionInvoicesTable.restaurantId, branchIds)).orderBy(desc(subscriptionInvoicesTable.createdAt)).limit(perTypeCap) : Promise.resolve([]),
+    fetchAd  ? db.select({ id: adInvoicesTable.id, adId: adInvoicesTable.adId, restaurantId: adInvoicesTable.restaurantId, amount: adInvoicesTable.amount, status: adInvoicesTable.status, dueDate: adInvoicesTable.dueDate, paidAt: adInvoicesTable.paidAt, notes: adInvoicesTable.notes, createdAt: adInvoicesTable.createdAt, adTitle: adsTable.title }).from(adInvoicesTable).innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId)).where(inArray(adInvoicesTable.restaurantId, branchIds)).orderBy(desc(adInvoicesTable.createdAt)).limit(perTypeCap) : Promise.resolve([] as { id: number; adId: number; restaurantId: number; amount: number; status: string; dueDate: unknown; paidAt: unknown; notes: string | null; createdAt: Date; adTitle: string }[]),
   ]);
 
-  const result = [
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const combined = [
     ...subInvoices.map((i) => ({
       id: i.id,
       type: "subscription" as const,
@@ -1552,6 +2032,8 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
       paidAt: i.paidAt ?? null,
       notes: i.notes,
       createdAt: i.createdAt,
+      adId: null,
+      adTitle: null,
     })),
     ...adInvs.map((i) => ({
       id: i.id,
@@ -1564,10 +2046,66 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
       paidAt: i.paidAt ?? null,
       notes: i.notes,
       createdAt: i.createdAt,
+      adId: i.adId ?? null,
+      adTitle: "adTitle" in i ? (i.adTitle as string | null) : null,
     })),
   ].sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
 
-  res.json(result);
+  // Apply status filter (including derived 'overdue' = pending past due date)
+  const filtered = statusFilter
+    ? statusFilter === "overdue"
+      ? combined.filter((i) => i.status === "pending" && i.dueDate != null && String(i.dueDate).slice(0, 10) < todayStr)
+      : combined.filter((i) => i.status === statusFilter)
+    : combined;
+
+  res.setHeader("X-Total-Count", String(filtered.length));
+  res.json(filtered.slice(invOffset, invOffset + invLimit));
+});
+
+/* ── Owner overview stats ── */
+
+router.get("/owner/overview", ownerSessionOnly, async (req, res): Promise<void> => {
+  const overviewRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("owner_overview", overviewRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const ownerId = req.session.ownerAccountId!;
+
+  // All branches (including soft-deleted for historical invoice/message data)
+  const allBranches = await db
+    .select({ id: restaurantsTable.id, approvalStatus: restaurantsTable.approvalStatus, subscriptionStatus: restaurantsTable.subscriptionStatus, deletedAt: restaurantsTable.deletedAt })
+    .from(restaurantsTable)
+    .where(eq(restaurantsTable.ownerAccountId, ownerId));
+
+  const allBranchIds = allBranches.map(b => b.id);
+  const liveBranches = allBranches.filter(b => !b.deletedAt);
+  const activeBranches = liveBranches.filter(b => b.approvalStatus === "approved" && b.subscriptionStatus === "active");
+
+  if (allBranchIds.length === 0) {
+    res.json({
+      totalBranches: 0, activeBranches: 0, pendingBranches: 0,
+      unreadMessages: 0, pendingInvoices: 0, totalSubscriptionRevenuePaid: 0,
+    });
+    return;
+  }
+
+  const [unreadMsgRow, pendingSubInvRow, pendingAdInvRow, revenueRow] = await Promise.all([
+    db.select({ cnt: count() }).from(branchMessagesTable)
+      .where(and(inArray(branchMessagesTable.restaurantId, allBranchIds), eq(branchMessagesTable.isRead, false))),
+    db.select({ cnt: count() }).from(subscriptionInvoicesTable)
+      .where(and(inArray(subscriptionInvoicesTable.restaurantId, allBranchIds), eq(subscriptionInvoicesTable.status, "pending"))),
+    db.select({ cnt: count() }).from(adInvoicesTable)
+      .where(and(inArray(adInvoicesTable.restaurantId, allBranchIds), eq(adInvoicesTable.status, "pending"))),
+    db.select({ total: sql<string>`COALESCE(SUM(amount), 0)` }).from(subscriptionInvoicesTable)
+      .where(and(inArray(subscriptionInvoicesTable.restaurantId, allBranchIds), eq(subscriptionInvoicesTable.status, "paid"))),
+  ]);
+
+  res.json({
+    totalBranches: liveBranches.length,
+    activeBranches: activeBranches.length,
+    pendingBranches: liveBranches.filter(b => b.approvalStatus === "pending" || b.approvalStatus === "draft").length,
+    unreadMessages: Number(unreadMsgRow[0]?.cnt ?? 0),
+    pendingInvoices: Number(pendingSubInvRow[0]?.cnt ?? 0) + Number(pendingAdInvRow[0]?.cnt ?? 0),
+    totalSubscriptionRevenuePaid: Number(revenueRow[0]?.total ?? 0),
+  });
 });
 
 /* ── Messages (owner → admin) ── */
@@ -1607,7 +2145,7 @@ router.post("/owner/messages", ownerSessionOnly, async (req, res): Promise<void>
 
   if (!branch) { res.status(403).json({ error: "المنشأة غير موجودة أو غير مصرح" }); return; }
 
-  // Count after validation — only successful sends consume quota
+  // Count after validation — only authorized sends consume quota
   recordFailure(rlKey);
 
   const [msg] = await db

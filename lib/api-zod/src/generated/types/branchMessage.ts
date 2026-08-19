@@ -10,6 +10,10 @@ export interface BranchMessage {
   id: number;
   restaurantId: number;
   restaurantName: string;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
+  senderAdminId?: number | null;
+  senderAdminName?: string | null;
   subject: string;
   body: string;
   isRead: boolean;

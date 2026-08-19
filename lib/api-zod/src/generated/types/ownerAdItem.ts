@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AdInvoiceStatus } from "./adInvoiceStatus";
 import type { AdStatus } from "./adStatus";
 import type { RestaurantKind } from "./restaurantKind";
 
@@ -24,4 +25,6 @@ export interface OwnerAdItem {
   endDate: string;
   price: number;
   createdAt: string;
+  invoiceStatus: AdInvoiceStatus | null;
+  invoiceId: number | null;
 }

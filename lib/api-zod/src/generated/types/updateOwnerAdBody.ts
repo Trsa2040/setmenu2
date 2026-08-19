@@ -7,9 +7,12 @@
  */
 
 export type UpdateOwnerAdBody = {
+  /** @maxLength 100 */
   title?: string;
-  description?: string;
-  imageUrl?: string;
-  startDate?: string;
-  endDate?: string;
+  /** @maxLength 300 */
+  description?: string | null;
+  imageUrl?: string | null;
+  startDate?: Date | null;
+  endDate?: Date | null;
+  isActive?: boolean | null;
 };

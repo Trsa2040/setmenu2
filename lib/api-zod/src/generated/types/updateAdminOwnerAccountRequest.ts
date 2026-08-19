@@ -12,4 +12,6 @@ export interface UpdateAdminOwnerAccountRequest {
   phone?: string | null;
   commercialRegNumber?: string | null;
   vatNumber?: string | null;
+  /** URL to the commercial registration file (PDF/image) */
+  commercialRegFileUrl?: string | null;
 }

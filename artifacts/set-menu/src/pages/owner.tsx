@@ -263,7 +263,7 @@ function MainAccountDashboard({
     }
   }, [profileError, onLogout]);
 
-  const { data: messages = [], refetch: refetchMessages } = useListOwnerMessages({
+  const { data: messages = [], refetch: refetchMessages } = useListOwnerMessages(undefined, {
     query: { queryKey: getListOwnerMessagesQueryKey(), refetchInterval: 30_000, refetchOnWindowFocus: true },
   });
   const { data: sentMessages = [] } = useListOwnerSentMessages({
@@ -274,7 +274,7 @@ function MainAccountDashboard({
   const deleteOwnerAd = useDeleteOwnerAd();
   const updateOwnerAd = useUpdateOwnerAd();
   const [editingAdId, setEditingAdId] = useState<number | null>(null);
-  const [adEditForm, setAdEditForm] = useState<{ title: string; description: string; startDate: string; endDate: string }>({ title: "", description: "", startDate: "", endDate: "" });
+  const [adEditForm, setAdEditForm] = useState<{ title: string; description: string }>({ title: "", description: "" });
   const ownerQueryClient = useQueryClient();
   const markRead = useMarkMessageRead();
   const sendOwnerMessage = useSendOwnerMessage();
@@ -309,7 +309,7 @@ function MainAccountDashboard({
   }, []);
 
   const [editOpen, setEditOpen] = useState(false);
-  const [editForm, setEditForm] = useState({ name: "", phone: "", vatNumber: "", commercialRegNumber: "", commercialRegName: "", commercialRegFileUrl: "" });
+  const [editForm, setEditForm] = useState({ name: "", phone: "", vatNumber: "", commercialRegNumber: "", commercialRegFileUrl: "" });
   const [showChangePwd, setShowChangePwd] = useState(false);
 
   const cityName = (cityId: number) =>
@@ -328,7 +328,6 @@ function MainAccountDashboard({
       phone: profile?.phone ?? "",
       vatNumber: profile?.vatNumber ?? "",
       commercialRegNumber: profile?.commercialRegNumber ?? "",
-      commercialRegName: "",
       commercialRegFileUrl: profile?.commercialRegFileUrl ?? "",
     });
     setEditOpen(true);
@@ -339,7 +338,6 @@ function MainAccountDashboard({
     const trimmedPhone = editForm.phone.trim().replace(/\s/g, "");
     const trimmedVat   = editForm.vatNumber.trim();
     const trimmedCrn   = editForm.commercialRegNumber.trim();
-    const trimmedCrnName = editForm.commercialRegName.trim();
 
     if (!trimmedName) {
       toast({ variant: "destructive", title: "خطأ", description: "الاسم مطلوب" }); return;
@@ -358,7 +356,6 @@ function MainAccountDashboard({
           phone: trimmedPhone || undefined,
           vatNumber: trimmedVat || undefined,
           commercialRegNumber: trimmedCrn || undefined,
-          commercialRegName: trimmedCrnName || undefined,
           commercialRegFileUrl: editForm.commercialRegFileUrl || undefined,
         }
       },
@@ -539,6 +536,12 @@ function MainAccountDashboard({
                         قيد المراجعة من الإدارة
                       </span>
                     )}
+                    {branch.requiresReApproval && branch.approvalStatus !== "pending" && (
+                      <span className="text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded-full px-2 py-0.5 flex items-center gap-1">
+                        <span className="inline-block w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
+                        يتطلب إعادة مراجعة
+                      </span>
+                    )}
                     {branch.approvalStatus === "rejected" && branch.rejectionReason && (
                       <span className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-full px-2 py-0.5 max-w-[200px] truncate" title={branch.rejectionReason}>
                         ✗ {branch.rejectionReason}
@@ -688,11 +691,6 @@ function MainAccountDashboard({
                 <Label className="font-bold text-sm">رقم السجل التجاري</Label>
                 <Input value={editForm.commercialRegNumber} onChange={(e) => setEditForm((f) => ({ ...f, commercialRegNumber: e.target.value }))}
                   className="rounded-xl h-11 border-2 focus-visible:ring-primary" dir="ltr" placeholder="XXXXXXXXXX (10 أرقام)" maxLength={10} />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="font-bold text-sm">اسم السجل التجاري</Label>
-                <Input value={editForm.commercialRegName} onChange={(e) => setEditForm((f) => ({ ...f, commercialRegName: e.target.value }))}
-                  className="rounded-xl h-11 border-2 focus-visible:ring-primary" maxLength={100} placeholder="الاسم كما في السجل" />
               </div>
               <div className="space-y-1.5">
                 <Label className="font-bold text-sm">صورة السجل التجاري</Label>
@@ -954,7 +952,7 @@ function MainAccountDashboard({
                           </span>
                           {canEdit && !isEditingThis && (
                             <button
-                              onClick={() => { setEditingAdId(ad.id); setAdEditForm({ title: ad.title ?? "", description: ad.description ?? "", startDate: ad.startDate?.slice(0, 10) ?? "", endDate: ad.endDate?.slice(0, 10) ?? "" }); }}
+                              onClick={() => { setEditingAdId(ad.id); setAdEditForm({ title: ad.title ?? "", description: ad.description ?? "" }); }}
                               className="w-7 h-7 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 flex items-center justify-center transition-colors"
                               title="تعديل الإعلان"
                             ><Pencil className="h-3.5 w-3.5" /></button>
@@ -964,7 +962,7 @@ function MainAccountDashboard({
                               onClick={() => {
                                 if (!confirm("هل تريد حذف هذا الإعلان؟")) return;
                                 deleteOwnerAd.mutate(
-                                  { branchId: ad.restaurantId, adId: ad.id },
+                                  { adId: ad.id },
                                   {
                                     onSuccess: () => {
                                       void ownerQueryClient.invalidateQueries({ queryKey: getListOwnerAdsQueryKey() });
@@ -987,15 +985,11 @@ function MainAccountDashboard({
                         <div className="space-y-2 border-t pt-3 mt-1">
                           <input className="w-full rounded-xl border px-3 py-2 text-sm bg-background" placeholder="عنوان الإعلان" value={adEditForm.title} onChange={(e) => setAdEditForm((f) => ({ ...f, title: e.target.value }))} />
                           <textarea className="w-full rounded-xl border px-3 py-2 text-sm bg-background resize-none" rows={2} placeholder="وصف (اختياري)" value={adEditForm.description} onChange={(e) => setAdEditForm((f) => ({ ...f, description: e.target.value }))} />
-                          <div className="flex gap-2">
-                            <div className="flex-1"><label className="text-[11px] text-muted-foreground mb-1 block">من</label><input type="date" className="w-full rounded-xl border px-3 py-2 text-sm bg-background" value={adEditForm.startDate} onChange={(e) => setAdEditForm((f) => ({ ...f, startDate: e.target.value }))} /></div>
-                            <div className="flex-1"><label className="text-[11px] text-muted-foreground mb-1 block">إلى</label><input type="date" className="w-full rounded-xl border px-3 py-2 text-sm bg-background" value={adEditForm.endDate} onChange={(e) => setAdEditForm((f) => ({ ...f, endDate: e.target.value }))} /></div>
-                          </div>
                           <div className="flex gap-2 pt-1">
                             <button
                               onClick={() => {
                                 updateOwnerAd.mutate(
-                                  { branchId: ad.restaurantId, adId: ad.id, data: { title: adEditForm.title, description: adEditForm.description, startDate: adEditForm.startDate || undefined, endDate: adEditForm.endDate || undefined } },
+                                  { adId: ad.id, data: { title: adEditForm.title, description: adEditForm.description } },
                                   {
                                     onSuccess: () => { void ownerQueryClient.invalidateQueries({ queryKey: getListOwnerAdsQueryKey() }); setEditingAdId(null); toast({ title: "تم تعديل الإعلان" }); },
                                     onError: (err: unknown) => toast({ variant: "destructive", title: (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "تعذّر تعديل الإعلان" }),
@@ -1583,6 +1577,7 @@ export default function OwnerDashboard() {
     cityId: 0,
   });
   const [logoUrl, setLogoUrl] = useState("");
+  const [editCrFileUrl, setEditCrFileUrl] = useState("");
   const [profileErrors, setProfileErrors] = useState<Record<string, boolean>>({});
   const isInit = useRef(false);
 
@@ -1606,6 +1601,7 @@ export default function OwnerDashboard() {
         cityId: restaurant.cityId || 0,
       });
       setLogoUrl(restaurant.logoUrl || "");
+      setEditCrFileUrl(restaurant.commercialRegImageUrl || "");
       isInit.current = true;
     }
   }, [restaurant]);
@@ -1688,6 +1684,7 @@ export default function OwnerDashboard() {
         phone: trimmedPhone || undefined,
         googleMapsUrl: trimmedMap || undefined,
         logoUrl: logoUrl || undefined,
+        commercialRegImageUrl: editCrFileUrl || undefined,
         cuisineType: profileForm.cuisineType || undefined,
         venueType: profileForm.venueType,
         latitude: profileForm.latitude.trim() || undefined,
@@ -2198,7 +2195,7 @@ export default function OwnerDashboard() {
 
         {/* ── Overview ── */}
         <TabsContent value="overview" className="space-y-6">
-          <AnalyticsOverviewTab restaurantId={restaurantId} analytics={restaurant.analytics} />
+          <AnalyticsOverviewTab restaurantId={restaurantId} analytics={restaurant.analytics ?? { visitClicks: 0, callClicks: 0, locationClicks: 0, shareClicks: 0 }} />
         </TabsContent>
 
         {/* ── Packages ── */}
@@ -2297,6 +2294,29 @@ export default function OwnerDashboard() {
                   <p className="font-bold text-sm">الشعار</p>
                   <p className="text-xs text-muted-foreground mt-0.5">صورة مربّعة · PNG أو JPG</p>
                 </div>
+              </div>
+              {/* Commercial registration image — owner can update, triggers re-approval */}
+              <div className="space-y-2">
+                <Label className="font-bold text-sm flex items-center gap-1.5">
+                  صورة السجل التجاري
+                  <span className="text-[10px] font-normal text-amber-600 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5">يستلزم إعادة مراجعة</span>
+                </Label>
+                <div className="flex items-center gap-3">
+                  <ImageUploadButton
+                    onUploaded={(url) => setEditCrFileUrl(url)}
+                    existingUrl={editCrFileUrl}
+                    onRemove={() => setEditCrFileUrl("")}
+                    label="تحديث"
+                    compact
+                    aspectRatio={undefined}
+                  />
+                  {editCrFileUrl && (
+                    <a href={editCrFileUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary font-bold hover:underline">
+                      عرض الحالية ↗
+                    </a>
+                  )}
+                </div>
+                <p className="text-[11px] text-muted-foreground">تحديث صورة السجل التجاري يُرسل الفرع للمراجعة مجدداً</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="summary" className="font-bold">وصف قصير عن المنشأة</Label>

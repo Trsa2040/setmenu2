@@ -16,6 +16,10 @@ export interface OwnerInvoiceItem {
   status: string;
   dueDate: string;
   paidAt?: Date | null;
-  notes: string;
+  notes?: string | null;
   createdAt: Date;
+  /** Ad ID (only set for ad invoice type) */
+  adId?: number | null;
+  /** Ad title (only set for ad invoice type) */
+  adTitle?: string | null;
 }

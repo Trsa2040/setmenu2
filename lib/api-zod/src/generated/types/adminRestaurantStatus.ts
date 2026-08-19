@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AdminRestaurantStatusVenueType } from "./adminRestaurantStatusVenueType";
 import type { AnalyticsSummary } from "./analyticsSummary";
 import type { ApprovalStatus } from "./approvalStatus";
 import type { SubscriptionStatus } from "./subscriptionStatus";
@@ -12,7 +13,9 @@ import type { SubscriptionStatus } from "./subscriptionStatus";
 export interface AdminRestaurantStatus {
   id: number;
   name: string;
+  cityId?: number;
   cityNameAr: string;
+  cityNameEn?: string | null;
   kind: string;
   cuisineType?: string | null;
   email?: string | null;
@@ -20,10 +23,29 @@ export interface AdminRestaurantStatus {
   approvalStatus: ApprovalStatus;
   rejectionReason?: string | null;
   adminNotes?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  googleMapsUrl?: string | null;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: Date;
   analytics: AnalyticsSummary;
   ownerName?: string | null;
   ownerEmail?: string | null;
-  requiresReApproval?: boolean;
+  ownerPhone?: string | null;
+  ownerAccountId?: number | null;
+  requiresReApproval: boolean;
+  venueType?: AdminRestaurantStatusVenueType;
+  createdAt?: Date | null;
+  commercialRegNumber?: string | null;
+  phone?: string | null;
+  summary?: string | null;
+  commercialRegName?: string | null;
+  logoUrl?: string | null;
+  coverImageUrl?: string | null;
+  /** Average rating (0-5) */
+  rating?: number | null;
+  /** Total number of ratings */
+  ratingCount?: number | null;
+  updatedAt?: Date | null;
+  unreadMessageCount: number;
 }

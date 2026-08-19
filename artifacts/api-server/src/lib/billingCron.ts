@@ -3,11 +3,19 @@ import { eq, and, isNull, lt, sql } from "drizzle-orm";
 import { db, restaurantsTable, subscriptionInvoicesTable, branchMessagesTable } from "@workspace/db";
 import { logger } from "./logger";
 
+/** Monthly subscription price in SAR. Change this constant to adjust billing. */
+export const MONTHLY_SUBSCRIPTION_PRICE_SAR = 500;
+
 export function firstOfNextMonth(): string {
-  const d = new Date();
-  d.setDate(1);
-  d.setMonth(d.getMonth() + 1);
-  return d.toISOString().slice(0, 10);
+  // Use Riyadh local date (UTC+3) so invoice dueDate matches the business calendar
+  const now = new Date();
+  const riyadhNow = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Riyadh" }));
+  riyadhNow.setDate(1);
+  riyadhNow.setMonth(riyadhNow.getMonth() + 1);
+  const y = riyadhNow.getFullYear();
+  const m = String(riyadhNow.getMonth() + 1).padStart(2, "0");
+  const d = String(riyadhNow.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 
 export async function expireOverdueSubscriptions(): Promise<void> {
@@ -59,14 +67,31 @@ export async function generateMonthlyInvoices(): Promise<void> {
     return;
   }
 
+  // Idempotency: find which restaurants already have a pending invoice due this month
+  // to avoid creating duplicates on restart/retry
+  const { inArray } = await import("drizzle-orm");
+  const restaurantIds = restaurants.map((r) => r.id);
+  const existingInvoices = restaurantIds.length > 0
+    ? await db
+        .select({ restaurantId: subscriptionInvoicesTable.restaurantId })
+        .from(subscriptionInvoicesTable)
+        .where(and(
+          inArray(subscriptionInvoicesTable.restaurantId, restaurantIds),
+          eq(subscriptionInvoicesTable.dueDate, dueDate),
+        ))
+    : [];
+  const alreadyHasInvoice = new Set(existingInvoices.map((e) => e.restaurantId));
+
   let created = 0;
   for (const r of restaurants) {
+    if (alreadyHasInvoice.has(r.id)) continue; // skip — already issued this month
+
     const notes = `فاتورة اشتراك شهرية — ${monthLabel} | ينتهي الاشتراك: ${r.subscriptionEndsAt}`;
 
     // Create the invoice
     await db.insert(subscriptionInvoicesTable).values({
       restaurantId: r.id,
-      amount: 0,
+      amount: MONTHLY_SUBSCRIPTION_PRICE_SAR,
       dueDate,
       notes,
       status: "pending",

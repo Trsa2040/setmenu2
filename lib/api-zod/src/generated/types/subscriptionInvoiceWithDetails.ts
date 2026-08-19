@@ -10,13 +10,17 @@ import type { AdInvoiceStatus } from "./adInvoiceStatus";
 export interface SubscriptionInvoiceWithDetails {
   id: number;
   restaurantId: number;
-  restaurantName: string;
-  ownerName?: string | null;
-  ownerEmail?: string | null;
+  restaurantName: string | null;
+  restaurantPhone?: string | null;
+  cityNameAr?: string | null;
+  ownerName: string | null;
+  ownerEmail: string | null;
+  ownerPhone?: string | null;
   amount: number;
   status: AdInvoiceStatus;
   dueDate: Date;
-  paidAt?: string | null;
-  notes: string;
-  createdAt: string;
+  paidAt?: Date | null;
+  notes?: string | null;
+  createdAt: Date;
+  subscriptionEndsAt?: Date | null;
 }

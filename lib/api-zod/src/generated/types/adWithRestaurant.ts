@@ -6,8 +6,16 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Ad } from "./ad";
+import type { AdInvoiceStatus } from "./adInvoiceStatus";
 
 export type AdWithRestaurant = Ad & {
   restaurantName: string;
+  logoUrl?: string | null;
+  /** First venue image URL */
+  coverImageUrl?: string | null;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
   cityNameAr: string;
+  invoiceStatus: AdInvoiceStatus | null;
+  invoiceId: number | null;
 };

@@ -7,6 +7,7 @@
  */
 import type { ListRestaurantsSort } from "./listRestaurantsSort";
 import type { ListRestaurantsVenueType } from "./listRestaurantsVenueType";
+import type { MealType } from "./mealType";
 import type { RestaurantKind } from "./restaurantKind";
 
 export type ListRestaurantsParams = {
@@ -29,5 +30,14 @@ export type ListRestaurantsParams = {
    * @maximum 5
    */
   minRating?: number;
+  /**
+   * @minimum 1
+   * @maximum 5
+   */
+  maxRating?: number;
+  /**
+   * Filter to restaurants that have at least one active package of this meal type
+   */
+  mealType?: MealType;
   sort?: ListRestaurantsSort;
 };

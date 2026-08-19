@@ -8,8 +8,11 @@
 
 export interface CreateOwnerAdRequest {
   imageUrl: string;
+  /** @maxLength 100 */
   title: string;
   description?: string;
+  /** Must be today or a future date. Must be ≤ endDate. */
   startDate: Date;
+  /** Must be ≥ startDate. */
   endDate: Date;
 }

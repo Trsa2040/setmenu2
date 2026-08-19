@@ -8,9 +8,9 @@
 
 export interface UpdateOwnerProfileRequest {
   name?: string;
+  email?: string;
   phone?: string;
   vatNumber?: string;
   commercialRegNumber?: string;
-  commercialRegName?: string;
   commercialRegFileUrl?: string;
 }

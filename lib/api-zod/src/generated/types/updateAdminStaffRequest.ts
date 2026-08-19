@@ -9,6 +9,7 @@ import type { AdminRole } from "./adminRole";
 
 export interface UpdateAdminStaffRequest {
   name?: string;
+  email?: string;
   phone?: string | null;
   role?: AdminRole;
   isActive?: boolean;

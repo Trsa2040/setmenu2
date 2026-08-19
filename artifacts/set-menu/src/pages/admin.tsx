@@ -21,6 +21,8 @@ import {
   useUpdateAdInvoice,
   useDeleteAdInvoice,
   useListSubscriptionInvoices,
+  useGetAdminMonthlyStatistics,
+  useGetAdminAnalytics,
   useCreateSubscriptionInvoice,
   useUpdateSubscriptionInvoice,
   useDeleteSubscriptionInvoice,
@@ -30,8 +32,16 @@ import {
   useListAdminInbox,
   useMarkInboxMessageRead,
   useResetRestaurantRating,
+  useAdminCreateRestaurantPackage,
+  useAdminUpdateRestaurantPackage,
+  useAdminDeleteRestaurantPackage,
+  useClearRestaurantReapproval,
+  useAdminCreateRestaurant,
+  useAdminUpdateRestaurantProfile,
+  useListAdminOwnerAccounts,
   getGetAdminOverviewQueryKey,
   getGetAdminRestaurantFullQueryKey,
+  getListAdminRestaurantsQueryKey,
   getListAdminAdsQueryKey,
   getListAdInvoicesQueryKey,
   getListSubscriptionInvoicesQueryKey,
@@ -45,6 +55,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, useEffect } from "react";
 import { AdminLoginScreen, StaffTab, AuditTab, ChangePasswordModal, OwnerAccountsTab, CitiesTab } from "@/components/admin-extensions";
+import { type MealType } from "@workspace/api-client-react";
 import { ROLE_LABELS } from "@/components/admin-constants";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -100,8 +111,11 @@ import {
   DollarSign,
   RefreshCw,
   Receipt,
+  Edit,
+  Copy,
+  Trophy,
 } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, LabelList } from "recharts";
 import { ImageUploadButton } from "@/components/image-upload";
 
 function RestaurantInvoicesTab({ restaurantId, restaurantName, adminRole }: { restaurantId: number; restaurantName: string; adminRole?: string }) {
@@ -598,7 +612,8 @@ const SUB_LABELS: Record<string, { label: string; color: string }> = {
   expired: { label: "غير مشترك", color: "bg-red-100 text-red-600" },
 };
 
-function SubscriptionActivationControl({ onActivate, onEnd, isApproved }: { onActivate: () => void; onEnd: () => void; isApproved: boolean }) {
+function SubscriptionActivationControl({ onActivate, onEnd, onExtend, isApproved }: { onActivate: () => void; onEnd: () => void; onExtend?: (months: number) => void; isApproved: boolean }) {
+  const [extMonths, setExtMonths] = React.useState(1);
   return (
     <div className="space-y-2">
       {!isApproved && (
@@ -621,13 +636,28 @@ function SubscriptionActivationControl({ onActivate, onEnd, isApproved }: { onAc
           ❌ إنهاء الاشتراك
         </button>
       </div>
+      {onExtend && (
+        <div className="flex items-center gap-2">
+          <select value={extMonths} onChange={(e) => setExtMonths(Number(e.target.value))} className="flex-1 h-9 px-2 rounded-xl border text-xs bg-background" dir="rtl">
+            {[1,2,3,6,12,24].map((m) => <option key={m} value={m}>{m} شهر</option>)}
+          </select>
+          <button
+            onClick={() => onExtend(extMonths)}
+            disabled={!isApproved}
+            className="flex-1 h-9 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            🔄 تمديد
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
-function CompactSubscriptionControl({ onActivate, onEnd, isApproved }: { onActivate: () => void; onEnd: () => void; isApproved: boolean }) {
+function CompactSubscriptionControl({ onActivate, onEnd, onExtend, isApproved }: { onActivate: () => void; onEnd: () => void; onExtend: (months: number) => void; isApproved: boolean }) {
+  const [months, setMonths] = React.useState(1);
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <div className="flex items-center gap-1.5">
         <button
           onClick={onActivate}
@@ -644,6 +674,24 @@ function CompactSubscriptionControl({ onActivate, onEnd, isApproved }: { onActiv
           إنهاء
         </button>
       </div>
+      <div className="flex items-center gap-1">
+        <select
+          value={months}
+          onChange={(e) => setMonths(Number(e.target.value))}
+          className="h-7 px-1 rounded-lg border text-[10px] bg-background"
+          dir="rtl"
+        >
+          {[1,2,3,6,12,24].map((m) => <option key={m} value={m}>{m} شهر</option>)}
+        </select>
+        <button
+          onClick={() => onExtend(months)}
+          disabled={!isApproved}
+          title={!isApproved ? "لا يمكن التمديد إلا بعد النشر" : `تمديد ${months} شهر`}
+          className="h-7 px-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] font-black transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          تمديد
+        </button>
+      </div>
       {!isApproved && (
         <p className="text-[10px] text-amber-600 font-bold">التفعيل متاح بعد النشر فقط</p>
       )}
@@ -651,7 +699,8 @@ function CompactSubscriptionControl({ onActivate, onEnd, isApproved }: { onActiv
   );
 }
 
-function InfoRow({ icon: Icon, label, value, href }: { icon: React.ElementType; label: string; value?: string | null; href?: string }) {
+function InfoRow({ icon: Icon, label, value, href, copyable }: { icon: React.ElementType; label: string; value?: string | null; href?: string; copyable?: boolean }) {
+  const { toast } = useToast();
   if (!value) return null;
   return (
     <div className="flex items-start gap-3 py-2.5 border-b last:border-0">
@@ -660,9 +709,20 @@ function InfoRow({ icon: Icon, label, value, href }: { icon: React.ElementType; 
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-xs text-muted-foreground mb-0.5">{label}</p>
-        {href
-          ? <a href={href} target="_blank" rel="noopener noreferrer" className="text-sm font-bold text-primary underline underline-offset-2 break-all">{value}</a>
-          : <p className="text-sm font-bold break-all">{value}</p>}
+        <div className="flex items-center gap-2">
+          {href
+            ? <a href={href} target="_blank" rel="noopener noreferrer" className="text-sm font-bold text-primary underline underline-offset-2 break-all">{value}</a>
+            : <p className="text-sm font-bold break-all">{value}</p>}
+          {copyable && (
+            <button
+              onClick={() => { navigator.clipboard.writeText(value!); toast({ title: "تم النسخ", description: value, duration: 1500 }); }}
+              className="shrink-0 w-6 h-6 rounded-lg bg-muted hover:bg-primary/10 flex items-center justify-center transition-colors"
+              title="نسخ"
+            >
+              <Copy className="h-3 w-3 text-muted-foreground" />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -715,28 +775,218 @@ function RatingResetButton({ restaurantId, restaurantName }: { restaurantId: num
   );
 }
 
+function AdminPackagesPanel({
+  restaurantId,
+  packages,
+  mealTypes,
+  adminRole,
+}: {
+  restaurantId: number;
+  packages: { id: number; mealType: string; title: string; imageUrl: string; price: number; shortDescription: string; isActive: boolean }[];
+  mealTypes: string[];
+  adminRole?: string;
+}) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const canManage = ["super_admin", "verifier"].includes(adminRole ?? "");
+  const isSuperAdmin = adminRole === "super_admin";
+
+  const [showAdd, setShowAdd] = useState(false);
+  const [editPkg, setEditPkg] = useState<typeof packages[0] | null>(null);
+  const [addForm, setAddForm] = useState({ mealType: mealTypes[0] ?? "breakfast", title: "", imageUrl: "", price: "", shortDescription: "", isActive: true });
+
+  const invalidate = () => void qc.invalidateQueries({ queryKey: ["admin-full", restaurantId] });
+
+  const createPkg = useAdminCreateRestaurantPackage({ mutation: { onSuccess: () => { toast({ title: "تم إضافة الباقة" }); setShowAdd(false); invalidate(); }, onError: () => toast({ title: "خطأ في إضافة الباقة", variant: "destructive" }) } });
+  const updatePkg = useAdminUpdateRestaurantPackage({ mutation: { onSuccess: () => { toast({ title: "تم تعديل الباقة" }); setEditPkg(null); invalidate(); }, onError: () => toast({ title: "خطأ في تعديل الباقة", variant: "destructive" }) } });
+  const deletePkg = useAdminDeleteRestaurantPackage({ mutation: { onSuccess: () => { toast({ title: "تم حذف الباقة" }); invalidate(); }, onError: () => toast({ title: "خطأ في حذف الباقة", variant: "destructive" }) } });
+
+  return (
+    <div className="bg-muted/30 rounded-2xl p-4">
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="font-black text-sm flex items-center gap-2"><UtensilsCrossed className="h-4 w-4 text-primary" /> عروض الوجبات ({packages.length})</h3>
+        {canManage && (
+          <button onClick={() => { setAddForm({ mealType: mealTypes[0] ?? "breakfast", title: "", imageUrl: "", price: "", shortDescription: "", isActive: true }); setShowAdd(true); }}
+            className="text-xs font-bold text-primary border border-primary/30 rounded-xl px-3 py-1 hover:bg-primary/5 transition-colors">+ إضافة باقة</button>
+        )}
+      </div>
+
+      {/* Add form */}
+      {showAdd && canManage && (
+        <div className="bg-white border rounded-2xl p-4 mb-4 space-y-3">
+          <p className="text-xs font-black text-muted-foreground mb-2">باقة جديدة</p>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="text-xs font-bold text-muted-foreground">نوع الوجبة</label>
+              <select className="w-full border rounded-xl px-2 py-1.5 text-sm mt-0.5" value={addForm.mealType} onChange={e => setAddForm(f => ({ ...f, mealType: e.target.value }))}>
+                {mealTypes.map(mt => <option key={mt} value={mt}>{MEAL_LABELS[mt] ?? mt}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-bold text-muted-foreground">السعر (ر)</label>
+              <input className="w-full border rounded-xl px-2 py-1.5 text-sm mt-0.5" type="number" min={0} max={99999} value={addForm.price} onChange={e => setAddForm(f => ({ ...f, price: e.target.value }))} />
+            </div>
+          </div>
+          <div>
+            <label className="text-xs font-bold text-muted-foreground">الاسم</label>
+            <input className="w-full border rounded-xl px-2 py-1.5 text-sm mt-0.5" value={addForm.title} onChange={e => setAddForm(f => ({ ...f, title: e.target.value }))} />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-muted-foreground">وصف مختصر</label>
+            <input className="w-full border rounded-xl px-2 py-1.5 text-sm mt-0.5" value={addForm.shortDescription} onChange={e => setAddForm(f => ({ ...f, shortDescription: e.target.value }))} />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-muted-foreground">رابط الصورة</label>
+            <input className="w-full border rounded-xl px-2 py-1.5 text-sm mt-0.5" placeholder="https://" value={addForm.imageUrl} onChange={e => setAddForm(f => ({ ...f, imageUrl: e.target.value }))} />
+          </div>
+          <div className="flex items-center gap-2">
+            <input type="checkbox" id="add-pkg-active" checked={addForm.isActive} onChange={e => setAddForm(f => ({ ...f, isActive: e.target.checked }))} />
+            <label htmlFor="add-pkg-active" className="text-xs font-bold">نشط</label>
+          </div>
+          <div className="flex gap-2 justify-end">
+            <button onClick={() => setShowAdd(false)} className="text-xs font-bold text-muted-foreground border rounded-xl px-3 py-1.5">إلغاء</button>
+            <button disabled={createPkg.isPending} onClick={() => createPkg.mutate({ restaurantId, data: { mealType: addForm.mealType as MealType, title: addForm.title, imageUrl: addForm.imageUrl || undefined, price: parseInt(addForm.price || "0", 10), shortDescription: addForm.shortDescription, isActive: addForm.isActive } })}
+              className="text-xs font-bold bg-primary text-primary-foreground rounded-xl px-3 py-1.5 disabled:opacity-60">
+              {createPkg.isPending ? "جاري الحفظ…" : "حفظ"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Edit form */}
+      {editPkg && canManage && (
+        <div className="bg-white border rounded-2xl p-4 mb-4 space-y-3">
+          <p className="text-xs font-black text-muted-foreground mb-2">تعديل: {editPkg.title}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="text-xs font-bold text-muted-foreground">السعر (ر)</label>
+              <input className="w-full border rounded-xl px-2 py-1.5 text-sm mt-0.5" type="number" min={0} max={99999}
+                defaultValue={editPkg.price}
+                onChange={e => setEditPkg(p => p ? { ...p, price: parseInt(e.target.value || "0", 10) } : p)} />
+            </div>
+            <div className="flex items-end pb-1">
+              <div className="flex items-center gap-2">
+                <input type="checkbox" id="edit-pkg-active" checked={editPkg.isActive} onChange={e => setEditPkg(p => p ? { ...p, isActive: e.target.checked } : p)} />
+                <label htmlFor="edit-pkg-active" className="text-xs font-bold">نشط</label>
+              </div>
+            </div>
+          </div>
+          <div>
+            <label className="text-xs font-bold text-muted-foreground">الاسم</label>
+            <input className="w-full border rounded-xl px-2 py-1.5 text-sm mt-0.5" defaultValue={editPkg.title}
+              onChange={e => setEditPkg(p => p ? { ...p, title: e.target.value } : p)} />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-muted-foreground">وصف مختصر</label>
+            <input className="w-full border rounded-xl px-2 py-1.5 text-sm mt-0.5" defaultValue={editPkg.shortDescription}
+              onChange={e => setEditPkg(p => p ? { ...p, shortDescription: e.target.value } : p)} />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-muted-foreground">رابط الصورة</label>
+            <input className="w-full border rounded-xl px-2 py-1.5 text-sm mt-0.5" defaultValue={editPkg.imageUrl}
+              onChange={e => setEditPkg(p => p ? { ...p, imageUrl: e.target.value } : p)} />
+          </div>
+          <div className="flex gap-2 justify-end">
+            <button onClick={() => setEditPkg(null)} className="text-xs font-bold text-muted-foreground border rounded-xl px-3 py-1.5">إلغاء</button>
+            <button disabled={updatePkg.isPending} onClick={() => updatePkg.mutate({ restaurantId, packageId: editPkg.id, data: { title: editPkg.title, imageUrl: editPkg.imageUrl || undefined, price: editPkg.price, shortDescription: editPkg.shortDescription, isActive: editPkg.isActive } })}
+              className="text-xs font-bold bg-primary text-primary-foreground rounded-xl px-3 py-1.5 disabled:opacity-60">
+              {updatePkg.isPending ? "جاري الحفظ…" : "حفظ"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {packages.length === 0
+        ? <p className="text-sm text-muted-foreground">لا توجد عروض مضافة</p>
+        : <div className="space-y-3">
+            {mealTypes.map(mt => {
+              const Icon = MEAL_ICONS[mt] ?? Sun;
+              const pkgs = packages.filter(p => p.mealType === mt);
+              return (
+                <div key={mt}>
+                  <p className="text-xs font-black text-muted-foreground mb-2 flex items-center gap-1.5">
+                    <Icon className="h-3.5 w-3.5" /> {MEAL_LABELS[mt]} ({pkgs.length})
+                  </p>
+                  {pkgs.length === 0
+                    ? <div className="bg-white/70 border border-dashed rounded-xl p-2 text-center text-xs text-gray-400">لا يوجد</div>
+                    : pkgs.map(pkg => (
+                        <div key={pkg.id} className="flex gap-3 bg-white rounded-xl p-3 border mb-2">
+                          {pkg.imageUrl && (
+                            <img src={pkg.imageUrl} alt={pkg.title} className="w-16 h-16 rounded-lg object-cover shrink-0" />
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex justify-between items-start gap-2">
+                              <p className="font-black text-sm">{pkg.title}</p>
+                              <span className="text-primary font-black text-sm shrink-0">{pkg.price} ر</span>
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-0.5">{pkg.shortDescription}</p>
+                            <div className="flex items-center gap-2 mt-1.5">
+                              <span className={cn("text-xs font-bold px-2 py-0.5 rounded-full", pkg.isActive ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-500")}>
+                                {pkg.isActive ? "نشط" : "معطّل"}
+                              </span>
+                              {canManage && (
+                                <>
+                                  <button onClick={() => setEditPkg(pkg)} className="text-xs font-bold text-blue-600 hover:underline">تعديل</button>
+                                  {isSuperAdmin && (
+                                    <button onClick={() => { if (confirm(`حذف الباقة "${pkg.title}"؟`)) deletePkg.mutate({ restaurantId, packageId: pkg.id }); }}
+                                      className="text-xs font-bold text-destructive hover:underline">حذف</button>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                </div>
+              );
+            })}
+          </div>}
+    </div>
+  );
+}
+
 function AdminRestaurantDetailPanel({
   restaurantId,
   onClose,
   onApprovalChange,
   onSubscriptionChange,
   adminRole,
+  onViewOwnerRestaurants,
+  onGoToOwner,
 }: {
   restaurantId: number;
   onClose: () => void;
   onApprovalChange: (id: number, status: string, reason?: string) => void;
   onSubscriptionChange: (id: number, status: "active" | "expired") => void;
   adminRole?: string;
+  onViewOwnerRestaurants?: (ownerName: string) => void;
+  onGoToOwner?: (ownerId: number) => void;
 }) {
   const { data: r, isLoading } = useGetAdminRestaurantFull(restaurantId, {
     query: { enabled: !!restaurantId, queryKey: ["admin-full", restaurantId] },
   });
+  const { data: cities } = useListCities();
   const [detailTab, setDetailTab] = useState<DetailTab>("overview");
   const [rejectReason, setRejectReason] = useState("");
   const [showRejectField, setShowRejectField] = useState(false);
   const [adminNotesText, setAdminNotesText] = useState<string>("");
   const [notesSaved, setNotesSaved] = useState(false);
+  const [ownerSearchQuery, setOwnerSearchQuery] = useState("");
+  const [showOwnerSearch, setShowOwnerSearch] = useState(false);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [editProfileForm, setEditProfileForm] = useState({ name: "", email: "", phone: "", commercialRegImageUrl: "", shopLicenseImageUrl: "", latitude: "", longitude: "", googleMapsUrl: "", commercialRegName: "", commercialRegNumber: "", cityId: "", kind: "restaurant", venueType: "", subscriptionEndsAt: "" });
+  // Reset edit state when switching restaurants
+  useEffect(() => { setEditProfileOpen(false); }, [restaurantId]);
   const updateNotes = useUpdateRestaurantAdminNotes();
+  const clearReapproval = useClearRestaurantReapproval();
+  const updateProfile = useAdminUpdateRestaurantProfile();
+  const updateSub = useUpdateRestaurantSubscription();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const ownerSearchParams = ownerSearchQuery.trim().length >= 2 ? { search: ownerSearchQuery.trim(), limit: 8 } : {};
+  const { data: ownerSearchResults } = useListAdminOwnerAccounts(ownerSearchParams, {
+    query: { enabled: showOwnerSearch && ownerSearchQuery.trim().length >= 2, queryKey: ["admin-owner-search", ownerSearchQuery.trim()] }
+  });
 
   // Sync adminNotes from fetched data
   React.useEffect(() => {
@@ -760,22 +1010,58 @@ function AdminRestaurantDetailPanel({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 backdrop-blur-sm" dir="rtl">
-      <div className="relative w-full max-w-2xl bg-background rounded-t-[2rem] md:rounded-[2rem] shadow-2xl flex flex-col max-h-[96dvh] md:max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
+      <div className="relative w-full max-w-2xl bg-background rounded-t-[2rem] md:rounded-[2rem] shadow-2xl flex flex-col max-h-[96dvh] md:max-h-[90vh] animate-in slide-in-from-bottom-4 md:slide-in-from-bottom-2 duration-300">
 
         {/* Header */}
         <div className="flex items-center gap-3 px-5 py-4 border-b shrink-0">
-          {r?.logoUrl
-            ? <img src={r.logoUrl} alt="" className="w-10 h-10 rounded-xl object-cover border border-border" />
+          {(r?.logoUrl || (r as { coverImageUrl?: string | null })?.coverImageUrl)
+            ? <img src={r!.logoUrl || (r as { coverImageUrl?: string | null }).coverImageUrl!} alt="" className="w-10 h-10 rounded-xl object-cover border border-border" />
             : <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center font-black text-primary text-lg">{r?.name?.charAt(0) ?? "?"}</div>}
           <div className="flex-1 min-w-0">
             <h2 className="font-black text-base leading-tight truncate">{isLoading ? "جاري التحميل…" : (r?.name ?? "—")}</h2>
-            {r && <p className="text-xs text-muted-foreground">{kindLabel} · {r.cityNameAr}</p>}
+            {r && (
+              <p className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap">
+                <button
+                  onClick={() => { navigator.clipboard.writeText(String(r.id)); toast({ title: "✓ تم نسخ معرّف المنشأة", description: `ID: ${r.id}` }); }}
+                  className="font-mono text-muted-foreground hover:text-foreground transition-colors"
+                  title="نسخ معرّف المنشأة"
+                >
+                  #{r.id}
+                </button>
+                <span>{kindLabel} · {r.cityNameAr}</span>
+                {r.subscriptionEndsAt && (
+                  <span className={cn("font-bold", (() => {
+                    const days = Math.ceil((new Date(r.subscriptionEndsAt).getTime() - Date.now()) / 86_400_000);
+                    return days < 0 ? "text-red-600" : days <= 7 ? "text-amber-600" : "text-muted-foreground";
+                  })())}>
+                    · ينتهي {new Date(r.subscriptionEndsAt).toLocaleDateString("ar-SA")}
+                  </span>
+                )}
+              </p>
+            )}
           </div>
           <button onClick={onClose} className="w-9 h-9 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80 transition-colors shrink-0">
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {/* Pending approval quick-action banner */}
+        {r && (r.approvalStatus === "pending" || r.approvalStatus === "draft") && canManageApproval && (
+          <div className="flex items-center gap-3 px-5 py-3 bg-amber-50 border-b shrink-0 flex-wrap">
+            <span className="text-xs font-black text-amber-800 flex items-center gap-1.5">⏳ هذه المنشأة تنتظر المراجعة والاعتماد</span>
+            <div className="flex gap-2 mr-auto">
+              <button
+                onClick={() => onApprovalChange(r.id, "approved")}
+                className="h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs transition-colors"
+              >✅ اعتماد ونشر</button>
+              <button
+                onClick={() => onApprovalChange(r.id, "rejected")}
+                className="h-8 px-3 rounded-xl bg-red-500 hover:bg-red-600 text-white font-black text-xs transition-colors"
+              >❌ رفض</button>
+            </div>
+          </div>
+        )}
 
         {/* Tab bar */}
         <div className="flex border-b shrink-0 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
@@ -817,24 +1103,173 @@ function AdminRestaurantDetailPanel({
                 <span className="text-xs font-black px-3 py-1.5 rounded-full bg-blue-50 text-blue-700">
                   {kindLabel} · {venueLabel}
                 </span>
+                {!r.requiresReApproval && canManageApproval && (
+                  <button
+                    onClick={() => {
+                      fetch(`${import.meta.env.BASE_URL}api/admin/restaurants/${r.id}/set-reapproval`, { method: "PATCH", credentials: "include" })
+                        .then(res => res.ok ? res.json() : Promise.reject())
+                        .then(() => { queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); queryClient.invalidateQueries({ queryKey: getGetAdminRestaurantFullQueryKey(r.id) }); toast({ title: "🔁 تم وضع علامة إعادة المراجعة" }); })
+                        .catch(() => toast({ title: "خطأ", variant: "destructive" }));
+                    }}
+                    className="text-xs font-black px-3 py-1.5 rounded-full bg-orange-50 text-orange-600 border border-orange-200 hover:bg-orange-100 transition-colors flex items-center gap-1"
+                    title="طلب إعادة مراجعة من المالك"
+                  >
+                    <AlertTriangle className="w-3 h-3" /> وضع علامة مراجعة
+                  </button>
+                )}
+                {r.requiresReApproval && (
+                  <span className="text-xs font-black px-3 py-1.5 rounded-full bg-orange-100 text-orange-700 border border-orange-200 flex items-center gap-1">
+                    <AlertTriangle className="w-3 h-3" /> يحتاج إعادة مراجعة
+                    <button
+                      onClick={() => clearReapproval.mutate({ restaurantId: r.id }, {
+                        onSuccess: () => {
+                          queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
+                          queryClient.invalidateQueries({ queryKey: getGetAdminRestaurantFullQueryKey(r.id) });
+                          toast({ title: "✓ تم إغلاق علامة المراجعة" });
+                        },
+                        onError: () => toast({ title: "خطأ", variant: "destructive" }),
+                      })}
+                      disabled={clearReapproval.isPending}
+                      className="mr-1 text-[10px] bg-orange-200 hover:bg-orange-300 text-orange-900 rounded-full px-2 py-0.5 font-bold transition-colors"
+                      title="إغلاق علامة المراجعة"
+                    >
+                      ✓ تم المراجعة
+                    </button>
+                  </span>
+                )}
               </div>
 
               {/* Basic info */}
               <div className="bg-muted/30 rounded-2xl p-4">
-                <h3 className="font-black text-sm mb-3 flex items-center gap-2"><Building2 className="h-4 w-4 text-primary" /> البيانات الأساسية</h3>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="font-black text-sm flex items-center gap-2"><Building2 className="h-4 w-4 text-primary" /> البيانات الأساسية</h3>
+                  {isSuperAdmin && !editProfileOpen && (
+                    <button onClick={() => { setEditProfileOpen(true); setEditProfileForm({ name: r.name ?? "", email: r.email ?? "", phone: r.phone ?? "", commercialRegImageUrl: r.commercialRegImageUrl ?? "", shopLicenseImageUrl: r.shopLicenseImageUrl ?? "", latitude: r.latitude != null ? String(r.latitude) : "", longitude: r.longitude != null ? String(r.longitude) : "", googleMapsUrl: r.googleMapsUrl ?? "", commercialRegName: r.commercialRegName ?? "", commercialRegNumber: r.commercialRegNumber ?? "", cityId: r.cityId != null ? String(r.cityId) : "", kind: r.kind ?? "restaurant", venueType: r.venueType ?? "", subscriptionEndsAt: r.subscriptionEndsAt ? new Date(r.subscriptionEndsAt).toISOString().slice(0, 10) : "" }); }} className="h-7 px-2.5 rounded-lg bg-primary/10 text-primary text-[10px] font-black hover:bg-primary/20 transition-colors flex items-center gap-1">
+                      <Edit className="h-3 w-3" /> تعديل
+                    </button>
+                  )}
+                </div>
+                {editProfileOpen && isSuperAdmin ? (
+                  <div className="space-y-2 pb-2">
+                    <div>
+                      <label className="text-[10px] font-bold text-muted-foreground">الاسم التجاري</label>
+                      <input value={editProfileForm.name} onChange={(e) => setEditProfileForm(f => ({ ...f, name: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" maxLength={120} />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold text-muted-foreground">البريد الإلكتروني</label>
+                      <input type="email" value={editProfileForm.email} onChange={(e) => setEditProfileForm(f => ({ ...f, email: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="ltr" maxLength={254} />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold text-muted-foreground">رقم الجوال</label>
+                      <input type="tel" value={editProfileForm.phone} onChange={(e) => setEditProfileForm(f => ({ ...f, phone: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="ltr" maxLength={20} />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold text-muted-foreground">رابط الخريطة (Google Maps)</label>
+                      <input type="url" value={editProfileForm.googleMapsUrl} onChange={(e) => setEditProfileForm(f => ({ ...f, googleMapsUrl: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="ltr" maxLength={500} placeholder="https://maps.google.com/..." />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground">النوع</label>
+                        <select value={editProfileForm.kind} onChange={(e) => setEditProfileForm(f => ({ ...f, kind: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="rtl">
+                          <option value="restaurant">مطعم</option>
+                          <option value="cafe">كفيه</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground">نوع الموقع</label>
+                        <select value={editProfileForm.venueType} onChange={(e) => setEditProfileForm(f => ({ ...f, venueType: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="rtl">
+                          <option value="">— غير محدد —</option>
+                          <option value="standalone">مستقل</option>
+                          <option value="hotel">فندق</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold text-muted-foreground">المدينة</label>
+                      <select value={editProfileForm.cityId} onChange={(e) => setEditProfileForm(f => ({ ...f, cityId: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="rtl">
+                        <option value="">— لا تغيير —</option>
+                        {(cities ?? []).map((c) => <option key={c.id} value={c.id}>{c.nameAr}</option>)}
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground">اسم السجل التجاري</label>
+                        <input value={editProfileForm.commercialRegName} onChange={(e) => setEditProfileForm(f => ({ ...f, commercialRegName: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" maxLength={200} placeholder="الاسم في السجل..." />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground">رقم السجل التجاري</label>
+                        <input value={editProfileForm.commercialRegNumber} onChange={(e) => setEditProfileForm(f => ({ ...f, commercialRegNumber: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="ltr" maxLength={10} placeholder="1234567890" />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold text-muted-foreground">رابط صورة السجل التجاري</label>
+                      <input type="url" value={editProfileForm.commercialRegImageUrl} onChange={(e) => setEditProfileForm(f => ({ ...f, commercialRegImageUrl: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="ltr" maxLength={1000} placeholder="https://..." />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold text-muted-foreground">رابط صورة رخصة المحل</label>
+                      <input type="url" value={editProfileForm.shopLicenseImageUrl} onChange={(e) => setEditProfileForm(f => ({ ...f, shopLicenseImageUrl: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="ltr" maxLength={1000} placeholder="https://..." />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground">خط العرض (Latitude)</label>
+                        <input type="number" step="any" value={editProfileForm.latitude} onChange={(e) => setEditProfileForm(f => ({ ...f, latitude: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="ltr" placeholder="24.7136..." />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground">خط الطول (Longitude)</label>
+                        <input type="number" step="any" value={editProfileForm.longitude} onChange={(e) => setEditProfileForm(f => ({ ...f, longitude: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="ltr" placeholder="46.6753..." />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold text-muted-foreground">تاريخ انتهاء الاشتراك</label>
+                      <input type="date" value={editProfileForm.subscriptionEndsAt} onChange={(e) => setEditProfileForm(f => ({ ...f, subscriptionEndsAt: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="ltr" />
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        disabled={updateProfile.isPending || !editProfileForm.name.trim()}
+                        onClick={() => {
+                          updateProfile.mutate(
+                            { restaurantId: r.id, data: { name: editProfileForm.name.trim(), email: editProfileForm.email.trim() || undefined, phone: editProfileForm.phone.trim() || undefined, commercialRegImageUrl: editProfileForm.commercialRegImageUrl.trim() || null, shopLicenseImageUrl: editProfileForm.shopLicenseImageUrl.trim() || null, latitude: editProfileForm.latitude.trim() ? parseFloat(editProfileForm.latitude) : undefined, longitude: editProfileForm.longitude.trim() ? parseFloat(editProfileForm.longitude) : undefined, googleMapsUrl: editProfileForm.googleMapsUrl.trim() || null, commercialRegName: editProfileForm.commercialRegName.trim() || undefined, commercialRegNumber: editProfileForm.commercialRegNumber.trim() || undefined, cityId: editProfileForm.cityId.trim() ? parseInt(editProfileForm.cityId, 10) : undefined, kind: editProfileForm.kind as "restaurant" | "cafe", venueType: editProfileForm.venueType as unknown as "standalone" | "hotel" | undefined, ...(editProfileForm.subscriptionEndsAt.trim() ? { subscriptionEndsAt: editProfileForm.subscriptionEndsAt.trim() } : {}) } },
+                            {
+                              onSuccess: () => {
+                                toast({ title: "✓ تم تحديث البيانات" });
+                                setEditProfileOpen(false);
+                                queryClient.invalidateQueries({ queryKey: getGetAdminRestaurantFullQueryKey(r.id) });
+                                queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
+                              },
+                              onError: () => toast({ title: "خطأ", description: "تعذّر حفظ التغييرات", variant: "destructive" }),
+                            }
+                          );
+                        }}
+                        className="flex-1 h-8 bg-primary text-primary-foreground rounded-xl text-xs font-black hover:bg-primary/90 transition-colors disabled:opacity-50"
+                      >
+                        {updateProfile.isPending ? "جاري الحفظ…" : "💾 حفظ"}
+                      </button>
+                      <button onClick={() => setEditProfileOpen(false)} className="h-8 px-3 rounded-xl border text-xs font-bold hover:bg-muted transition-colors">إلغاء</button>
+                    </div>
+                  </div>
+                ) : null}
                 <InfoRow icon={Hash}      label="رقم المنشأة (ID)"     value={String(r.id)} />
+                {(r as { siblingRestaurantsCount?: number }).siblingRestaurantsCount != null && (
+                  <InfoRow icon={Store} label="منشآت المالك الإجمالية" value={`${(r as { siblingRestaurantsCount?: number }).siblingRestaurantsCount} منشأة`} />
+                )}
                 <InfoRow icon={Building2} label="الاسم التجاري"        value={r.name} />
                 <InfoRow icon={MapPin}    label="المدينة"               value={r.cityNameAr} />
                 <InfoRow icon={Info}      label="النوع"                 value={`${kindLabel} · ${venueLabel}`} />
                 <InfoRow icon={Star}      label="نوع المطبخ"            value={r.cuisineType ?? undefined} />
+                {r.commercialRegName && <InfoRow icon={Building2} label="اسم السجل التجاري" value={r.commercialRegName} />}
+                {r.commercialRegNumber && <InfoRow icon={Hash} label="رقم السجل التجاري" value={r.commercialRegNumber} />}
                 <InfoRow icon={FileText}  label="نبذة"                  value={r.summary} />
-                <InfoRow icon={Phone}     label="رقم الجوال"           value={r.phone} href={`tel:${r.phone}`} />
-                <InfoRow icon={User}      label="البريد الإلكتروني"    value={r.email ?? undefined} href={r.email ? `mailto:${r.email}` : undefined} />
-                <InfoRow icon={Globe}     label="رابط الموقع على الخريطة" value={r.googleMapsUrl} href={r.googleMapsUrl} />
+                <InfoRow icon={Phone}     label="رقم الجوال"           value={r.phone} href={`tel:${r.phone}`} copyable />
+                <InfoRow icon={User}      label="البريد الإلكتروني"    value={r.email ?? undefined} href={r.email ? `mailto:${r.email}` : undefined} copyable />
+                <InfoRow icon={Globe}     label="رابط الموقع على الخريطة" value={r.googleMapsUrl ?? undefined} href={r.googleMapsUrl ?? undefined} />
+                {r.latitude != null && r.longitude != null && (
+                  <InfoRow icon={MapPin} label="الإحداثيات" value={`${r.latitude}, ${r.longitude}`} href={`https://www.google.com/maps?q=${r.latitude},${r.longitude}`} />
+                )}
                 <InfoRow icon={Star}      label="التقييم"               value={`${parseFloat(r.rating).toFixed(1)} ⭐ (${r.ratingCount} تقييم)`} />
                 {isSuperAdmin && <RatingResetButton restaurantId={r.id} restaurantName={r.name} />}
                 <InfoRow icon={Calendar}  label="تاريخ التسجيل"         value={new Date(r.createdAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })} />
                 <InfoRow icon={Calendar}  label="انتهاء الاشتراك"       value={new Date(r.subscriptionEndsAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })} />
+                <InfoRow icon={ShieldCheck} label="حالة الاشتراك" value={r.subscriptionStatus === "active" ? "نشط ✅" : r.subscriptionStatus === "expired" ? "منتهي ❌" : "غير نشط"} />
               </div>
 
               {/* Owner account info */}
@@ -845,6 +1280,24 @@ function AdminRestaurantDetailPanel({
                   <InfoRow icon={User}    label="البريد الإلكتروني" value={r.owner.email} href={`mailto:${r.owner.email}`} />
                   {r.owner.phone && <InfoRow icon={Phone} label="رقم الجوال" value={r.owner.phone} href={`tel:${r.owner.phone}`} />}
                   <InfoRow icon={Info}    label="حالة الحساب"       value={r.owner.isActive ? "نشط ✅" : "معطّل ❌"} />
+                  <div className="flex gap-2 flex-wrap mt-3">
+                    {onViewOwnerRestaurants && (
+                      <button
+                        onClick={() => { onViewOwnerRestaurants(r.owner!.name); onClose(); }}
+                        className="h-8 px-3 text-xs bg-primary/10 hover:bg-primary/20 text-primary rounded-xl font-bold flex items-center gap-1.5 transition-colors"
+                      >
+                        <Store className="h-3.5 w-3.5" /> منشآت المالك
+                      </button>
+                    )}
+                    {onGoToOwner && r.owner && (
+                      <button
+                        onClick={() => { onGoToOwner(r.owner!.id); onClose(); }}
+                        className="h-8 px-3 text-xs bg-violet-50 hover:bg-violet-100 text-violet-700 rounded-xl font-bold flex items-center gap-1.5 transition-colors"
+                      >
+                        <User className="h-3.5 w-3.5" /> ملف المالك
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -913,6 +1366,16 @@ function AdminRestaurantDetailPanel({
                   : <p className="text-sm text-muted-foreground">لا يوجد شعار</p>}
               </div>
 
+              {/* Cover image */}
+              {(r as { coverImageUrl?: string | null }).coverImageUrl && (
+                <div className="bg-muted/30 rounded-2xl p-4">
+                  <h3 className="font-black text-sm mb-3 flex items-center gap-2"><Image className="h-4 w-4 text-primary" /> صورة الغلاف (Cover)</h3>
+                  <a href={(r as { coverImageUrl?: string | null }).coverImageUrl!} target="_blank" rel="noopener noreferrer">
+                    <img src={(r as { coverImageUrl?: string | null }).coverImageUrl!} alt="cover" className="w-full max-h-52 object-cover rounded-xl border" />
+                  </a>
+                </div>
+              )}
+
               {/* Venue gallery */}
               <div className="bg-muted/30 rounded-2xl p-4">
                 <h3 className="font-black text-sm mb-3 flex items-center gap-2"><Image className="h-4 w-4 text-primary" /> صور المكان ({r.venueGallery.length})</h3>
@@ -946,43 +1409,7 @@ function AdminRestaurantDetailPanel({
           {r && detailTab === "packages" && (
             <div className="p-5 space-y-5">
               {/* Meal packages */}
-              <div className="bg-muted/30 rounded-2xl p-4">
-                <h3 className="font-black text-sm mb-4 flex items-center gap-2"><UtensilsCrossed className="h-4 w-4 text-primary" /> عروض الوجبات ({r.packages.length})</h3>
-                {r.packages.length === 0
-                  ? <p className="text-sm text-muted-foreground">لا توجد عروض مضافة</p>
-                  : <div className="space-y-3">
-                      {mealTypes.map(mt => {
-                        const Icon = MEAL_ICONS[mt] ?? Sun;
-                        const pkgs = r.packages.filter(p => p.mealType === mt);
-                        return (
-                          <div key={mt}>
-                            <p className="text-xs font-black text-muted-foreground mb-2 flex items-center gap-1.5">
-                              <Icon className="h-3.5 w-3.5" /> {MEAL_LABELS[mt]} ({pkgs.length})
-                            </p>
-                            {pkgs.length === 0
-                              ? <div className="bg-white/70 border border-dashed rounded-xl p-2 text-center text-xs text-gray-400">لا يوجد</div>
-                              : pkgs.map(pkg => (
-                                  <div key={pkg.id} className="flex gap-3 bg-white rounded-xl p-3 border mb-2">
-                                    {pkg.imageUrl && (
-                                      <img src={pkg.imageUrl} alt={pkg.title} className="w-16 h-16 rounded-lg object-cover shrink-0" />
-                                    )}
-                                    <div className="flex-1 min-w-0">
-                                      <div className="flex justify-between items-start gap-2">
-                                        <p className="font-black text-sm">{pkg.title}</p>
-                                        <span className="text-primary font-black text-sm shrink-0">{pkg.price} ر</span>
-                                      </div>
-                                      <p className="text-xs text-muted-foreground mt-0.5">{pkg.shortDescription}</p>
-                                      <span className={cn("mt-1.5 inline-block text-xs font-bold px-2 py-0.5 rounded-full", pkg.isActive ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-500")}>
-                                        {pkg.isActive ? "نشط" : "معطّل"}
-                                      </span>
-                                    </div>
-                                  </div>
-                                ))}
-                          </div>
-                        );
-                      })}
-                    </div>}
-              </div>
+              <AdminPackagesPanel restaurantId={r.id} packages={r.packages} mealTypes={mealTypes} adminRole={adminRole} />
 
               {/* Menu items */}
               <div className="bg-muted/30 rounded-2xl p-4">
@@ -1042,8 +1469,34 @@ function AdminRestaurantDetailPanel({
                       <p className="text-xs text-muted-foreground">{label}</p>
                     </div>
                   ))}
+                  {(r as { totalPaidRevenue?: number }).totalPaidRevenue != null && (
+                    <div className="bg-white rounded-2xl p-3 border text-center">
+                      <div className="w-9 h-9 rounded-xl flex items-center justify-center mx-auto mb-2 text-teal-700 bg-teal-50">
+                        <DollarSign className="h-4 w-4" />
+                      </div>
+                      <p className="text-xl font-black text-teal-700">{Number((r as { totalPaidRevenue?: number }).totalPaidRevenue).toLocaleString("ar-SA")}</p>
+                      <p className="text-xs text-muted-foreground">إيرادات مدفوعة (ر.س)</p>
+                    </div>
+                  )}
                 </div>
               </div>
+
+              {/* Daily analytics trend chart */}
+              {(r as { dailyAnalytics?: { day: string; visitClicks: number; callClicks: number; locationClicks: number; shareClicks: number }[] }).dailyAnalytics?.length ? (
+                <div className="bg-muted/30 rounded-2xl p-4">
+                  <h3 className="font-black text-sm mb-3 flex items-center gap-2"><BarChart3 className="h-4 w-4 text-primary" /> أداء آخر 30 يوم</h3>
+                  <ResponsiveContainer width="100%" height={120}>
+                    <LineChart data={(r as { dailyAnalytics?: { day: string; visitClicks: number; callClicks: number; locationClicks: number; shareClicks: number }[] }).dailyAnalytics} margin={{ top: 4, right: 4, left: -28, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                      <XAxis dataKey="day" tick={{ fontSize: 8, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} tickFormatter={(v: string) => v.slice(5)} />
+                      <YAxis tick={{ fontSize: 8, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} allowDecimals={false} />
+                      <Tooltip contentStyle={{ borderRadius: "0.75rem", fontSize: "0.7rem", border: "1px solid var(--border)", background: "var(--background)" }} formatter={(v: number, name: string) => [v, name === "visitClicks" ? "زيارات" : name === "callClicks" ? "اتصالات" : name === "locationClicks" ? "موقع" : "مشاركة"]} />
+                      <Line type="monotone" dataKey="visitClicks" stroke="hsl(var(--primary))" strokeWidth={1.5} dot={false} />
+                      <Line type="monotone" dataKey="callClicks" stroke="#10b981" strokeWidth={1.5} dot={false} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : null}
 
               {/* Approval control */}
               {canManageApproval && (
@@ -1111,11 +1564,21 @@ function AdminRestaurantDetailPanel({
                 <div className="flex items-center justify-between bg-white rounded-xl p-3 border mb-3">
                   <div>
                     <p className="text-xs text-muted-foreground">الحالة</p>
-                    <span className={cn("text-sm font-black",
-                      r.approvalStatus === "pending" ? "text-amber-600" :
-                      r.subscriptionStatus === "active" ? "text-emerald-600" : "text-red-600")}>
-                      {r.approvalStatus === "pending" ? "معلق" : SUB_LABELS[r.subscriptionStatus]?.label}
-                    </span>
+                    {(() => {
+                      if (r.approvalStatus === "pending") return <span className="inline-block text-xs font-black px-1.5 py-0.5 rounded-full border bg-amber-100 text-amber-700 border-amber-200">معلق</span>;
+                      const endsAt = r.subscriptionEndsAt ? new Date(r.subscriptionEndsAt) : null;
+                      const daysLeft = endsAt ? Math.ceil((endsAt.getTime() - Date.now()) / 86400000) : null;
+                      const isExpiring = daysLeft !== null && daysLeft >= 0 && daysLeft <= 7 && r.subscriptionStatus === "active";
+                      const badge =
+                        r.subscriptionStatus === "active" && !isExpiring
+                          ? { label: "نشط", cls: "bg-emerald-100 text-emerald-700 border-emerald-200" }
+                          : isExpiring
+                          ? { label: `⚠ ${daysLeft} يوم`, cls: "bg-amber-100 text-amber-700 border-amber-200" }
+                          : r.subscriptionStatus === "expired"
+                          ? { label: "منتهي", cls: "bg-red-100 text-red-700 border-red-200" }
+                          : { label: "غير نشط", cls: "bg-zinc-100 text-zinc-500 border-zinc-200" };
+                      return <span className={cn("inline-block text-xs font-black px-1.5 py-0.5 rounded-full border", badge.cls)}>{badge.label}</span>;
+                    })()}
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">الانتهاء</p>
@@ -1125,8 +1588,76 @@ function AdminRestaurantDetailPanel({
                 <SubscriptionActivationControl
                   onActivate={() => onSubscriptionChange(r.id, "active")}
                   onEnd={() => onSubscriptionChange(r.id, "expired")}
+                  onExtend={(m) => { updateSub.mutate({ restaurantId: r.id, data: { subscriptionMonths: m } }, { onSuccess: () => { toast({ title: `✓ تم تمديد الاشتراك ${m} شهر` }); queryClient.invalidateQueries({ queryKey: getGetAdminRestaurantFullQueryKey(r.id) }); queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); }, onError: () => toast({ title: "خطأ", variant: "destructive" }) }); }}
                   isApproved={r.approvalStatus === "approved"}
                 />
+              </div>
+              )}
+
+              {/* Ads list */}
+              {r.ads && r.ads.length > 0 && (
+              <div className="bg-muted/30 rounded-2xl p-4">
+                <h3 className="font-black text-sm mb-3 flex items-center gap-2"><Megaphone className="h-4 w-4 text-primary" /> الإعلانات ({r.ads.length})</h3>
+                <div className="space-y-2">
+                  {r.ads.map((ad) => (
+                    <div key={ad.id} className="bg-white rounded-xl border px-3 py-2.5 flex items-start gap-3">
+                      {ad.imageUrl && <img src={ad.imageUrl} alt={ad.title} className="w-12 h-12 rounded-lg object-cover shrink-0" />}
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-black truncate">{ad.title}</p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5">{ad.startDate} — {ad.endDate}</p>
+                        <span className={cn("inline-block mt-1 text-[10px] font-bold px-1.5 py-0.5 rounded", ad.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-zinc-100 text-zinc-500")}>{ad.status}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              )}
+
+              {/* Owner link/unlink */}
+              {isSuperAdmin && (
+              <div className="bg-muted/30 rounded-2xl p-4">
+                <h3 className="font-black text-sm mb-3 flex items-center gap-2"><User className="h-4 w-4 text-primary" /> ربط المالك</h3>
+                <div className="flex items-center gap-2 bg-white rounded-xl p-3 border mb-3">
+                  {r.owner
+                    ? <><span className="flex-1 text-sm font-bold">{r.owner.name}</span>
+                        <button onClick={() => updateProfile.mutate({ restaurantId: r.id, data: { ownerAccountId: null } as Parameters<typeof updateProfile.mutate>[0]["data"] }, { onSuccess: () => { toast({ title: "✓ تم إلغاء ربط المالك" }); queryClient.invalidateQueries({ queryKey: getGetAdminRestaurantFullQueryKey(r.id) }); queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); }, onError: () => toast({ title: "خطأ", variant: "destructive" }) })} disabled={updateProfile.isPending} className="h-8 px-3 rounded-lg bg-red-100 text-red-700 text-xs font-bold hover:bg-red-200 transition-colors">إلغاء الربط</button></>
+                    : <span className="text-sm text-muted-foreground flex-1">لا يوجد مالك مرتبط</span>
+                  }
+                </div>
+                {!showOwnerSearch && (
+                  <button onClick={() => setShowOwnerSearch(true)} className="h-8 px-3 rounded-lg border text-xs font-bold text-primary hover:bg-primary/5 transition-colors">+ ربط مالك</button>
+                )}
+                {showOwnerSearch && (
+                  <div className="space-y-2">
+                    <input
+                      autoFocus
+                      type="text"
+                      placeholder="ابحث باسم المالك أو جواله أو بريده..."
+                      value={ownerSearchQuery}
+                      onChange={e => setOwnerSearchQuery(e.target.value)}
+                      className="w-full h-9 rounded-xl border px-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    />
+                    {Array.isArray(ownerSearchResults) && ownerSearchResults.length > 0 && (
+                      <div className="border rounded-xl overflow-hidden">
+                        {ownerSearchResults.map((o) => (
+                          <button key={o.id} onClick={() => {
+                            updateProfile.mutate({ restaurantId: r.id, data: { ownerAccountId: o.id } as Parameters<typeof updateProfile.mutate>[0]["data"] }, {
+                              onSuccess: () => { toast({ title: `✓ تم ربط المالك: ${o.name}` }); setShowOwnerSearch(false); setOwnerSearchQuery(""); queryClient.invalidateQueries({ queryKey: getGetAdminRestaurantFullQueryKey(r.id) }); queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); },
+                              onError: () => toast({ title: "خطأ في ربط المالك", variant: "destructive" }),
+                            });
+                          }} className="w-full text-right px-3 py-2.5 text-sm hover:bg-muted/50 transition-colors border-b last:border-b-0 flex items-center gap-2">
+                            <span className="font-bold flex-1">{o.name}</span>
+                            <span className="text-xs text-muted-foreground font-mono" dir="ltr">{o.phone ?? ""}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {ownerSearchQuery.trim().length >= 2 && Array.isArray(ownerSearchResults) && ownerSearchResults.length === 0 && (
+                      <p className="text-xs text-muted-foreground px-1">لا توجد نتائج</p>
+                    )}
+                    <button onClick={() => { setShowOwnerSearch(false); setOwnerSearchQuery(""); }} className="text-xs text-muted-foreground hover:text-foreground transition-colors">إلغاء</button>
+                  </div>
+                )}
               </div>
               )}
 
@@ -1150,7 +1681,7 @@ function AdminRestaurantDetailPanel({
                     onClick={() => {
                       updateNotes.mutate(
                         { restaurantId: r.id, data: { adminNotes: adminNotesText.trim() || null } },
-                        { onSuccess: () => setNotesSaved(true) },
+                        { onSuccess: () => { setNotesSaved(true); queryClient.setQueryData(getGetAdminRestaurantFullQueryKey(r.id), (old: typeof r | undefined) => old ? { ...old, adminNotes: adminNotesText.trim() || null } : old); queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); } },
                       );
                     }}
                     disabled={updateNotes.isPending}
@@ -1190,7 +1721,10 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     price: "",
   });
 
-  const { data: overview, isLoading } = useGetAdminOverview();
+  const { data: overview, isLoading } = useGetAdminOverview(undefined, { query: { queryKey: getGetAdminOverviewQueryKey(), refetchInterval: 60_000 } });
+  const isSuperOrFinance = me.role === "super_admin" || me.role === "finance_manager";
+  const { data: monthlyStats } = useGetAdminMonthlyStatistics(undefined, { query: { enabled: isSuperOrFinance, queryKey: ["admin-monthly-stats"] } });
+  const { data: platformAnalytics } = useGetAdminAnalytics(undefined, { query: { queryKey: ["admin-platform-analytics"] } });
   const { data: allAds, isLoading: adsLoading } = useListAdminAds();
   const { data: cities } = useListCities();
   const queryClient = useQueryClient();
@@ -1212,39 +1746,66 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const deleteSubscriptionInvoiceMutation = useDeleteSubscriptionInvoice();
   const { data: archivedRestaurants, isLoading: archivedLoading } = useGetArchivedRestaurants();
   const { data: adminMessages = [], refetch: refetchAdminMessages } = useListAdminMessages();
-  const { data: adminInbox = [], refetch: refetchAdminInbox } = useListAdminInbox({
-    query: { queryKey: getListAdminInboxQueryKey(), refetchInterval: 30_000, refetchOnWindowFocus: true },
-  });
+  const { data: adminInbox = [], refetch: refetchAdminInbox } = useListAdminInbox(
+    {},
+    { query: { queryKey: getListAdminInboxQueryKey(), refetchInterval: 30_000, refetchOnWindowFocus: true } },
+  );
   const sendMessage = useSendAdminMessage();
   const markInboxRead = useMarkInboxMessageRead();
 
   const [restaurantSearch, setRestaurantSearch] = useState("");
   const [restaurantStatusFilter, setRestaurantStatusFilter] = useState<"all" | "pending" | "approved" | "rejected" | "hidden" | "draft">("all");
+  const [restaurantSubStatusFilter, setRestaurantSubStatusFilter] = useState<"all" | "active" | "expired" | "inactive">("all");
+  const [restaurantVenueTypeFilter, setRestaurantVenueTypeFilter] = useState<"all" | "standalone" | "hotel">("all");
+  const [restaurantCityFilter, setRestaurantCityFilter] = useState<string>("");
+  const [restaurantCuisineFilter, setRestaurantCuisineFilter] = useState<string>("");
+  const [restaurantCreatedFrom, setRestaurantCreatedFrom] = useState("");
+  const [restaurantCreatedTo, setRestaurantCreatedTo] = useState("");
+  const [subInvoiceSort, setSubInvoiceSort] = useState<"createdAt" | "dueDate" | "amount">("createdAt");
+  const [requiresReApprovalFilter, setRequiresReApprovalFilter] = useState(false);
+  const [hasAdminNotesFilter, setHasAdminNotesFilter] = useState(false);
+  const [unreadMsgFilter, setUnreadMsgFilter] = useState(false);
   const [expiryFilter, setExpiryFilter] = useState<"all" | "expiring30" | "expired">("all");
-  const [subInvoiceFilter, setSubInvoiceFilter] = useState<"all" | "pending" | "paid" | "cancelled">("all");
+  const [restaurantSort, setRestaurantSort] = useState<"updatedAt" | "createdAt" | "name" | "ownerName" | "rating" | "ratingCount" | "subscriptionStatus" | "city">("updatedAt");
+  const [restaurantMinRating, setRestaurantMinRating] = useState<string>("");
+  const [subInvoiceFilter, setSubInvoiceFilter] = useState<"all" | "pending" | "overdue" | "paid" | "cancelled">("all");
   const [subInvoiceSearch, setSubInvoiceSearch] = useState("");
-  const [adInvoiceFilter, setAdInvoiceFilter] = useState<"all" | "pending" | "paid" | "cancelled">("all");
+  const [adInvoiceFilter, setAdInvoiceFilter] = useState<"all" | "pending" | "overdue" | "paid" | "cancelled">("all");
   const [adInvoiceSearch, setAdInvoiceSearch] = useState("");
 
   // Invoice hooks — params are passed server-side so filtering is done on the DB, not client-side
   const { data: invoices, isLoading: invoicesLoading } = useListAdInvoices({
-    ...(adInvoiceFilter !== "all" ? { status: adInvoiceFilter as "pending" | "paid" | "cancelled" } : {}),
+    ...(adInvoiceFilter === "overdue" ? { status: "pending" as const } : adInvoiceFilter !== "all" ? { status: adInvoiceFilter as "pending" | "paid" | "cancelled" } : {}),
     ...(adInvoiceSearch.trim() ? { search: adInvoiceSearch.trim() } : {}),
   });
+  const [subInvoiceRestaurantId, setSubInvoiceRestaurantId] = useState<string>("");
   const { data: subscriptionInvoices, isLoading: subscriptionInvoicesLoading } = useListSubscriptionInvoices({
-    ...(subInvoiceFilter !== "all" ? { status: subInvoiceFilter as "pending" | "paid" | "cancelled" } : {}),
+    ...(subInvoiceFilter === "overdue" ? { status: "pending" as const } : subInvoiceFilter !== "all" ? { status: subInvoiceFilter as "pending" | "paid" | "cancelled" } : {}),
     ...(subInvoiceSearch.trim() ? { search: subInvoiceSearch.trim() } : {}),
+    ...(subInvoiceRestaurantId.trim() ? { restaurantId: parseInt(subInvoiceRestaurantId.trim(), 10) } : {}),
+    sort: subInvoiceSort,
   });
   const [adPayConfirm, setAdPayConfirm] = useState<{ invoiceId: number; restaurantName: string; amount: number } | null>(null);
   const [adsListSearch, setAdsListSearch] = useState("");
   const [adsListFilter, setAdsListFilter] = useState<"all" | "active" | "paused" | "expired">("all");
+  const [adsListSort, setAdsListSort] = useState<"newest" | "oldest" | "price_desc" | "price_asc">("newest");
   const [deleteAdConfirm, setDeleteAdConfirm] = useState<{ adId: number; title: string; restaurantName: string } | null>(null);
   const [messagesSearch, setMessagesSearch] = useState("");
+  const [messagesUnreadOnly, setMessagesUnreadOnly] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [confirmDeleteName, setConfirmDeleteName] = useState("");
   const [permanentDeleteId, setPermanentDeleteId] = useState<number | null>(null);
   const [restoreId, setRestoreId] = useState<number | null>(null);
   const [restoreName, setRestoreName] = useState("");
+  const [showCreateRestaurant, setShowCreateRestaurant] = useState(false);
+  const [createRestaurantForm, setCreateRestaurantForm] = useState({
+    name: "", cityId: "", kind: "restaurant" as "restaurant" | "cafe",
+    venueType: "standalone" as "standalone" | "hotel",
+    phone: "", googleMapsUrl: "", logoUrl: "", summary: "",
+    cuisineType: "", email: "", subscriptionEndsAt: "",
+    approvalStatus: "approved" as "approved" | "pending" | "draft" | "rejected" | "hidden",
+  });
+  const adminCreateRestaurant = useAdminCreateRestaurant();
   const [subPayConfirm, setSubPayConfirm] = useState<{ invoiceId: number; restaurantName: string; days: number; amount: number } | null>(null);
   const [confirmDeleteInvoiceId, setConfirmDeleteInvoiceId] = useState<number | null>(null);
   const [confirmDeleteInvoiceType, setConfirmDeleteInvoiceType] = useState<"ad" | "sub">("ad");
@@ -1268,10 +1829,10 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
   // Per-account conversation data
   const accountList = useMemo(() => {
-    const map = new Map<number, { id: number; name: string; unread: number; latestAt: string; latestPreview: string }>();
+    const map = new Map<number, { id: number; name: string; phone?: string | null; cityNameAr?: string | null; subscriptionStatus?: string | null; unread: number; latestAt: string; latestPreview: string }>();
     const allR = overview?.restaurants ?? [];
     for (const r of allR) {
-      map.set(r.id, { id: r.id, name: r.name, unread: 0, latestAt: "", latestPreview: "" });
+      map.set(r.id, { id: r.id, name: r.name, phone: r.phone ?? null, cityNameAr: r.cityNameAr ?? null, subscriptionStatus: r.subscriptionStatus ?? null, unread: 0, latestAt: "", latestPreview: "" });
     }
     for (const m of adminInbox) {
       const entry = map.get(m.restaurantId);
@@ -1300,9 +1861,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
   const convThread = useMemo(() => {
     if (selectedConvId === null) return [];
-    type Msg = { id: number; from: "admin" | "owner"; subject: string; body: string; isRead: boolean; createdAt: string };
+    type Msg = { id: number; from: "admin" | "owner"; subject: string; body: string; isRead: boolean; createdAt: string; senderAdminName?: string | null };
     const msgs: Msg[] = [
-      ...adminMessages.filter((m) => m.restaurantId === selectedConvId).map((m) => ({ ...m, from: "admin" as const })),
+      ...adminMessages.filter((m) => m.restaurantId === selectedConvId).map((m) => ({ ...m, from: "admin" as const, senderAdminName: (m as { senderAdminName?: string | null }).senderAdminName ?? null })),
       ...adminInbox.filter((m) => m.restaurantId === selectedConvId).map((m) => ({ ...m, from: "owner" as const })),
     ];
     return msgs.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -1377,7 +1938,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
   const handleApproval = (id: number, status: string, rejectionReason?: string) => {
     updateApproval.mutate(
-      { restaurantId: id, data: { approvalStatus: status as ApprovalStatus, rejectionReason: rejectionReason ?? null } },
+      { restaurantId: id, data: { approvalStatus: status as ApprovalStatus, rejectionReason: rejectionReason ?? null, ...(status === "approved" ? { requiresReApproval: false } : {}) } },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
@@ -1388,6 +1949,16 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         onError: () => {
           toast({ variant: "destructive", title: "خطأ", description: "تعذّر تنفيذ العملية، يرجى المحاولة مرة أخرى" });
         },
+      }
+    );
+  };
+
+  const handleExtendSubscription = (id: number, months: number) => {
+    updateSub.mutate(
+      { restaurantId: id, data: { subscriptionMonths: months } },
+      {
+        onSuccess: () => { queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); toast({ title: `✓ تم تمديد الاشتراك ${months} شهر` }); },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر تمديد الاشتراك" }),
       }
     );
   };
@@ -1656,7 +2227,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {
         onSuccess: () => {
           invalidateAll();
-          toast({ title: "تم إصدار فاتورة الاشتراك" });
+          toast({ title: "تم إصدار فاتورة الاشتراك", description: `المبلغ: ${Number(amount).toLocaleString("ar-SA")} ر.س` });
           setShowSubscriptionInvoiceForm(false);
           setSubscriptionInvoiceForm({ restaurantId: "", amount: "", dueDate: "", notes: "" });
         },
@@ -1703,6 +2274,21 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       setTab(tabs[0].key);
     }
   }, [me.role, tab]);
+
+  // Keyboard shortcuts: Alt+1…9 to switch tabs
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+      const idx = parseInt(e.key, 10);
+      if (!isNaN(idx) && idx >= 1 && idx <= tabs.length) {
+        e.preventDefault();
+        setTab(tabs[idx - 1].key);
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tabs.length]);
 
   const logout = useAdminLogout();
   const handleLogout = () => {
@@ -1761,7 +2347,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               <div className="flex items-center gap-2">
                 {me.role === "super_admin" && (
                   <a
-                    href={`${import.meta.env.BASE_URL}api/admin/export/restaurants`}
+                    href={(() => { const p = new URLSearchParams(); if (restaurantStatusFilter !== "all") p.set("approvalStatus", restaurantStatusFilter); if (restaurantSubStatusFilter !== "all") p.set("subscriptionStatus", restaurantSubStatusFilter); if (restaurantVenueTypeFilter !== "all") p.set("venueType", restaurantVenueTypeFilter); if (restaurantCityFilter) p.set("cityId", restaurantCityFilter); if (restaurantSearch.trim()) p.set("search", restaurantSearch.trim()); if (restaurantCreatedFrom) p.set("createdFrom", restaurantCreatedFrom); if (restaurantCreatedTo) p.set("createdTo", restaurantCreatedTo); if (restaurantMinRating) p.set("minRating", restaurantMinRating); const qs = p.toString(); return `${import.meta.env.BASE_URL}api/admin/export/restaurants${qs ? `?${qs}` : ""}`;})()}
                     download
                     className="h-9 px-3 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-black text-[11px] transition-colors flex items-center gap-1.5"
                   >
@@ -1775,6 +2361,15 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 >
                   <Download className="w-3.5 h-3.5" /> CSV الفواتير
                 </a>
+                {me.role === "super_admin" && (
+                  <a
+                    href={`${import.meta.env.BASE_URL}api/admin/export/owners`}
+                    download
+                    className="h-9 px-3 rounded-xl bg-violet-50 text-violet-700 hover:bg-violet-100 font-black text-[11px] transition-colors flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" /> CSV الملاك
+                  </a>
+                )}
               </div>
             )}
             <button onClick={() => setShowChangePassword(true)} className="h-10 px-4 rounded-xl bg-primary/10 text-primary hover:bg-primary hover:text-white font-black text-xs transition-colors flex items-center gap-2">
@@ -1788,34 +2383,78 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       </div>
 
       {/* KPI Cards */}
-      {me.role === "super_admin" && (
+      {(me.role === "super_admin" || me.role === "finance_manager") && (
       <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
         {([
           { label: "إجمالي المنشآت", value: overview.totalRestaurants, icon: Store, color: "bg-primary/10 text-primary", numColor: "", format: "number" },
+          { label: "نسبة القبول", value: overview.totalRestaurants > 0 ? Math.round(((overview.restaurants ?? []).filter((r) => r.approvalStatus === "approved").length / Math.max(overview.totalRestaurants, 1)) * 100) : 0, icon: TrendingUp, color: "bg-green-100 text-green-700", numColor: "text-green-700", format: "percent" },
           { label: "اشتراكات نشطة", value: overview.activeSubscriptions, icon: ShieldCheck, color: "bg-emerald-100 text-emerald-600", numColor: "text-emerald-600", format: "number" },
          { label: "اشتراكات منتهية/غير نشطة", value: overview.expiredOrInactiveSubscriptions ?? 0, icon: EyeOff, color: "bg-red-100 text-red-600", numColor: "text-red-600", format: "number" },
          { label: "منشآت محذوفة", value: overview.deletedRestaurants ?? 0, icon: Trash2, color: "bg-zinc-100 text-zinc-600", numColor: "text-zinc-500", format: "number" },
-          { label: "إيرادات الاشتراكات", value: overview.totalSubscriptionRevenue ?? 0, icon: DollarSign, color: "bg-teal-100 text-teal-600", numColor: "text-teal-600", format: "currency" },
+          { label: "إجمالي الإيرادات", value: (overview as unknown as Record<string, number>).totalRevenue ?? 0, icon: DollarSign, color: "bg-teal-100 text-teal-600", numColor: "text-teal-600", format: "currency" },
           { label: "إجمالي الزيارات", value: (overview as { totalVisitClicks?: number }).totalVisitClicks ?? 0, icon: Eye, color: "bg-violet-100 text-violet-600", numColor: "text-violet-600", format: "number" },
-          { label: "نقرات التفاعل", value: overview.totalCallClicks + overview.totalLocationClicks, icon: Activity, color: "bg-blue-100 text-blue-600", numColor: "text-blue-600", format: "number" },
+          { label: "نقرات التفاعل", value: overview.totalCallClicks + overview.totalLocationClicks + (overview.totalShareClicks ?? 0), icon: Activity, color: "bg-blue-100 text-blue-600", numColor: "text-blue-600", format: "number" },
+          { label: "تفاعلات اليوم", value: (overview as { todayEvents?: number }).todayEvents ?? 0, icon: TrendingUp, color: "bg-cyan-100 text-cyan-600", numColor: "text-cyan-600", format: "number" },
+          { label: "سعر الاشتراك/شهر", value: (overview as { subscriptionPriceSar?: number }).subscriptionPriceSar ?? 0, icon: DollarSign, color: "bg-indigo-100 text-indigo-600", numColor: "text-indigo-600", format: "currency" },
           { label: "طلبات معلقة", value: overview.pendingApprovals, icon: Calendar, color: "bg-amber-100 text-amber-600", numColor: "text-amber-600", format: "number" },
+          { label: "تحتاج مراجعة", value: overview.pendingReApprovals ?? 0, icon: AlertTriangle, color: "bg-orange-100 text-orange-600", numColor: "text-orange-600", format: "number" },
+          { label: "إجمالي الكفيهات", value: (overview.restaurants ?? []).filter((r) => r.kind === "cafe").length, icon: Store, color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "number" },
+          { label: "إجمالي الملاك", value: (overview as { ownerAccountsCount?: number; totalOwnerAccounts?: number }).ownerAccountsCount ?? (overview as { ownerAccountsCount?: number; totalOwnerAccounts?: number }).totalOwnerAccounts ?? 0, icon: User, color: "bg-sky-100 text-sky-700", numColor: "text-sky-700", format: "number" },
+          { label: "منشآت جديدة هذا الشهر", value: (overview as { newRestaurantsThisMonth?: number }).newRestaurantsThisMonth ?? 0, icon: Store, color: "bg-lime-100 text-lime-700", numColor: "text-lime-700", format: "number" },
+          { label: "اشتراكات تنتهي هذا الشهر", value: (overview as { expiringThisMonth?: number }).expiringThisMonth ?? 0, icon: AlertTriangle, color: "bg-yellow-100 text-yellow-700", numColor: "text-yellow-700", format: "number" },
+          { label: "منشآت مخفية", value: (overview as { hiddenRestaurantsCount?: number }).hiddenRestaurantsCount ?? 0, icon: EyeOff, color: "bg-slate-100 text-slate-600", numColor: "text-slate-600", format: "number" },
+          { label: "ملاك جدد هذا الشهر", value: (overview as { newOwnersThisMonth?: number }).newOwnersThisMonth ?? 0, icon: User, color: "bg-blue-100 text-blue-700", numColor: "text-blue-700", format: "number" },
           { label: "إعلانات نشطة", value: overview.totalActiveAds, icon: Megaphone, color: "bg-rose-100 text-rose-600", numColor: "text-rose-600", format: "number" },
+          { label: "فواتير اشتراك معلقة", value: overview.pendingSubscriptionRequests, icon: FileText, color: "bg-purple-100 text-purple-600", numColor: "text-purple-600", format: "number" },
+          { label: "اشتراكات تنتهي قريباً", value: (overview as { expiring7DaysCount?: number }).expiring7DaysCount ?? 0, icon: AlertTriangle, color: "bg-yellow-100 text-yellow-600", numColor: "text-yellow-600", format: "number" },
+          { label: "فواتير اشتراك متأخرة", value: (overview as { overdueSubscriptionInvoicesCount?: number }).overdueSubscriptionInvoicesCount ?? 0, icon: AlertTriangle, color: "bg-red-100 text-red-600", numColor: "text-red-700", format: "number" },
+          { label: "فواتير إعلانات معلقة", value: (overview as { pendingAdInvoices?: number }).pendingAdInvoices ?? 0, icon: Megaphone, color: "bg-rose-50 text-rose-700", numColor: "text-rose-700", format: "number" },
+          { label: "فواتير إعلانات متأخرة", value: (overview as { overdueAdInvoicesCount?: number }).overdueAdInvoicesCount ?? 0, icon: AlertTriangle, color: "bg-red-50 text-red-700", numColor: "text-red-700", format: "number" },
+          { label: "الإيرادات الشهرية المتوقعة", value: Math.round(overview.activeSubscriptions * ((overview as { subscriptionPriceSar?: number }).subscriptionPriceSar ?? 0)), icon: DollarSign, color: "bg-teal-50 text-teal-700", numColor: "text-teal-700", format: "currency" },
+          { label: "اشتراكات مُلغاة هذا الشهر", value: (overview as { churnedThisMonth?: number }).churnedThisMonth ?? 0, icon: TrendingUp, color: "bg-orange-100 text-orange-700", numColor: "text-orange-700", format: "number" },
+          { label: "إيرادات اشتراك معلقة", value: (overview as { pendingSubscriptionRevenue?: number }).pendingSubscriptionRevenue ?? 0, icon: DollarSign, color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "currency" },
         ] as const).map((kpi) => {
           const Icon = kpi.icon;
           const displayValue = kpi.format === "currency"
             ? `${Number(kpi.value).toLocaleString("ar-SA")} ر.س`
+            : kpi.format === "percent"
+            ? `${Number(kpi.value).toLocaleString("ar-SA")}%`
             : Number(kpi.value).toLocaleString("ar-SA");
+          const isPendingCard = kpi.label === "طلبات معلقة" || kpi.label === "تحتاج مراجعة";
+          const cardContent = (
+            <CardContent className="p-4 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-muted-foreground mb-0.5 truncate">{kpi.label}</p>
+                <h3 className={`text-xl font-black truncate ${kpi.numColor}`}>{displayValue}</h3>
+              </div>
+              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${kpi.color}`}>
+                <Icon className="h-4 w-4" />
+              </div>
+            </CardContent>
+          );
+          const isSubInvCard = kpi.label === "فواتير اشتراك معلقة";
+          const isSubInvOverdueCard = kpi.label === "فواتير اشتراك متأخرة";
+          const isAdInvPendingCard = kpi.label === "فواتير إعلانات معلقة";
+          const isAdInvOverdueCard = kpi.label === "فواتير إعلانات متأخرة";
+          const isExpiringSoonCard = kpi.label === "اشتراكات تنتهي قريباً";
+          const isClickable = (isPendingCard || isSubInvCard || isSubInvOverdueCard || isAdInvPendingCard || isAdInvOverdueCard || isExpiringSoonCard) && Number(kpi.value) > 0;
           return (
-            <Card key={kpi.label} className="rounded-[1.5rem] border-border/60 shadow-sm bg-card/90 backdrop-blur">
-              <CardContent className="p-4 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-muted-foreground mb-0.5 truncate">{kpi.label}</p>
-                  <h3 className={`text-xl font-black truncate ${kpi.numColor}`}>{displayValue}</h3>
-                </div>
-                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${kpi.color}`}>
-                  <Icon className="h-4 w-4" />
-                </div>
-              </CardContent>
+            <Card key={kpi.label} className={`rounded-[1.5rem] border-border/60 shadow-sm bg-card/90 backdrop-blur ${isClickable ? "cursor-pointer hover:shadow-md transition-shadow ring-1 ring-amber-200" : ""}`}
+              onClick={isClickable ? () => {
+                if (isSubInvCard) { setTab("subscription-invoices"); setTimeout(() => setSubInvoiceFilter("pending"), 50); return; }
+                if (isSubInvOverdueCard) { setTab("subscription-invoices"); setTimeout(() => setSubInvoiceFilter("overdue"), 50); return; }
+                if (isAdInvPendingCard) { setTab("invoices"); setTimeout(() => setAdInvoiceFilter("pending"), 50); return; }
+                if (isAdInvOverdueCard) { setTab("invoices"); setTimeout(() => setAdInvoiceFilter("overdue"), 50); return; }
+                if (isExpiringSoonCard) { setTab("restaurants"); setTimeout(() => setExpiryFilter("expiring30"), 50); return; }
+                setTab("restaurants");
+                if (kpi.label === "تحتاج مراجعة") {
+                  setTimeout(() => setRequiresReApprovalFilter(true), 50);
+                } else {
+                  setTimeout(() => setRestaurantStatusFilter("pending"), 50);
+                }
+              } : undefined}
+            >
+              {cardContent}
             </Card>
           );
         })}
@@ -1841,10 +2480,189 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 <Tooltip
                   contentStyle={{ borderRadius: "0.75rem", fontSize: "0.75rem", border: "1px solid var(--border)", background: "var(--background)" }}
                   labelFormatter={(v: string) => v}
-                  formatter={(v: number) => [v, "منشآت جديدة"]}
+                  formatter={(v: number, name: string) => [v, name === "owners" ? "ملاك جدد" : "منشآت جديدة"]}
                 />
-                <Bar dataKey="count" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} maxBarSize={24} />
+                <Legend wrapperStyle={{ fontSize: "10px", paddingTop: "4px" }} formatter={(v: string) => v === "owners" ? "ملاك جدد" : "منشآت جديدة"} />
+                <Bar dataKey="count" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} maxBarSize={24} name="منشآت" />
+                <Bar dataKey="owners" fill="#0ea5e9" radius={[4, 4, 0, 0]} maxBarSize={24} name="ملاك" />
               </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* City Breakdown Chart */}
+      {me.role === "super_admin" && overview.restaurantsByCity && overview.restaurantsByCity.length > 0 && (
+        <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
+          <CardHeader className="pb-2 pt-4 px-5">
+            <CardTitle className="text-sm font-black flex items-center gap-2">
+              <MapPin className="h-4 w-4 text-primary" />
+              المنشآت المعتمدة حسب المدينة
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-4 pb-4">
+            <ResponsiveContainer width="100%" height={Math.max(100, overview.restaurantsByCity.length * 28)}>
+              <BarChart data={overview.restaurantsByCity} layout="vertical" margin={{ top: 4, right: 32, left: 4, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
+                <XAxis type="number" tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} allowDecimals={false} />
+                <YAxis type="category" dataKey="cityNameAr" tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} width={70} />
+                <Tooltip
+                  contentStyle={{ borderRadius: "0.75rem", fontSize: "0.75rem", border: "1px solid var(--border)", background: "var(--background)" }}
+                  formatter={(v: number, name: string) => [v, name === "activeCount" ? "اشتراك نشط" : "إجمالي"]}
+                />
+                <Legend wrapperStyle={{ fontSize: "10px", paddingTop: "4px" }} formatter={(v: string) => v === "activeCount" ? "اشتراك نشط" : "الإجمالي"} />
+                <Bar dataKey="count" fill="hsl(var(--muted-foreground) / 0.25)" radius={[0, 4, 4, 0]} maxBarSize={20} minPointSize={4} name="الإجمالي" style={{ cursor: "pointer" }} onClick={(d: { cityId?: number }) => { if (d?.cityId) { setRestaurantCityFilter(String(d.cityId)); setTab("restaurants"); } }} />
+                <Bar dataKey={(r: { activeCount?: number }) => r.activeCount ?? 0} name="activeCount" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} maxBarSize={20} minPointSize={4} style={{ cursor: "pointer" }} onClick={(d: { cityId?: number }) => { if (d?.cityId) { setRestaurantCityFilter(String(d.cityId)); setTab("restaurants"); } }}>
+                  <LabelList dataKey={(r: { activeCount?: number }) => r.activeCount ?? 0} position="right" style={{ fontSize: "9px", fill: "var(--muted-foreground)", fontWeight: "bold" }} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Monthly Statistics Chart */}
+      {isSuperOrFinance && monthlyStats && monthlyStats.months && monthlyStats.months.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
+            <CardHeader className="pb-2 pt-4 px-5">
+              <CardTitle className="text-sm font-black flex items-center gap-2">
+                <BarChart3 className="h-4 w-4 text-primary" />
+                التسجيلات الشهرية — آخر 12 شهر
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-4">
+              <ResponsiveContainer width="100%" height={140}>
+                <BarChart data={monthlyStats.months} margin={{ top: 4, right: 4, left: -28, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fontSize: 8, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
+                  <YAxis tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} allowDecimals={false} />
+                  <Tooltip
+                    contentStyle={{ borderRadius: "0.75rem", fontSize: "0.75rem", border: "1px solid var(--border)", background: "var(--background)" }}
+                    formatter={(v: number) => [v, "منشأة"]}
+                  />
+                  <Bar dataKey="signups" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+          <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
+            <CardHeader className="pb-2 pt-4 px-5">
+              <CardTitle className="text-sm font-black flex items-center gap-2">
+                <DollarSign className="h-4 w-4 text-teal-600" />
+                الإيرادات الشهرية — آخر 12 شهر
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-4">
+              <ResponsiveContainer width="100%" height={140}>
+                <BarChart data={monthlyStats.months} margin={{ top: 4, right: 4, left: -16, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fontSize: 8, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
+                  <YAxis tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
+                  <Tooltip
+                    contentStyle={{ borderRadius: "0.75rem", fontSize: "0.75rem", border: "1px solid var(--border)", background: "var(--background)" }}
+                    formatter={(v: number, name: string) => {
+                      const labels: Record<string, string> = { subscriptionRevenue: "اشتراكات", adRevenue: "إعلانات", revenue: "إجمالي" };
+                      return [`${v.toLocaleString("ar-SA")} ر.س`, labels[name] ?? name];
+                    }}
+                  />
+                  <Bar dataKey="subscriptionRevenue" name="subscriptionRevenue" stackId="rev" fill="hsl(142 76% 36%)" radius={[0, 0, 0, 0]} maxBarSize={28} />
+                  <Bar dataKey="adRevenue" name="adRevenue" stackId="rev" fill="hsl(200 80% 45%)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Recently Registered Restaurants */}
+      {(overview as { recentlyRegistered?: { id: number; name: string; approvalStatus: string; cityNameAr: string; createdAt: string }[] }).recentlyRegistered && (overview as { recentlyRegistered?: { id: number; name: string; approvalStatus: string; cityNameAr: string; createdAt: string }[] }).recentlyRegistered!.length > 0 && (
+        <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
+          <CardHeader className="pb-2 pt-5 px-5">
+            <CardTitle className="font-black text-base flex items-center gap-2">
+              <Plus className="h-4 w-4 text-emerald-500" />
+              أحدث المنشآت المسجّلة
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-5 pb-5">
+            <div className="space-y-2">
+              {(overview as { recentlyRegistered?: { id: number; name: string; approvalStatus: string; cityNameAr: string; createdAt: string }[] }).recentlyRegistered!.map((r) => (
+                <div key={r.id} className="flex items-center gap-3 cursor-pointer hover:bg-muted/30 rounded-xl px-2 py-1.5 transition-colors" onClick={() => { setAdminDetailId(r.id); setTab("restaurants"); }}>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-sm truncate">{r.name}</div>
+                    <div className="text-[10px] text-muted-foreground">{r.cityNameAr}</div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Badge variant="outline" className={`text-[10px] rounded-full px-2 ${r.approvalStatus === "approved" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : r.approvalStatus === "pending" ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-muted text-muted-foreground"}`}>
+                      {r.approvalStatus === "approved" ? "معتمد" : r.approvalStatus === "pending" ? "معلق" : r.approvalStatus}
+                    </Badge>
+                    <span className="text-[10px] text-muted-foreground">{new Date(r.createdAt).toLocaleDateString("ar-SA", { month: "short", day: "numeric" })}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Top Restaurants Leaderboard */}
+      {overview.topRestaurantsByVisits && overview.topRestaurantsByVisits.length > 0 && (
+        <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
+          <CardHeader className="pb-2 pt-5 px-5">
+            <CardTitle className="font-black text-base flex items-center gap-2">
+              <Trophy className="h-4 w-4 text-amber-500" />
+              أفضل 10 منشآت بالزيارات
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-5 pb-5">
+            <div className="space-y-2">
+              {overview.topRestaurantsByVisits.map((r, i) => (
+                <div key={r.id} className="flex items-center gap-3 cursor-pointer hover:bg-muted/30 rounded-xl px-2 py-1.5 transition-colors" onClick={() => { setAdminDetailId(r.id); setTab("restaurants"); }}>
+                  <span className={`w-6 text-center font-black text-sm ${i === 0 ? "text-amber-500" : i === 1 ? "text-slate-400" : i === 2 ? "text-amber-700" : "text-muted-foreground"}`}>{i + 1}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-sm truncate">{r.name}</div>
+                    <div className="text-[10px] text-muted-foreground">{r.cityNameAr}</div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-xs font-bold flex items-center gap-1"><Eye className="h-3 w-3 text-primary" />{r.visitClicks.toLocaleString("ar-SA")}</div>
+                    <div className="text-[10px] text-muted-foreground flex items-center gap-1"><PhoneCall className="h-2.5 w-2.5" />{r.callClicks.toLocaleString("ar-SA")}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Platform-wide Daily Analytics Chart */}
+      {canAccessRestaurants && platformAnalytics && platformAnalytics.daily && platformAnalytics.daily.length > 0 && (
+        <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
+          <CardHeader className="pb-2 pt-4 px-5">
+            <CardTitle className="text-sm font-black flex items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-indigo-500" />
+              التفاعل اليومي — آخر 30 يوم
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-4 pb-4">
+            <ResponsiveContainer width="100%" height={140}>
+              <LineChart data={platformAnalytics.daily} margin={{ top: 4, right: 4, left: -28, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="day" tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} tickFormatter={(v: string) => v.slice(5)} />
+                <YAxis tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} allowDecimals={false} />
+                <Tooltip
+                  contentStyle={{ borderRadius: "0.75rem", fontSize: "0.75rem", border: "1px solid var(--border)", background: "var(--background)" }}
+                  labelFormatter={(v: string) => v}
+                  formatter={(v: number, name: string) => {
+                    const labels: Record<string, string> = { visitClicks: "زيارات", callClicks: "اتصالات", locationClicks: "خرائط", shareClicks: "مشاركات" };
+                    return [v, labels[name] ?? name];
+                  }}
+                />
+                <Legend formatter={(v: string) => ({ visitClicks: "زيارات", callClicks: "اتصالات", locationClicks: "خرائط", shareClicks: "مشاركات" }[v] ?? v)} wrapperStyle={{ fontSize: "0.7rem", paddingTop: "4px" }} />
+                <Line type="monotone" dataKey="visitClicks" stroke="hsl(var(--primary))" strokeWidth={1.5} dot={false} />
+                <Line type="monotone" dataKey="callClicks" stroke="hsl(142 76% 36%)" strokeWidth={1.5} dot={false} />
+                <Line type="monotone" dataKey="locationClicks" stroke="hsl(200 80% 45%)" strokeWidth={1.5} dot={false} />
+                <Line type="monotone" dataKey="shareClicks" stroke="hsl(30 80% 50%)" strokeWidth={1.5} dot={false} />
+              </LineChart>
             </ResponsiveContainer>
           </CardContent>
         </Card>
@@ -1897,7 +2715,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         {tabs.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
-            onClick={() => setTab(key)}
+            onClick={() => { setTab(key); if (key !== "restaurants" && key !== "cafes") { setUnreadMsgFilter(false); setHasAdminNotesFilter(false); setRestaurantSubStatusFilter("all"); setRestaurantVenueTypeFilter("all"); setRequiresReApprovalFilter(false); setExpiryFilter("all"); setRestaurantStatusFilter("all"); setRestaurantCityFilter(""); setRestaurantSearch(""); setRestaurantCreatedFrom(""); setRestaurantCreatedTo(""); } }}
             className={cn(
               "relative shrink-0 flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-sm font-bold transition-all whitespace-nowrap",
               tab === key ? "bg-white shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
@@ -1944,7 +2762,24 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         const q = restaurantSearch.trim().toLowerCase();
         const byKind = overview.restaurants.filter((r) => tab === "restaurants" ? r.kind !== "cafe" : r.kind === "cafe");
         const byStatus = restaurantStatusFilter === "all" ? byKind : byKind.filter((r) => r.approvalStatus === restaurantStatusFilter);
-        const byExpiry = expiryFilter === "all" ? byStatus : byStatus.filter((r) => {
+        const bySubStatus = restaurantSubStatusFilter === "all" ? byStatus : byStatus.filter((r) => r.subscriptionStatus === restaurantSubStatusFilter);
+        const byVenueType = restaurantVenueTypeFilter === "all" ? bySubStatus : bySubStatus.filter((r) => (r.venueType ?? "standalone") === restaurantVenueTypeFilter);
+        const byCity = restaurantCityFilter ? byVenueType.filter((r) => String(r.cityId) === restaurantCityFilter) : byVenueType;
+        const byCuisine = restaurantCuisineFilter ? byCity.filter((r) => r.cuisineType === restaurantCuisineFilter) : byCity;
+        const byRating = restaurantMinRating ? byCuisine.filter((r) => parseFloat(String(r.rating)) >= parseFloat(restaurantMinRating)) : byCuisine;
+        const byCreated = (() => {
+          const from = restaurantCreatedFrom ? new Date(restaurantCreatedFrom).getTime() : null;
+          const to = restaurantCreatedTo ? new Date(restaurantCreatedTo).getTime() + 86_399_999 : null; // inclusive end of day
+          return byRating.filter((r) => {
+            const t = r.createdAt ? new Date(r.createdAt).getTime() : null;
+            if (!t) return !from && !to;
+            if (from && t < from) return false;
+            if (to && t > to) return false;
+            return true;
+          });
+        })();
+        const byReApproval = requiresReApprovalFilter ? byCreated.filter((r) => r.requiresReApproval) : byCreated;
+        const byExpiry = expiryFilter === "all" ? byReApproval : byReApproval.filter((r) => {
           if (expiryFilter === "expired") {
             if (r.subscriptionStatus === "inactive" || r.subscriptionStatus === "expired") return true;
             const days = Math.ceil((new Date(r.subscriptionEndsAt).getTime() - Date.now()) / 86_400_000);
@@ -1955,29 +2790,73 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           const days = Math.ceil((new Date(r.subscriptionEndsAt).getTime() - Date.now()) / 86_400_000);
           return days >= 0 && days <= 30;
         });
-        const rows = q
-          ? byExpiry.filter((r) =>
+        const byUnread = unreadMsgFilter ? byExpiry.filter((r) => (r.unreadMessageCount ?? 0) > 0) : byExpiry;
+        const byAdminNotes = hasAdminNotesFilter ? byUnread.filter((r) => !!(r as { adminNotes?: string | null }).adminNotes?.trim()) : byUnread;
+        const bySearch = q
+          ? byAdminNotes.filter((r) =>
               r.name.toLowerCase().includes(q) ||
               (r.cityNameAr ?? "").toLowerCase().includes(q) ||
               (r.email ?? "").toLowerCase().includes(q) ||
+              (r.phone ?? "").toLowerCase().includes(q) ||
+              (r.cuisineType ?? "").toLowerCase().includes(q) ||
               (r.ownerName ?? "").toLowerCase().includes(q) ||
-              (r.ownerEmail ?? "").toLowerCase().includes(q)
+              (r.ownerEmail ?? "").toLowerCase().includes(q) ||
+              (r.ownerPhone ?? "").toLowerCase().includes(q) ||
+              ((r as { commercialRegNumber?: string | null }).commercialRegNumber ?? "").toLowerCase().includes(q)
             )
-          : byExpiry;
+          : byAdminNotes;
+        const SUB_SORT_ORDER: Record<string, number> = { active: 0, expired: 1, inactive: 2 };
+        const rows = [...bySearch].sort((a, b) => {
+          if (restaurantSort === "name") return (a.name ?? "").localeCompare(b.name ?? "", "ar");
+          if (restaurantSort === "ownerName") return (a.ownerName ?? "").localeCompare(b.ownerName ?? "", "ar");
+          if (restaurantSort === "rating") return (Number(b.rating) || 0) - (Number(a.rating) || 0);
+          if (restaurantSort === "ratingCount") return (b.ratingCount ?? 0) - (a.ratingCount ?? 0);
+          if (restaurantSort === "createdAt") return (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
+          if (restaurantSort === "subscriptionStatus") return (SUB_SORT_ORDER[a.subscriptionStatus] ?? 9) - (SUB_SORT_ORDER[b.subscriptionStatus] ?? 9);
+          if (restaurantSort === "city") return (a.cityNameAr ?? "").localeCompare(b.cityNameAr ?? "", "ar");
+          return (b.updatedAt ?? b.createdAt ?? "").localeCompare(a.updatedAt ?? a.createdAt ?? "");
+        });
         const allRows = byKind;
         const emptyLabel = tab === "restaurants" ? "لا يوجد مطاعم حالياً" : "لا يوجد كفيهات حالياً";
         return (
           <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
             <CardHeader className="bg-muted/30 border-b px-6 py-4">
               <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between flex-wrap">
-                <CardTitle className="font-black text-xl flex items-center gap-2">
+                <CardTitle className="font-black text-xl flex items-center gap-2 flex-wrap">
                   <Store className="h-5 w-5 text-primary" />
                   {tab === "restaurants" ? "إدارة المطاعم" : "إدارة الكفيهات"}
-                  <Badge variant="outline" className="rounded-full text-xs mr-2">{allRows.length}</Badge>
-                  {rows.length !== allRows.length && (
-                    <span className="text-xs font-normal text-muted-foreground">({rows.length} نتيجة)</span>
+                  <Badge variant="outline" className="rounded-full text-xs mr-2">
+                    {rows.length !== allRows.length ? <>{rows.length} <span className="opacity-60">/ {allRows.length}</span></> : allRows.length}
+                  </Badge>
+                  {unreadMsgFilter && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 text-blue-700 border border-blue-300 px-2 py-0.5 text-xs font-bold">
+                      💬 رسائل غير مقروءة
+                      <button onClick={() => setUnreadMsgFilter(false)} className="hover:text-blue-900 font-black">✕</button>
+                    </span>
+                  )}
+                  {hasAdminNotesFilter && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-yellow-100 text-yellow-800 border border-yellow-300 px-2 py-0.5 text-xs font-bold">
+                      📝 لها ملاحظات
+                      <button onClick={() => setHasAdminNotesFilter(false)} className="hover:text-yellow-900 font-black">✕</button>
+                    </span>
                   )}
                 </CardTitle>
+                {me.role === "super_admin" && (
+                  <button
+                    onClick={() => { setShowCreateRestaurant(true); setCreateRestaurantForm({ name: "", cityId: "", kind: tab === "restaurants" ? "restaurant" : "cafe", venueType: "standalone", phone: "", googleMapsUrl: "", logoUrl: "", summary: "", cuisineType: "", email: "", subscriptionEndsAt: "", approvalStatus: "approved" }); }}
+                    className="h-9 px-4 bg-primary text-primary-foreground rounded-xl text-sm font-bold flex items-center gap-1.5 hover:bg-primary/90 transition-colors shrink-0"
+                  >
+                    <Plus className="h-4 w-4" /> إضافة منشأة
+                  </button>
+                )}
+                {(restaurantStatusFilter !== "all" || restaurantSubStatusFilter !== "all" || restaurantVenueTypeFilter !== "all" || restaurantCityFilter !== "" || restaurantCuisineFilter !== "" || restaurantMinRating !== "" || expiryFilter !== "all" || requiresReApprovalFilter || unreadMsgFilter || hasAdminNotesFilter || restaurantSearch.trim() || restaurantCreatedFrom || restaurantCreatedTo) && (
+                  <button
+                    onClick={() => { setRestaurantStatusFilter("all"); setRestaurantSubStatusFilter("all"); setRestaurantVenueTypeFilter("all"); setRestaurantCityFilter(""); setRestaurantCuisineFilter(""); setRestaurantMinRating(""); setExpiryFilter("all"); setRequiresReApprovalFilter(false); setUnreadMsgFilter(false); setHasAdminNotesFilter(false); setRestaurantSearch(""); setRestaurantCreatedFrom(""); setRestaurantCreatedTo(""); }}
+                    className="h-9 px-3 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 font-bold text-xs transition-colors flex items-center gap-1.5 shrink-0"
+                  >
+                    ✕ مسح الفلاتر
+                  </button>
+                )}
                 <div className="flex gap-2 flex-wrap">
                   <select
                     value={restaurantStatusFilter}
@@ -2002,6 +2881,107 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     <option value="expiring30">تنتهي خلال 30 يوم</option>
                     <option value="expired">منتهية</option>
                   </select>
+                  <select
+                    value={restaurantSubStatusFilter}
+                    onChange={(e) => setRestaurantSubStatusFilter(e.target.value as typeof restaurantSubStatusFilter)}
+                    className="h-9 pr-3 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    dir="rtl"
+                  >
+                    <option value="all">حالة الاشتراك: الكل</option>
+                    <option value="active">اشتراك نشط</option>
+                    <option value="expired">اشتراك منتهٍ</option>
+                    <option value="inactive">غير نشط</option>
+                  </select>
+                  <select
+                    value={restaurantVenueTypeFilter}
+                    onChange={(e) => setRestaurantVenueTypeFilter(e.target.value as typeof restaurantVenueTypeFilter)}
+                    className="h-9 pr-3 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    dir="rtl"
+                  >
+                    <option value="all">النوع: الكل</option>
+                    <option value="standalone">مستقل</option>
+                    <option value="hotel">فندق</option>
+                  </select>
+                  <select
+                    value={restaurantCityFilter}
+                    onChange={(e) => setRestaurantCityFilter(e.target.value)}
+                    className="h-9 pr-3 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    dir="rtl"
+                  >
+                    <option value="">المدينة: الكل</option>
+                    {(cities ?? []).map((c) => <option key={c.id} value={String(c.id)}>{c.nameAr}</option>)}
+                  </select>
+                  <select
+                    value={restaurantMinRating}
+                    onChange={(e) => setRestaurantMinRating(e.target.value)}
+                    className="h-9 pr-3 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    dir="rtl"
+                  >
+                    <option value="">التقييم: الكل</option>
+                    {["1","2","3","4","4.5"].map((v) => <option key={v} value={v}>{v}+ ⭐</option>)}
+                  </select>
+                  <select
+                    value={restaurantCuisineFilter}
+                    onChange={(e) => setRestaurantCuisineFilter(e.target.value)}
+                    className="h-9 pr-3 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    dir="rtl"
+                  >
+                    <option value="">نوع المطبخ: الكل</option>
+                    {Array.from(new Set((overview?.restaurants ?? []).map((r: { cuisineType?: string | null }) => r.cuisineType).filter(Boolean))).sort().map((c) => (
+                      <option key={c as string} value={c as string}>{c as string}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="date"
+                    value={restaurantCreatedFrom}
+                    onChange={(e) => setRestaurantCreatedFrom(e.target.value)}
+                    title="تاريخ التسجيل من"
+                    className="h-9 pr-2 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                  <span className="text-xs text-muted-foreground">—</span>
+                  <input
+                    type="date"
+                    value={restaurantCreatedTo}
+                    onChange={(e) => setRestaurantCreatedTo(e.target.value)}
+                    title="تاريخ التسجيل إلى"
+                    className="h-9 pr-2 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                  <button
+                    onClick={() => setRequiresReApprovalFilter((v) => !v)}
+                    className={`h-9 px-3 rounded-xl border text-sm font-medium transition-colors ${requiresReApprovalFilter ? "bg-orange-100 text-orange-700 border-orange-300" : "bg-background text-muted-foreground hover:text-foreground"}`}
+                    dir="rtl"
+                  >
+                    ⚠ تحتاج مراجعة{requiresReApprovalFilter ? " ✓" : ""}
+                  </button>
+                  <button
+                    onClick={() => setUnreadMsgFilter((v) => !v)}
+                    className={`h-9 px-3 rounded-xl border text-sm font-medium transition-colors ${unreadMsgFilter ? "bg-blue-100 text-blue-700 border-blue-300" : "bg-background text-muted-foreground hover:text-foreground"}`}
+                    dir="rtl"
+                  >
+                    💬 رسائل غير مقروءة{unreadMsgFilter ? " ✓" : ""}
+                  </button>
+                  <button
+                    onClick={() => setHasAdminNotesFilter((v) => !v)}
+                    className={`h-9 px-3 rounded-xl border text-sm font-medium transition-colors ${hasAdminNotesFilter ? "bg-yellow-100 text-yellow-800 border-yellow-300" : "bg-background text-muted-foreground hover:text-foreground"}`}
+                    dir="rtl"
+                  >
+                    📝 لها ملاحظات{hasAdminNotesFilter ? " ✓" : ""}
+                  </button>
+                  <select
+                    value={restaurantSort}
+                    onChange={(e) => setRestaurantSort(e.target.value as typeof restaurantSort)}
+                    className="h-9 pr-3 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    dir="rtl"
+                  >
+                    <option value="updatedAt">الأحدث تحديثاً</option>
+                    <option value="createdAt">الأحدث تسجيلاً</option>
+                    <option value="name">الاسم</option>
+                    <option value="ownerName">اسم المالك</option>
+                    <option value="rating">التقييم</option>
+                    <option value="ratingCount">عدد التقييمات</option>
+                    <option value="subscriptionStatus">حالة الاشتراك</option>
+                  <option value="city">المدينة</option>
+                  </select>
                   <div className="relative w-full sm:w-64">
                     <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                     <input
@@ -2020,41 +3000,109 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/20">
-                    <TableHead className="text-right font-bold">المنشأة</TableHead>
-                    <TableHead className="text-right font-bold">المدينة</TableHead>
-                    <TableHead className="text-right font-bold">{tab === "restaurants" ? "نوع المطبخ" : "النوع"}</TableHead>
-                    <TableHead className="text-right font-bold">الظهور</TableHead>
-                    <TableHead className="text-right font-bold">الاشتراك</TableHead>
-                    <TableHead className="text-right font-bold">التفاعل</TableHead>
-                    <TableHead className="text-right font-bold">إجراءات</TableHead>
+                    {[
+                      { label: "المنشأة", sortKey: "name" as const },
+                      { label: "المدينة", sortKey: null },
+                      { label: "النوع", sortKey: null },
+                      { label: "الظهور", sortKey: null },
+                      { label: "الاشتراك", sortKey: "subscriptionStatus" as const },
+                      { label: "التقييم", sortKey: "rating" as const },
+                      { label: "التفاعل", sortKey: null },
+                      { label: "تاريخ التسجيل", sortKey: "createdAt" as const },
+                      { label: "إجراءات", sortKey: null },
+                    ].map(({ label, sortKey }) => (
+                      <TableHead
+                        key={label}
+                        className={`text-right font-bold ${sortKey ? "cursor-pointer select-none hover:bg-muted/40 transition-colors" : ""}`}
+                        onClick={sortKey ? (e) => { e.stopPropagation(); setRestaurantSort(restaurantSort === sortKey ? "updatedAt" : sortKey); } : undefined}
+                      >
+                        <span className="inline-flex items-center gap-1">
+                          {label}
+                          {sortKey && restaurantSort === sortKey && <span className="text-primary text-[10px]">▲</span>}
+                          {sortKey && restaurantSort !== sortKey && <span className="text-muted-foreground/40 text-[10px]">▾</span>}
+                        </span>
+                      </TableHead>
+                    ))}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {rows.map((restaurant) => (
                     <React.Fragment key={restaurant.id}>
-                      <TableRow className={cn("hover:bg-muted/20 transition-colors", (() => {
+                      <TableRow onClick={() => setAdminDetailId(restaurant.id)} className={cn("hover:bg-muted/20 transition-colors cursor-pointer", (() => {
+                        if (restaurant.requiresReApproval) return "bg-orange-50/60";
                         if (restaurant.subscriptionStatus !== "active") return "";
                         const days = Math.ceil((new Date(restaurant.subscriptionEndsAt).getTime() - Date.now()) / 86_400_000);
                         return days < 0 ? "bg-red-50/40" : days <= 7 ? "bg-amber-50/40" : "";
                       })())}>
                         <TableCell className="font-bold whitespace-nowrap">
                           <div>
-                            {restaurant.name}
+                            <div className="flex items-center gap-1.5">
+                              {(restaurant as { coverImageUrl?: string | null }).coverImageUrl && (
+                                <img src={(restaurant as { coverImageUrl?: string | null }).coverImageUrl!} alt="" className="w-7 h-7 rounded-lg object-cover shrink-0 border" />
+                              )}
+                              <span title={restaurant.adminNotes ?? undefined}>{restaurant.name}</span>
+                              {restaurant.adminNotes && (
+                                <span title={restaurant.adminNotes} className="inline-flex items-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 border border-slate-200 cursor-help">📝</span>
+                              )}
+                              {restaurant.requiresReApproval && (
+                                <span title="يحتاج إعادة مراجعة" className="inline-flex items-center rounded-full bg-orange-100 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700 border border-orange-200">⚠ مراجعة</span>
+                              )}
+                              {(restaurant.unreadMessageCount ?? 0) > 0 && (
+                                <span title={`${restaurant.unreadMessageCount} رسالة غير مقروءة`} className="inline-flex items-center rounded-full bg-blue-500 text-white px-1.5 py-0.5 text-[10px] font-black">
+                                  💬 {restaurant.unreadMessageCount}
+                                </span>
+                              )}
+                            </div>
                             {restaurant.email && (
                               <p className="text-xs text-muted-foreground font-normal mt-0.5">{restaurant.email}</p>
                             )}
+                            {restaurant.phone && (
+                              <p className="text-xs text-muted-foreground font-normal mt-0.5 font-mono" dir="ltr">{restaurant.phone}</p>
+                            )}
                             {restaurant.ownerName && (
-                              <p className="text-xs text-primary/70 font-normal mt-0.5 flex items-center gap-1">
-                                <span className="opacity-60">👤</span>{restaurant.ownerName}
+                              <p className="text-xs text-primary/70 font-normal mt-0.5 flex items-center gap-1 flex-wrap">
+                                <span className="opacity-60">👤</span>
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); setRestaurantSearch(restaurant.ownerName ?? ""); }}
+                                  className="hover:underline font-medium"
+                                  title="فلترة حسب هذا المالك"
+                                >
+                                  {restaurant.ownerName}
+                                </button>
+                                {restaurant.ownerPhone && (
+                                  <span className="font-mono text-muted-foreground" dir="ltr">· {restaurant.ownerPhone}</span>
+                                )}
+                                {restaurant.ownerAccountId && (
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); setTab("owners" as typeof tab); }}
+                                    className="text-violet-600 hover:text-violet-800 font-bold text-[10px] bg-violet-50 hover:bg-violet-100 rounded px-1 py-0.5 transition-colors"
+                                    title="الانتقال إلى ملف المالك"
+                                  >
+                                    ملف المالك ↗
+                                  </button>
+                                )}
                               </p>
+                            )}
+                            {restaurant.commercialRegNumber && (
+                              <p className="text-[10px] text-muted-foreground/60 font-mono mt-0.5" dir="ltr" title="رقم السجل التجاري">CR: {restaurant.commercialRegNumber}</p>
                             )}
                           </div>
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-muted-foreground">{restaurant.cityNameAr}</TableCell>
                         <TableCell className="whitespace-nowrap">
-                          <Badge variant="outline" className="rounded-full text-xs">
-                            {restaurant.kind === "cafe" ? "كفيه" : (restaurant.cuisineType || "مطعم")}
-                          </Badge>
+                          <div className="flex flex-col gap-0.5">
+                            <Badge variant="outline" className="rounded-full text-xs w-fit">
+                              {restaurant.kind === "cafe" ? "كفيه" : "مطعم"}
+                            </Badge>
+                            {restaurant.kind === "restaurant" && restaurant.cuisineType && (
+                              <span className="text-[10px] text-muted-foreground">{restaurant.cuisineType}</span>
+                            )}
+                            {restaurant.venueType === "hotel" ? (
+                              <Badge className="bg-indigo-100 text-indigo-700 border-none rounded-full text-[10px] px-1.5 w-fit">فندق</Badge>
+                            ) : (
+                              <Badge className="bg-slate-100 text-slate-500 border-none rounded-full text-[10px] px-1.5 w-fit">مستقل</Badge>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell>
                           {restaurant.approvalStatus === "approved" && restaurant.subscriptionStatus === "active" ? (
@@ -2078,33 +3126,55 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           )}
                         </TableCell>
                         <TableCell>
-                          {restaurant.subscriptionStatus === "active" ? (() => {
-                            const endsAt = new Date(restaurant.subscriptionEndsAt);
-                            const daysLeft = Math.ceil((endsAt.getTime() - Date.now()) / 86400000);
-                            const isExpiring = daysLeft >= 0 && daysLeft <= 7;
-                            const isExpired = daysLeft < 0;
+                          {(() => {
+                            const endsAt = restaurant.subscriptionEndsAt ? new Date(restaurant.subscriptionEndsAt) : null;
+                            const daysLeft = endsAt ? Math.ceil((endsAt.getTime() - Date.now()) / 86400000) : null;
+                            const isExpiring = daysLeft !== null && daysLeft >= 0 && daysLeft <= 7 && restaurant.subscriptionStatus === "active";
+                            const badge =
+                              restaurant.subscriptionStatus === "active" && !isExpiring
+                                ? { label: "نشط", cls: "bg-emerald-100 text-emerald-700 border-emerald-200" }
+                                : isExpiring
+                                ? { label: `⚠ ${daysLeft} يوم`, cls: "bg-amber-100 text-amber-700 border-amber-200" }
+                                : restaurant.subscriptionStatus === "expired"
+                                ? { label: "منتهي", cls: "bg-red-100 text-red-700 border-red-200" }
+                                : { label: "غير نشط", cls: "bg-zinc-100 text-zinc-500 border-zinc-200" };
                             return (
-                              <div className="text-xs space-y-0.5">
-                                <span className={`font-black block ${isExpired ? "text-red-600" : isExpiring ? "text-amber-600" : "text-emerald-600"}`}>
-                                  {isExpired ? "منتهي" : isExpiring ? `⚠ ${daysLeft} يوم` : "نشط"}
-                                </span>
-                                <span className={isExpired ? "text-red-500" : isExpiring ? "text-amber-500" : "text-muted-foreground"}>{endsAt.toLocaleDateString("ar-SA")}</span>
+                              <div className="space-y-0.5">
+                                <button
+                                  className={cn("inline-block text-[10px] font-black px-1.5 py-0.5 rounded-full border hover:opacity-80 transition-opacity cursor-pointer", badge.cls)}
+                                  onClick={() => { setTab("subscription-invoices"); setSubInvoiceRestaurantId(String(restaurant.id)); setSubInvoiceSearch(""); }}
+                                  title="عرض فواتير الاشتراك"
+                                >{badge.label}</button>
+                                {endsAt && <span className="block text-[10px] text-muted-foreground">{endsAt.toLocaleDateString("ar-SA")}</span>}
                               </div>
                             );
-                          })() : (
-                            <Badge variant="destructive" className="rounded-full px-3">غير مشترك</Badge>
+                          })()}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-sm">
+                          {(restaurant.ratingCount ?? 0) > 0 ? (
+                            <span className="flex items-center gap-1">
+                              <span className="text-amber-500">⭐</span>
+                              <span className="font-bold">{parseFloat(String(restaurant.rating ?? "0")).toFixed(1)}</span>
+                              <span className="text-muted-foreground text-xs">({restaurant.ratingCount ?? 0})</span>
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground text-xs">—</span>
                           )}
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+                            <span className="flex items-center gap-1"><Eye className="h-3 w-3 text-slate-400" /> {restaurant.analytics.visitClicks}</span>
                             <span className="flex items-center gap-1"><PhoneCall className="h-3 w-3 text-primary" /> {restaurant.analytics.callClicks}</span>
                             <span className="flex items-center gap-1"><MapPin className="h-3 w-3 text-indigo-500" /> {restaurant.analytics.locationClicks}</span>
                           </div>
                         </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                          {restaurant.createdAt ? new Date(restaurant.createdAt).toLocaleDateString("ar-SA") : "—"}
+                        </TableCell>
                         <TableCell>
                           <div className="flex flex-col gap-2">
                             <button
-                              onClick={() => setAdminDetailId(restaurant.id)}
+                              onClick={(e) => { e.stopPropagation(); setAdminDetailId(restaurant.id); }}
                               className="h-7 px-2 w-fit bg-primary hover:bg-primary/90 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors whitespace-nowrap"
                             >
                               <Eye className="h-3 w-3" /> الملف الكامل
@@ -2112,7 +3182,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             <div className="flex items-center gap-2">
                               {canAccessStaff && (
                               <button
-                                onClick={() => handleDeleteRestaurant(restaurant.id, restaurant.name)}
+                                onClick={(e) => { e.stopPropagation(); handleDeleteRestaurant(restaurant.id, restaurant.name); }}
                                 className="h-9 w-9 flex items-center justify-center rounded-xl border-2 border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 hover:border-red-400 transition-colors shrink-0"
                                 title="أرشفة المنشأة"
                               >
@@ -2120,33 +3190,52 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                               </button>
                               )}
                               {canManageApproval && (
-                              <Select
-                                onValueChange={(v: string) => {
-                                  if (v === "rejected") {
-                                    setRejectReason("");
-                                    setRejectDialog({ restaurantId: restaurant.id, restaurantName: restaurant.name });
-                                  } else {
-                                    handleApproval(restaurant.id, v);
-                                  }
-                                }}
-                                value={restaurant.approvalStatus}
-                              >
-                                <SelectTrigger className="h-9 w-28 text-xs rounded-xl border-2">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="approved">نشر</SelectItem>
-                                  <SelectItem value="hidden">إخفاء</SelectItem>
-                                  <SelectItem value="pending">تعليق</SelectItem>
-                                  <SelectItem value="rejected">مرفوض</SelectItem>
-                                </SelectContent>
-                              </Select>
+                              <>
+                                {restaurant.approvalStatus === "pending" && (
+                                  <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+                                    <button
+                                      onClick={() => handleApproval(restaurant.id, "approved")}
+                                      className="h-9 px-2 rounded-xl bg-emerald-100 text-emerald-700 text-xs font-black hover:bg-emerald-200 transition-colors border border-emerald-200"
+                                      title="قبول"
+                                    >✓ قبول</button>
+                                    <button
+                                      onClick={() => { setRejectReason(""); setRejectDialog({ restaurantId: restaurant.id, restaurantName: restaurant.name }); }}
+                                      className="h-9 px-2 rounded-xl bg-red-100 text-red-700 text-xs font-black hover:bg-red-200 transition-colors border border-red-200"
+                                      title="رفض"
+                                    >✕ رفض</button>
+                                  </div>
+                                )}
+                                <div onClick={(e) => e.stopPropagation()}>
+                                  <Select
+                                    onValueChange={(v: string) => {
+                                      if (v === "rejected") {
+                                        setRejectReason("");
+                                        setRejectDialog({ restaurantId: restaurant.id, restaurantName: restaurant.name });
+                                      } else {
+                                        handleApproval(restaurant.id, v);
+                                      }
+                                    }}
+                                    value={restaurant.approvalStatus}
+                                  >
+                                    <SelectTrigger className="h-9 w-28 text-xs rounded-xl border-2">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="approved">نشر</SelectItem>
+                                      <SelectItem value="hidden">إخفاء</SelectItem>
+                                      <SelectItem value="pending">تعليق</SelectItem>
+                                      <SelectItem value="rejected">مرفوض</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                              </>
                               )}
                             </div>
                             {canAccessSubscriptions && (
                             <CompactSubscriptionControl
                               onActivate={() => handleSubscription(restaurant.id, "active")}
                               onEnd={() => handleSubscription(restaurant.id, "expired")}
+                              onExtend={(m) => handleExtendSubscription(restaurant.id, m)}
                               isApproved={restaurant.approvalStatus === "approved"}
                             />
                             )}
@@ -2155,7 +3244,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       </TableRow>
                       {restaurant.approvalStatus === "rejected" && restaurant.rejectionReason && (
                         <TableRow key={`${restaurant.id}-rejected`} className="bg-red-50/60">
-                          <TableCell colSpan={7} className="py-2 px-6">
+                          <TableCell colSpan={9} className="py-2 px-6">
                             <div className="flex items-start gap-2 text-xs">
                               <span className="text-red-600 font-bold shrink-0">❌ سبب الرفض:</span>
                               <span className="text-red-700">{restaurant.rejectionReason}</span>
@@ -2171,7 +3260,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         const days = daysMatch ? Number(daysMatch[1]) : 30;
                         return (
                           <TableRow key={`${restaurant.id}-sub-request`} className="bg-amber-50/80 border-amber-200">
-                            <TableCell colSpan={5} className="py-2 px-6">
+                            <TableCell colSpan={7} className="py-2 px-6">
                               <div className="flex items-center gap-2 text-xs">
                                 <Bell className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                                 <span className="text-amber-800 font-black">طلب اشتراك معلق</span>
@@ -2212,11 +3301,16 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   ))}
                   {rows.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">{emptyLabel}</TableCell>
+                      <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">{emptyLabel}</TableCell>
                     </TableRow>
                   )}
                 </TableBody>
               </Table>
+              {rows.length > 0 && (
+                <div className="px-4 py-2 border-t text-xs text-muted-foreground text-right">
+                  {rows.length !== allRows.length ? `${rows.length.toLocaleString("ar-SA")} من ${allRows.length.toLocaleString("ar-SA")} نتيجة` : `${rows.length.toLocaleString("ar-SA")} منشأة`}
+                </div>
+              )}
             </div>
           </Card>
         );
@@ -2402,6 +3496,17 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 <option value="paused">موقوفة</option>
                 <option value="expired">منتهية</option>
               </select>
+              <select
+                value={adsListSort}
+                onChange={(e) => setAdsListSort(e.target.value as typeof adsListSort)}
+                className="h-9 pr-3 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                dir="rtl"
+              >
+                <option value="newest">الأحدث أولاً</option>
+                <option value="oldest">الأقدم أولاً</option>
+                <option value="price_desc">الأعلى سعراً</option>
+                <option value="price_asc">الأقل سعراً</option>
+              </select>
               <div className="relative w-full sm:w-64">
                 <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                 <input
@@ -2445,6 +3550,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     {(allAds ?? [])
                       .filter((a) => adsListFilter === "all" || a.status === adsListFilter)
                       .filter((a) => !adsListSearch.trim() || a.title.toLowerCase().includes(adsListSearch.trim().toLowerCase()) || a.restaurantName.toLowerCase().includes(adsListSearch.trim().toLowerCase()))
+                      .slice().sort((a, b) => { if (adsListSort === "oldest") return new Date(a.startDate).getTime() - new Date(b.startDate).getTime(); if (adsListSort === "price_desc") return Number(b.price ?? 0) - Number(a.price ?? 0); if (adsListSort === "price_asc") return Number(a.price ?? 0) - Number(b.price ?? 0); return new Date(b.startDate).getTime() - new Date(a.startDate).getTime(); })
                       .map((ad) => (
                       <TableRow key={ad.id} className="hover:bg-muted/20 transition-colors">
                         <TableCell>
@@ -2463,7 +3569,14 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           )}
                         </TableCell>
                         <TableCell className="font-bold whitespace-nowrap max-w-[150px] truncate">{ad.title}</TableCell>
-                        <TableCell className="text-muted-foreground whitespace-nowrap">{ad.restaurantName}</TableCell>
+                        <TableCell className="text-muted-foreground whitespace-nowrap">
+                          <button
+                            onClick={() => { setAdminDetailId(ad.restaurantId); setTab("restaurants"); }}
+                            className="text-primary hover:underline font-medium text-right"
+                          >
+                            {ad.restaurantName}
+                          </button>
+                        </TableCell>
                         <TableCell className="text-muted-foreground whitespace-nowrap">{ad.cityNameAr}</TableCell>
                         <TableCell>
                           <Badge variant="outline" className="rounded-full text-xs">
@@ -2537,7 +3650,14 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           </TableCell>
                         </TableRow>
                       );
-                      return null;
+                      const totalRevenue = filtered.reduce((sum, a) => sum + Number(a.price ?? 0), 0);
+                      return (
+                        <TableRow className="bg-muted/10 font-black border-t-2">
+                          <TableCell colSpan={6} className="text-right text-xs text-muted-foreground py-2">{filtered.length} إعلان</TableCell>
+                          <TableCell className="font-black text-primary py-2">{totalRevenue.toLocaleString("ar-SA")} ر.س</TableCell>
+                          <TableCell colSpan={2} />
+                        </TableRow>
+                      );
                     })()}
                   </TableBody>
                 </Table>
@@ -2570,6 +3690,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               >
                 <option value="all">جميع الفواتير</option>
                 <option value="pending">معلقة فقط</option>
+                <option value="overdue">متأخرة فقط</option>
                 <option value="paid">مدفوعة</option>
                 <option value="cancelled">ملغاة</option>
               </select>
@@ -2606,14 +3727,19 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 </TableHeader>
                 <TableBody>
                   {(invoices ?? [])
-                    .map((inv) => (
-                    <TableRow key={inv.id} className="hover:bg-muted/20 transition-colors">
+                    .map((inv) => { const isAdOverdue = inv.status === "pending" && inv.dueDate && new Date(inv.dueDate).getTime() < Date.now(); return (
+                    <TableRow key={inv.id} className={cn("hover:bg-muted/20 transition-colors", isAdOverdue ? "bg-red-50/40" : "")}>
                       <TableCell className="font-black text-primary">#INV-{String(inv.id).padStart(4, "0")}</TableCell>
                       <TableCell className="font-bold whitespace-nowrap">
                         <div>
                           {inv.restaurantName}
+                          {inv.restaurantPhone && (
+                            <p className="text-[10px] font-mono text-muted-foreground mt-0.5" dir="ltr">{inv.restaurantPhone}</p>
+                          )}
                           {inv.ownerName && (
-                            <p className="text-xs text-primary/70 font-normal mt-0.5">👤 {inv.ownerName}</p>
+                            <p className="text-xs text-primary/70 font-normal mt-0.5">👤 {inv.ownerName}
+                              {inv.ownerPhone && <span className="font-mono text-muted-foreground" dir="ltr"> · {inv.ownerPhone}</span>}
+                            </p>
                           )}
                         </div>
                       </TableCell>
@@ -2636,7 +3762,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             <XCircle className="w-3 h-3" /> ملغاة
                           </Badge>
                         ) : (
-                          <Badge className="bg-amber-100 text-amber-700 border-none rounded-full">معلقة</Badge>
+                          (() => { const od = inv.dueDate && new Date(inv.dueDate).getTime() < Date.now(); return od ? <Badge className="bg-red-100 text-red-700 border-none rounded-full">متأخرة</Badge> : <Badge className="bg-amber-100 text-amber-700 border-none rounded-full">معلقة</Badge>; })()
                         )}
                       </TableCell>
                       <TableCell>
@@ -2684,11 +3810,12 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))}
+                  ); })}
                   {(() => {
                     const filtered = (invoices ?? [])
-                      .filter((inv) => adInvoiceFilter === "all" || inv.status === adInvoiceFilter)
+                      .filter((inv) => adInvoiceFilter === "all" || (adInvoiceFilter === "overdue" ? inv.status === "pending" && inv.dueDate && new Date(inv.dueDate).getTime() < Date.now() : inv.status === adInvoiceFilter))
                       .filter((inv) => { const q3 = adInvoiceSearch.trim().toLowerCase(); return !q3 || inv.restaurantName.toLowerCase().includes(q3) || (inv.ownerName ?? "").toLowerCase().includes(q3); });
+                    const adFilteredTotal = filtered.reduce((s, inv) => s + Number(inv.amount || 0), 0);
                     if (filtered.length === 0) return (
                       <TableRow>
                         <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
@@ -2698,7 +3825,16 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         </TableCell>
                       </TableRow>
                     );
-                    return null;
+                    const adRowColor = adInvoiceFilter === "paid" ? "bg-teal-50/50" : adInvoiceFilter === "overdue" ? "bg-red-50/50" : "bg-rose-50/50";
+                    const adTextColor = adInvoiceFilter === "paid" ? "text-teal-800" : adInvoiceFilter === "overdue" ? "text-red-800" : "text-rose-800";
+                    const adTotalLabel = adInvoiceFilter === "paid" ? "إجمالي فواتير الإعلانات المدفوعة" : adInvoiceFilter === "overdue" ? "إجمالي فواتير الإعلانات المتأخرة" : "إجمالي فواتير الإعلانات المعروضة";
+                    return (
+                      <TableRow className={`${adRowColor} font-bold`}>
+                        <TableCell colSpan={2} className={`text-right font-black text-sm py-3 ${adTextColor}`}>{adTotalLabel} ({filtered.length})</TableCell>
+                        <TableCell className={`font-black whitespace-nowrap ${adTextColor}`}>{adFilteredTotal.toLocaleString("ar-SA")} ريال</TableCell>
+                        <TableCell colSpan={6} />
+                      </TableRow>
+                    );
                   })()}
                 </TableBody>
               </Table>
@@ -2758,9 +3894,20 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 dir="rtl"
               >
                 <option value="all">جميع الفواتير</option>
+                <option value="overdue">متأخرة فقط</option>
                 <option value="pending">معلقة فقط</option>
                 <option value="paid">مدفوعة</option>
                 <option value="cancelled">ملغاة</option>
+              </select>
+              <select
+                value={subInvoiceSort}
+                onChange={(e) => setSubInvoiceSort(e.target.value as typeof subInvoiceSort)}
+                className="h-9 pr-3 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                dir="rtl"
+              >
+                <option value="createdAt">الأحدث أولاً</option>
+                <option value="dueDate">تاريخ الاستحقاق</option>
+                <option value="amount">المبلغ</option>
               </select>
               <div className="relative w-full sm:w-56">
                 <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
@@ -2773,6 +3920,19 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   dir="rtl"
                 />
               </div>
+              <a
+                href={`${import.meta.env.BASE_URL}api/admin/export/invoices`}
+                download
+                className="h-9 px-3 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 font-black text-[11px] transition-colors flex items-center gap-1.5 shrink-0"
+              >
+                <Download className="w-3.5 h-3.5" /> CSV
+              </a>
+              {subInvoiceRestaurantId && (
+                <div className="flex items-center gap-1.5 h-9 px-2.5 rounded-xl border bg-primary/5 text-xs font-bold text-primary">
+                  <span>منشأة #{subInvoiceRestaurantId}</span>
+                  <button onClick={() => setSubInvoiceRestaurantId("")} className="text-muted-foreground hover:text-red-500 transition-colors text-base leading-none">×</button>
+                </div>
+              )}
             </div>
           </CardHeader>
 
@@ -2782,7 +3942,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 <label className="text-xs font-bold text-muted-foreground mb-1 block">المنشأة</label>
                 <Select
                   value={subscriptionInvoiceForm.restaurantId}
-                  onValueChange={(v) => setSubscriptionInvoiceForm((f) => ({ ...f, restaurantId: v }))}
+                  onValueChange={(v) => setSubscriptionInvoiceForm((f) => ({ ...f, restaurantId: v, amount: f.amount || String(overview?.subscriptionPriceSar ?? 500) }))}
                 >
                   <SelectTrigger className="rounded-xl h-10">
                     <SelectValue placeholder="اختر المنشأة" />
@@ -2803,7 +3963,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   value={subscriptionInvoiceForm.amount}
                   onChange={(e) => setSubscriptionInvoiceForm((f) => ({ ...f, amount: e.target.value }))}
                   className="w-full h-10 px-3 rounded-xl border bg-white text-sm"
-                  placeholder="500"
+                  placeholder={String(overview?.subscriptionPriceSar ?? 500)}
                 />
               </div>
               <div>
@@ -2847,9 +4007,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   <TableRow className="bg-muted/20">
                     <TableHead className="text-right font-bold">رقم الفاتورة</TableHead>
                     <TableHead className="text-right font-bold">المنشأة</TableHead>
+                    <TableHead className="text-right font-bold">المدينة</TableHead>
                     <TableHead className="text-right font-bold">المبلغ</TableHead>
                     <TableHead className="text-right font-bold">الاستحقاق</TableHead>
                     <TableHead className="text-right font-bold">تاريخ الدفع</TableHead>
+                    <TableHead className="text-right font-bold">انتهاء الاشتراك</TableHead>
                     <TableHead className="text-right font-bold">الملاحظات</TableHead>
                     <TableHead className="text-right font-bold">الحالة</TableHead>
                     <TableHead className="text-right font-bold">إجراءات</TableHead>
@@ -2857,23 +4019,32 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 </TableHeader>
                 <TableBody>
                   {(subscriptionInvoices ?? [])
-                    .map((inv) => (
-                    <TableRow key={inv.id} className="hover:bg-muted/20 transition-colors">
+                    .map((inv) => { const isSubOverdue = inv.status === "pending" && inv.dueDate && new Date(inv.dueDate).getTime() < Date.now(); return (
+                    <TableRow key={inv.id} className={cn("hover:bg-muted/20 transition-colors", isSubOverdue ? "bg-red-50/40" : "")}>
                       <TableCell className="font-black text-primary">#SUB-{String(inv.id).padStart(4, "0")}</TableCell>
                       <TableCell className="font-bold whitespace-nowrap">
                         <div>
-                          {inv.restaurantName}
+                          <button
+                            onClick={() => { setAdminDetailId(inv.restaurantId); setTab("restaurants"); }}
+                            className="text-primary hover:underline font-bold text-right"
+                          >
+                            {inv.restaurantName}
+                          </button>
                           {inv.ownerName && (
                             <p className="text-xs text-primary/70 font-normal mt-0.5">👤 {inv.ownerName}</p>
                           )}
                         </div>
                       </TableCell>
+                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{inv.cityNameAr ?? "—"}</TableCell>
                       <TableCell className="font-black whitespace-nowrap">{Number.isFinite(Number(inv.amount)) ? Number(inv.amount).toLocaleString("ar-SA") : "—"} ريال</TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                         {(() => { const d = new Date(inv.dueDate); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })()}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                         {inv.paidAt ? (() => { const d = new Date(inv.paidAt); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })() : "—"}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                        {inv.subscriptionEndsAt ? (() => { const d = new Date(inv.subscriptionEndsAt); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })() : "—"}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground max-w-[120px] truncate">{inv.notes || "—"}</TableCell>
                       <TableCell>
@@ -2886,7 +4057,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             <XCircle className="w-3 h-3" /> ملغاة
                           </Badge>
                         ) : (
-                          <Badge className="bg-amber-100 text-amber-700 border-none rounded-full">معلقة</Badge>
+                          isSubOverdue
+                            ? <Badge className="bg-red-100 text-red-700 border-none rounded-full">متأخرة</Badge>
+                            : <Badge className="bg-amber-100 text-amber-700 border-none rounded-full">معلقة</Badge>
                         )}
                       </TableCell>
                       <TableCell>
@@ -2912,7 +4085,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             onClick={() => openInvoicePrintWindow({
                               id: inv.id,
                               restaurantId: inv.restaurantId,
-                              restaurantName: inv.restaurantName,
+                              restaurantName: inv.restaurantName ?? "",
                               amount: inv.amount,
                               status: inv.status,
                               dueDate: inv.dueDate,
@@ -2941,21 +4114,31 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))}
+                  ); })}
                   {(() => {
                     const filtered = (subscriptionInvoices ?? [])
-                      .filter((inv) => subInvoiceFilter === "all" || inv.status === subInvoiceFilter)
-                      .filter((inv) => !subInvoiceSearch.trim() || inv.restaurantName.toLowerCase().includes(subInvoiceSearch.trim().toLowerCase()));
+                      .filter((inv) => subInvoiceFilter === "all" || (subInvoiceFilter === "overdue" ? inv.status === "pending" && inv.dueDate && new Date(inv.dueDate).getTime() < Date.now() : inv.status === subInvoiceFilter))
+                      .filter((inv) => { const sq = subInvoiceSearch.trim().toLowerCase(); return !sq || (inv.restaurantName ?? "").toLowerCase().includes(sq) || (inv.ownerName ?? "").toLowerCase().includes(sq) || ((inv as { restaurantPhone?: string | null }).restaurantPhone ?? "").toLowerCase().includes(sq) || ((inv as { ownerPhone?: string | null }).ownerPhone ?? "").toLowerCase().includes(sq); });
+                    const filteredTotal = filtered.reduce((s, inv) => s + Number(inv.amount || 0), 0);
                     if (filtered.length === 0) return (
                       <TableRow>
-                        <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
+                        <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
                           {(subscriptionInvoices ?? []).length === 0
                             ? "لا توجد فواتير اشتراكات بعد — أصدر فاتورة اشتراك لمنشأة"
                             : "لا توجد نتائج تطابق الفلتر الحالي"}
                         </TableCell>
                       </TableRow>
                     );
-                    return null;
+                    const rowColor = subInvoiceFilter === "paid" ? "bg-teal-50/50" : subInvoiceFilter === "overdue" ? "bg-red-50/50" : "bg-amber-50/50";
+                    const textColor = subInvoiceFilter === "paid" ? "text-teal-800" : subInvoiceFilter === "overdue" ? "text-red-800" : "text-amber-800";
+                    const totalLabel = subInvoiceFilter === "paid" ? "إجمالي الفواتير المدفوعة" : subInvoiceFilter === "overdue" ? "إجمالي الفواتير المتأخرة" : subInvoiceFilter === "cancelled" ? "إجمالي الفواتير الملغاة" : "إجمالي الفواتير المعروضة";
+                    return (
+                      <TableRow className={`${rowColor} font-bold`}>
+                        <TableCell colSpan={2} className={`text-right font-black text-sm py-3 ${textColor}`}>{totalLabel} ({filtered.length})</TableCell>
+                        <TableCell className={`font-black whitespace-nowrap ${textColor}`}>{filteredTotal.toLocaleString("ar-SA")} ريال</TableCell>
+                        <TableCell colSpan={6} />
+                      </TableRow>
+                    );
                   })()}
                 </TableBody>
               </Table>
@@ -2987,6 +4170,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     <TableHead className="text-right font-bold">المدينة</TableHead>
                     <TableHead className="text-right font-bold">النوع</TableHead>
                     <TableHead className="text-right font-bold">البريد</TableHead>
+                    <TableHead className="text-right font-bold">التقييم</TableHead>
                     <TableHead className="text-right font-bold">تاريخ الأرشفة</TableHead>
                     <TableHead className="text-right font-bold">الإجراءات</TableHead>
                   </TableRow>
@@ -3013,6 +4197,15 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-muted-foreground text-xs">{r.email ?? "—"}</TableCell>
+                      <TableCell className="whitespace-nowrap text-sm">
+                        {(r.ratingCount ?? 0) > 0 ? (
+                          <span className="flex items-center gap-1">
+                            <span className="text-amber-500">⭐</span>
+                            <span className="font-bold">{parseFloat(String(r.rating ?? "0")).toFixed(1)}</span>
+                            <span className="text-muted-foreground text-xs">({r.ratingCount ?? 0})</span>
+                          </span>
+                        ) : <span className="text-muted-foreground text-xs">—</span>}
+                      </TableCell>
                       <TableCell className="text-xs text-red-500 font-bold whitespace-nowrap">
                         {new Date(r.deletedAt).toLocaleDateString("ar-SA", { year: "numeric", month: "short", day: "numeric" })}
                       </TableCell>
@@ -3042,7 +4235,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   ))}
                   {(archivedRestaurants ?? []).length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
+                      <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
                         <Archive className="h-8 w-8 mx-auto mb-2 opacity-30" />
                         لا توجد منشآت مؤرشفة
                       </TableCell>
@@ -3062,33 +4255,57 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           {/* ── Left: Accounts list ── */}
           <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden md:col-span-1">
             <CardHeader className="bg-muted/30 border-b px-5 py-4 space-y-3">
-              <CardTitle className="font-black text-base flex items-center gap-2">
-                <MessageSquare className="h-4 w-4 text-primary" />
-                صناديق الحسابات
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="font-black text-base flex items-center gap-2">
+                  <MessageSquare className="h-4 w-4 text-primary" />
+                  صناديق الحسابات
+                  {inboxUnread > 0 && (
+                    <span className="min-w-[20px] h-5 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center px-1">
+                      {inboxUnread}
+                    </span>
+                  )}
+                </CardTitle>
                 {inboxUnread > 0 && (
-                  <span className="min-w-[20px] h-5 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center px-1">
-                    {inboxUnread}
-                  </span>
+                  <button
+                    onClick={() => {
+                      fetch(`${import.meta.env.BASE_URL}api/admin/messages/inbox/read-all`, { method: "PATCH", credentials: "include" })
+                        .then(() => queryClient.invalidateQueries({ queryKey: ["adminInbox"] }))
+                        .catch(() => {});
+                    }}
+                    className="text-[10px] font-bold text-muted-foreground hover:text-foreground border rounded-lg px-2 py-1 hover:bg-muted/40 transition-colors shrink-0"
+                    title="تعيين الكل كمقروء"
+                  >
+                    ✓ قراءة الكل
+                  </button>
                 )}
-              </CardTitle>
-              <div className="relative">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-                <input
-                  type="text"
-                  placeholder="بحث..."
-                  value={messagesSearch}
-                  onChange={(e) => setMessagesSearch(e.target.value)}
-                  className="w-full h-8 pr-8 pl-3 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                  dir="rtl"
-                />
+              </div>
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="بحث..."
+                    value={messagesSearch}
+                    onChange={(e) => setMessagesSearch(e.target.value)}
+                    className="w-full h-8 pr-8 pl-3 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    dir="rtl"
+                  />
+                </div>
+                <button
+                  onClick={() => setMessagesUnreadOnly((v) => !v)}
+                  className={`h-8 px-3 rounded-xl border text-xs font-bold transition-colors shrink-0 ${messagesUnreadOnly ? "bg-red-100 text-red-700 border-red-300" : "bg-background text-muted-foreground hover:text-foreground"}`}
+                  title="غير مقروءة فقط"
+                >
+                  غير مقروءة
+                </button>
               </div>
             </CardHeader>
             <div className="divide-y max-h-[600px] overflow-y-auto">
-              {accountList.filter((a) => !messagesSearch.trim() || a.name.toLowerCase().includes(messagesSearch.trim().toLowerCase())).length === 0 ? (
+              {accountList.filter((a) => (!messagesSearch.trim() || a.name.toLowerCase().includes(messagesSearch.trim().toLowerCase())) && (!messagesUnreadOnly || a.unread > 0)).length === 0 ? (
                 <div className="text-center py-10">
                   <p className="text-sm text-muted-foreground font-medium">{accountList.length === 0 ? "لا يوجد حسابات" : "لا توجد نتائج"}</p>
                 </div>
-              ) : accountList.filter((a) => !messagesSearch.trim() || a.name.toLowerCase().includes(messagesSearch.trim().toLowerCase())).map((acc) => (
+              ) : accountList.filter((a) => (!messagesSearch.trim() || a.name.toLowerCase().includes(messagesSearch.trim().toLowerCase())) && (!messagesUnreadOnly || a.unread > 0)).map((acc) => (
                 <button
                   key={acc.id}
                   onClick={() => {
@@ -3098,7 +4315,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     // Mark unread inbox messages for this restaurant as read
                     adminInbox
                       .filter((m) => m.restaurantId === acc.id && !m.isRead)
-                      .forEach((m) => markInboxRead.mutate({ messageId: m.id }, { onSuccess: () => void refetchAdminInbox() }));
+                      .forEach((m) => markInboxRead.mutate({ messageId: m.id }, { onSuccess: () => { void refetchAdminInbox(); queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); } }));
                   }}
                   className={cn(
                     "w-full text-right px-5 py-3.5 transition-colors flex items-start gap-3",
@@ -3157,9 +4374,16 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         </div>
                         <div>
                           <p className="font-black text-base">{acc?.name}</p>
-                          <div className="flex items-center gap-1.5 mt-0.5">
+                          <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                            {acc?.phone && <span className="text-[10px] text-muted-foreground font-mono" dir="ltr">{acc.phone}</span>}
+                            {acc?.cityNameAr && <span className="text-[10px] text-muted-foreground">📍 {acc.cityNameAr}</span>}
+                            {acc?.subscriptionStatus && (
+                              <span className={`text-[10px] font-bold ${acc.subscriptionStatus === "active" ? "text-emerald-600" : "text-red-500"}`}>
+                                {acc.subscriptionStatus === "active" ? "✓ نشط" : acc.subscriptionStatus === "expired" ? "منتهٍ" : "غير نشط"}
+                              </span>
+                            )}
                             <Lock className="h-3 w-3 text-amber-600" />
-                            <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wide">أرشيف قانوني — محمي من الحذف</span>
+                            <span className="text-[10px] font-bold text-amber-700">أرشيف قانوني</span>
                           </div>
                         </div>
                       </div>
@@ -3252,6 +4476,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                               ? "bg-primary text-primary-foreground rounded-tl-sm"
                               : "bg-muted text-foreground rounded-tr-sm")}>
                             <p className="font-bold text-xs opacity-70 mb-1">{msg.subject}</p>
+                            {msg.from === "admin" && msg.senderAdminName && (
+                              <p className="text-[10px] opacity-60 mb-1">بواسطة: {msg.senderAdminName}</p>
+                            )}
                             <p>{msg.body}</p>
                           </div>
                           <div className={cn("flex items-center gap-1.5 px-1", msg.from === "admin" ? "justify-end" : "justify-start")}>
@@ -3293,6 +4520,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           onApprovalChange={(id, status, reason) => handleApproval(id, status, reason)}
           onSubscriptionChange={(id, status) => handleSubscription(id, status)}
           adminRole={me.role}
+          onViewOwnerRestaurants={(ownerName) => { setAdminDetailId(null); setRestaurantSearch(ownerName); setTab("restaurants"); }}
+          onGoToOwner={(ownerId) => { setAdminDetailId(null); setTab("owners"); }}
         />
       )}
 
@@ -3784,7 +5013,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {tab === "staff" && <StaffTab />}
 
       {/* ── Owner Accounts Tab ── */}
-      {tab === "owners" && <OwnerAccountsTab />}
+      {tab === "owners" && <OwnerAccountsTab onViewOwnerRestaurants={(ownerName) => { setRestaurantSearch(ownerName); setTab("restaurants"); }} />}
 
       {/* ── Cities Tab ── */}
       {tab === "cities" && <CitiesTab />}
@@ -3793,6 +5022,100 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {tab === "audit" && <AuditTab />}
 
       {printInvoice && <PrintableInvoice invoice={printInvoice} onClose={() => setPrintInvoice(null)} />}
+
+      {/* ── Create Restaurant Dialog ── */}
+      {showCreateRestaurant && (
+        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 backdrop-blur-sm" dir="rtl">
+          <div className="relative w-full max-w-lg bg-background rounded-t-[2rem] md:rounded-[2rem] shadow-2xl flex flex-col max-h-[96dvh] md:max-h-[90vh]">
+            <div className="flex items-center gap-3 px-5 py-4 border-b shrink-0">
+              <Plus className="h-5 w-5 text-primary" />
+              <h2 className="font-black text-base flex-1">إضافة منشأة جديدة</h2>
+              <button onClick={() => setShowCreateRestaurant(false)} className="w-9 h-9 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80 transition-colors shrink-0"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="overflow-y-auto flex-1 p-5 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-muted-foreground mb-1 block">النوع</label>
+                  <select value={createRestaurantForm.kind} onChange={e => setCreateRestaurantForm(f => ({ ...f, kind: e.target.value as "restaurant" | "cafe" }))} className="w-full h-10 rounded-xl border px-3 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30">
+                    <option value="restaurant">مطعم</option>
+                    <option value="cafe">كفيه</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-muted-foreground mb-1 block">نوع الموقع</label>
+                  <select value={createRestaurantForm.venueType} onChange={e => setCreateRestaurantForm(f => ({ ...f, venueType: e.target.value as "standalone" | "hotel" }))} className="w-full h-10 rounded-xl border px-3 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30">
+                    <option value="standalone">مستقل</option>
+                    <option value="hotel">فندقي</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">حالة الاعتماد</label>
+                <select value={createRestaurantForm.approvalStatus ?? "approved"} onChange={e => setCreateRestaurantForm(f => ({ ...f, approvalStatus: e.target.value as "approved" | "pending" | "draft" | "rejected" | "hidden" }))} className="w-full h-10 rounded-xl border px-3 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30">
+                  <option value="approved">معتمد</option>
+                  <option value="pending">معلق</option>
+                  <option value="draft">مسودة</option>
+                  <option value="rejected">مرفوض</option>
+                  <option value="hidden">مخفي</option>
+                </select>
+              </div>
+              {[
+                { key: "name", label: "اسم المنشأة *", placeholder: "مطعم الأصيل", type: "text" },
+                { key: "phone", label: "رقم الجوال *", placeholder: "05XXXXXXXX", type: "text" },
+                { key: "email", label: "البريد الإلكتروني", placeholder: "info@example.com", type: "email" },
+                { key: "logoUrl", label: "رابط الشعار *", placeholder: "https://...", type: "url" },
+                { key: "googleMapsUrl", label: "رابط خرائط جوجل *", placeholder: "https://maps.google.com/...", type: "url" },
+                { key: "subscriptionEndsAt", label: "انتهاء الاشتراك *", placeholder: "YYYY-MM-DD", type: "date" },
+              ].map(({ key, label, placeholder, type }) => (
+                <div key={key}>
+                  <label className="text-xs font-bold text-muted-foreground mb-1 block">{label}</label>
+                  <input type={type} value={(createRestaurantForm as Record<string, string>)[key]} onChange={e => setCreateRestaurantForm(f => ({ ...f, [key]: e.target.value }))} placeholder={placeholder} className="w-full h-10 rounded-xl border px-3 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30" />
+                </div>
+              ))}
+              <div>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">المدينة *</label>
+                <select value={createRestaurantForm.cityId} onChange={e => setCreateRestaurantForm(f => ({ ...f, cityId: e.target.value }))} className="w-full h-10 rounded-xl border px-3 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30">
+                  <option value="">اختر مدينة</option>
+                  {(cities ?? []).map(c => <option key={c.id} value={c.id}>{c.nameAr}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">نوع المطبخ</label>
+                <select value={createRestaurantForm.cuisineType} onChange={e => setCreateRestaurantForm(f => ({ ...f, cuisineType: e.target.value }))} className="w-full h-10 rounded-xl border px-3 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30">
+                  <option value="">اختر نوع المطبخ</option>
+                  {["عالمي","سعودي","إماراتي","كويتي","قطري","بحريني","عُماني","سوري","لبناني","أردني","فلسطيني","عراقي","يمني","مصري","مغربي","تونسي","جزائري","ليبي","سوداني","صومالي","تركي","إيراني","أفغاني","هندي","باكستاني","بنغلاديشي","سريلانكي","نيبالي","آسيوي","صيني","ياباني","كوري","تايلندي","فيتنامي","إندونيسي","ماليزي","فلبيني","سنغافوري","منغولي","أوزبكي","إيطالي","فرنسي","إسباني","يوناني","بريطاني","ألماني","روسي","برتغالي","هولندي","سويسري","بولندي","أوكراني","صربي","بلجيكي","أمريكي","مكسيكي","برازيلي","أرجنتيني","كولومبي","بيروفي","كاريبي","كندي","إثيوبي","نيجيري","كيني","جنوب أفريقي","غاني","أسترالي","نيوزيلندي","مأكولات بحرية","مشويات","بيتزا","برجر","ستيك","سوشي","حلويات","معجنات","قهوة مختصة","فطور","نباتي","صحي"].map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">وصف المنشأة *</label>
+                <textarea value={createRestaurantForm.summary} onChange={e => setCreateRestaurantForm(f => ({ ...f, summary: e.target.value.slice(0, 500) }))} placeholder="وصف مختصر عن المنشأة..." rows={3} maxLength={500} className="w-full rounded-xl border px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none" />
+                {createRestaurantForm.summary.length > 400 && <p className="text-[10px] text-muted-foreground text-left">{createRestaurantForm.summary.length}/500</p>}
+              </div>
+            </div>
+            <div className="flex gap-3 px-5 py-4 border-t shrink-0">
+              <button
+                onClick={() => {
+                  const f = createRestaurantForm;
+                  if (!f.name.trim() || !f.cityId || !f.phone.trim() || !f.logoUrl.trim() || !f.googleMapsUrl.trim() || !f.summary.trim() || !f.subscriptionEndsAt) {
+                    toast({ title: "يرجى تعبئة جميع الحقول المطلوبة (*)", variant: "destructive" }); return;
+                  }
+                  if (!f.logoUrl.startsWith("https://")) { toast({ title: "رابط الشعار يجب أن يبدأ بـ https://", variant: "destructive" }); return; }
+                  if (!f.googleMapsUrl.startsWith("https://")) { toast({ title: "رابط الخريطة يجب أن يبدأ بـ https://", variant: "destructive" }); return; }
+                  adminCreateRestaurant.mutate({ data: { cityId: Number(f.cityId), name: f.name.trim(), phone: f.phone.trim(), logoUrl: f.logoUrl.trim(), googleMapsUrl: f.googleMapsUrl.trim(), summary: f.summary.trim(), subscriptionEndsAt: f.subscriptionEndsAt, kind: f.kind, venueType: f.venueType, approvalStatus: f.approvalStatus, ...(f.cuisineType ? { cuisineType: f.cuisineType } : {}), ...(f.email ? { email: f.email.trim() } : {}) } }, {
+                    onSuccess: () => { toast({ title: "✅ تمت إضافة المنشأة بنجاح" }); setShowCreateRestaurant(false); queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); queryClient.invalidateQueries({ queryKey: getListAdminRestaurantsQueryKey() }); },
+                    onError: (err: Error) => { const isDup = err.message.includes("409") || err.message.toLowerCase().includes("duplicate") || err.message.toLowerCase().includes("email"); toast({ title: isDup ? "البريد الإلكتروني مسجل مسبقاً" : "خطأ في الإضافة", description: isDup ? "يوجد حساب آخر بنفس البريد الإلكتروني، جرّب بريداً آخر" : err.message, variant: "destructive" }); },
+                  });
+                }}
+                disabled={adminCreateRestaurant.isPending}
+                className="flex-1 h-10 bg-primary text-primary-foreground rounded-xl font-bold text-sm hover:bg-primary/90 transition-colors disabled:opacity-60"
+              >
+                {adminCreateRestaurant.isPending ? "جاري الإضافة…" : "إضافة المنشأة"}
+              </button>
+              <button onClick={() => setShowCreateRestaurant(false)} className="h-10 px-5 rounded-xl border font-bold text-sm hover:bg-muted/50 transition-colors">إلغاء</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -12,4 +12,5 @@ export type AdminRestaurantFullOwner = {
   email: string;
   phone?: string | null;
   isActive: boolean;
+  commercialRegNumber?: string | null;
 } | null;

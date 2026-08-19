@@ -6,25 +6,35 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ApprovalStatus } from "./approvalStatus";
+import type { BranchSummaryVenueType } from "./branchSummaryVenueType";
 import type { RestaurantKind } from "./restaurantKind";
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export interface BranchSummary {
   id: number;
   name: string;
+  email?: string | null;
   kind: RestaurantKind;
   cityId: number;
   cityNameAr?: string | null;
+  cityNameEn?: string | null;
   logoUrl?: string | null;
   approvalStatus: ApprovalStatus;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt: Date;
-  rating?: string;
-  ratingCount?: number;
+  rating: string;
+  ratingCount: number;
   rejectionReason?: string | null;
   commercialRegImageUrl?: string | null;
   pendingInvoiceCount?: number;
   unreadMessageCount?: number;
+  requiresReApproval?: boolean;
+  commercialRegNumber?: string | null;
+  venueType?: BranchSummaryVenueType;
+  /** First venue image URL for branch list cards */
+  coverImageUrl?: string | null;
+  /** Internal notes visible to the owner (e.g. rejection details) */
+  adminNotes?: string | null;
   createdAt?: Date;
   updatedAt?: Date;
 }

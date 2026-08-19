@@ -16,4 +16,6 @@ export interface OwnerProfile {
   commercialRegFileUrl?: string | null;
   isActive: boolean;
   createdAt?: string;
+  /** Number of unread admin-to-branch messages across all the owner's branches */
+  unreadMessageCount: number;
 }

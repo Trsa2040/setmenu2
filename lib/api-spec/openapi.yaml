@@ -35,6 +35,100 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /admin/cities:
+    get:
+      operationId: listAdminCities
+      tags: [admin]
+      summary: List all cities (admin, includes inactive) with optional pagination and search
+      parameters:
+        - in: query
+          name: search
+          schema: { type: string }
+          description: Partial match on nameAr or nameEn
+        - in: query
+          name: isActive
+          schema: { type: boolean }
+          description: Filter by active status
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 200 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: All cities
+          headers:
+            X-Total-Count:
+              schema: { type: integer }
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/City"
+    post:
+      operationId: createAdminCity
+      tags: [admin]
+      summary: Create a city (super_admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCityRequest"
+      responses:
+        "201":
+          description: Created city
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/City"
+  /admin/cities/{cityId}:
+    patch:
+      operationId: updateAdminCity
+      tags: [admin]
+      summary: Update a city (super_admin only)
+      parameters:
+        - in: path
+          name: cityId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCityRequest"
+      responses:
+        "200":
+          description: Updated city
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/City"
+    delete:
+      operationId: deleteAdminCity
+      tags: [admin]
+      summary: Delete a city (super_admin only)
+      parameters:
+        - in: path
+          name: cityId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required: [ok]
   /cities:
     get:
       operationId: listCities
@@ -111,6 +205,30 @@ paths:
                   ok:
                     type: boolean
                 required: [ok]
+  /restaurants/cities:
+    get:
+      operationId: listRestaurantCities
+      tags: [restaurants]
+      summary: List cities that have at least one active/approved restaurant
+      responses:
+        "200":
+          description: City list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [cityId, cityNameAr, cityNameEn, restaurantCount]
+                  properties:
+                    cityId:
+                      type: integer
+                    cityNameAr:
+                      type: string
+                    cityNameEn:
+                      type: string
+                    restaurantCount:
+                      type: integer
   /restaurants:
     post:
       operationId: createRestaurant
@@ -173,6 +291,17 @@ paths:
             minimum: 1
             maximum: 5
         - in: query
+          name: maxRating
+          schema:
+            type: number
+            minimum: 1
+            maximum: 5
+        - in: query
+          name: mealType
+          schema:
+            $ref: "#/components/schemas/MealType"
+          description: Filter to restaurants that have at least one active package of this meal type
+        - in: query
           name: sort
           schema:
             type: string
@@ -180,6 +309,11 @@ paths:
       responses:
         "200":
           description: Restaurants
+          headers:
+            X-Total-Count:
+              schema:
+                type: integer
+              description: Total number of matching restaurants (before pagination)
           content:
             application/json:
               schema:
@@ -260,7 +394,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RestaurantDetail"
+  /restaurants/{restaurantId}/daily-analytics:
+    get:
+      operationId: getBranchDailyAnalytics
+      tags: [restaurants]
+      summary: Daily analytics for a branch (owner or admin, last 30 days default)
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+        - in: query
+          name: dateFrom
+          schema: { type: string, format: date }
+          description: Start date (YYYY-MM-DD). Default is 30 days ago.
+        - in: query
+          name: dateTo
+          schema: { type: string, format: date }
+          description: End date (YYYY-MM-DD). Default is today.
+      responses:
+        "200":
+          description: Daily analytics rows
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: integer }
+                    restaurantId: { type: integer }
+                    day: { type: string, format: date }
+                    visitClicks: { type: integer }
+                    callClicks: { type: integer }
+                    locationClicks: { type: integer }
+                    shareClicks: { type: integer }
+                  required: [id, restaurantId, day, visitClicks, callClicks, locationClicks, shareClicks]
+        "404":
+          description: Branch not found
   /restaurants/{restaurantId}/menu-items:
+    get:
+      operationId: listMenuItems
+      tags: [restaurants]
+      summary: Get menu items for a restaurant (public for active restaurants; owner-accessible for own branches)
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+        - in: query
+          name: category
+          schema: { type: string, enum: [breakfast, lunch, dinner, general] }
+      responses:
+        "200":
+          description: Menu items list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MenuItem"
+        "404":
+          description: Restaurant not found
     put:
       operationId: replaceMenuItems
       tags: [restaurants]
@@ -353,12 +542,36 @@ paths:
             schema:
               $ref: "#/components/schemas/RecordEventRequest"
       responses:
+        "200":
+          description: Duplicate event — deduplicated (already recorded this session)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deduplicated:
+                    type: boolean
+                required: [deduplicated]
         "201":
           description: Recorded event
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AnalyticsSummary"
+  /restaurants/{restaurantId}/ratings:
+    get:
+      operationId: getRestaurantRatings
+      tags: [restaurants]
+      summary: Get aggregate rating for a restaurant
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      responses:
+        "200":
+          description: Rating summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RatingResult"
   /restaurants/{restaurantId}/rate:
     post:
       operationId: rateRestaurant
@@ -379,6 +592,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RatingResult"
+  /owner/account:
+    delete:
+      operationId: deleteOwnerAccount
+      tags: [restaurants]
+      summary: Owner self-service account deletion (only allowed when no approved+active branches)
+      responses:
+        "200":
+          description: Account deactivated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "409":
+          description: Cannot delete while active branches exist
   /owner/auth/password:
     patch:
       operationId: changeOwnerPassword
@@ -483,6 +710,34 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BranchSummary"
+  /owner/branches/{branchId}/menu-items:
+    get:
+      operationId: listOwnerBranchMenuItems
+      tags: [restaurants]
+      summary: List menu items for a specific owner branch
+      parameters:
+        - in: path
+          name: branchId
+          required: true
+          schema:
+            type: integer
+        - in: query
+          name: category
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Menu items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MenuItem"
+        "403":
+          description: Forbidden
+        "404":
+          description: Branch not found
   /owner/branches/{branchId}:
     get:
       operationId: getOwnerBranch
@@ -644,9 +899,34 @@ paths:
         - in: query
           name: restaurantId
           schema: { type: integer }
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [active, paused, pending, all]
+          description: "Filter by ad status. Use 'all' to retrieve every ad regardless of isActive. Default: active ads only."
+        - in: query
+          name: dateFrom
+          schema: { type: string, format: date }
+          description: Filter ads whose startDate is on or after this date (YYYY-MM-DD)
+        - in: query
+          name: dateTo
+          schema: { type: string, format: date }
+          description: Filter ads whose startDate is on or before this date (YYYY-MM-DD)
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0 }
       responses:
         "200":
           description: Owner's ad list
+          headers:
+            X-Total-Count:
+              schema:
+                type: integer
+              description: Total number of matching ads (before pagination)
           content:
             application/json:
               schema:
@@ -654,6 +934,43 @@ paths:
                 items:
                   $ref: "#/components/schemas/OwnerAdItem"
   /owner/branches/{branchId}/ads:
+    get:
+      operationId: listOwnerBranchAds
+      tags: [restaurants]
+      summary: List ads for a specific owner branch (status filter, pagination)
+      parameters:
+        - in: path
+          name: branchId
+          required: true
+          schema:
+            type: integer
+        - in: query
+          name: status
+          required: false
+          schema:
+            type: string
+            enum: [all, active, paused, ended]
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+        - in: query
+          name: offset
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of ads for the branch
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ad"
+        "403":
+          description: Branch does not belong to this owner
     post:
       operationId: createOwnerAd
       tags: [restaurants]
@@ -681,17 +998,12 @@ paths:
           description: Invalid request
         "403":
           description: Branch does not belong to this owner
-  /owner/branches/{branchId}/ads/{adId}:
+  /owner/ads/{adId}:
     patch:
       operationId: updateOwnerAd
       tags: [restaurants]
-      summary: Owner edits a pending/paused ad they created
+      summary: Owner edits title, description, imageUrl, dates, or isActive of a non-ended ad
       parameters:
-        - in: path
-          name: branchId
-          required: true
-          schema:
-            type: integer
         - in: path
           name: adId
           required: true
@@ -706,14 +1018,25 @@ paths:
               properties:
                 title:
                   type: string
+                  maxLength: 100
                 description:
                   type: string
+                  maxLength: 300
+                  nullable: true
                 imageUrl:
                   type: string
+                  nullable: true
                 startDate:
                   type: string
+                  format: date-time
+                  nullable: true
                 endDate:
                   type: string
+                  format: date-time
+                  nullable: true
+                isActive:
+                  type: boolean
+                  nullable: true
       responses:
         "200":
           description: Updated ad
@@ -722,21 +1045,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/OwnerAdItem"
         "400":
-          description: Validation error or ad is active
-        "403":
-          description: Not owner's branch
+          description: Validation error
+        "401":
+          description: Not authenticated
         "404":
-          description: Ad not found
+          description: Ad not found or not owned
+        "409":
+          description: Ad has already ended
     delete:
       operationId: deleteOwnerAd
       tags: [restaurants]
-      summary: Owner cancels/deletes a pending ad they created
+      summary: Owner deletes a future-dated or paused ad (not running or ended)
       parameters:
-        - in: path
-          name: branchId
-          required: true
-          schema:
-            type: integer
         - in: path
           name: adId
           required: true
@@ -752,10 +1072,12 @@ paths:
                 properties:
                   ok:
                     type: boolean
-        "403":
-          description: Branch does not belong to this owner
+        "401":
+          description: Not authenticated
         "404":
-          description: Ad not found
+          description: Ad not found or not owned
+        "409":
+          description: Ad is currently running or has ended
   /ads:
     get:
       operationId: listAds
@@ -804,8 +1126,27 @@ paths:
           name: status
           schema: { type: string, enum: [active, paused, ended] }
         - in: query
+          name: cityId
+          schema: { type: integer }
+        - in: query
           name: search
           schema: { type: string }
+        - in: query
+          name: isActive
+          schema: { type: boolean }
+          description: Filter to ads where today is between startDate and endDate
+        - in: query
+          name: dateFrom
+          schema: { type: string, format: date }
+          description: Filter ads whose startDate is on or after this date (YYYY-MM-DD)
+        - in: query
+          name: dateTo
+          schema: { type: string, format: date }
+          description: Filter ads whose startDate is on or before this date (YYYY-MM-DD)
+        - in: query
+          name: sort
+          schema: { type: string, enum: [createdAt, startDate, endDate, price] }
+          description: Sort order (all descending). Default is createdAt.
         - in: query
           name: limit
           schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
@@ -889,7 +1230,7 @@ paths:
           schema: { type: integer }
         - in: query
           name: status
-          schema: { type: string, enum: [pending, paid, cancelled] }
+          schema: { type: string, enum: [pending, paid, cancelled, overdue] }
         - in: query
           name: search
           schema: { type: string }
@@ -900,11 +1241,25 @@ paths:
           name: offset
           schema: { type: integer }
         - in: query
-          name: fromDate
-          schema: { type: string, format: date }
+          name: sort
+          schema: { type: string, enum: [createdAt, dueDate, amount] }
+          description: Sort order (all descending). Default is createdAt.
         - in: query
-          name: toDate
+          name: ownerName
+          schema: { type: string }
+          description: Filter by owner account name (ILIKE)
+        - in: query
+          name: ownerEmail
+          schema: { type: string }
+          description: Filter by owner account email (ILIKE)
+        - in: query
+          name: dateFrom
           schema: { type: string, format: date }
+          description: Filter ad invoices by dueDate on or after this date (YYYY-MM-DD)
+        - in: query
+          name: dateTo
+          schema: { type: string, format: date }
+          description: Filter ad invoices by dueDate on or before this date (YYYY-MM-DD)
       responses:
         "200":
           description: Ad invoices
@@ -934,6 +1289,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdInvoiceWithDetails"
+  /admin/export/restaurants:
+    get:
+      operationId: exportAdminRestaurants
+      tags: [admin]
+      summary: Export all active restaurants as CSV (super_admin only)
+      parameters:
+        - in: query
+          name: cityId
+          schema: { type: integer }
+          description: Filter by city
+        - in: query
+          name: approvalStatus
+          schema: { $ref: "#/components/schemas/ApprovalStatus" }
+          description: Filter by approval status
+        - in: query
+          name: kind
+          schema: { type: string, enum: [restaurant, cafe, both] }
+          description: Filter by restaurant kind
+      responses:
+        "200":
+          description: CSV file download (up to 10,000 rows)
+          content:
+            text/csv:
+              schema: { type: string }
+  /admin/export/invoices:
+    get:
+      operationId: exportAdminInvoices
+      tags: [admin]
+      summary: Export subscription and ad invoices as a merged CSV (super_admin / finance_manager only)
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [pending, paid, cancelled, overdue] }
+          description: Filter by invoice status
+        - in: query
+          name: dateFrom
+          schema: { type: string, format: date }
+          description: Filter invoices with dueDate on or after this date
+        - in: query
+          name: dateTo
+          schema: { type: string, format: date }
+          description: Filter invoices with dueDate up to and including this date
+      responses:
+        "200":
+          description: CSV file download (up to 5,000 rows per invoice type)
+          content:
+            text/csv:
+              schema: { type: string }
   /admin/ad-invoices/{invoiceId}:
     patch:
       operationId: updateAdInvoice
@@ -969,6 +1372,43 @@ paths:
                 $ref: "#/components/schemas/OkResponse"
         "404":
           description: Not found
+  /admin/statistics/monthly:
+    get:
+      operationId: getAdminMonthlyStatistics
+      tags: [admin]
+      summary: Monthly signups and revenue — rolling 12 months by default, or a specific calendar year
+      parameters:
+        - in: query
+          name: year
+          schema: { type: integer, minimum: 2000, maximum: 2100 }
+          description: Calendar year to report (e.g. 2025). Omit for rolling 12-month window.
+      responses:
+        "200":
+          description: Monthly statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  months:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        month:
+                          type: string
+                          description: "YYYY-MM"
+                        signups:
+                          type: integer
+                        subscriptionRevenue:
+                          type: number
+                        adRevenue:
+                          type: number
+                        revenue:
+                          type: number
+                          description: Total revenue (subscriptionRevenue + adRevenue)
+                      required: [month, signups, subscriptionRevenue, adRevenue, revenue]
+                required: [months]
   /admin/subscription-invoices:
     get:
       operationId: listSubscriptionInvoices
@@ -980,7 +1420,7 @@ paths:
           schema: { type: integer }
         - in: query
           name: status
-          schema: { type: string, enum: [pending, paid, cancelled] }
+          schema: { type: string, enum: [pending, paid, cancelled, overdue] }
         - in: query
           name: search
           schema: { type: string }
@@ -991,11 +1431,25 @@ paths:
           name: offset
           schema: { type: integer }
         - in: query
-          name: fromDate
-          schema: { type: string, format: date }
+          name: sort
+          schema: { type: string, enum: [createdAt, dueDate, amount] }
+          description: Sort order (all descending). Default is createdAt.
         - in: query
-          name: toDate
+          name: ownerName
+          schema: { type: string }
+          description: Filter by owner account name (ILIKE)
+        - in: query
+          name: ownerEmail
+          schema: { type: string }
+          description: Filter by owner account email (ILIKE)
+        - in: query
+          name: dateFrom
           schema: { type: string, format: date }
+          description: Filter invoices with dueDate on or after this date (YYYY-MM-DD)
+        - in: query
+          name: dateTo
+          schema: { type: string, format: date }
+          description: Filter invoices with dueDate up to and including this date (YYYY-MM-DD)
       responses:
         "200":
           description: Subscription invoices
@@ -1052,22 +1506,61 @@ paths:
       parameters:
         - $ref: "#/components/parameters/InvoiceId"
       responses:
-        "200":
-          description: Deleted
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/OkResponse"
+        "204":
+          description: Deleted successfully (no content)
         "404":
           description: Not found
   /admin/owner-accounts:
+    post:
+      operationId: createAdminOwnerAccount
+      tags: [admin]
+      summary: Manually create an owner account (super_admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdminOwnerAccountRequest"
+      responses:
+        "201":
+          description: Created owner account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOwnerAccountSummary"
+        "409":
+          description: Email already registered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiError" }
     get:
       operationId: listAdminOwnerAccounts
       tags: [admin]
       summary: List all owner accounts (admin only)
+      parameters:
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: isActive
+          schema: { type: boolean }
+        - in: query
+          name: subscriptionStatus
+          schema: { type: string, enum: [active, expired, inactive] }
+          description: Filter owners who have at least one branch with this subscription status
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 1000 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0 }
       responses:
         "200":
           description: Owner account list
+          headers:
+            X-Total-Count:
+              schema: { type: integer }
+              description: Total number of matching owner accounts (for pagination)
           content:
             application/json:
               schema:
@@ -1164,6 +1657,44 @@ paths:
                 $ref: "#/components/schemas/OkResponse"
         "404":
           description: Not found
+  /admin/analytics:
+    get:
+      operationId: getAdminAnalytics
+      tags: [admin]
+      security:
+        - sessionCookie: []
+      summary: Platform-wide daily analytics (click events) for last N days
+      parameters:
+        - in: query
+          name: from
+          schema: { type: string, format: date }
+          description: Start date (YYYY-MM-DD). Defaults to 30 days ago.
+        - in: query
+          name: to
+          schema: { type: string, format: date }
+          description: End date (YYYY-MM-DD). Defaults to today.
+      responses:
+        "200":
+          description: Daily analytics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  from: { type: string, format: date }
+                  to: { type: string, format: date }
+                  daily:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        day: { type: string, format: date }
+                        visitClicks: { type: integer }
+                        callClicks: { type: integer }
+                        locationClicks: { type: integer }
+                        shareClicks: { type: integer }
+                      required: [day, visitClicks, callClicks, locationClicks, shareClicks]
+                required: [from, to, daily]
   /admin/overview:
     get:
       operationId: getAdminOverview
@@ -1174,7 +1705,17 @@ paths:
           name: approvalStatus
           schema:
             type: string
-            enum: [draft, pending, approved, rejected]
+            enum: [draft, pending, approved, rejected, hidden]
+          description: Filter embedded restaurant list by approval status
+        - in: query
+          name: name
+          schema: { type: string }
+          description: Case-insensitive substring search on restaurant name
+        - in: query
+          name: requiresReApproval
+          schema:
+            type: boolean
+          description: Filter to restaurants that require re-approval after a profile update
       responses:
         "200":
           description: Admin overview
@@ -1182,6 +1723,152 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminOverview"
+  /admin/restaurants:
+    get:
+      operationId: listAdminRestaurants
+      tags: [admin]
+      summary: Paginated list of all restaurants for admin
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: approvalStatus
+          schema:
+            $ref: "#/components/schemas/ApprovalStatus"
+        - in: query
+          name: subscriptionStatus
+          schema:
+            $ref: "#/components/schemas/SubscriptionStatus"
+        - in: query
+          name: cityId
+          schema:
+            type: integer
+        - in: query
+          name: requiresReApproval
+          schema:
+            type: boolean
+        - in: query
+          name: kind
+          schema:
+            type: string
+            enum: [restaurant, cafe, both]
+          description: Filter by restaurant kind
+        - in: query
+          name: venueType
+          schema:
+            type: string
+            enum: [standalone, hotel]
+          description: Filter by venue type
+        - in: query
+          name: subscriptionExpiringSoon
+          schema:
+            type: integer
+            minimum: 1
+          description: Filter restaurants whose subscription ends within N days (e.g. 7 or 30)
+        - in: query
+          name: ownerName
+          schema:
+            type: string
+          description: Filter by owner account name (partial match)
+        - in: query
+          name: ownerEmail
+          schema:
+            type: string
+          description: Filter by owner account email (partial match)
+        - in: query
+          name: hasAdminNotes
+          schema: { type: boolean }
+          description: Filter to restaurants that have (true) or lack (false) admin notes
+        - in: query
+          name: createdFrom
+          schema:
+            type: string
+            format: date
+          description: Filter restaurants created on or after this date (YYYY-MM-DD)
+        - in: query
+          name: createdTo
+          schema:
+            type: string
+            format: date
+          description: Filter restaurants created up to and including this date (YYYY-MM-DD)
+        - in: query
+          name: minRating
+          schema: { type: number, format: float, minimum: 0, maximum: 5 }
+          description: Filter restaurants with average rating >= this value
+        - in: query
+          name: maxRating
+          schema: { type: number, format: float, minimum: 0, maximum: 5 }
+          description: Filter restaurants with average rating <= this value
+        - in: query
+          name: sort
+          schema:
+            type: string
+            enum: [updatedAt, createdAt, name, rating, ratingCount]
+          description: Sort order (default updatedAt desc)
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        "200":
+          description: Restaurant list
+          headers:
+            X-Total-Count:
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminRestaurantStatus"
+    post:
+      operationId: adminCreateRestaurant
+      tags: [admin]
+      summary: Admin create a restaurant directly (super_admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cityId: { type: integer }
+                name: { type: string, maxLength: 100 }
+                phone: { type: string }
+                googleMapsUrl: { type: string }
+                logoUrl: { type: string }
+                summary: { type: string }
+                subscriptionEndsAt: { type: string, format: date }
+                kind: { $ref: "#/components/schemas/RestaurantKind" }
+                venueType: { type: string, enum: [standalone, hotel] }
+                cuisineType: { type: string, nullable: true }
+                email: { type: string, format: email, nullable: true }
+                ownerAccountId: { type: integer, nullable: true }
+                commercialRegImageUrl: { type: string, nullable: true }
+                commercialRegNumber: { type: string, nullable: true }
+                commercialRegName: { type: string, nullable: true }
+                shopLicenseImageUrl: { type: string, nullable: true }
+                adminNotes: { type: string, nullable: true }
+                approvalStatus: { $ref: "#/components/schemas/ApprovalStatus" }
+                subscriptionStatus: { $ref: "#/components/schemas/SubscriptionStatus" }
+              required: [cityId, name, phone, googleMapsUrl, logoUrl, summary, subscriptionEndsAt]
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRestaurantFull"
   /admin/restaurants/{restaurantId}:
     delete:
       operationId: deleteRestaurant
@@ -1189,17 +1876,157 @@ paths:
       summary: Soft-delete (archive) a restaurant
       parameters:
         - $ref: "#/components/parameters/RestaurantId"
+        - in: query
+          name: force
+          schema:
+            type: boolean
+          description: Required when restaurant is currently approved + active with a valid subscription
       responses:
         "204":
           description: Restaurant archived successfully
+        "409":
+          description: Restaurant is active; pass force=true to confirm deletion
+  /admin/restaurants/{restaurantId}/profile:
+    patch:
+      operationId: adminUpdateRestaurantProfile
+      tags: [admin]
+      summary: Admin update of a restaurant's profile fields (super_admin only)
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                phone:
+                  type: string
+                  nullable: true
+                summary:
+                  type: string
+                  maxLength: 500
+                  nullable: true
+                commercialRegNumber:
+                  type: string
+                  pattern: '^\d{10}$'
+                  nullable: true
+                commercialRegName:
+                  type: string
+                  nullable: true
+                  maxLength: 200
+                cityId:
+                  type: integer
+                logoUrl:
+                  type: string
+                  nullable: true
+                  description: Must start with https://
+                googleMapsUrl:
+                  type: string
+                  nullable: true
+                  description: Must start with https://
+                kind:
+                  $ref: "#/components/schemas/RestaurantKind"
+                cuisineType:
+                  type: string
+                  nullable: true
+                venueType:
+                  type: string
+                  enum: [standalone, hotel]
+                latitude:
+                  type: number
+                  format: float
+                  minimum: -90
+                  maximum: 90
+                  nullable: true
+                longitude:
+                  type: number
+                  format: float
+                  minimum: -180
+                  maximum: 180
+                  nullable: true
+                commercialRegImageUrl:
+                  type: string
+                  nullable: true
+                  maxLength: 1000
+                  description: URL of the commercial registration image (must start with https://)
+                shopLicenseImageUrl:
+                  type: string
+                  nullable: true
+                  maxLength: 1000
+                  description: URL of the shop license image (must start with https://)
+                ownerAccountId:
+                  type: integer
+                  nullable: true
+                  description: Set to link an owner account; null to unlink
+      responses:
+        "200":
+          description: Updated restaurant detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRestaurantFull"
+        "400":
+          description: Validation error
+        "404":
+          description: Not found
+        "409":
+          description: Duplicate name, email, or CR number
   /admin/restaurants/archived:
     get:
       operationId: getArchivedRestaurants
       tags: [admin]
-      summary: List all archived (soft-deleted) restaurants
+      summary: List all archived (soft-deleted) restaurants with optional filters
+      parameters:
+        - in: query
+          name: search
+          schema: { type: string }
+          description: Partial match on name or email
+        - in: query
+          name: cityId
+          schema: { type: integer }
+        - in: query
+          name: approvalStatus
+          schema:
+            $ref: "#/components/schemas/ApprovalStatus"
+        - in: query
+          name: kind
+          schema:
+            type: string
+            enum: [restaurant, cafe, both]
+          description: Filter by restaurant kind
+        - in: query
+          name: subscriptionStatus
+          schema:
+            $ref: "#/components/schemas/SubscriptionStatus"
+          description: Filter by subscription status at time of archival
+        - in: query
+          name: dateFrom
+          schema: { type: string, format: date }
+          description: Filter archived on or after this date
+        - in: query
+          name: dateTo
+          schema: { type: string, format: date }
+          description: Filter archived up to and including this date
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
       responses:
         "200":
           description: Archived restaurants
+          headers:
+            X-Total-Count:
+              schema: { type: integer }
           content:
             application/json:
               schema:
@@ -1246,6 +2073,75 @@ paths:
                 $ref: "#/components/schemas/AdminRestaurantFull"
         "404":
           description: Not found
+  /admin/restaurants/{restaurantId}/packages:
+    post:
+      operationId: adminCreateRestaurantPackage
+      tags: [admin]
+      summary: Create a meal package for a restaurant (super_admin, verifier)
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMealPackageRequest"
+      responses:
+        "201":
+          description: Package created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MealPackage"
+        "400":
+          description: Validation error
+        "404":
+          description: Restaurant not found
+  /admin/restaurants/{restaurantId}/packages/{packageId}:
+    patch:
+      operationId: adminUpdateRestaurantPackage
+      tags: [admin]
+      summary: Update a meal package (super_admin, verifier)
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+        - name: packageId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMealPackageRequest"
+      responses:
+        "200":
+          description: Package updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MealPackage"
+        "400":
+          description: Validation error
+        "404":
+          description: Package not found
+    delete:
+      operationId: adminDeleteRestaurantPackage
+      tags: [admin]
+      summary: Permanently delete a meal package (super_admin only)
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+        - name: packageId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Package deleted
+        "404":
+          description: Package not found
   /admin/restaurants/{restaurantId}/reset-rating:
     post:
       operationId: resetRestaurantRating
@@ -1258,6 +2154,24 @@ paths:
           description: Rating reset successfully
         "404":
           description: Restaurant not found
+  /admin/restaurants/{restaurantId}/clear-reapproval:
+    patch:
+      operationId: clearRestaurantReapproval
+      tags: [admin]
+      summary: Clear the requiresReApproval flag without changing approval status
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      responses:
+        "200":
+          description: Flag cleared
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required: [ok]
   /admin/restaurants/{restaurantId}/approval:
     patch:
       operationId: updateRestaurantApproval
@@ -1320,9 +2234,30 @@ paths:
       operationId: listOwnerMessages
       tags: [owner]
       summary: List messages for the logged-in owner's branches
+      parameters:
+        - in: query
+          name: restaurantId
+          schema: { type: integer }
+          description: Filter messages to a specific branch
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: isRead
+          schema: { type: boolean }
+          description: Filter by read status (true = read only, false = unread only)
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
       responses:
         "200":
           description: Messages list
+          headers:
+            X-Total-Count:
+              schema: { type: integer }
           content:
             application/json:
               schema:
@@ -1360,6 +2295,45 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/OwnerToAdminMessage"
+  /owner/overview:
+    get:
+      operationId: getOwnerOverview
+      tags: [owner]
+      summary: Owner account overview stats
+      responses:
+        "200":
+          description: Overview
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalBranches: { type: integer }
+                  activeBranches: { type: integer }
+                  pendingBranches: { type: integer }
+                  unreadMessages: { type: integer }
+                  pendingInvoices: { type: integer }
+                  totalSubscriptionRevenuePaid: { type: number }
+                required: [totalBranches, activeBranches, pendingBranches, unreadMessages, pendingInvoices, totalSubscriptionRevenuePaid]
+  /owner/messages/read-all:
+    patch:
+      operationId: markAllMessagesRead
+      tags: [owner]
+      summary: Mark all branch messages as read
+      parameters:
+        - in: query
+          name: restaurantId
+          schema: { type: integer }
+          description: Limit to a specific branch (optional)
+      responses:
+        "200":
+          description: Number of messages marked as read
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updated: { type: integer }
   /owner/messages/{messageId}/read:
     patch:
       operationId: markMessageRead
@@ -1383,20 +2357,82 @@ paths:
       operationId: listOwnerInvoices
       tags: [owner]
       summary: List all invoices (subscription + ad) for the owner's branches
+      parameters:
+        - in: query
+          name: type
+          schema:
+            type: string
+            enum: [subscription, ad]
+          description: Filter by invoice type
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, paid, cancelled, overdue]
+          description: Filter by status; overdue = pending invoices past their due date
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
       responses:
         "200":
           description: Invoices list
+          headers:
+            X-Total-Count:
+              schema: { type: integer }
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: "#/components/schemas/OwnerInvoiceItem"
+  /admin/messages/inbox/read-all:
+    patch:
+      operationId: markAllInboxRead
+      tags: [admin]
+      summary: Mark all unread owner messages as read
+      responses:
+        "200":
+          description: Count of messages marked read
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  markedCount:
+                    type: integer
+                required: [ok, markedCount]
   /admin/messages/inbox:
     get:
       operationId: listAdminInbox
       tags: [admin]
       summary: List messages sent by owners to admin
+      parameters:
+        - in: query
+          name: restaurantId
+          schema: { type: integer }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: unread
+          schema: { type: boolean }
+        - in: query
+          name: dateFrom
+          schema: { type: string, format: date }
+        - in: query
+          name: dateTo
+          schema: { type: string, format: date }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 500 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0 }
       responses:
         "200":
           description: Inbox list
@@ -1424,11 +2460,55 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OwnerToAdminMessage"
+  /admin/messages/{messageId}:
+    delete:
+      operationId: deleteAdminMessage
+      tags: [admin]
+      summary: Delete a branch message
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
   /admin/messages:
     get:
       operationId: listAdminMessages
       tags: [admin]
       summary: List all branch messages
+      parameters:
+        - in: query
+          name: restaurantId
+          schema: { type: integer }
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: unread
+          schema: { type: boolean }
+          description: Shorthand for isRead=false
+        - in: query
+          name: isRead
+          schema: { type: boolean }
+          description: Filter by read status
+        - in: query
+          name: dateFrom
+          schema: { type: string, format: date }
+          description: Filter messages created on or after this date (YYYY-MM-DD)
+        - in: query
+          name: dateTo
+          schema: { type: string, format: date }
+          description: Filter messages created on or before this date (YYYY-MM-DD)
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 500 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0 }
       responses:
         "200":
           description: Messages list
@@ -1472,7 +2552,11 @@ paths:
                 adminNotes:
                   type: string
                   nullable: true
-              required: [adminNotes]
+                  maxLength: 5000
+                rejectionReason:
+                  type: string
+                  nullable: true
+                  maxLength: 2000
       responses:
         "200":
           description: Updated
@@ -1483,6 +2567,12 @@ paths:
                 properties:
                   ok:
                     type: boolean
+                  adminNotes:
+                    type: string
+                    nullable: true
+                  rejectionReason:
+                    type: string
+                    nullable: true
                 required: [ok]
   /admin/restaurants/{restaurantId}/subscription:
     patch:
@@ -1573,9 +2663,35 @@ paths:
       operationId: listAdminStaff
       tags: [admin]
       summary: List all staff accounts (super_admin only)
+      parameters:
+        - in: query
+          name: search
+          schema: { type: string }
+          description: Search by name or email
+        - in: query
+          name: role
+          schema: { type: string, enum: [super_admin, finance_manager, verifier, ads_specialist, support_agent] }
+          description: Filter by staff role
+        - in: query
+          name: isActive
+          schema: { type: boolean }
+          description: Filter by active/inactive status
+        - in: query
+          name: sort
+          schema: { type: string, enum: [id, createdAt, name] }
+          description: Sort field. id (default) ascending; createdAt descending; name ascending.
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
       responses:
         "200":
           description: Staff list
+          headers:
+            X-Total-Count:
+              schema: { type: integer }
           content:
             application/json:
               schema:
@@ -1600,6 +2716,24 @@ paths:
               schema:
                 $ref: "#/components/schemas/AdminAccount"
   /admin/staff/{staffId}:
+    get:
+      operationId: getStaff
+      tags: [admin]
+      summary: Get single staff account
+      parameters:
+        - in: path
+          name: staffId
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Staff account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccount"
+        "404":
+          description: Not found
     patch:
       operationId: updateAdminStaff
       tags: [admin]
@@ -1678,9 +2812,32 @@ paths:
           schema:
             type: string
             format: date
+        - name: targetId
+          in: query
+          schema:
+            type: integer
+        - name: targetType
+          in: query
+          schema:
+            type: string
+          description: Filter by target entity type (e.g. restaurant, invoice, staff, city, owner)
+        - name: adminId
+          in: query
+          schema:
+            type: integer
+          description: Filter by admin account ID
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: Full-text search across adminName, targetName, details, and actionType
       responses:
         "200":
           description: Audit log entries
+          headers:
+            X-Total-Count:
+              schema: { type: integer }
+              description: Total number of matching entries
           content:
             application/json:
               schema:
@@ -1737,7 +2894,10 @@ components:
           type: string
         isActive:
           type: boolean
-      required: [id, nameAr, nameEn, isActive]
+        restaurantCount:
+          type: integer
+          description: Number of active restaurants in this city
+      required: [id, nameAr, nameEn, isActive, restaurantCount]
     CreateCityRequest:
       type: object
       properties:
@@ -1807,13 +2967,20 @@ components:
           type: integer
         createdAt:
           type: string
-      required: [id, restaurantId, restaurantName, title, imageUrl, cityId, kind, status, isActive, startDate, endDate, price, createdAt]
+        invoiceStatus:
+          $ref: "#/components/schemas/AdInvoiceStatus"
+          nullable: true
+        invoiceId:
+          type: integer
+          nullable: true
+      required: [id, restaurantId, restaurantName, title, imageUrl, cityId, kind, status, isActive, startDate, endDate, price, createdAt, invoiceStatus, invoiceId]
     AdStatus:
       type: string
       enum: [active, paused, ended, pending]
     AdInvoiceStatus:
       type: string
-      enum: [pending, paid, cancelled]
+      enum: [pending, paid, cancelled, overdue]
+      description: overdue is a virtual status (pending invoices past their due date) supported in filter queries only
     SubscriptionStatus:
       type: string
       enum: [active, expired, inactive]
@@ -1869,7 +3036,7 @@ components:
           $ref: "#/components/schemas/AdStatus"
         isActive:
           type: boolean
-      required: [id, restaurantId, cityId, kind, imageUrl, title, description, startDate, endDate, price, status, isActive]
+      required: [id, restaurantId, cityId, kind, imageUrl, title, description, startDate, endDate, status, isActive]
     AdWithRestaurant:
       allOf:
         - $ref: "#/components/schemas/Ad"
@@ -1877,9 +3044,28 @@ components:
           properties:
             restaurantName:
               type: string
+            logoUrl:
+              type: string
+              nullable: true
+            coverImageUrl:
+              type: string
+              nullable: true
+              description: First venue image URL
+            ownerName:
+              type: string
+              nullable: true
+            ownerEmail:
+              type: string
+              nullable: true
             cityNameAr:
               type: string
-          required: [restaurantName, cityNameAr]
+            invoiceStatus:
+              $ref: "#/components/schemas/AdInvoiceStatus"
+              nullable: true
+            invoiceId:
+              type: integer
+              nullable: true
+          required: [restaurantName, cityNameAr, invoiceStatus, invoiceId]
     CreateAdRequest:
       type: object
       properties:
@@ -1911,14 +3097,17 @@ components:
           type: string
         title:
           type: string
+          maxLength: 100
         description:
           type: string
         startDate:
           type: string
           format: date
+          description: Must be today or a future date. Must be ≤ endDate.
         endDate:
           type: string
           format: date
+          description: Must be ≥ startDate.
       required: [imageUrl, title, startDate, endDate]
     UpdateAdRequest:
       type: object
@@ -1952,12 +3141,18 @@ components:
           type: integer
         restaurantName:
           type: string
+        restaurantPhone:
+          type: string
+          nullable: true
         adTitle:
           type: string
         ownerName:
           type: string
           nullable: true
         ownerEmail:
+          type: string
+          nullable: true
+        ownerPhone:
           type: string
           nullable: true
         amount:
@@ -1969,11 +3164,13 @@ components:
           format: date
         paidAt:
           type: string
+          format: date-time
           nullable: true
         notes:
           type: string
         createdAt:
           type: string
+          format: date-time
       required: [id, adId, restaurantId, restaurantName, adTitle, amount, status, dueDate, notes, createdAt]
     CreateAdInvoiceRequest:
       type: object
@@ -2007,10 +3204,20 @@ components:
           type: integer
         restaurantName:
           type: string
+          nullable: true
+        restaurantPhone:
+          type: string
+          nullable: true
+        cityNameAr:
+          type: string
+          nullable: true
         ownerName:
           type: string
           nullable: true
         ownerEmail:
+          type: string
+          nullable: true
+        ownerPhone:
           type: string
           nullable: true
         amount:
@@ -2022,12 +3229,19 @@ components:
           format: date
         paidAt:
           type: string
+          format: date-time
           nullable: true
         notes:
           type: string
+          nullable: true
         createdAt:
           type: string
-      required: [id, restaurantId, restaurantName, amount, status, dueDate, notes, createdAt]
+          format: date-time
+        subscriptionEndsAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, restaurantId, amount, status, dueDate, createdAt, restaurantName, ownerName, ownerEmail]
     CreateSubscriptionInvoiceRequest:
       type: object
       properties:
@@ -2035,11 +3249,17 @@ components:
           type: integer
         amount:
           type: integer
+          minimum: 1
+          description: Invoice amount in SAR (must be positive)
         dueDate:
           type: string
           format: date
         notes:
           type: string
+        status:
+          type: string
+          enum: [pending, paid, cancelled]
+          description: Invoice status; defaults to pending. Use paid to mark the invoice as immediately settled.
       required: [restaurantId, amount, dueDate]
     UpdateSubscriptionInvoiceRequest:
       type: object
@@ -2048,9 +3268,14 @@ components:
           $ref: "#/components/schemas/AdInvoiceStatus"
         notes:
           type: string
+        paidAt:
+          type: string
+          format: date-time
+          description: Timestamp of payment. Defaults to now when status=paid and omitted.
         amount:
           type: integer
-          description: Invoice amount to set when approving (days × daily rate)
+          minimum: 1
+          description: Invoice amount to set when approving (days × daily rate; must be positive)
       required: [status]
     RegisterPackageInput:
       type: object
@@ -2094,8 +3319,13 @@ components:
           type: string
         email:
           type: string
+          format: email
         password:
           type: string
+        venueType:
+          type: string
+          enum: [standalone, hotel]
+          description: Type of venue (standalone or hotel-based)
         commercialRegImageUrl:
           type: string
         commercialRegName:
@@ -2113,7 +3343,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RegisterPackageInput"
-      required: [cityId, kind, name, phone, email, password, commercialRegImageUrl, commercialRegName, commercialRegNumber]
+      required: [cityId, kind, name, phone, email, password, venueType, commercialRegImageUrl, commercialRegName, commercialRegNumber]
     BranchSummary:
       type: object
       properties:
@@ -2121,11 +3351,17 @@ components:
           type: integer
         name:
           type: string
+        email:
+          type: string
+          nullable: true
         kind:
           $ref: "#/components/schemas/RestaurantKind"
         cityId:
           type: integer
         cityNameAr:
+          type: string
+          nullable: true
+        cityNameEn:
           type: string
           nullable: true
         logoUrl:
@@ -2137,7 +3373,7 @@ components:
           $ref: "#/components/schemas/SubscriptionStatus"
         subscriptionEndsAt:
           type: string
-          format: date
+          format: date-time
         rating:
           type: string
         ratingCount:
@@ -2152,13 +3388,30 @@ components:
           type: integer
         unreadMessageCount:
           type: integer
+        requiresReApproval:
+          type: boolean
+        commercialRegNumber:
+          type: string
+          nullable: true
+        venueType:
+          type: string
+          enum: [standalone, hotel]
+          nullable: true
+        coverImageUrl:
+          type: string
+          nullable: true
+          description: First venue image URL for branch list cards
+        adminNotes:
+          type: string
+          nullable: true
+          description: Internal notes visible to the owner (e.g. rejection details)
         createdAt:
           type: string
           format: date-time
         updatedAt:
           type: string
           format: date-time
-      required: [id, name, kind, cityId, approvalStatus, subscriptionStatus, subscriptionEndsAt]
+      required: [id, name, kind, cityId, approvalStatus, subscriptionStatus, subscriptionEndsAt, rating, ratingCount]
     OwnerBranchDetail:
       type: object
       properties:
@@ -2193,6 +3446,12 @@ components:
         cityId:
           type: integer
           nullable: true
+        cityNameAr:
+          type: string
+          nullable: true
+        cityNameEn:
+          type: string
+          nullable: true
         cuisineType:
           type: string
           nullable: true
@@ -2205,6 +3464,7 @@ components:
           $ref: "#/components/schemas/SubscriptionStatus"
         subscriptionEndsAt:
           type: string
+          format: date
           nullable: true
         rating:
           type: string
@@ -2230,6 +3490,43 @@ components:
           default: false
         updatedAt:
           type: string
+        packages:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              mealType:
+                type: string
+              title:
+                type: string
+              imageUrl:
+                type: string
+              price:
+                type: integer
+              shortDescription:
+                type: string
+                nullable: true
+              isActive:
+                type: boolean
+        venueGallery:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              url: { type: string }
+              alt: { type: string, nullable: true }
+              sortOrder: { type: integer, nullable: true }
+        analytics:
+          type: object
+          properties:
+            visitClicks: { type: integer }
+            callClicks: { type: integer }
+            locationClicks: { type: integer }
+            shareClicks: { type: integer }
+          required: [visitClicks, callClicks, locationClicks, shareClicks]
       required: [id, kind, approvalStatus, subscriptionStatus, rating, ratingCount]
     UpdateOwnerBranchProfileRequest:
       type: object
@@ -2237,6 +3534,10 @@ components:
         name:
           type: string
           maxLength: 100
+        email:
+          type: string
+          format: email
+          maxLength: 254
         summary:
           type: string
           maxLength: 500
@@ -2261,9 +3562,28 @@ components:
           type: integer
         kind:
           $ref: "#/components/schemas/RestaurantKind"
+        commercialRegImageUrl:
+          type: string
+          maxLength: 1000
+          nullable: true
+        shopLicenseImageUrl:
+          type: string
+          maxLength: 1000
+          nullable: true
+        commercialRegNumber:
+          type: string
+          description: 10-digit Saudi commercial registration number
     OwnerBranchAnalytics:
       type: object
       properties:
+        from:
+          type: string
+          format: date
+          description: Start of the analytics period (YYYY-MM-DD)
+        to:
+          type: string
+          format: date
+          description: End of the analytics period (YYYY-MM-DD)
         lifetime:
           type: object
           properties:
@@ -2292,7 +3612,7 @@ components:
               shareClicks:
                 type: integer
             required: [day, visitClicks, callClicks, locationClicks, shareClicks]
-      required: [lifetime, daily]
+      required: [from, to, lifetime, daily]
     UpdateOwnBranchSubscriptionRequest:
       type: object
       properties:
@@ -2329,19 +3649,23 @@ components:
           type: boolean
         createdAt:
           type: string
-      required: [id, name, email, isActive]
+        unreadMessageCount:
+          type: integer
+          description: Number of unread admin-to-branch messages across all the owner's branches
+      required: [id, name, email, isActive, unreadMessageCount]
     UpdateOwnerProfileRequest:
       type: object
       properties:
         name:
           type: string
+        email:
+          type: string
+          format: email
         phone:
           type: string
         vatNumber:
           type: string
         commercialRegNumber:
-          type: string
-        commercialRegName:
           type: string
         commercialRegFileUrl:
           type: string
@@ -2400,6 +3724,11 @@ components:
         venueType:
           type: string
           enum: [standalone, hotel]
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          nullable: true
       required: [name, cityId, phone, commercialRegNumber, commercialRegImageUrl, venueType]
     UploadUrlRequest:
       type: object
@@ -2427,6 +3756,8 @@ components:
         cityId:
           type: integer
         cityNameAr:
+          type: string
+        cityNameEn:
           type: string
         kind:
           $ref: "#/components/schemas/RestaurantKind"
@@ -2456,15 +3787,10 @@ components:
         venueType:
           type: string
           enum: [standalone, hotel]
-        approvalStatus:
-          $ref: "#/components/schemas/ApprovalStatus"
-        subscriptionStatus:
-          $ref: "#/components/schemas/SubscriptionStatus"
-        subscriptionEndsAt:
+        coverImageUrl:
           type: string
-          format: date
-        analytics:
-          $ref: "#/components/schemas/AnalyticsSummary"
+          nullable: true
+          description: URL of the first venue image (populated in list view only; null in detail view)
         packages:
           type: array
           items:
@@ -2472,7 +3798,7 @@ components:
         createdAt:
           type: string
           format: date-time
-      required: [id, cityId, cityNameAr, kind, name, logoUrl, summary, phone, googleMapsUrl, rating, ratingCount, venueType, approvalStatus, subscriptionStatus, subscriptionEndsAt, analytics, packages]
+      required: [id, cityId, cityNameAr, kind, name, logoUrl, summary, phone, googleMapsUrl, rating, ratingCount, venueType, packages]
     RestaurantDetail:
       allOf:
         - $ref: "#/components/schemas/RestaurantCard"
@@ -2492,17 +3818,46 @@ components:
                 $ref: "#/components/schemas/MenuItem"
             analytics:
               $ref: "#/components/schemas/AnalyticsSummary"
+            ads:
+              type: array
+              description: Currently active ads for this restaurant (detail view only)
+              items:
+                $ref: "#/components/schemas/Ad"
             rejectionReason:
               type: string
               nullable: true
             commercialRegImageUrl:
               type: string
               nullable: true
-          required: [venueGallery, menuGallery, menuItems, analytics]
+            shopLicenseImageUrl:
+              type: string
+              nullable: true
+            commercialRegNumber:
+              type: string
+              nullable: true
+            commercialRegName:
+              type: string
+              nullable: true
+            requiresReApproval:
+              type: boolean
+            approvalStatus:
+              $ref: "#/components/schemas/ApprovalStatus"
+              description: Only present for authenticated owners/admins
+            subscriptionStatus:
+              $ref: "#/components/schemas/SubscriptionStatus"
+              description: Only present for authenticated owners/admins
+            subscriptionEndsAt:
+              type: string
+              format: date-time
+              nullable: true
+              description: Only present for authenticated owners/admins
+          required: [venueGallery, menuGallery, menuItems, requiresReApproval]
     MenuItem:
       type: object
       properties:
         id:
+          type: integer
+        restaurantId:
           type: integer
         category:
           type: string
@@ -2512,7 +3867,7 @@ components:
           type: integer
         sortOrder:
           type: integer
-      required: [id, category, name, price, sortOrder]
+      required: [id, restaurantId, category, name, price, sortOrder]
     AnalyticsSummary:
       type: object
       properties:
@@ -2528,6 +3883,16 @@ components:
     UpdateRestaurantProfileRequest:
       type: object
       properties:
+        name:
+          type: string
+          maxLength: 100
+          description: Restaurant display name (must be unique)
+        kind:
+          $ref: "#/components/schemas/RestaurantKind"
+        email:
+          type: string
+          format: email
+          maxLength: 254
         logoUrl:
           type: string
         summary:
@@ -2541,6 +3906,16 @@ components:
         venueType:
           type: string
           enum: [standalone, hotel]
+          nullable: true
+          description: standalone or hotel; omit to keep current; null/empty to clear
+        commercialRegNumber:
+          type: string
+          pattern: '^\d{10}$'
+          description: 10-digit Saudi commercial registration number
+        latitude:
+          type: number
+        longitude:
+          type: number
     ReplaceImagesRequest:
       type: object
       properties:
@@ -2571,6 +3946,7 @@ components:
                 type: string
               price:
                 type: integer
+                minimum: 0
               sortOrder:
                 type: integer
             required: [category, name, price, sortOrder]
@@ -2594,6 +3970,8 @@ components:
     UpdateMealPackageRequest:
       type: object
       properties:
+        mealType:
+          $ref: "#/components/schemas/MealType"
         title:
           type: string
         imageUrl:
@@ -2609,6 +3987,7 @@ components:
       properties:
         stars:
           type: integer
+          format: int32
           minimum: 1
           maximum: 5
       required: [stars]
@@ -2635,6 +4014,12 @@ components:
         rejectionReason:
           type: string
           nullable: true
+          maxLength: 500
+        adminNotes:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: Optional internal note to set at the same time as the approval decision
       required: [approvalStatus]
     UpdateSubscriptionRequest:
       type: object
@@ -2643,8 +4028,13 @@ components:
           $ref: "#/components/schemas/SubscriptionStatus"
         subscriptionEndsAt:
           type: string
-          format: date
-      required: [subscriptionStatus, subscriptionEndsAt]
+          format: date-time
+        subscriptionMonths:
+          type: integer
+          minimum: 1
+          maximum: 24
+          description: When provided, extends the subscription by this many months from today (or from the current subscription end if active and in the future). Takes precedence over subscriptionEndsAt; subscriptionStatus and subscriptionEndsAt may be omitted.
+      required: []
     AdminRestaurantStatus:
       type: object
       properties:
@@ -2652,8 +4042,13 @@ components:
           type: integer
         name:
           type: string
+        cityId:
+          type: integer
         cityNameAr:
           type: string
+        cityNameEn:
+          type: string
+          nullable: true
         kind:
           type: string
         cuisineType:
@@ -2673,11 +4068,20 @@ components:
         adminNotes:
           type: string
           nullable: true
+        latitude:
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
+        googleMapsUrl:
+          type: string
+          nullable: true
         subscriptionStatus:
           $ref: "#/components/schemas/SubscriptionStatus"
         subscriptionEndsAt:
           type: string
-          format: date
+          format: date-time
         analytics:
           $ref: "#/components/schemas/AnalyticsSummary"
         ownerName:
@@ -2686,10 +4090,57 @@ components:
         ownerEmail:
           type: string
           nullable: true
+        ownerPhone:
+          type: string
+          nullable: true
+        ownerAccountId:
+          type: integer
+          nullable: true
         requiresReApproval:
           type: boolean
           default: false
-      required: [id, name, cityNameAr, kind, approvalStatus, subscriptionStatus, subscriptionEndsAt, analytics]
+        venueType:
+          type: string
+          enum: [standalone, hotel]
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+        commercialRegNumber:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        summary:
+          type: string
+          nullable: true
+        commercialRegName:
+          type: string
+          nullable: true
+        logoUrl:
+          type: string
+          nullable: true
+        coverImageUrl:
+          type: string
+          nullable: true
+        rating:
+          type: number
+          format: float
+          nullable: true
+          description: Average rating (0-5)
+        ratingCount:
+          type: integer
+          nullable: true
+          description: Total number of ratings
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        unreadMessageCount:
+          type: integer
+      required: [id, name, cityNameAr, kind, approvalStatus, subscriptionStatus, subscriptionEndsAt, analytics, requiresReApproval, unreadMessageCount]
     AdminRestaurantFull:
       type: object
       properties:
@@ -2717,6 +4168,13 @@ components:
           type: string
         googleMapsUrl:
           type: string
+          nullable: true
+        latitude:
+          type: number
+          nullable: true
+        longitude:
+          type: number
+          nullable: true
         logoUrl:
           type: string
         rating:
@@ -2732,7 +4190,7 @@ components:
           type: string
         subscriptionEndsAt:
           type: string
-          format: date
+          format: date-time
         commercialRegImageUrl:
           type: string
           nullable: true
@@ -2751,9 +4209,42 @@ components:
         requiresReApproval:
           type: boolean
           default: false
+        coverImageUrl:
+          type: string
+          nullable: true
+          description: First venue image URL
+        totalPaidRevenue:
+          type: integer
+          default: 0
+          description: Total SAR collected from paid subscription invoices for this restaurant
+        siblingRestaurantsCount:
+          type: integer
+          default: 0
+          description: Number of restaurants owned by the same owner (includes this one)
+        dailyAnalytics:
+          type: array
+          description: Last 30 days of daily analytics for this restaurant
+          items:
+            type: object
+            properties:
+              day:
+                type: string
+              visitClicks:
+                type: integer
+              callClicks:
+                type: integer
+              locationClicks:
+                type: integer
+              shareClicks:
+                type: integer
+            required: [day, visitClicks, callClicks, locationClicks, shareClicks]
         createdAt:
           type: string
           format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
         packages:
           type: array
           items:
@@ -2772,6 +4263,11 @@ components:
             $ref: "#/components/schemas/MenuItem"
         analytics:
           $ref: "#/components/schemas/AnalyticsSummary"
+        ads:
+          type: array
+          description: All ads for this restaurant (admin view)
+          items:
+            $ref: "#/components/schemas/Ad"
         owner:
           nullable: true
           type: object
@@ -2787,8 +4283,23 @@ components:
               nullable: true
             isActive:
               type: boolean
+            commercialRegNumber:
+              type: string
+              nullable: true
           required: [id, name, email, isActive]
-      required: [id, name, phone, cityId, cityNameAr, kind, venueType, summary, googleMapsUrl, logoUrl, rating, ratingCount, approvalStatus, subscriptionStatus, subscriptionEndsAt, packages, venueGallery, menuGallery, menuItems, analytics, createdAt]
+        recentNotifications:
+          type: array
+          description: Last 20 admin-to-branch notifications (branch messages) for this restaurant
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              subject: { type: string }
+              body: { type: string }
+              isRead: { type: boolean }
+              createdAt: { type: string, format: date-time }
+            required: [id, subject, body, isRead, createdAt]
+      required: [id, name, email, phone, cityId, cityNameAr, kind, venueType, summary, googleMapsUrl, logoUrl, rating, ratingCount, approvalStatus, requiresReApproval, subscriptionStatus, subscriptionEndsAt, adminNotes, packages, venueGallery, menuGallery, menuItems, analytics, ads, recentNotifications, createdAt]
     ArchivedRestaurantItem:
       type: object
       properties:
@@ -2800,23 +4311,48 @@ components:
           type: string
         kind:
           type: string
+        cuisineType:
+          type: string
+          nullable: true
+        venueType:
+          type: string
+          enum: [standalone, hotel]
+          nullable: true
         email:
           type: string
           nullable: true
         deletedAt:
           type: string
           format: date-time
+        subscriptionStatus:
+          $ref: "#/components/schemas/SubscriptionStatus"
+        subscriptionEndsAt:
+          type: string
+          format: date-time
+          nullable: true
         ownerName:
           type: string
           nullable: true
         ownerEmail:
           type: string
           nullable: true
-      required: [id, name, cityNameAr, kind, deletedAt]
+        rating:
+          type: string
+        ratingCount:
+          type: integer
+      required: [id, name, cityNameAr, kind, deletedAt, rating, ratingCount]
     AdminOverview:
       type: object
       properties:
         totalRestaurants:
+          type: integer
+        activeOwnerAccounts:
+          type: integer
+          description: Owner accounts with isActive=true
+        inactiveOwnerAccounts:
+          type: integer
+          description: Owner accounts with isActive=false
+        totalCities:
           type: integer
         totalOwnerAccounts:
           type: integer
@@ -2829,14 +4365,32 @@ components:
         expiredOrInactiveSubscriptions:
           type: integer
           default: 0
+        expiredRestaurantsCount:
+          type: integer
+          default: 0
+          description: Restaurants with subscriptionStatus = 'expired' specifically
+        hiddenRestaurantsCount:
+          type: integer
+          default: 0
+          description: Restaurants with approvalStatus = 'hidden'
+        expiringThisMonth:
+          type: integer
+          default: 0
+          description: Active subscriptions whose end date falls within the current calendar month
         pendingApprovals:
           type: integer
+        pendingReApprovals:
+          type: integer
+          default: 0
         totalVisitClicks:
           type: integer
         totalCallClicks:
           type: integer
         totalLocationClicks:
           type: integer
+        totalShareClicks:
+          type: integer
+          default: 0
         totalActiveAds:
           type: integer
         pendingSubscriptionRequests:
@@ -2845,12 +4399,69 @@ components:
         pendingAdInvoices:
           type: integer
           default: 0
+        overdueSubscriptionInvoicesCount:
+          type: integer
+          default: 0
+          description: Pending subscription invoices whose dueDate is past today
+        overdueAdInvoicesCount:
+          type: integer
+          default: 0
+          description: Pending ad invoices whose dueDate is past today
+        newRestaurantsThisMonth:
+          type: integer
+          default: 0
+          description: Non-deleted restaurants created since the first day of the current calendar month
+        newOwnersThisMonth:
+          type: integer
+          default: 0
+          description: Owner accounts created since the first day of the current calendar month
+        totalRevenueThisMonth:
+          type: number
+          default: 0
+          description: Sum of paid invoice amounts (subscription + ad) this calendar month
+        revenueThisMonthBreakdown:
+          type: object
+          properties:
+            subscriptions: { type: number }
+            ads: { type: number }
         unreadMessages:
           type: integer
           default: 0
-        totalSubscriptionRevenue:
+        totalRevenue:
           type: number
           default: 0
+        revenueBreakdown:
+          type: object
+          properties:
+            subscriptions:
+              type: number
+            ads:
+              type: number
+          required: [subscriptions, ads]
+        totalMenuItems:
+          type: integer
+          default: 0
+          description: Total menu items across all non-deleted restaurants
+        expiring7DaysCount:
+          type: integer
+          default: 0
+          description: Active subscriptions expiring within the next 7 days (DB-level count, not capped)
+        churnedThisMonth:
+          type: integer
+          default: 0
+          description: Subscriptions that expired (status=expired, endDate this month) during the current calendar month
+        pendingSubscriptionRevenue:
+          type: integer
+          default: 0
+          description: Sum of all pending (unpaid) subscription invoice amounts in SAR
+        todayEvents:
+          type: integer
+          default: 0
+          description: Sum of all analytics event types recorded today across all restaurants
+        subscriptionPriceSar:
+          type: number
+          default: 500
+          description: Current monthly subscription price in SAR
         signupTrend:
           type: array
           items:
@@ -2860,12 +4471,49 @@ components:
                 type: string
               count:
                 type: integer
+              owners:
+                type: integer
+                default: 0
             required: [day, count]
+        restaurantsByCity:
+          type: array
+          items:
+            type: object
+            properties:
+              cityNameAr: { type: string }
+              count: { type: integer }
+              activeCount: { type: integer }
+            required: [cityNameAr, count]
+          description: Active/approved restaurant count grouped by city, sorted descending
+        topRestaurantsByVisits:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              name: { type: string }
+              visitClicks: { type: integer }
+              callClicks: { type: integer }
+              cityNameAr: { type: string }
+            required: [id, name, visitClicks, callClicks, cityNameAr]
+          description: Top 10 restaurants by visit clicks
+        recentlyRegistered:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              name: { type: string }
+              approvalStatus: { type: string }
+              cityNameAr: { type: string }
+              createdAt: { type: string }
+            required: [id, name, approvalStatus, cityNameAr, createdAt]
+          description: 8 most recently registered restaurants
         restaurants:
           type: array
           items:
             $ref: "#/components/schemas/AdminRestaurantStatus"
-      required: [totalRestaurants, totalOwnerAccounts, activeSubscriptions, pendingApprovals, totalVisitClicks, totalCallClicks, totalLocationClicks, totalActiveAds, pendingSubscriptionRequests, pendingAdInvoices, unreadMessages, totalSubscriptionRevenue, signupTrend, restaurants]
+      required: [totalRestaurants, totalOwnerAccounts, activeOwnerAccounts, inactiveOwnerAccounts, totalCities, activeSubscriptions, expiringThisMonth, pendingApprovals, totalVisitClicks, totalCallClicks, totalLocationClicks, totalActiveAds, pendingSubscriptionRequests, pendingAdInvoices, overdueSubscriptionInvoicesCount, overdueAdInvoicesCount, newRestaurantsThisMonth, newOwnersThisMonth, totalRevenueThisMonth, unreadMessages, totalRevenue, revenueBreakdown, signupTrend, restaurantsByCity, restaurants, totalShareClicks, todayEvents, subscriptionPriceSar, topRestaurantsByVisits, recentlyRegistered]
     BranchMessage:
       type: object
       properties:
@@ -2875,6 +4523,18 @@ components:
           type: integer
         restaurantName:
           type: string
+        ownerName:
+          type: string
+          nullable: true
+        ownerEmail:
+          type: string
+          nullable: true
+        senderAdminId:
+          type: integer
+          nullable: true
+        senderAdminName:
+          type: string
+          nullable: true
         subject:
           type: string
         body:
@@ -2892,8 +4552,10 @@ components:
           type: integer
         subject:
           type: string
+          maxLength: 200
         body:
           type: string
+          maxLength: 2000
       required: [restaurantId, subject, body]
     OwnerInvoiceItem:
       type: object
@@ -2919,10 +4581,19 @@ components:
           nullable: true
         notes:
           type: string
+          nullable: true
         createdAt:
           type: string
           format: date-time
-      required: [id, type, restaurantId, restaurantName, amount, status, dueDate, notes, createdAt]
+        adId:
+          type: integer
+          nullable: true
+          description: Ad ID (only set for ad invoice type)
+        adTitle:
+          type: string
+          nullable: true
+          description: Ad title (only set for ad invoice type)
+      required: [id, type, restaurantId, restaurantName, amount, status, dueDate, createdAt]
     OwnerToAdminMessage:
       type: object
       properties:
@@ -2932,6 +4603,12 @@ components:
           type: integer
         restaurantName:
           type: string
+        ownerName:
+          type: string
+          nullable: true
+        ownerEmail:
+          type: string
+          nullable: true
         subject:
           type: string
         body:
@@ -3024,6 +4701,9 @@ components:
       properties:
         name:
           type: string
+        email:
+          type: string
+          format: email
         phone:
           type: string
           nullable: true
@@ -3092,7 +4772,10 @@ components:
           type: integer
         activeSubscriptionCount:
           type: integer
-      required: [id, name, email, isActive, createdAt, restaurantCount]
+        totalRevenuePaid:
+          type: integer
+          default: 0
+      required: [id, name, email, isActive, createdAt, restaurantCount, activeSubscriptionCount]
     AdminOwnerAccountRestaurantItem:
       type: object
       properties:
@@ -3157,6 +4840,7 @@ components:
           type: string
         email:
           type: string
+          format: email
         phone:
           type: string
           nullable: true
@@ -3166,6 +4850,42 @@ components:
         vatNumber:
           type: string
           nullable: true
+        commercialRegFileUrl:
+          type: string
+          nullable: true
+          description: URL to the commercial registration file (PDF/image)
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+    CreateAdminOwnerAccountRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+          description: Must contain at least one digit and one special character
+        phone:
+          type: string
+          nullable: true
+        commercialRegNumber:
+          type: string
+          nullable: true
+          description: 10-digit Saudi commercial registration number
+        vatNumber:
+          type: string
+          nullable: true
+          maxLength: 15
+      required: [name, email, password]
     ResetOwnerPasswordRequest:
       type: object
       properties:

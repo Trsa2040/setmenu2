@@ -7,5 +7,8 @@
  */
 
 export type UpdateRestaurantAdminNotesBody = {
-  adminNotes: string | null;
+  /** @maxLength 5000 */
+  adminNotes?: string | null;
+  /** @maxLength 2000 */
+  rejectionReason?: string | null;
 };

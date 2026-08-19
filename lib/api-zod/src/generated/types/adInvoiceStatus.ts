@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * overdue is a virtual status (pending invoices past their due date) supported in filter queries only
+ */
 export type AdInvoiceStatus =
   (typeof AdInvoiceStatus)[keyof typeof AdInvoiceStatus];
 
@@ -13,4 +16,5 @@ export const AdInvoiceStatus = {
   pending: "pending",
   paid: "paid",
   cancelled: "cancelled",
+  overdue: "overdue",
 } as const;

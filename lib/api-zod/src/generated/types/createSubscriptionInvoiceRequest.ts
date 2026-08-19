@@ -5,10 +5,17 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CreateSubscriptionInvoiceRequestStatus } from "./createSubscriptionInvoiceRequestStatus";
 
 export interface CreateSubscriptionInvoiceRequest {
   restaurantId: number;
+  /**
+   * Invoice amount in SAR (must be positive)
+   * @minimum 1
+   */
   amount: number;
   dueDate: Date;
   notes?: string;
+  /** Invoice status; defaults to pending. Use paid to mark the invoice as immediately settled. */
+  status?: CreateSubscriptionInvoiceRequestStatus;
 }

@@ -22,7 +22,11 @@ export const citiesTable = pgTable("set_menu_cities", {
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
-});
+}, (t) => [
+  index("idx_cities_name_ar").on(t.nameAr),
+  index("idx_cities_name_en").on(t.nameEn),
+  index("idx_cities_is_active").on(t.isActive),
+]);
 
 export const restaurantsTable = pgTable("set_menu_restaurants", {
   id: serial("id").primaryKey(),
@@ -47,7 +51,7 @@ export const restaurantsTable = pgTable("set_menu_restaurants", {
   passwordHash: text("password_hash"),
   commercialRegImageUrl: text("commercial_reg_image_url"),
   commercialRegName: text("commercial_reg_name"),
-  commercialRegNumber: text("commercial_reg_number"),
+  commercialRegNumber: text("commercial_reg_number").unique(),
   shopLicenseImageUrl: text("shop_license_image_url"),
   rejectionReason: text("rejection_reason"),
   adminNotes: text("admin_notes"),
@@ -60,6 +64,17 @@ export const restaurantsTable = pgTable("set_menu_restaurants", {
   index("idx_restaurants_owner_account_id").on(t.ownerAccountId),
   index("idx_restaurants_approval_status").on(t.approvalStatus),
   index("idx_restaurants_subscription_status").on(t.subscriptionStatus),
+  index("idx_restaurants_city_id").on(t.cityId),
+  index("idx_restaurants_city_approval").on(t.cityId, t.approvalStatus),
+  index("idx_restaurants_created_at").on(t.createdAt),
+  // Common admin predicate: pending approval where not deleted
+  index("idx_restaurants_approval_deleted").on(t.approvalStatus, t.deletedAt),
+  // Public list composite: approval + subscription + deleted for the hot listing query
+  index("idx_restaurants_approval_sub_deleted").on(t.approvalStatus, t.subscriptionStatus, t.deletedAt),
+  // Sorting by popularity (ratingCount) for sort=popular
+  index("idx_restaurants_rating_count").on(t.ratingCount),
+  // venueType equality filter on public list
+  index("idx_restaurants_venue_type").on(t.venueType),
 ]);
 
 export const restaurantImagesTable = pgTable("set_menu_restaurant_images", {
@@ -69,10 +84,12 @@ export const restaurantImagesTable = pgTable("set_menu_restaurant_images", {
   url: text("url").notNull(),
   alt: text("alt").notNull(),
   sortOrder: integer("sort_order").notNull().default(0),
-});
+}, (t) => [
+  index("idx_restaurant_images_restaurant_id").on(t.restaurantId),
+]);
 
 export const mealPackagesTable = pgTable("set_menu_meal_packages", {
-  id: serial("id").primaryKey(),
+  id: serial("id").notNull().primaryKey(),
   restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
   mealType: text("meal_type").notNull(),
   title: text("title").notNull(),
@@ -80,7 +97,9 @@ export const mealPackagesTable = pgTable("set_menu_meal_packages", {
   price: integer("price").notNull(),
   shortDescription: text("short_description").notNull(),
   isActive: boolean("is_active").notNull().default(true),
-});
+}, (t) => [
+  index("idx_meal_packages_restaurant_id").on(t.restaurantId),
+]);
 
 export const menuItemsTable = pgTable("set_menu_menu_items", {
   id: serial("id").primaryKey(),
@@ -89,11 +108,13 @@ export const menuItemsTable = pgTable("set_menu_menu_items", {
   name: text("name").notNull(),
   price: integer("price").notNull(),
   sortOrder: integer("sort_order").notNull().default(0),
-});
+}, (t) => [
+  index("idx_menu_items_restaurant_id").on(t.restaurantId),
+]);
 
 export const restaurantAnalyticsTable = pgTable("set_menu_restaurant_analytics", {
   id: serial("id").primaryKey(),
-  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  restaurantId: integer("restaurant_id").notNull().unique().references(() => restaurantsTable.id),
   visitClicks: integer("visit_clicks").notNull().default(0),
   callClicks: integer("call_clicks").notNull().default(0),
   locationClicks: integer("location_clicks").notNull().default(0),
@@ -115,7 +136,11 @@ export const adsTable = pgTable("set_menu_ads", {
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
-});
+}, (t) => [
+  index("idx_ads_restaurant_id").on(t.restaurantId),
+  index("idx_ads_restaurant_status").on(t.restaurantId, t.status),
+  index("idx_ads_city_status").on(t.cityId, t.status),
+]);
 
 export const adInvoicesTable = pgTable("set_menu_ad_invoices", {
   id: serial("id").primaryKey(),
@@ -127,7 +152,11 @@ export const adInvoicesTable = pgTable("set_menu_ad_invoices", {
   paidAt: timestamp("paid_at", { withTimezone: true }),
   notes: text("notes").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  index("idx_ad_invoices_restaurant_id").on(t.restaurantId),
+  index("idx_ad_invoices_restaurant_status").on(t.restaurantId, t.status),
+  index("idx_ad_invoices_status").on(t.status),
+]);
 
 export const subscriptionInvoicesTable = pgTable("set_menu_subscription_invoices", {
   id: serial("id").primaryKey(),
@@ -138,16 +167,26 @@ export const subscriptionInvoicesTable = pgTable("set_menu_subscription_invoices
   paidAt: timestamp("paid_at", { withTimezone: true }),
   notes: text("notes").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  index("idx_sub_invoices_restaurant_id").on(t.restaurantId),
+  index("idx_sub_invoices_restaurant_status").on(t.restaurantId, t.status),
+  index("idx_sub_invoices_status").on(t.status),
+]);
 
 export const branchMessagesTable = pgTable("set_menu_branch_messages", {
   id: serial("id").primaryKey(),
   restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  senderAdminId: integer("sender_admin_id").references(() => adminAccountsTable.id, { onDelete: "set null" }),
   subject: text("subject").notNull(),
   body: text("body").notNull(),
   isRead: boolean("is_read").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+}, (t) => [
+  index("idx_branch_messages_restaurant_id").on(t.restaurantId),
+  index("idx_branch_messages_restaurant_unread").on(t.restaurantId, t.isRead),
+  index("idx_branch_messages_created_at").on(t.createdAt),
+]);
 
 export const ownerToAdminMessagesTable = pgTable("set_menu_owner_to_admin_messages", {
   id: serial("id").primaryKey(),
@@ -156,7 +195,12 @@ export const ownerToAdminMessagesTable = pgTable("set_menu_owner_to_admin_messag
   body: text("body").notNull(),
   isRead: boolean("is_read").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("idx_owner_admin_messages_restaurant_id").on(t.restaurantId),
+  index("idx_owner_admin_messages_unread").on(t.isRead),
+  index("idx_owner_admin_messages_created_at").on(t.createdAt),
+]);
 
 export const restaurantAnalyticsDailyTable = pgTable("set_menu_restaurant_analytics_daily", {
   id: serial("id").primaryKey(),
@@ -166,7 +210,10 @@ export const restaurantAnalyticsDailyTable = pgTable("set_menu_restaurant_analyt
   callClicks: integer("call_clicks").notNull().default(0),
   locationClicks: integer("location_clicks").notNull().default(0),
   shareClicks: integer("share_clicks").notNull().default(0),
-});
+}, (t) => [
+  index("idx_analytics_daily_restaurant_day").on(t.restaurantId, t.day),
+  index("idx_analytics_daily_day").on(t.day),
+]);
 
 export const adminAccountsTable = pgTable("set_menu_admin_accounts", {
   id: serial("id").primaryKey(),
@@ -191,7 +238,11 @@ export const adminAuditLogTable = pgTable("set_menu_admin_audit_log", {
   targetName: text("target_name"),
   details: text("details"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  index("idx_audit_log_admin_created").on(t.adminId, t.createdAt),
+  index("idx_audit_log_target_id").on(t.targetId),
+  index("idx_audit_log_created_at").on(t.createdAt),
+]);
 
 export const insertOwnerAccountSchema = createInsertSchema(ownerAccountsTable).omit({ id: true, createdAt: true });
 export const insertCitySchema = createInsertSchema(citiesTable).omit({ id: true, createdAt: true, updatedAt: true });

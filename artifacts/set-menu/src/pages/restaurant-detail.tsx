@@ -270,9 +270,9 @@ export default function RestaurantDetail() {
                 <Phone className="h-4 w-4 text-white/60" />
               </span>
             )}
-            {restaurant.googleMapsUrl ? (
+            {(restaurant.googleMapsUrl || (restaurant.latitude != null && restaurant.longitude != null)) ? (
               <a
-                href={restaurant.googleMapsUrl}
+                href={restaurant.googleMapsUrl || `https://www.google.com/maps?q=${restaurant.latitude},${restaurant.longitude}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => handleAction("location")}

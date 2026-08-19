@@ -11,6 +11,8 @@ import type { UpdateOwnerBranchProfileRequestVenueType } from "./updateOwnerBran
 export interface UpdateOwnerBranchProfileRequest {
   /** @maxLength 100 */
   name?: string;
+  /** @maxLength 254 */
+  email?: string;
   /** @maxLength 500 */
   summary?: string;
   phone?: string;
@@ -24,4 +26,10 @@ export interface UpdateOwnerBranchProfileRequest {
   logoUrl?: string;
   cityId?: number;
   kind?: RestaurantKind;
+  /** @maxLength 1000 */
+  commercialRegImageUrl?: string | null;
+  /** @maxLength 1000 */
+  shopLicenseImageUrl?: string | null;
+  /** 10-digit Saudi commercial registration number */
+  commercialRegNumber?: string;
 }

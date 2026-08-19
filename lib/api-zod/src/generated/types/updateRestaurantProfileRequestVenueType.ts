@@ -6,8 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * standalone or hotel; omit to keep current; null/empty to clear
+ */
 export type UpdateRestaurantProfileRequestVenueType =
-  (typeof UpdateRestaurantProfileRequestVenueType)[keyof typeof UpdateRestaurantProfileRequestVenueType];
+  | (typeof UpdateRestaurantProfileRequestVenueType)[keyof typeof UpdateRestaurantProfileRequestVenueType]
+  | null;
 
 export const UpdateRestaurantProfileRequestVenueType = {
   standalone: "standalone",

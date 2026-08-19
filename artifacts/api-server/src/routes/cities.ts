@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { asc, eq, or, ilike } from "drizzle-orm";
-import { citiesTable, db } from "@workspace/db";
+import { asc, count, eq, or, ilike } from "drizzle-orm";
+import { citiesTable, db, restaurantsTable } from "@workspace/db";
 import { CreateCityBody, ListCitiesResponse } from "@workspace/api-zod";
 import { ensureSetMenuSeeded } from "../lib/setMenuSeed";
 import { requireAdmin } from "../middlewares/requireAdmin";
@@ -10,8 +10,19 @@ const router: IRouter = Router();
 
 router.get("/cities", async (_req, res): Promise<void> => {
   await ensureSetMenuSeeded();
-  const cities = await db.select().from(citiesTable).orderBy(asc(citiesTable.id));
-  res.json(ListCitiesResponse.parse(cities));
+  const cities = await db
+    .select({
+      id: citiesTable.id,
+      nameAr: citiesTable.nameAr,
+      nameEn: citiesTable.nameEn,
+      isActive: citiesTable.isActive,
+      restaurantCount: count(restaurantsTable.id),
+    })
+    .from(citiesTable)
+    .leftJoin(restaurantsTable, eq(restaurantsTable.cityId, citiesTable.id))
+    .groupBy(citiesTable.id, citiesTable.nameAr, citiesTable.nameEn, citiesTable.isActive)
+    .orderBy(asc(citiesTable.id));
+  res.json(ListCitiesResponse.parse(cities.map((c) => ({ ...c, restaurantCount: Number(c.restaurantCount) }))));
 });
 
 router.post("/cities", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {

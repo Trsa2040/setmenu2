@@ -1,5 +1,6 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import {
+  citiesTable,
   db,
   mealPackagesTable,
   menuItemsTable,
@@ -10,10 +11,12 @@ import {
 } from "@workspace/db";
 
 export async function getRestaurantForAdmin(id: number) {
-  const [restaurant] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, id));
-  if (!restaurant) {
-    return undefined;
-  }
+  const [row] = await db.select({ restaurant: restaurantsTable, cityNameAr: citiesTable.nameAr })
+    .from(restaurantsTable)
+    .leftJoin(citiesTable, eq(restaurantsTable.cityId, citiesTable.id))
+    .where(eq(restaurantsTable.id, id));
+  if (!row) return undefined;
+  const restaurant = row.restaurant;
 
   const [packages, images, analyticsRows, menuItems, ownerRows] = await Promise.all([
     db.select().from(mealPackagesTable).where(eq(mealPackagesTable.restaurantId, id)).orderBy(asc(mealPackagesTable.id)),
@@ -44,11 +47,23 @@ export async function getRestaurantForAdmin(id: number) {
     rejectionReason: restaurant.rejectionReason ?? null,
     subscriptionStatus: restaurant.subscriptionStatus,
     subscriptionEndsAt: restaurant.subscriptionEndsAt,
+    createdAt: restaurant.createdAt instanceof Date ? restaurant.createdAt.toISOString() : restaurant.createdAt,
+    updatedAt: restaurant.updatedAt instanceof Date ? restaurant.updatedAt.toISOString() : (restaurant.updatedAt ?? null),
+    email: restaurant.email ?? null,
+    commercialRegImageUrl: restaurant.commercialRegImageUrl ?? null,
+    commercialRegNumber: restaurant.commercialRegNumber ?? null,
+    commercialRegName: restaurant.commercialRegName ?? null,
+    shopLicenseImageUrl: restaurant.shopLicenseImageUrl ?? null,
+    adminNotes: restaurant.adminNotes ?? null,
+    requiresReApproval: restaurant.requiresReApproval ?? false,
+    coverImageUrl: images.filter(i => i.imageType === "venue")[0]?.url ?? null,
+    cityNameAr: row.cityNameAr ?? "",
     packages,
     venueGallery: images.filter((item) => item.imageType === "venue").map(({ imageType, restaurantId, ...image }) => image),
     menuGallery: images.filter((item) => item.imageType === "menu").map(({ imageType, restaurantId, ...image }) => image),
     menuItems: menuItems.map(({ restaurantId, ...item }) => item),
     analytics: analyticsRows[0] ?? { callClicks: 0, locationClicks: 0, shareClicks: 0 },
     owner: ownerRows[0] ?? null,
+    recentNotifications: [],
   };
 }

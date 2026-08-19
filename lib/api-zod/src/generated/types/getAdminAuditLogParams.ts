@@ -14,4 +14,17 @@ export type GetAdminAuditLogParams = {
   targetName?: string;
   dateFrom?: Date;
   dateTo?: Date;
+  targetId?: number;
+  /**
+   * Filter by target entity type (e.g. restaurant, invoice, staff, city, owner)
+   */
+  targetType?: string;
+  /**
+   * Filter by admin account ID
+   */
+  adminId?: number;
+  /**
+   * Full-text search across adminName, targetName, details, and actionType
+   */
+  search?: string;
 };

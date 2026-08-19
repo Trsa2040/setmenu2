@@ -9,5 +9,11 @@ import type { ApprovalStatus } from "./approvalStatus";
 
 export interface UpdateApprovalRequest {
   approvalStatus: ApprovalStatus;
+  /** @maxLength 500 */
   rejectionReason?: string | null;
+  /**
+   * Optional internal note to set at the same time as the approval decision
+   * @maxLength 2000
+   */
+  adminNotes?: string | null;
 }

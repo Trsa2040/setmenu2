@@ -10,7 +10,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ShieldCheck, Lock, UserPlus, FileText, CheckCircle, XCircle, Trash2, Edit, KeyRound, X, Users, Store, Eye, RefreshCw, Ban, MessageSquare, Send, Pencil, Save, MapPin, Plus, DollarSign } from "lucide-react";
+import { ShieldCheck, Lock, UserPlus, FileText, CheckCircle, XCircle, Trash2, Edit, KeyRound, X, Users, Store, Eye, RefreshCw, Ban, MessageSquare, Send, Pencil, Save, MapPin, Plus, DollarSign, Download } from "lucide-react";
 import { ACTION_LABELS, ROLE_LABELS, apiErrorMsg, syncApiErrorMsg, checkPasswordStrength } from "./admin-constants";
 import {
   useAdminLogin,
@@ -28,6 +28,7 @@ import {
   useUpdateOwnerAccount,
   useToggleOwnerStatus,
   useSendAdminMessage,
+  useCreateAdminOwnerAccount,
   getListAdminOwnerAccountsQueryKey,
   getGetAdminOwnerAccountQueryKey,
   useListCities,
@@ -182,7 +183,7 @@ export function StaffTab() {
 
     if (editingId) {
       updateStaff.mutate(
-        { staffId: editingId, data: { name: trimName, phone: trimPhone || null, role: form.role, isActive: form.isActive, ...(form.password ? { password: form.password } : {}) } },
+        { staffId: editingId, data: { name: trimName, email: trimEmail, phone: trimPhone || null, role: form.role, isActive: form.isActive, ...(form.password ? { password: form.password } : {}) } },
         {
           onSuccess: () => {
             toast({ title: "تم التعديل بنجاح" });
@@ -276,7 +277,7 @@ export function StaffTab() {
               </div>
               <div>
                 <label className="block text-xs font-bold mb-1.5 text-muted-foreground">البريد الإلكتروني</label>
-                <input required disabled={!!editingId} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm disabled:opacity-50 text-left transition-all" dir="ltr" maxLength={254} />
+                <input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full h-11 px-4 rounded-xl border bg-muted/30 focus:bg-background focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm text-left transition-all" dir="ltr" maxLength={254} />
               </div>
               <div>
                 <label className="block text-xs font-bold mb-1.5 text-muted-foreground">رقم الهاتف (اختياري)</label>
@@ -335,6 +336,7 @@ export function StaffTab() {
             <TableRow>
               <TableHead className="text-right font-black py-4">الاسم</TableHead>
               <TableHead className="text-right font-black py-4">البريد</TableHead>
+              <TableHead className="text-right font-black py-4">الجوال</TableHead>
               <TableHead className="text-right font-black py-4">الدور</TableHead>
               <TableHead className="text-right font-black py-4">الحالة</TableHead>
               <TableHead className="text-left font-black py-4">الإجراءات</TableHead>
@@ -345,6 +347,7 @@ export function StaffTab() {
               <TableRow key={s.id} className={!s.isActive ? "bg-red-50/30" : ""}>
                 <TableCell className="font-bold py-4">{s.name}</TableCell>
                 <TableCell className="text-muted-foreground text-sm" dir="ltr">{s.email}</TableCell>
+                <TableCell className="text-muted-foreground text-sm" dir="ltr">{s.phone ?? "—"}</TableCell>
                 <TableCell><Badge variant="outline" className="bg-primary/5 text-primary border-primary/20">{ROLE_LABELS[s.role] || s.role}</Badge></TableCell>
                 <TableCell>
                   {s.isActive ? <Badge className="bg-emerald-100 text-emerald-700 border-0">نشط</Badge> : <Badge className="bg-red-100 text-red-700 border-0">معطل</Badge>}
@@ -361,7 +364,7 @@ export function StaffTab() {
             ))}
             {filteredStaff.length === 0 && !isLoading && (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">
+                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
                   {staffSearch || filterActive !== "all" ? "لا توجد نتائج مطابقة" : "لا يوجد موظفون مسجلون حتى الآن"}
                 </TableCell>
               </TableRow>
@@ -506,24 +509,27 @@ export function AuditTab() {
   const [actionFilter, setActionFilter] = useState("");
   const [adminNameFilter, setAdminNameFilter] = useState("");
   const [targetNameFilter, setTargetNameFilter] = useState("");
+  const [targetIdFilter, setTargetIdFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const LIMIT = 50;
 
+  const targetIdNum = targetIdFilter.trim() ? parseInt(targetIdFilter.trim(), 10) : undefined;
   const params = {
     limit: LIMIT,
     offset,
     ...(actionFilter ? { action: actionFilter } : {}),
     ...(adminNameFilter.trim() ? { adminName: adminNameFilter.trim() } : {}),
     ...(targetNameFilter.trim() ? { targetName: targetNameFilter.trim() } : {}),
+    ...(targetIdNum && !isNaN(targetIdNum) ? { targetId: targetIdNum } : {}),
     ...(dateFrom ? { dateFrom } : {}),
     ...(dateTo ? { dateTo } : {}),
   };
 
   const { data: logs, isLoading } = useGetAdminAuditLog(params);
-  const hasFilters = !!(actionFilter || adminNameFilter.trim() || targetNameFilter.trim() || dateFrom || dateTo);
+  const hasFilters = !!(actionFilter || adminNameFilter.trim() || targetNameFilter.trim() || targetIdFilter.trim() || dateFrom || dateTo);
 
-  const clearFilters = () => { setActionFilter(""); setAdminNameFilter(""); setTargetNameFilter(""); setDateFrom(""); setDateTo(""); setOffset(0); };
+  const clearFilters = () => { setActionFilter(""); setAdminNameFilter(""); setTargetNameFilter(""); setTargetIdFilter(""); setDateFrom(""); setDateTo(""); setOffset(0); };
 
   if (isLoading) return <div className="p-8 text-center">جاري التحميل...</div>;
 
@@ -561,6 +567,14 @@ export function AuditTab() {
             placeholder="اسم المنشأة..."
             className="h-9 px-3 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 w-36"
             dir="rtl"
+          />
+          <input
+            value={targetIdFilter}
+            onChange={(e) => { setTargetIdFilter(e.target.value); setOffset(0); }}
+            placeholder="ID المنشأة..."
+            className="h-9 px-3 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 w-28"
+            dir="ltr"
+            type="number"
           />
           <input
             type="date"
@@ -669,9 +683,11 @@ type DialogSection = "info" | "edit" | "message" | "password" | "delete";
 function OwnerDetailDialog({
   ownerId,
   onClose,
+  onViewRestaurants,
 }: {
   ownerId: number;
   onClose: () => void;
+  onViewRestaurants?: (ownerName: string) => void;
 }) {
   const { data: owner, isLoading } = useGetAdminOwnerAccount(ownerId);
   const queryClient = useQueryClient();
@@ -847,6 +863,11 @@ function OwnerDetailDialog({
               <button onClick={openEdit} className="h-9 px-4 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-black text-xs flex items-center gap-1.5 transition-colors">
                 <Pencil className="h-3.5 w-3.5" /> تعديل البيانات
               </button>
+              {owner.restaurants.length > 0 && onViewRestaurants && (
+                <button onClick={() => onViewRestaurants(owner.name)} className="h-9 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-black text-xs flex items-center gap-1.5 transition-colors">
+                  <Store className="h-3.5 w-3.5" /> عرض المنشآت ({owner.restaurants.length})
+                </button>
+              )}
               <button
                 onClick={handleToggleStatus}
                 disabled={toggleStatus.isPending}
@@ -1025,6 +1046,7 @@ function OwnerDetailDialog({
                 { label: "رقم السجل التجاري", value: owner.commercialRegNumber ?? "—" },
                 { label: "الرقم الضريبي", value: owner.vatNumber ?? "—" },
                 { label: "تاريخ التسجيل", value: new Date(owner.createdAt).toLocaleDateString("ar-SA") },
+                { label: "إجمالي الإيرادات المدفوعة", value: (owner as { totalRevenuePaid?: number }).totalRevenuePaid != null ? `${Number((owner as { totalRevenuePaid?: number }).totalRevenuePaid).toLocaleString("ar-SA")} ر.س` : "—" },
               ].map((item) => (
                 <div key={item.label} className="rounded-xl bg-muted/40 p-3">
                   <div className="text-xs text-muted-foreground mb-0.5">{item.label}</div>
@@ -1112,23 +1134,37 @@ function OwnerDetailDialog({
   );
 }
 
-export function OwnerAccountsTab() {
+export function OwnerAccountsTab({ onViewOwnerRestaurants }: { onViewOwnerRestaurants?: (ownerName: string) => void } = {}) {
   const { data: owners = [], isLoading } = useListAdminOwnerAccounts();
   const [selectedOwnerId, setSelectedOwnerId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<"all" | "active" | "suspended">("all");
+  const [ownerSort, setOwnerSort] = useState<"name" | "restaurantCount" | "createdAt">("createdAt");
+  // onViewOwnerRestaurants receives ownerName (string) from OwnerDetailDialog
+  const [showCreateOwner, setShowCreateOwner] = useState(false);
+  const [createOwnerForm, setCreateOwnerForm] = useState({ name: "", email: "", phone: "", password: "" });
+  const createOwner = useCreateAdminOwnerAccount();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
 
-  const filtered = owners.filter((o) => {
-    const matchesSearch =
-      o.name.includes(search) ||
-      o.email.toLowerCase().includes(search.toLowerCase()) ||
-      (o.phone ?? "").includes(search);
-    const matchesStatus =
-      filterStatus === "all" ||
-      (filterStatus === "active" && o.isActive) ||
-      (filterStatus === "suspended" && !o.isActive);
-    return matchesSearch && matchesStatus;
-  });
+  const filtered = owners
+    .filter((o) => {
+      const matchesSearch =
+        o.name.includes(search) ||
+        o.email.toLowerCase().includes(search.toLowerCase()) ||
+        (o.phone ?? "").includes(search);
+      const matchesStatus =
+        filterStatus === "all" ||
+        (filterStatus === "active" && o.isActive) ||
+        (filterStatus === "suspended" && !o.isActive);
+      return matchesSearch && matchesStatus;
+    })
+    .slice()
+    .sort((a, b) => {
+      if (ownerSort === "name") return a.name.localeCompare(b.name, "ar");
+      if (ownerSort === "restaurantCount") return (b.restaurantCount ?? 0) - (a.restaurantCount ?? 0);
+      return (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
+    });
 
   const activeCount = owners.filter((o) => o.isActive).length;
   const suspendedCount = owners.filter((o) => !o.isActive).length;
@@ -1136,7 +1172,66 @@ export function OwnerAccountsTab() {
   return (
     <div className="space-y-6 animate-in fade-in duration-500" dir="rtl">
       {selectedOwnerId !== null && (
-        <OwnerDetailDialog ownerId={selectedOwnerId} onClose={() => setSelectedOwnerId(null)} />
+        <OwnerDetailDialog
+          ownerId={selectedOwnerId}
+          onClose={() => setSelectedOwnerId(null)}
+          onViewRestaurants={(ownerName) => { setSelectedOwnerId(null); onViewOwnerRestaurants?.(ownerName as unknown as never); }}
+        />
+      )}
+
+      {/* Create Owner Dialog */}
+      {showCreateOwner && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" dir="rtl">
+          <div className="bg-white rounded-[1.5rem] shadow-2xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-black">إضافة حساب مالك جديد</h3>
+              <button onClick={() => setShowCreateOwner(false)} className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-muted transition-colors"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">الاسم *</label>
+                <input value={createOwnerForm.name} onChange={(e) => setCreateOwnerForm((f) => ({ ...f, name: e.target.value }))} placeholder="الاسم الكامل" className="w-full h-10 px-3 rounded-xl border bg-muted/40 focus:bg-background focus:ring-2 focus:ring-primary outline-none text-sm" maxLength={100} />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">البريد الإلكتروني *</label>
+                <input type="email" value={createOwnerForm.email} onChange={(e) => setCreateOwnerForm((f) => ({ ...f, email: e.target.value }))} placeholder="example@email.com" className="w-full h-10 px-3 rounded-xl border bg-muted/40 focus:bg-background focus:ring-2 focus:ring-primary outline-none text-sm" dir="ltr" maxLength={254} />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">رقم الهاتف (اختياري)</label>
+                <input value={createOwnerForm.phone} onChange={(e) => setCreateOwnerForm((f) => ({ ...f, phone: e.target.value }))} placeholder="05XXXXXXXX" className="w-full h-10 px-3 rounded-xl border bg-muted/40 focus:bg-background focus:ring-2 focus:ring-primary outline-none text-sm" dir="ltr" maxLength={20} />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">كلمة المرور *</label>
+                <input type="password" value={createOwnerForm.password} onChange={(e) => setCreateOwnerForm((f) => ({ ...f, password: e.target.value }))} placeholder="8 أحرف على الأقل مع رقم ورمز" className="w-full h-10 px-3 rounded-xl border bg-muted/40 focus:bg-background focus:ring-2 focus:ring-primary outline-none text-sm" dir="ltr" minLength={8} maxLength={128} />
+                <PasswordStrengthBar password={createOwnerForm.password} />
+              </div>
+            </div>
+            <div className="flex gap-2 pt-2">
+              <button
+                onClick={() => {
+                  const { name, email, password, phone } = createOwnerForm;
+                  if (!name.trim() || !email.trim() || !password) { toast({ title: "يرجى ملء الحقول المطلوبة", variant: "destructive" }); return; }
+                  createOwner.mutate(
+                    { data: { name: name.trim(), email: email.trim().toLowerCase(), password, ...(phone.trim() ? { phone: phone.trim() } : {}) } },
+                    {
+                      onSuccess: () => {
+                        toast({ title: "✓ تم إنشاء الحساب بنجاح" });
+                        setShowCreateOwner(false);
+                        queryClient.invalidateQueries({ queryKey: getListAdminOwnerAccountsQueryKey() });
+                      },
+                      onError: (err) => toast({ title: "خطأ في الإنشاء", description: syncApiErrorMsg(err), variant: "destructive" }),
+                    },
+                  );
+                }}
+                disabled={createOwner.isPending}
+                className="flex-1 h-10 bg-primary text-primary-foreground rounded-xl text-sm font-bold hover:bg-primary/90 transition-colors disabled:opacity-50"
+              >
+                {createOwner.isPending ? "جاري الإنشاء…" : "إنشاء الحساب"}
+              </button>
+              <button onClick={() => setShowCreateOwner(false)} className="h-10 px-4 rounded-xl border text-sm font-bold hover:bg-muted transition-colors">إلغاء</button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Header */}
@@ -1154,6 +1249,20 @@ export function OwnerAccountsTab() {
             {suspendedCount > 0 && (
               <span className="text-sm font-bold text-red-600 bg-red-50 px-3 py-1.5 rounded-xl">{suspendedCount} معلق</span>
             )}
+            <a
+              href={`${import.meta.env.BASE_URL}api/admin/export/owners`}
+              className="h-9 px-3 bg-muted hover:bg-muted/80 text-muted-foreground rounded-xl text-sm font-bold flex items-center gap-1.5 transition-colors"
+              title="تصدير بيانات الملاك CSV"
+              download
+            >
+              <Download className="h-4 w-4" /> CSV
+            </a>
+            <button
+              onClick={() => { setShowCreateOwner(true); setCreateOwnerForm({ name: "", email: "", phone: "", password: "" }); }}
+              className="h-9 px-4 bg-primary text-primary-foreground rounded-xl text-sm font-bold flex items-center gap-1.5 hover:bg-primary/90 transition-colors"
+            >
+              <Plus className="h-4 w-4" /> إضافة حساب
+            </button>
           </div>
         </div>
 
@@ -1177,6 +1286,17 @@ export function OwnerAccountsTab() {
               </button>
             ))}
           </div>
+          <select
+            value={ownerSort}
+            onChange={(e) => setOwnerSort(e.target.value as typeof ownerSort)}
+            className="h-10 pr-3 pl-2 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            dir="rtl"
+          >
+            <option value="createdAt">الأحدث تسجيلاً</option>
+            <option value="name">الاسم أ-ي</option>
+            <option value="restaurantCount">الأكثر منشآت</option>
+            <option value="totalRevenuePaid">الأعلى إيراداً</option>
+          </select>
         </div>
       </div>
 
@@ -1195,13 +1315,14 @@ export function OwnerAccountsTab() {
                 <TableHead className="text-right font-black py-4">الحالة</TableHead>
                 <TableHead className="text-right font-black py-4">المنشآت</TableHead>
                 <TableHead className="text-right font-black py-4">اشتراكات نشطة</TableHead>
+                <TableHead className="text-right font-black py-4">الإيرادات المدفوعة</TableHead>
                 <TableHead className="text-right font-black py-4">تاريخ التسجيل</TableHead>
                 <TableHead className="text-right font-black py-4">إجراءات</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.map((owner) => (
-                <TableRow key={owner.id} className={`hover:bg-muted/10 transition-colors ${!owner.isActive ? "bg-red-50/30" : ""}`}>
+                <TableRow key={owner.id} onClick={() => setSelectedOwnerId(owner.id)} className={`hover:bg-muted/10 transition-colors cursor-pointer ${!owner.isActive ? "bg-red-50/30" : ""}`}>
                   <TableCell className="text-muted-foreground text-sm font-mono">{owner.id}</TableCell>
                   <TableCell>
                     <span className="font-black text-sm">{owner.name}</span>
@@ -1221,18 +1342,26 @@ export function OwnerAccountsTab() {
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    {(owner as { activeSubscriptionCount?: number }).activeSubscriptionCount != null ? (
-                      <Badge className={(owner as { activeSubscriptionCount?: number }).activeSubscriptionCount! > 0 ? "bg-emerald-100 text-emerald-700 border-none" : "bg-muted text-muted-foreground border-none"}>
-                        {(owner as { activeSubscriptionCount?: number }).activeSubscriptionCount}
-                      </Badge>
-                    ) : <span className="text-muted-foreground">—</span>}
+                    <div className="flex items-center gap-1.5">
+                      {(owner as { activeSubscriptionCount?: number }).activeSubscriptionCount != null ? (
+                        <Badge className={(owner as { activeSubscriptionCount?: number }).activeSubscriptionCount! > 0 ? "bg-emerald-100 text-emerald-700 border-none" : "bg-muted text-muted-foreground border-none"}>
+                          {(owner as { activeSubscriptionCount?: number }).activeSubscriptionCount}
+                        </Badge>
+                      ) : <span className="text-muted-foreground">—</span>}
+                      {!owner.isActive && <Badge className="bg-red-100 text-red-700 border-none text-[9px] px-1.5">معطل</Badge>}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-sm whitespace-nowrap font-bold text-teal-700">
+                    {(owner as { totalRevenuePaid?: number }).totalRevenuePaid != null
+                      ? `${Number((owner as { totalRevenuePaid?: number }).totalRevenuePaid).toLocaleString("ar-SA")} ر.س`
+                      : "—"}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
                     {new Date(owner.createdAt).toLocaleDateString("ar-SA")}
                   </TableCell>
                   <TableCell>
                     <button
-                      onClick={() => setSelectedOwnerId(owner.id)}
+                      onClick={(e) => { e.stopPropagation(); setSelectedOwnerId(owner.id); }}
                       className="h-8 px-4 rounded-xl bg-primary/10 hover:bg-primary hover:text-white text-primary font-black text-xs flex items-center gap-1.5 transition-colors"
                     >
                       <Eye className="h-3.5 w-3.5" /> إدارة

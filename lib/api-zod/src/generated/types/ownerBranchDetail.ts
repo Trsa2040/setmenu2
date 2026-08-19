@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ApprovalStatus } from "./approvalStatus";
+import type { OwnerBranchDetailAnalytics } from "./ownerBranchDetailAnalytics";
+import type { OwnerBranchDetailPackagesItem } from "./ownerBranchDetailPackagesItem";
+import type { OwnerBranchDetailVenueGalleryItem } from "./ownerBranchDetailVenueGalleryItem";
 import type { RestaurantKind } from "./restaurantKind";
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
@@ -21,11 +24,13 @@ export interface OwnerBranchDetail {
   longitude?: string | null;
   logoUrl?: string | null;
   cityId?: number | null;
+  cityNameAr?: string | null;
+  cityNameEn?: string | null;
   cuisineType?: string | null;
   venueType?: string | null;
   approvalStatus: ApprovalStatus;
   subscriptionStatus: SubscriptionStatus;
-  subscriptionEndsAt?: string | null;
+  subscriptionEndsAt?: Date | null;
   rating: string;
   ratingCount: number;
   rejectionReason?: string | null;
@@ -35,4 +40,7 @@ export interface OwnerBranchDetail {
   shopLicenseImageUrl?: string | null;
   requiresReApproval?: boolean;
   updatedAt?: string;
+  packages?: OwnerBranchDetailPackagesItem[];
+  venueGallery?: OwnerBranchDetailVenueGalleryItem[];
+  analytics?: OwnerBranchDetailAnalytics;
 }

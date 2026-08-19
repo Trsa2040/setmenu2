@@ -86,7 +86,8 @@ export default function RegisterPage() {
     if (!form.password)    errs.password = "كلمة المرور مطلوبة";
     else if (form.password.length < 8) errs.password = "8 أحرف على الأقل";
     else if (form.password.length > 128) errs.password = "كلمة المرور طويلة جداً";
-    else if (!/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?]/.test(form.password)) errs.password = "يجب أن تحتوي على رقم أو رمز خاص";
+    else if (!/[0-9]/.test(form.password)) errs.password = "يجب أن تحتوي على رقم واحد على الأقل";
+    else if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?]/.test(form.password)) errs.password = "يجب أن تحتوي على رمز خاص واحد على الأقل";
     if (form.password && form.confirmPassword && form.password !== form.confirmPassword) errs.confirmPassword = "كلمتا المرور غير متطابقتين";
     if (!form.commercialRegNumber || form.commercialRegNumber.length !== 10) errs.commercialRegNumber = "السجل التجاري يجب أن يكون 10 أرقام";
     if (!crFileUrl)        errs.crFile = "يرجى رفع صورة السجل التجاري";

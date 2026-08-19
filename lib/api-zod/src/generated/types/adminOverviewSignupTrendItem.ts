@@ -9,4 +9,5 @@
 export type AdminOverviewSignupTrendItem = {
   day: string;
   count: number;
+  owners?: number;
 };

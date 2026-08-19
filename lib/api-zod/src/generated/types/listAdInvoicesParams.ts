@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ListAdInvoicesSort } from "./listAdInvoicesSort";
 import type { ListAdInvoicesStatus } from "./listAdInvoicesStatus";
 
 export type ListAdInvoicesParams = {
@@ -13,6 +14,24 @@ export type ListAdInvoicesParams = {
   search?: string;
   limit?: number;
   offset?: number;
-  fromDate?: Date;
-  toDate?: Date;
+  /**
+   * Sort order (all descending). Default is createdAt.
+   */
+  sort?: ListAdInvoicesSort;
+  /**
+   * Filter by owner account name (ILIKE)
+   */
+  ownerName?: string;
+  /**
+   * Filter by owner account email (ILIKE)
+   */
+  ownerEmail?: string;
+  /**
+   * Filter ad invoices by dueDate on or after this date (YYYY-MM-DD)
+   */
+  dateFrom?: Date;
+  /**
+   * Filter ad invoices by dueDate on or before this date (YYYY-MM-DD)
+   */
+  dateTo?: Date;
 };

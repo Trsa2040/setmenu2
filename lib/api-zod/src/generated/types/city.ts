@@ -11,4 +11,6 @@ export interface City {
   nameAr: string;
   nameEn: string;
   isActive: boolean;
+  /** Number of active restaurants in this city */
+  restaurantCount: number;
 }

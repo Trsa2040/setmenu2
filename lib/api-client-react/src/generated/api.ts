@@ -22,21 +22,27 @@ import type {
   AdWithRestaurant,
   AdminAccount,
   AdminAuditLogEntry,
+  AdminCreateRestaurantBody,
   AdminLoginRequest,
   AdminOverview,
   AdminOwnerAccountDetail,
   AdminOwnerAccountSummary,
   AdminRestaurantFull,
+  AdminRestaurantStatus,
   AdminSessionInfo,
+  AdminUpdateRestaurantProfileBody,
   AnalyticsSummary,
+  ApiError,
   ArchivedRestaurantItem,
   BranchMessage,
   BranchSummary,
   ChangeAdminPasswordRequest,
   ChangeOwnerPasswordRequest,
   City,
+  ClearRestaurantReapproval200,
   CreateAdInvoiceRequest,
   CreateAdRequest,
+  CreateAdminOwnerAccountRequest,
   CreateAdminStaffRequest,
   CreateBranchRequest,
   CreateCityRequest,
@@ -45,20 +51,48 @@ import type {
   CreateRestaurantRequest,
   CreateSubscriptionInvoiceRequest,
   DeleteAd200,
+  DeleteAdminCity200,
   DeleteCity200,
   DeleteOwnerAd200,
   DeleteOwnerBranch200,
+  DeleteRestaurantParams,
+  ExportAdminInvoicesParams,
+  ExportAdminRestaurantsParams,
+  GetAdminAnalytics200,
+  GetAdminAnalyticsParams,
   GetAdminAuditLogParams,
+  GetAdminMonthlyStatistics200,
+  GetAdminMonthlyStatisticsParams,
   GetAdminOverviewParams,
+  GetArchivedRestaurantsParams,
+  GetBranchDailyAnalytics200Item,
+  GetBranchDailyAnalyticsParams,
   GetOwnerBranchAnalyticsParams,
+  GetOwnerOverview200,
   HealthStatus,
   ListAdInvoicesParams,
   ListAdminAdsParams,
+  ListAdminCitiesParams,
+  ListAdminInboxParams,
+  ListAdminMessagesParams,
+  ListAdminOwnerAccountsParams,
+  ListAdminRestaurantsParams,
+  ListAdminStaffParams,
   ListAdsParams,
+  ListMenuItemsParams,
   ListOwnerAdsParams,
+  ListOwnerBranchAdsParams,
+  ListOwnerBranchMenuItemsParams,
+  ListOwnerInvoicesParams,
+  ListOwnerMessagesParams,
+  ListRestaurantCities200Item,
   ListRestaurantsParams,
   ListSubscriptionInvoicesParams,
+  MarkAllInboxRead200,
+  MarkAllMessagesRead200,
+  MarkAllMessagesReadParams,
   MealPackage,
+  MenuItem,
   OkResponse,
   OwnerAdItem,
   OwnerBranchAnalytics,
@@ -70,6 +104,7 @@ import type {
   RateRestaurantRequest,
   RatingResult,
   RecordEventRequest,
+  RecordRestaurantEvent200,
   RegisterOwnerAccountRequest,
   ReplaceImagesRequest,
   ReplaceMenuItemsRequest,
@@ -181,6 +216,357 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary List all cities (admin, includes inactive) with optional pagination and search
+ */
+export const getListAdminCitiesUrl = (params?: ListAdminCitiesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/cities?${stringifiedParams}`
+    : `/api/admin/cities`;
+};
+
+export const listAdminCities = async (
+  params?: ListAdminCitiesParams,
+  options?: RequestInit,
+): Promise<City[]> => {
+  return customFetch<City[]>(getListAdminCitiesUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAdminCitiesQueryKey = (params?: ListAdminCitiesParams) => {
+  return [`/api/admin/cities`, ...(params ? [params] : [])] as const;
+};
+
+export const getListAdminCitiesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAdminCities>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListAdminCitiesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminCities>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAdminCitiesQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminCities>>> = ({
+    signal,
+  }) => listAdminCities(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminCities>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdminCitiesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAdminCities>>
+>;
+export type ListAdminCitiesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all cities (admin, includes inactive) with optional pagination and search
+ */
+
+export function useListAdminCities<
+  TData = Awaited<ReturnType<typeof listAdminCities>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListAdminCitiesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminCities>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminCitiesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a city (super_admin only)
+ */
+export const getCreateAdminCityUrl = () => {
+  return `/api/admin/cities`;
+};
+
+export const createAdminCity = async (
+  createCityRequest: CreateCityRequest,
+  options?: RequestInit,
+): Promise<City> => {
+  return customFetch<City>(getCreateAdminCityUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createCityRequest),
+  });
+};
+
+export const getCreateAdminCityMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAdminCity>>,
+    TError,
+    { data: BodyType<CreateCityRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createAdminCity>>,
+  TError,
+  { data: BodyType<CreateCityRequest> },
+  TContext
+> => {
+  const mutationKey = ["createAdminCity"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createAdminCity>>,
+    { data: BodyType<CreateCityRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createAdminCity(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateAdminCityMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createAdminCity>>
+>;
+export type CreateAdminCityMutationBody = BodyType<CreateCityRequest>;
+export type CreateAdminCityMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a city (super_admin only)
+ */
+export const useCreateAdminCity = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAdminCity>>,
+    TError,
+    { data: BodyType<CreateCityRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createAdminCity>>,
+  TError,
+  { data: BodyType<CreateCityRequest> },
+  TContext
+> => {
+  return useMutation(getCreateAdminCityMutationOptions(options));
+};
+
+/**
+ * @summary Update a city (super_admin only)
+ */
+export const getUpdateAdminCityUrl = (cityId: number) => {
+  return `/api/admin/cities/${cityId}`;
+};
+
+export const updateAdminCity = async (
+  cityId: number,
+  updateCityRequest: UpdateCityRequest,
+  options?: RequestInit,
+): Promise<City> => {
+  return customFetch<City>(getUpdateAdminCityUrl(cityId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateCityRequest),
+  });
+};
+
+export const getUpdateAdminCityMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdminCity>>,
+    TError,
+    { cityId: number; data: BodyType<UpdateCityRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAdminCity>>,
+  TError,
+  { cityId: number; data: BodyType<UpdateCityRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateAdminCity"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAdminCity>>,
+    { cityId: number; data: BodyType<UpdateCityRequest> }
+  > = (props) => {
+    const { cityId, data } = props ?? {};
+
+    return updateAdminCity(cityId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAdminCityMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAdminCity>>
+>;
+export type UpdateAdminCityMutationBody = BodyType<UpdateCityRequest>;
+export type UpdateAdminCityMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a city (super_admin only)
+ */
+export const useUpdateAdminCity = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdminCity>>,
+    TError,
+    { cityId: number; data: BodyType<UpdateCityRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateAdminCity>>,
+  TError,
+  { cityId: number; data: BodyType<UpdateCityRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateAdminCityMutationOptions(options));
+};
+
+/**
+ * @summary Delete a city (super_admin only)
+ */
+export const getDeleteAdminCityUrl = (cityId: number) => {
+  return `/api/admin/cities/${cityId}`;
+};
+
+export const deleteAdminCity = async (
+  cityId: number,
+  options?: RequestInit,
+): Promise<DeleteAdminCity200> => {
+  return customFetch<DeleteAdminCity200>(getDeleteAdminCityUrl(cityId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteAdminCityMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAdminCity>>,
+    TError,
+    { cityId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteAdminCity>>,
+  TError,
+  { cityId: number },
+  TContext
+> => {
+  const mutationKey = ["deleteAdminCity"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteAdminCity>>,
+    { cityId: number }
+  > = (props) => {
+    const { cityId } = props ?? {};
+
+    return deleteAdminCity(cityId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteAdminCityMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteAdminCity>>
+>;
+
+export type DeleteAdminCityMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a city (super_admin only)
+ */
+export const useDeleteAdminCity = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAdminCity>>,
+    TError,
+    { cityId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteAdminCity>>,
+  TError,
+  { cityId: number },
+  TContext
+> => {
+  return useMutation(getDeleteAdminCityMutationOptions(options));
+};
 
 /**
  * @summary List active cities
@@ -511,6 +897,84 @@ export const useDeleteCity = <
 > => {
   return useMutation(getDeleteCityMutationOptions(options));
 };
+
+/**
+ * @summary List cities that have at least one active/approved restaurant
+ */
+export const getListRestaurantCitiesUrl = () => {
+  return `/api/restaurants/cities`;
+};
+
+export const listRestaurantCities = async (
+  options?: RequestInit,
+): Promise<ListRestaurantCities200Item[]> => {
+  return customFetch<ListRestaurantCities200Item[]>(
+    getListRestaurantCitiesUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListRestaurantCitiesQueryKey = () => {
+  return [`/api/restaurants/cities`] as const;
+};
+
+export const getListRestaurantCitiesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRestaurantCities>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listRestaurantCities>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListRestaurantCitiesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listRestaurantCities>>
+  > = ({ signal }) => listRestaurantCities({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listRestaurantCities>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListRestaurantCitiesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listRestaurantCities>>
+>;
+export type ListRestaurantCitiesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List cities that have at least one active/approved restaurant
+ */
+
+export function useListRestaurantCities<
+  TData = Awaited<ReturnType<typeof listRestaurantCities>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listRestaurantCities>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListRestaurantCitiesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Register a new restaurant or cafe
@@ -1050,6 +1514,246 @@ export const useReplaceMenuGallery = <
 };
 
 /**
+ * @summary Daily analytics for a branch (owner or admin, last 30 days default)
+ */
+export const getGetBranchDailyAnalyticsUrl = (
+  restaurantId: number,
+  params?: GetBranchDailyAnalyticsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/restaurants/${restaurantId}/daily-analytics?${stringifiedParams}`
+    : `/api/restaurants/${restaurantId}/daily-analytics`;
+};
+
+export const getBranchDailyAnalytics = async (
+  restaurantId: number,
+  params?: GetBranchDailyAnalyticsParams,
+  options?: RequestInit,
+): Promise<GetBranchDailyAnalytics200Item[]> => {
+  return customFetch<GetBranchDailyAnalytics200Item[]>(
+    getGetBranchDailyAnalyticsUrl(restaurantId, params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetBranchDailyAnalyticsQueryKey = (
+  restaurantId: number,
+  params?: GetBranchDailyAnalyticsParams,
+) => {
+  return [
+    `/api/restaurants/${restaurantId}/daily-analytics`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetBranchDailyAnalyticsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getBranchDailyAnalytics>>,
+  TError = ErrorType<void>,
+>(
+  restaurantId: number,
+  params?: GetBranchDailyAnalyticsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBranchDailyAnalytics>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getGetBranchDailyAnalyticsQueryKey(restaurantId, params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getBranchDailyAnalytics>>
+  > = ({ signal }) =>
+    getBranchDailyAnalytics(restaurantId, params, {
+      signal,
+      ...requestOptions,
+    });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!restaurantId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getBranchDailyAnalytics>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetBranchDailyAnalyticsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getBranchDailyAnalytics>>
+>;
+export type GetBranchDailyAnalyticsQueryError = ErrorType<void>;
+
+/**
+ * @summary Daily analytics for a branch (owner or admin, last 30 days default)
+ */
+
+export function useGetBranchDailyAnalytics<
+  TData = Awaited<ReturnType<typeof getBranchDailyAnalytics>>,
+  TError = ErrorType<void>,
+>(
+  restaurantId: number,
+  params?: GetBranchDailyAnalyticsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getBranchDailyAnalytics>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetBranchDailyAnalyticsQueryOptions(
+    restaurantId,
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get menu items for a restaurant (public for active restaurants; owner-accessible for own branches)
+ */
+export const getListMenuItemsUrl = (
+  restaurantId: number,
+  params?: ListMenuItemsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/restaurants/${restaurantId}/menu-items?${stringifiedParams}`
+    : `/api/restaurants/${restaurantId}/menu-items`;
+};
+
+export const listMenuItems = async (
+  restaurantId: number,
+  params?: ListMenuItemsParams,
+  options?: RequestInit,
+): Promise<MenuItem[]> => {
+  return customFetch<MenuItem[]>(getListMenuItemsUrl(restaurantId, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListMenuItemsQueryKey = (
+  restaurantId: number,
+  params?: ListMenuItemsParams,
+) => {
+  return [
+    `/api/restaurants/${restaurantId}/menu-items`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getListMenuItemsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listMenuItems>>,
+  TError = ErrorType<void>,
+>(
+  restaurantId: number,
+  params?: ListMenuItemsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listMenuItems>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListMenuItemsQueryKey(restaurantId, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listMenuItems>>> = ({
+    signal,
+  }) => listMenuItems(restaurantId, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!restaurantId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listMenuItems>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListMenuItemsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listMenuItems>>
+>;
+export type ListMenuItemsQueryError = ErrorType<void>;
+
+/**
+ * @summary Get menu items for a restaurant (public for active restaurants; owner-accessible for own branches)
+ */
+
+export function useListMenuItems<
+  TData = Awaited<ReturnType<typeof listMenuItems>>,
+  TError = ErrorType<void>,
+>(
+  restaurantId: number,
+  params?: ListMenuItemsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listMenuItems>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListMenuItemsQueryOptions(
+    restaurantId,
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
  * @summary Replace all menu items for a restaurant
  */
 export const getReplaceMenuItemsUrl = (restaurantId: number) => {
@@ -1436,8 +2140,8 @@ export const recordRestaurantEvent = async (
   restaurantId: number,
   recordEventRequest: RecordEventRequest,
   options?: RequestInit,
-): Promise<AnalyticsSummary> => {
-  return customFetch<AnalyticsSummary>(
+): Promise<RecordRestaurantEvent200 | AnalyticsSummary> => {
+  return customFetch<RecordRestaurantEvent200 | AnalyticsSummary>(
     getRecordRestaurantEventUrl(restaurantId),
     {
       ...options,
@@ -1514,6 +2218,98 @@ export const useRecordRestaurantEvent = <
 > => {
   return useMutation(getRecordRestaurantEventMutationOptions(options));
 };
+
+/**
+ * @summary Get aggregate rating for a restaurant
+ */
+export const getGetRestaurantRatingsUrl = (restaurantId: number) => {
+  return `/api/restaurants/${restaurantId}/ratings`;
+};
+
+export const getRestaurantRatings = async (
+  restaurantId: number,
+  options?: RequestInit,
+): Promise<RatingResult> => {
+  return customFetch<RatingResult>(getGetRestaurantRatingsUrl(restaurantId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRestaurantRatingsQueryKey = (restaurantId: number) => {
+  return [`/api/restaurants/${restaurantId}/ratings`] as const;
+};
+
+export const getGetRestaurantRatingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRestaurantRatings>>,
+  TError = ErrorType<unknown>,
+>(
+  restaurantId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRestaurantRatings>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetRestaurantRatingsQueryKey(restaurantId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getRestaurantRatings>>
+  > = ({ signal }) =>
+    getRestaurantRatings(restaurantId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!restaurantId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRestaurantRatings>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetRestaurantRatingsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRestaurantRatings>>
+>;
+export type GetRestaurantRatingsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get aggregate rating for a restaurant
+ */
+
+export function useGetRestaurantRatings<
+  TData = Awaited<ReturnType<typeof getRestaurantRatings>>,
+  TError = ErrorType<unknown>,
+>(
+  restaurantId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRestaurantRatings>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRestaurantRatingsQueryOptions(
+    restaurantId,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Submit a star rating for a restaurant
@@ -1600,6 +2396,87 @@ export const useRateRestaurant = <
   TContext
 > => {
   return useMutation(getRateRestaurantMutationOptions(options));
+};
+
+/**
+ * @summary Owner self-service account deletion (only allowed when no approved+active branches)
+ */
+export const getDeleteOwnerAccountUrl = () => {
+  return `/api/owner/account`;
+};
+
+export const deleteOwnerAccount = async (
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteOwnerAccountUrl(), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteOwnerAccountMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteOwnerAccount>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteOwnerAccount>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["deleteOwnerAccount"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteOwnerAccount>>,
+    void
+  > = () => {
+    return deleteOwnerAccount(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteOwnerAccountMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteOwnerAccount>>
+>;
+
+export type DeleteOwnerAccountMutationError = ErrorType<void>;
+
+/**
+ * @summary Owner self-service account deletion (only allowed when no approved+active branches)
+ */
+export const useDeleteOwnerAccount = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteOwnerAccount>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteOwnerAccount>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getDeleteOwnerAccountMutationOptions(options));
 };
 
 /**
@@ -2098,6 +2975,127 @@ export const useCreateOwnerBranch = <
 > => {
   return useMutation(getCreateOwnerBranchMutationOptions(options));
 };
+
+/**
+ * @summary List menu items for a specific owner branch
+ */
+export const getListOwnerBranchMenuItemsUrl = (
+  branchId: number,
+  params?: ListOwnerBranchMenuItemsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/owner/branches/${branchId}/menu-items?${stringifiedParams}`
+    : `/api/owner/branches/${branchId}/menu-items`;
+};
+
+export const listOwnerBranchMenuItems = async (
+  branchId: number,
+  params?: ListOwnerBranchMenuItemsParams,
+  options?: RequestInit,
+): Promise<MenuItem[]> => {
+  return customFetch<MenuItem[]>(
+    getListOwnerBranchMenuItemsUrl(branchId, params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListOwnerBranchMenuItemsQueryKey = (
+  branchId: number,
+  params?: ListOwnerBranchMenuItemsParams,
+) => {
+  return [
+    `/api/owner/branches/${branchId}/menu-items`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getListOwnerBranchMenuItemsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listOwnerBranchMenuItems>>,
+  TError = ErrorType<void>,
+>(
+  branchId: number,
+  params?: ListOwnerBranchMenuItemsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listOwnerBranchMenuItems>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getListOwnerBranchMenuItemsQueryKey(branchId, params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listOwnerBranchMenuItems>>
+  > = ({ signal }) =>
+    listOwnerBranchMenuItems(branchId, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!branchId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listOwnerBranchMenuItems>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListOwnerBranchMenuItemsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listOwnerBranchMenuItems>>
+>;
+export type ListOwnerBranchMenuItemsQueryError = ErrorType<void>;
+
+/**
+ * @summary List menu items for a specific owner branch
+ */
+
+export function useListOwnerBranchMenuItems<
+  TData = Awaited<ReturnType<typeof listOwnerBranchMenuItems>>,
+  TError = ErrorType<void>,
+>(
+  branchId: number,
+  params?: ListOwnerBranchMenuItemsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listOwnerBranchMenuItems>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListOwnerBranchMenuItemsQueryOptions(
+    branchId,
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Get full branch detail for the owner (includes sensitive fields)
@@ -2750,6 +3748,123 @@ export function useListOwnerAds<
 }
 
 /**
+ * @summary List ads for a specific owner branch (status filter, pagination)
+ */
+export const getListOwnerBranchAdsUrl = (
+  branchId: number,
+  params?: ListOwnerBranchAdsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/owner/branches/${branchId}/ads?${stringifiedParams}`
+    : `/api/owner/branches/${branchId}/ads`;
+};
+
+export const listOwnerBranchAds = async (
+  branchId: number,
+  params?: ListOwnerBranchAdsParams,
+  options?: RequestInit,
+): Promise<Ad[]> => {
+  return customFetch<Ad[]>(getListOwnerBranchAdsUrl(branchId, params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListOwnerBranchAdsQueryKey = (
+  branchId: number,
+  params?: ListOwnerBranchAdsParams,
+) => {
+  return [
+    `/api/owner/branches/${branchId}/ads`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getListOwnerBranchAdsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listOwnerBranchAds>>,
+  TError = ErrorType<void>,
+>(
+  branchId: number,
+  params?: ListOwnerBranchAdsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listOwnerBranchAds>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListOwnerBranchAdsQueryKey(branchId, params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listOwnerBranchAds>>
+  > = ({ signal }) =>
+    listOwnerBranchAds(branchId, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!branchId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listOwnerBranchAds>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListOwnerBranchAdsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listOwnerBranchAds>>
+>;
+export type ListOwnerBranchAdsQueryError = ErrorType<void>;
+
+/**
+ * @summary List ads for a specific owner branch (status filter, pagination)
+ */
+
+export function useListOwnerBranchAds<
+  TData = Awaited<ReturnType<typeof listOwnerBranchAds>>,
+  TError = ErrorType<void>,
+>(
+  branchId: number,
+  params?: ListOwnerBranchAdsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listOwnerBranchAds>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListOwnerBranchAdsQueryOptions(
+    branchId,
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
  * @summary Owner submits a new ad request for their own branch
  */
 export const getCreateOwnerAdUrl = (branchId: number) => {
@@ -2837,19 +3952,18 @@ export const useCreateOwnerAd = <
 };
 
 /**
- * @summary Owner edits a pending/paused ad they created
+ * @summary Owner edits title, description, imageUrl, dates, or isActive of a non-ended ad
  */
-export const getUpdateOwnerAdUrl = (branchId: number, adId: number) => {
-  return `/api/owner/branches/${branchId}/ads/${adId}`;
+export const getUpdateOwnerAdUrl = (adId: number) => {
+  return `/api/owner/ads/${adId}`;
 };
 
 export const updateOwnerAd = async (
-  branchId: number,
   adId: number,
   updateOwnerAdBody: UpdateOwnerAdBody,
   options?: RequestInit,
 ): Promise<OwnerAdItem> => {
-  return customFetch<OwnerAdItem>(getUpdateOwnerAdUrl(branchId, adId), {
+  return customFetch<OwnerAdItem>(getUpdateOwnerAdUrl(adId), {
     ...options,
     method: "PATCH",
     headers: { "Content-Type": "application/json", ...options?.headers },
@@ -2864,14 +3978,14 @@ export const getUpdateOwnerAdMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof updateOwnerAd>>,
     TError,
-    { branchId: number; adId: number; data: BodyType<UpdateOwnerAdBody> },
+    { adId: number; data: BodyType<UpdateOwnerAdBody> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof updateOwnerAd>>,
   TError,
-  { branchId: number; adId: number; data: BodyType<UpdateOwnerAdBody> },
+  { adId: number; data: BodyType<UpdateOwnerAdBody> },
   TContext
 > => {
   const mutationKey = ["updateOwnerAd"];
@@ -2885,11 +3999,11 @@ export const getUpdateOwnerAdMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof updateOwnerAd>>,
-    { branchId: number; adId: number; data: BodyType<UpdateOwnerAdBody> }
+    { adId: number; data: BodyType<UpdateOwnerAdBody> }
   > = (props) => {
-    const { branchId, adId, data } = props ?? {};
+    const { adId, data } = props ?? {};
 
-    return updateOwnerAd(branchId, adId, data, requestOptions);
+    return updateOwnerAd(adId, data, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -2902,7 +4016,7 @@ export type UpdateOwnerAdMutationBody = BodyType<UpdateOwnerAdBody>;
 export type UpdateOwnerAdMutationError = ErrorType<void>;
 
 /**
- * @summary Owner edits a pending/paused ad they created
+ * @summary Owner edits title, description, imageUrl, dates, or isActive of a non-ended ad
  */
 export const useUpdateOwnerAd = <
   TError = ErrorType<void>,
@@ -2911,32 +4025,31 @@ export const useUpdateOwnerAd = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof updateOwnerAd>>,
     TError,
-    { branchId: number; adId: number; data: BodyType<UpdateOwnerAdBody> },
+    { adId: number; data: BodyType<UpdateOwnerAdBody> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof updateOwnerAd>>,
   TError,
-  { branchId: number; adId: number; data: BodyType<UpdateOwnerAdBody> },
+  { adId: number; data: BodyType<UpdateOwnerAdBody> },
   TContext
 > => {
   return useMutation(getUpdateOwnerAdMutationOptions(options));
 };
 
 /**
- * @summary Owner cancels/deletes a pending ad they created
+ * @summary Owner deletes a future-dated or paused ad (not running or ended)
  */
-export const getDeleteOwnerAdUrl = (branchId: number, adId: number) => {
-  return `/api/owner/branches/${branchId}/ads/${adId}`;
+export const getDeleteOwnerAdUrl = (adId: number) => {
+  return `/api/owner/ads/${adId}`;
 };
 
 export const deleteOwnerAd = async (
-  branchId: number,
   adId: number,
   options?: RequestInit,
 ): Promise<DeleteOwnerAd200> => {
-  return customFetch<DeleteOwnerAd200>(getDeleteOwnerAdUrl(branchId, adId), {
+  return customFetch<DeleteOwnerAd200>(getDeleteOwnerAdUrl(adId), {
     ...options,
     method: "DELETE",
   });
@@ -2949,14 +4062,14 @@ export const getDeleteOwnerAdMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof deleteOwnerAd>>,
     TError,
-    { branchId: number; adId: number },
+    { adId: number },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof deleteOwnerAd>>,
   TError,
-  { branchId: number; adId: number },
+  { adId: number },
   TContext
 > => {
   const mutationKey = ["deleteOwnerAd"];
@@ -2970,11 +4083,11 @@ export const getDeleteOwnerAdMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof deleteOwnerAd>>,
-    { branchId: number; adId: number }
+    { adId: number }
   > = (props) => {
-    const { branchId, adId } = props ?? {};
+    const { adId } = props ?? {};
 
-    return deleteOwnerAd(branchId, adId, requestOptions);
+    return deleteOwnerAd(adId, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -2987,7 +4100,7 @@ export type DeleteOwnerAdMutationResult = NonNullable<
 export type DeleteOwnerAdMutationError = ErrorType<void>;
 
 /**
- * @summary Owner cancels/deletes a pending ad they created
+ * @summary Owner deletes a future-dated or paused ad (not running or ended)
  */
 export const useDeleteOwnerAd = <
   TError = ErrorType<void>,
@@ -2996,14 +4109,14 @@ export const useDeleteOwnerAd = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof deleteOwnerAd>>,
     TError,
-    { branchId: number; adId: number },
+    { adId: number },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof deleteOwnerAd>>,
   TError,
-  { branchId: number; adId: number },
+  { adId: number },
   TContext
 > => {
   return useMutation(getDeleteOwnerAdMutationOptions(options));
@@ -3627,6 +4740,209 @@ export const useCreateAdInvoice = <
 };
 
 /**
+ * @summary Export all active restaurants as CSV (super_admin only)
+ */
+export const getExportAdminRestaurantsUrl = (
+  params?: ExportAdminRestaurantsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/export/restaurants?${stringifiedParams}`
+    : `/api/admin/export/restaurants`;
+};
+
+export const exportAdminRestaurants = async (
+  params?: ExportAdminRestaurantsParams,
+  options?: RequestInit,
+): Promise<string> => {
+  return customFetch<string>(getExportAdminRestaurantsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportAdminRestaurantsQueryKey = (
+  params?: ExportAdminRestaurantsParams,
+) => {
+  return [
+    `/api/admin/export/restaurants`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getExportAdminRestaurantsQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportAdminRestaurants>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ExportAdminRestaurantsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof exportAdminRestaurants>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getExportAdminRestaurantsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof exportAdminRestaurants>>
+  > = ({ signal }) =>
+    exportAdminRestaurants(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportAdminRestaurants>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportAdminRestaurantsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportAdminRestaurants>>
+>;
+export type ExportAdminRestaurantsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Export all active restaurants as CSV (super_admin only)
+ */
+
+export function useExportAdminRestaurants<
+  TData = Awaited<ReturnType<typeof exportAdminRestaurants>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ExportAdminRestaurantsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof exportAdminRestaurants>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportAdminRestaurantsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Export subscription and ad invoices as a merged CSV (super_admin / finance_manager only)
+ */
+export const getExportAdminInvoicesUrl = (
+  params?: ExportAdminInvoicesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/export/invoices?${stringifiedParams}`
+    : `/api/admin/export/invoices`;
+};
+
+export const exportAdminInvoices = async (
+  params?: ExportAdminInvoicesParams,
+  options?: RequestInit,
+): Promise<string> => {
+  return customFetch<string>(getExportAdminInvoicesUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportAdminInvoicesQueryKey = (
+  params?: ExportAdminInvoicesParams,
+) => {
+  return [`/api/admin/export/invoices`, ...(params ? [params] : [])] as const;
+};
+
+export const getExportAdminInvoicesQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportAdminInvoices>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ExportAdminInvoicesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof exportAdminInvoices>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getExportAdminInvoicesQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof exportAdminInvoices>>
+  > = ({ signal }) =>
+    exportAdminInvoices(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportAdminInvoices>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportAdminInvoicesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportAdminInvoices>>
+>;
+export type ExportAdminInvoicesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Export subscription and ad invoices as a merged CSV (super_admin / finance_manager only)
+ */
+
+export function useExportAdminInvoices<
+  TData = Awaited<ReturnType<typeof exportAdminInvoices>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ExportAdminInvoicesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof exportAdminInvoices>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportAdminInvoicesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
  * @summary Update invoice status (paid/cancelled)
  */
 export const getUpdateAdInvoiceUrl = (invoiceId: number) => {
@@ -3796,6 +5112,115 @@ export const useDeleteAdInvoice = <
 > => {
   return useMutation(getDeleteAdInvoiceMutationOptions(options));
 };
+
+/**
+ * @summary Monthly signups and revenue — rolling 12 months by default, or a specific calendar year
+ */
+export const getGetAdminMonthlyStatisticsUrl = (
+  params?: GetAdminMonthlyStatisticsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/statistics/monthly?${stringifiedParams}`
+    : `/api/admin/statistics/monthly`;
+};
+
+export const getAdminMonthlyStatistics = async (
+  params?: GetAdminMonthlyStatisticsParams,
+  options?: RequestInit,
+): Promise<GetAdminMonthlyStatistics200> => {
+  return customFetch<GetAdminMonthlyStatistics200>(
+    getGetAdminMonthlyStatisticsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetAdminMonthlyStatisticsQueryKey = (
+  params?: GetAdminMonthlyStatisticsParams,
+) => {
+  return [
+    `/api/admin/statistics/monthly`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetAdminMonthlyStatisticsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminMonthlyStatistics>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetAdminMonthlyStatisticsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminMonthlyStatistics>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAdminMonthlyStatisticsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminMonthlyStatistics>>
+  > = ({ signal }) =>
+    getAdminMonthlyStatistics(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminMonthlyStatistics>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminMonthlyStatisticsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminMonthlyStatistics>>
+>;
+export type GetAdminMonthlyStatisticsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Monthly signups and revenue — rolling 12 months by default, or a specific calendar year
+ */
+
+export function useGetAdminMonthlyStatistics<
+  TData = Awaited<ReturnType<typeof getAdminMonthlyStatistics>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetAdminMonthlyStatisticsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminMonthlyStatistics>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminMonthlyStatisticsQueryOptions(
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary List all restaurant subscription invoices
@@ -4094,8 +5519,8 @@ export const getDeleteSubscriptionInvoiceUrl = (invoiceId: number) => {
 export const deleteSubscriptionInvoice = async (
   invoiceId: number,
   options?: RequestInit,
-): Promise<OkResponse> => {
-  return customFetch<OkResponse>(getDeleteSubscriptionInvoiceUrl(invoiceId), {
+): Promise<void> => {
+  return customFetch<void>(getDeleteSubscriptionInvoiceUrl(invoiceId), {
     ...options,
     method: "DELETE",
   });
@@ -4169,17 +5594,122 @@ export const useDeleteSubscriptionInvoice = <
 };
 
 /**
- * @summary List all owner accounts (admin only)
+ * @summary Manually create an owner account (super_admin only)
  */
-export const getListAdminOwnerAccountsUrl = () => {
+export const getCreateAdminOwnerAccountUrl = () => {
   return `/api/admin/owner-accounts`;
 };
 
+export const createAdminOwnerAccount = async (
+  createAdminOwnerAccountRequest: CreateAdminOwnerAccountRequest,
+  options?: RequestInit,
+): Promise<AdminOwnerAccountSummary> => {
+  return customFetch<AdminOwnerAccountSummary>(
+    getCreateAdminOwnerAccountUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(createAdminOwnerAccountRequest),
+    },
+  );
+};
+
+export const getCreateAdminOwnerAccountMutationOptions = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAdminOwnerAccount>>,
+    TError,
+    { data: BodyType<CreateAdminOwnerAccountRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createAdminOwnerAccount>>,
+  TError,
+  { data: BodyType<CreateAdminOwnerAccountRequest> },
+  TContext
+> => {
+  const mutationKey = ["createAdminOwnerAccount"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createAdminOwnerAccount>>,
+    { data: BodyType<CreateAdminOwnerAccountRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createAdminOwnerAccount(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateAdminOwnerAccountMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createAdminOwnerAccount>>
+>;
+export type CreateAdminOwnerAccountMutationBody =
+  BodyType<CreateAdminOwnerAccountRequest>;
+export type CreateAdminOwnerAccountMutationError = ErrorType<ApiError>;
+
+/**
+ * @summary Manually create an owner account (super_admin only)
+ */
+export const useCreateAdminOwnerAccount = <
+  TError = ErrorType<ApiError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAdminOwnerAccount>>,
+    TError,
+    { data: BodyType<CreateAdminOwnerAccountRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createAdminOwnerAccount>>,
+  TError,
+  { data: BodyType<CreateAdminOwnerAccountRequest> },
+  TContext
+> => {
+  return useMutation(getCreateAdminOwnerAccountMutationOptions(options));
+};
+
+/**
+ * @summary List all owner accounts (admin only)
+ */
+export const getListAdminOwnerAccountsUrl = (
+  params?: ListAdminOwnerAccountsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/owner-accounts?${stringifiedParams}`
+    : `/api/admin/owner-accounts`;
+};
+
 export const listAdminOwnerAccounts = async (
+  params?: ListAdminOwnerAccountsParams,
   options?: RequestInit,
 ): Promise<AdminOwnerAccountSummary[]> => {
   return customFetch<AdminOwnerAccountSummary[]>(
-    getListAdminOwnerAccountsUrl(),
+    getListAdminOwnerAccountsUrl(params),
     {
       ...options,
       method: "GET",
@@ -4187,29 +5717,35 @@ export const listAdminOwnerAccounts = async (
   );
 };
 
-export const getListAdminOwnerAccountsQueryKey = () => {
-  return [`/api/admin/owner-accounts`] as const;
+export const getListAdminOwnerAccountsQueryKey = (
+  params?: ListAdminOwnerAccountsParams,
+) => {
+  return [`/api/admin/owner-accounts`, ...(params ? [params] : [])] as const;
 };
 
 export const getListAdminOwnerAccountsQueryOptions = <
   TData = Awaited<ReturnType<typeof listAdminOwnerAccounts>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listAdminOwnerAccounts>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: ListAdminOwnerAccountsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminOwnerAccounts>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
   const queryKey =
-    queryOptions?.queryKey ?? getListAdminOwnerAccountsQueryKey();
+    queryOptions?.queryKey ?? getListAdminOwnerAccountsQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof listAdminOwnerAccounts>>
-  > = ({ signal }) => listAdminOwnerAccounts({ signal, ...requestOptions });
+  > = ({ signal }) =>
+    listAdminOwnerAccounts(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof listAdminOwnerAccounts>>,
@@ -4230,15 +5766,18 @@ export type ListAdminOwnerAccountsQueryError = ErrorType<unknown>;
 export function useListAdminOwnerAccounts<
   TData = Awaited<ReturnType<typeof listAdminOwnerAccounts>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listAdminOwnerAccounts>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getListAdminOwnerAccountsQueryOptions(options);
+>(
+  params?: ListAdminOwnerAccountsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminOwnerAccounts>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminOwnerAccountsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -4690,6 +6229,103 @@ export const useResetOwnerPassword = <
 };
 
 /**
+ * @summary Platform-wide daily analytics (click events) for last N days
+ */
+export const getGetAdminAnalyticsUrl = (params?: GetAdminAnalyticsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/analytics?${stringifiedParams}`
+    : `/api/admin/analytics`;
+};
+
+export const getAdminAnalytics = async (
+  params?: GetAdminAnalyticsParams,
+  options?: RequestInit,
+): Promise<GetAdminAnalytics200> => {
+  return customFetch<GetAdminAnalytics200>(getGetAdminAnalyticsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAdminAnalyticsQueryKey = (
+  params?: GetAdminAnalyticsParams,
+) => {
+  return [`/api/admin/analytics`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetAdminAnalyticsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminAnalytics>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetAdminAnalyticsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminAnalytics>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAdminAnalyticsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminAnalytics>>
+  > = ({ signal }) => getAdminAnalytics(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminAnalytics>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminAnalyticsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminAnalytics>>
+>;
+export type GetAdminAnalyticsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Platform-wide daily analytics (click events) for last N days
+ */
+
+export function useGetAdminAnalytics<
+  TData = Awaited<ReturnType<typeof getAdminAnalytics>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetAdminAnalyticsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminAnalytics>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminAnalyticsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
  * @summary Admin overview metrics and restaurant statuses
  */
 export const getGetAdminOverviewUrl = (params?: GetAdminOverviewParams) => {
@@ -4787,37 +6423,243 @@ export function useGetAdminOverview<
 }
 
 /**
+ * @summary Paginated list of all restaurants for admin
+ */
+export const getListAdminRestaurantsUrl = (
+  params?: ListAdminRestaurantsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/restaurants?${stringifiedParams}`
+    : `/api/admin/restaurants`;
+};
+
+export const listAdminRestaurants = async (
+  params?: ListAdminRestaurantsParams,
+  options?: RequestInit,
+): Promise<AdminRestaurantStatus[]> => {
+  return customFetch<AdminRestaurantStatus[]>(
+    getListAdminRestaurantsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getListAdminRestaurantsQueryKey = (
+  params?: ListAdminRestaurantsParams,
+) => {
+  return [`/api/admin/restaurants`, ...(params ? [params] : [])] as const;
+};
+
+export const getListAdminRestaurantsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAdminRestaurants>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListAdminRestaurantsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminRestaurants>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListAdminRestaurantsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAdminRestaurants>>
+  > = ({ signal }) =>
+    listAdminRestaurants(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminRestaurants>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdminRestaurantsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAdminRestaurants>>
+>;
+export type ListAdminRestaurantsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Paginated list of all restaurants for admin
+ */
+
+export function useListAdminRestaurants<
+  TData = Awaited<ReturnType<typeof listAdminRestaurants>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListAdminRestaurantsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminRestaurants>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminRestaurantsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Admin create a restaurant directly (super_admin only)
+ */
+export const getAdminCreateRestaurantUrl = () => {
+  return `/api/admin/restaurants`;
+};
+
+export const adminCreateRestaurant = async (
+  adminCreateRestaurantBody: AdminCreateRestaurantBody,
+  options?: RequestInit,
+): Promise<AdminRestaurantFull> => {
+  return customFetch<AdminRestaurantFull>(getAdminCreateRestaurantUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(adminCreateRestaurantBody),
+  });
+};
+
+export const getAdminCreateRestaurantMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminCreateRestaurant>>,
+    TError,
+    { data: BodyType<AdminCreateRestaurantBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminCreateRestaurant>>,
+  TError,
+  { data: BodyType<AdminCreateRestaurantBody> },
+  TContext
+> => {
+  const mutationKey = ["adminCreateRestaurant"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminCreateRestaurant>>,
+    { data: BodyType<AdminCreateRestaurantBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return adminCreateRestaurant(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminCreateRestaurantMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminCreateRestaurant>>
+>;
+export type AdminCreateRestaurantMutationBody =
+  BodyType<AdminCreateRestaurantBody>;
+export type AdminCreateRestaurantMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Admin create a restaurant directly (super_admin only)
+ */
+export const useAdminCreateRestaurant = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminCreateRestaurant>>,
+    TError,
+    { data: BodyType<AdminCreateRestaurantBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminCreateRestaurant>>,
+  TError,
+  { data: BodyType<AdminCreateRestaurantBody> },
+  TContext
+> => {
+  return useMutation(getAdminCreateRestaurantMutationOptions(options));
+};
+
+/**
  * @summary Soft-delete (archive) a restaurant
  */
-export const getDeleteRestaurantUrl = (restaurantId: number) => {
-  return `/api/admin/restaurants/${restaurantId}`;
+export const getDeleteRestaurantUrl = (
+  restaurantId: number,
+  params?: DeleteRestaurantParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/restaurants/${restaurantId}?${stringifiedParams}`
+    : `/api/admin/restaurants/${restaurantId}`;
 };
 
 export const deleteRestaurant = async (
   restaurantId: number,
+  params?: DeleteRestaurantParams,
   options?: RequestInit,
 ): Promise<void> => {
-  return customFetch<void>(getDeleteRestaurantUrl(restaurantId), {
+  return customFetch<void>(getDeleteRestaurantUrl(restaurantId, params), {
     ...options,
     method: "DELETE",
   });
 };
 
 export const getDeleteRestaurantMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof deleteRestaurant>>,
     TError,
-    { restaurantId: number },
+    { restaurantId: number; params?: DeleteRestaurantParams },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof deleteRestaurant>>,
   TError,
-  { restaurantId: number },
+  { restaurantId: number; params?: DeleteRestaurantParams },
   TContext
 > => {
   const mutationKey = ["deleteRestaurant"];
@@ -4831,11 +6673,11 @@ export const getDeleteRestaurantMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof deleteRestaurant>>,
-    { restaurantId: number }
+    { restaurantId: number; params?: DeleteRestaurantParams }
   > = (props) => {
-    const { restaurantId } = props ?? {};
+    const { restaurantId, params } = props ?? {};
 
-    return deleteRestaurant(restaurantId, requestOptions);
+    return deleteRestaurant(restaurantId, params, requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -4845,70 +6687,188 @@ export type DeleteRestaurantMutationResult = NonNullable<
   Awaited<ReturnType<typeof deleteRestaurant>>
 >;
 
-export type DeleteRestaurantMutationError = ErrorType<unknown>;
+export type DeleteRestaurantMutationError = ErrorType<void>;
 
 /**
  * @summary Soft-delete (archive) a restaurant
  */
 export const useDeleteRestaurant = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof deleteRestaurant>>,
     TError,
-    { restaurantId: number },
+    { restaurantId: number; params?: DeleteRestaurantParams },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof deleteRestaurant>>,
   TError,
-  { restaurantId: number },
+  { restaurantId: number; params?: DeleteRestaurantParams },
   TContext
 > => {
   return useMutation(getDeleteRestaurantMutationOptions(options));
 };
 
 /**
- * @summary List all archived (soft-deleted) restaurants
+ * @summary Admin update of a restaurant's profile fields (super_admin only)
  */
-export const getGetArchivedRestaurantsUrl = () => {
-  return `/api/admin/restaurants/archived`;
+export const getAdminUpdateRestaurantProfileUrl = (restaurantId: number) => {
+  return `/api/admin/restaurants/${restaurantId}/profile`;
+};
+
+export const adminUpdateRestaurantProfile = async (
+  restaurantId: number,
+  adminUpdateRestaurantProfileBody: AdminUpdateRestaurantProfileBody,
+  options?: RequestInit,
+): Promise<AdminRestaurantFull> => {
+  return customFetch<AdminRestaurantFull>(
+    getAdminUpdateRestaurantProfileUrl(restaurantId),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(adminUpdateRestaurantProfileBody),
+    },
+  );
+};
+
+export const getAdminUpdateRestaurantProfileMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminUpdateRestaurantProfile>>,
+    TError,
+    { restaurantId: number; data: BodyType<AdminUpdateRestaurantProfileBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminUpdateRestaurantProfile>>,
+  TError,
+  { restaurantId: number; data: BodyType<AdminUpdateRestaurantProfileBody> },
+  TContext
+> => {
+  const mutationKey = ["adminUpdateRestaurantProfile"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminUpdateRestaurantProfile>>,
+    { restaurantId: number; data: BodyType<AdminUpdateRestaurantProfileBody> }
+  > = (props) => {
+    const { restaurantId, data } = props ?? {};
+
+    return adminUpdateRestaurantProfile(restaurantId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminUpdateRestaurantProfileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminUpdateRestaurantProfile>>
+>;
+export type AdminUpdateRestaurantProfileMutationBody =
+  BodyType<AdminUpdateRestaurantProfileBody>;
+export type AdminUpdateRestaurantProfileMutationError = ErrorType<void>;
+
+/**
+ * @summary Admin update of a restaurant's profile fields (super_admin only)
+ */
+export const useAdminUpdateRestaurantProfile = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminUpdateRestaurantProfile>>,
+    TError,
+    { restaurantId: number; data: BodyType<AdminUpdateRestaurantProfileBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminUpdateRestaurantProfile>>,
+  TError,
+  { restaurantId: number; data: BodyType<AdminUpdateRestaurantProfileBody> },
+  TContext
+> => {
+  return useMutation(getAdminUpdateRestaurantProfileMutationOptions(options));
+};
+
+/**
+ * @summary List all archived (soft-deleted) restaurants with optional filters
+ */
+export const getGetArchivedRestaurantsUrl = (
+  params?: GetArchivedRestaurantsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/restaurants/archived?${stringifiedParams}`
+    : `/api/admin/restaurants/archived`;
 };
 
 export const getArchivedRestaurants = async (
+  params?: GetArchivedRestaurantsParams,
   options?: RequestInit,
 ): Promise<ArchivedRestaurantItem[]> => {
-  return customFetch<ArchivedRestaurantItem[]>(getGetArchivedRestaurantsUrl(), {
-    ...options,
-    method: "GET",
-  });
+  return customFetch<ArchivedRestaurantItem[]>(
+    getGetArchivedRestaurantsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
 };
 
-export const getGetArchivedRestaurantsQueryKey = () => {
-  return [`/api/admin/restaurants/archived`] as const;
+export const getGetArchivedRestaurantsQueryKey = (
+  params?: GetArchivedRestaurantsParams,
+) => {
+  return [
+    `/api/admin/restaurants/archived`,
+    ...(params ? [params] : []),
+  ] as const;
 };
 
 export const getGetArchivedRestaurantsQueryOptions = <
   TData = Awaited<ReturnType<typeof getArchivedRestaurants>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getArchivedRestaurants>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetArchivedRestaurantsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getArchivedRestaurants>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
   const queryKey =
-    queryOptions?.queryKey ?? getGetArchivedRestaurantsQueryKey();
+    queryOptions?.queryKey ?? getGetArchivedRestaurantsQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof getArchivedRestaurants>>
-  > = ({ signal }) => getArchivedRestaurants({ signal, ...requestOptions });
+  > = ({ signal }) =>
+    getArchivedRestaurants(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getArchivedRestaurants>>,
@@ -4923,21 +6883,24 @@ export type GetArchivedRestaurantsQueryResult = NonNullable<
 export type GetArchivedRestaurantsQueryError = ErrorType<unknown>;
 
 /**
- * @summary List all archived (soft-deleted) restaurants
+ * @summary List all archived (soft-deleted) restaurants with optional filters
  */
 
 export function useGetArchivedRestaurants<
   TData = Awaited<ReturnType<typeof getArchivedRestaurants>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getArchivedRestaurants>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetArchivedRestaurantsQueryOptions(options);
+>(
+  params?: GetArchivedRestaurantsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getArchivedRestaurants>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetArchivedRestaurantsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -5210,6 +7173,312 @@ export function useGetAdminRestaurantFull<
 }
 
 /**
+ * @summary Create a meal package for a restaurant (super_admin, verifier)
+ */
+export const getAdminCreateRestaurantPackageUrl = (restaurantId: number) => {
+  return `/api/admin/restaurants/${restaurantId}/packages`;
+};
+
+export const adminCreateRestaurantPackage = async (
+  restaurantId: number,
+  createMealPackageRequest: CreateMealPackageRequest,
+  options?: RequestInit,
+): Promise<MealPackage> => {
+  return customFetch<MealPackage>(
+    getAdminCreateRestaurantPackageUrl(restaurantId),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(createMealPackageRequest),
+    },
+  );
+};
+
+export const getAdminCreateRestaurantPackageMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminCreateRestaurantPackage>>,
+    TError,
+    { restaurantId: number; data: BodyType<CreateMealPackageRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminCreateRestaurantPackage>>,
+  TError,
+  { restaurantId: number; data: BodyType<CreateMealPackageRequest> },
+  TContext
+> => {
+  const mutationKey = ["adminCreateRestaurantPackage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminCreateRestaurantPackage>>,
+    { restaurantId: number; data: BodyType<CreateMealPackageRequest> }
+  > = (props) => {
+    const { restaurantId, data } = props ?? {};
+
+    return adminCreateRestaurantPackage(restaurantId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminCreateRestaurantPackageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminCreateRestaurantPackage>>
+>;
+export type AdminCreateRestaurantPackageMutationBody =
+  BodyType<CreateMealPackageRequest>;
+export type AdminCreateRestaurantPackageMutationError = ErrorType<void>;
+
+/**
+ * @summary Create a meal package for a restaurant (super_admin, verifier)
+ */
+export const useAdminCreateRestaurantPackage = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminCreateRestaurantPackage>>,
+    TError,
+    { restaurantId: number; data: BodyType<CreateMealPackageRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminCreateRestaurantPackage>>,
+  TError,
+  { restaurantId: number; data: BodyType<CreateMealPackageRequest> },
+  TContext
+> => {
+  return useMutation(getAdminCreateRestaurantPackageMutationOptions(options));
+};
+
+/**
+ * @summary Update a meal package (super_admin, verifier)
+ */
+export const getAdminUpdateRestaurantPackageUrl = (
+  restaurantId: number,
+  packageId: number,
+) => {
+  return `/api/admin/restaurants/${restaurantId}/packages/${packageId}`;
+};
+
+export const adminUpdateRestaurantPackage = async (
+  restaurantId: number,
+  packageId: number,
+  updateMealPackageRequest: UpdateMealPackageRequest,
+  options?: RequestInit,
+): Promise<MealPackage> => {
+  return customFetch<MealPackage>(
+    getAdminUpdateRestaurantPackageUrl(restaurantId, packageId),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(updateMealPackageRequest),
+    },
+  );
+};
+
+export const getAdminUpdateRestaurantPackageMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminUpdateRestaurantPackage>>,
+    TError,
+    {
+      restaurantId: number;
+      packageId: number;
+      data: BodyType<UpdateMealPackageRequest>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminUpdateRestaurantPackage>>,
+  TError,
+  {
+    restaurantId: number;
+    packageId: number;
+    data: BodyType<UpdateMealPackageRequest>;
+  },
+  TContext
+> => {
+  const mutationKey = ["adminUpdateRestaurantPackage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminUpdateRestaurantPackage>>,
+    {
+      restaurantId: number;
+      packageId: number;
+      data: BodyType<UpdateMealPackageRequest>;
+    }
+  > = (props) => {
+    const { restaurantId, packageId, data } = props ?? {};
+
+    return adminUpdateRestaurantPackage(
+      restaurantId,
+      packageId,
+      data,
+      requestOptions,
+    );
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminUpdateRestaurantPackageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminUpdateRestaurantPackage>>
+>;
+export type AdminUpdateRestaurantPackageMutationBody =
+  BodyType<UpdateMealPackageRequest>;
+export type AdminUpdateRestaurantPackageMutationError = ErrorType<void>;
+
+/**
+ * @summary Update a meal package (super_admin, verifier)
+ */
+export const useAdminUpdateRestaurantPackage = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminUpdateRestaurantPackage>>,
+    TError,
+    {
+      restaurantId: number;
+      packageId: number;
+      data: BodyType<UpdateMealPackageRequest>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminUpdateRestaurantPackage>>,
+  TError,
+  {
+    restaurantId: number;
+    packageId: number;
+    data: BodyType<UpdateMealPackageRequest>;
+  },
+  TContext
+> => {
+  return useMutation(getAdminUpdateRestaurantPackageMutationOptions(options));
+};
+
+/**
+ * @summary Permanently delete a meal package (super_admin only)
+ */
+export const getAdminDeleteRestaurantPackageUrl = (
+  restaurantId: number,
+  packageId: number,
+) => {
+  return `/api/admin/restaurants/${restaurantId}/packages/${packageId}`;
+};
+
+export const adminDeleteRestaurantPackage = async (
+  restaurantId: number,
+  packageId: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(
+    getAdminDeleteRestaurantPackageUrl(restaurantId, packageId),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
+};
+
+export const getAdminDeleteRestaurantPackageMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminDeleteRestaurantPackage>>,
+    TError,
+    { restaurantId: number; packageId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminDeleteRestaurantPackage>>,
+  TError,
+  { restaurantId: number; packageId: number },
+  TContext
+> => {
+  const mutationKey = ["adminDeleteRestaurantPackage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminDeleteRestaurantPackage>>,
+    { restaurantId: number; packageId: number }
+  > = (props) => {
+    const { restaurantId, packageId } = props ?? {};
+
+    return adminDeleteRestaurantPackage(
+      restaurantId,
+      packageId,
+      requestOptions,
+    );
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminDeleteRestaurantPackageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminDeleteRestaurantPackage>>
+>;
+
+export type AdminDeleteRestaurantPackageMutationError = ErrorType<void>;
+
+/**
+ * @summary Permanently delete a meal package (super_admin only)
+ */
+export const useAdminDeleteRestaurantPackage = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminDeleteRestaurantPackage>>,
+    TError,
+    { restaurantId: number; packageId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminDeleteRestaurantPackage>>,
+  TError,
+  { restaurantId: number; packageId: number },
+  TContext
+> => {
+  return useMutation(getAdminDeleteRestaurantPackageMutationOptions(options));
+};
+
+/**
  * @summary Reset a restaurant's rating and rating count to zero (super_admin only)
  */
 export const getResetRestaurantRatingUrl = (restaurantId: number) => {
@@ -5291,6 +7560,93 @@ export const useResetRestaurantRating = <
   TContext
 > => {
   return useMutation(getResetRestaurantRatingMutationOptions(options));
+};
+
+/**
+ * @summary Clear the requiresReApproval flag without changing approval status
+ */
+export const getClearRestaurantReapprovalUrl = (restaurantId: number) => {
+  return `/api/admin/restaurants/${restaurantId}/clear-reapproval`;
+};
+
+export const clearRestaurantReapproval = async (
+  restaurantId: number,
+  options?: RequestInit,
+): Promise<ClearRestaurantReapproval200> => {
+  return customFetch<ClearRestaurantReapproval200>(
+    getClearRestaurantReapprovalUrl(restaurantId),
+    {
+      ...options,
+      method: "PATCH",
+    },
+  );
+};
+
+export const getClearRestaurantReapprovalMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof clearRestaurantReapproval>>,
+    TError,
+    { restaurantId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof clearRestaurantReapproval>>,
+  TError,
+  { restaurantId: number },
+  TContext
+> => {
+  const mutationKey = ["clearRestaurantReapproval"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof clearRestaurantReapproval>>,
+    { restaurantId: number }
+  > = (props) => {
+    const { restaurantId } = props ?? {};
+
+    return clearRestaurantReapproval(restaurantId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ClearRestaurantReapprovalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof clearRestaurantReapproval>>
+>;
+
+export type ClearRestaurantReapprovalMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Clear the requiresReApproval flag without changing approval status
+ */
+export const useClearRestaurantReapproval = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof clearRestaurantReapproval>>,
+    TError,
+    { restaurantId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof clearRestaurantReapproval>>,
+  TError,
+  { restaurantId: number },
+  TContext
+> => {
+  return useMutation(getClearRestaurantReapprovalMutationOptions(options));
 };
 
 /**
@@ -5562,41 +7918,60 @@ export function useGetStorageObject<
 /**
  * @summary List messages for the logged-in owner's branches
  */
-export const getListOwnerMessagesUrl = () => {
-  return `/api/owner/messages`;
+export const getListOwnerMessagesUrl = (params?: ListOwnerMessagesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/owner/messages?${stringifiedParams}`
+    : `/api/owner/messages`;
 };
 
 export const listOwnerMessages = async (
+  params?: ListOwnerMessagesParams,
   options?: RequestInit,
 ): Promise<BranchMessage[]> => {
-  return customFetch<BranchMessage[]>(getListOwnerMessagesUrl(), {
+  return customFetch<BranchMessage[]>(getListOwnerMessagesUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getListOwnerMessagesQueryKey = () => {
-  return [`/api/owner/messages`] as const;
+export const getListOwnerMessagesQueryKey = (
+  params?: ListOwnerMessagesParams,
+) => {
+  return [`/api/owner/messages`, ...(params ? [params] : [])] as const;
 };
 
 export const getListOwnerMessagesQueryOptions = <
   TData = Awaited<ReturnType<typeof listOwnerMessages>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listOwnerMessages>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: ListOwnerMessagesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listOwnerMessages>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getListOwnerMessagesQueryKey();
+  const queryKey =
+    queryOptions?.queryKey ?? getListOwnerMessagesQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof listOwnerMessages>>
-  > = ({ signal }) => listOwnerMessages({ signal, ...requestOptions });
+  > = ({ signal }) => listOwnerMessages(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof listOwnerMessages>>,
@@ -5617,15 +7992,18 @@ export type ListOwnerMessagesQueryError = ErrorType<unknown>;
 export function useListOwnerMessages<
   TData = Awaited<ReturnType<typeof listOwnerMessages>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listOwnerMessages>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getListOwnerMessagesQueryOptions(options);
+>(
+  params?: ListOwnerMessagesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listOwnerMessages>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListOwnerMessagesQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -5796,6 +8174,182 @@ export function useListOwnerSentMessages<
 }
 
 /**
+ * @summary Owner account overview stats
+ */
+export const getGetOwnerOverviewUrl = () => {
+  return `/api/owner/overview`;
+};
+
+export const getOwnerOverview = async (
+  options?: RequestInit,
+): Promise<GetOwnerOverview200> => {
+  return customFetch<GetOwnerOverview200>(getGetOwnerOverviewUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOwnerOverviewQueryKey = () => {
+  return [`/api/owner/overview`] as const;
+};
+
+export const getGetOwnerOverviewQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOwnerOverview>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOwnerOverview>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetOwnerOverviewQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getOwnerOverview>>
+  > = ({ signal }) => getOwnerOverview({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOwnerOverview>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetOwnerOverviewQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOwnerOverview>>
+>;
+export type GetOwnerOverviewQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Owner account overview stats
+ */
+
+export function useGetOwnerOverview<
+  TData = Awaited<ReturnType<typeof getOwnerOverview>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOwnerOverview>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOwnerOverviewQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Mark all branch messages as read
+ */
+export const getMarkAllMessagesReadUrl = (
+  params?: MarkAllMessagesReadParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/owner/messages/read-all?${stringifiedParams}`
+    : `/api/owner/messages/read-all`;
+};
+
+export const markAllMessagesRead = async (
+  params?: MarkAllMessagesReadParams,
+  options?: RequestInit,
+): Promise<MarkAllMessagesRead200> => {
+  return customFetch<MarkAllMessagesRead200>(
+    getMarkAllMessagesReadUrl(params),
+    {
+      ...options,
+      method: "PATCH",
+    },
+  );
+};
+
+export const getMarkAllMessagesReadMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markAllMessagesRead>>,
+    TError,
+    { params?: MarkAllMessagesReadParams },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof markAllMessagesRead>>,
+  TError,
+  { params?: MarkAllMessagesReadParams },
+  TContext
+> => {
+  const mutationKey = ["markAllMessagesRead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof markAllMessagesRead>>,
+    { params?: MarkAllMessagesReadParams }
+  > = (props) => {
+    const { params } = props ?? {};
+
+    return markAllMessagesRead(params, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarkAllMessagesReadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof markAllMessagesRead>>
+>;
+
+export type MarkAllMessagesReadMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Mark all branch messages as read
+ */
+export const useMarkAllMessagesRead = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markAllMessagesRead>>,
+    TError,
+    { params?: MarkAllMessagesReadParams },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof markAllMessagesRead>>,
+  TError,
+  { params?: MarkAllMessagesReadParams },
+  TContext
+> => {
+  return useMutation(getMarkAllMessagesReadMutationOptions(options));
+};
+
+/**
  * @summary Mark a message as read
  */
 export const getMarkMessageReadUrl = (messageId: number) => {
@@ -5882,41 +8436,60 @@ export const useMarkMessageRead = <
 /**
  * @summary List all invoices (subscription + ad) for the owner's branches
  */
-export const getListOwnerInvoicesUrl = () => {
-  return `/api/owner/invoices`;
+export const getListOwnerInvoicesUrl = (params?: ListOwnerInvoicesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/owner/invoices?${stringifiedParams}`
+    : `/api/owner/invoices`;
 };
 
 export const listOwnerInvoices = async (
+  params?: ListOwnerInvoicesParams,
   options?: RequestInit,
 ): Promise<OwnerInvoiceItem[]> => {
-  return customFetch<OwnerInvoiceItem[]>(getListOwnerInvoicesUrl(), {
+  return customFetch<OwnerInvoiceItem[]>(getListOwnerInvoicesUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getListOwnerInvoicesQueryKey = () => {
-  return [`/api/owner/invoices`] as const;
+export const getListOwnerInvoicesQueryKey = (
+  params?: ListOwnerInvoicesParams,
+) => {
+  return [`/api/owner/invoices`, ...(params ? [params] : [])] as const;
 };
 
 export const getListOwnerInvoicesQueryOptions = <
   TData = Awaited<ReturnType<typeof listOwnerInvoices>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listOwnerInvoices>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: ListOwnerInvoicesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listOwnerInvoices>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getListOwnerInvoicesQueryKey();
+  const queryKey =
+    queryOptions?.queryKey ?? getListOwnerInvoicesQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof listOwnerInvoices>>
-  > = ({ signal }) => listOwnerInvoices({ signal, ...requestOptions });
+  > = ({ signal }) => listOwnerInvoices(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof listOwnerInvoices>>,
@@ -5937,15 +8510,18 @@ export type ListOwnerInvoicesQueryError = ErrorType<unknown>;
 export function useListOwnerInvoices<
   TData = Awaited<ReturnType<typeof listOwnerInvoices>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listOwnerInvoices>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getListOwnerInvoicesQueryOptions(options);
+>(
+  params?: ListOwnerInvoicesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listOwnerInvoices>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListOwnerInvoicesQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -5955,43 +8531,140 @@ export function useListOwnerInvoices<
 }
 
 /**
+ * @summary Mark all unread owner messages as read
+ */
+export const getMarkAllInboxReadUrl = () => {
+  return `/api/admin/messages/inbox/read-all`;
+};
+
+export const markAllInboxRead = async (
+  options?: RequestInit,
+): Promise<MarkAllInboxRead200> => {
+  return customFetch<MarkAllInboxRead200>(getMarkAllInboxReadUrl(), {
+    ...options,
+    method: "PATCH",
+  });
+};
+
+export const getMarkAllInboxReadMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markAllInboxRead>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof markAllInboxRead>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["markAllInboxRead"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof markAllInboxRead>>,
+    void
+  > = () => {
+    return markAllInboxRead(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type MarkAllInboxReadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof markAllInboxRead>>
+>;
+
+export type MarkAllInboxReadMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Mark all unread owner messages as read
+ */
+export const useMarkAllInboxRead = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof markAllInboxRead>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof markAllInboxRead>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getMarkAllInboxReadMutationOptions(options));
+};
+
+/**
  * @summary List messages sent by owners to admin
  */
-export const getListAdminInboxUrl = () => {
-  return `/api/admin/messages/inbox`;
+export const getListAdminInboxUrl = (params?: ListAdminInboxParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/messages/inbox?${stringifiedParams}`
+    : `/api/admin/messages/inbox`;
 };
 
 export const listAdminInbox = async (
+  params?: ListAdminInboxParams,
   options?: RequestInit,
 ): Promise<OwnerToAdminMessage[]> => {
-  return customFetch<OwnerToAdminMessage[]>(getListAdminInboxUrl(), {
+  return customFetch<OwnerToAdminMessage[]>(getListAdminInboxUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getListAdminInboxQueryKey = () => {
-  return [`/api/admin/messages/inbox`] as const;
+export const getListAdminInboxQueryKey = (params?: ListAdminInboxParams) => {
+  return [`/api/admin/messages/inbox`, ...(params ? [params] : [])] as const;
 };
 
 export const getListAdminInboxQueryOptions = <
   TData = Awaited<ReturnType<typeof listAdminInbox>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listAdminInbox>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: ListAdminInboxParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminInbox>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getListAdminInboxQueryKey();
+  const queryKey = queryOptions?.queryKey ?? getListAdminInboxQueryKey(params);
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminInbox>>> = ({
     signal,
-  }) => listAdminInbox({ signal, ...requestOptions });
+  }) => listAdminInbox(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof listAdminInbox>>,
@@ -6012,15 +8685,18 @@ export type ListAdminInboxQueryError = ErrorType<unknown>;
 export function useListAdminInbox<
   TData = Awaited<ReturnType<typeof listAdminInbox>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listAdminInbox>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getListAdminInboxQueryOptions(options);
+>(
+  params?: ListAdminInboxParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminInbox>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminInboxQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -6117,43 +8793,146 @@ export const useMarkInboxMessageRead = <
 };
 
 /**
+ * @summary Delete a branch message
+ */
+export const getDeleteAdminMessageUrl = (messageId: number) => {
+  return `/api/admin/messages/${messageId}`;
+};
+
+export const deleteAdminMessage = async (
+  messageId: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteAdminMessageUrl(messageId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteAdminMessageMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAdminMessage>>,
+    TError,
+    { messageId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteAdminMessage>>,
+  TError,
+  { messageId: number },
+  TContext
+> => {
+  const mutationKey = ["deleteAdminMessage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteAdminMessage>>,
+    { messageId: number }
+  > = (props) => {
+    const { messageId } = props ?? {};
+
+    return deleteAdminMessage(messageId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteAdminMessageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteAdminMessage>>
+>;
+
+export type DeleteAdminMessageMutationError = ErrorType<void>;
+
+/**
+ * @summary Delete a branch message
+ */
+export const useDeleteAdminMessage = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAdminMessage>>,
+    TError,
+    { messageId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteAdminMessage>>,
+  TError,
+  { messageId: number },
+  TContext
+> => {
+  return useMutation(getDeleteAdminMessageMutationOptions(options));
+};
+
+/**
  * @summary List all branch messages
  */
-export const getListAdminMessagesUrl = () => {
-  return `/api/admin/messages`;
+export const getListAdminMessagesUrl = (params?: ListAdminMessagesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/messages?${stringifiedParams}`
+    : `/api/admin/messages`;
 };
 
 export const listAdminMessages = async (
+  params?: ListAdminMessagesParams,
   options?: RequestInit,
 ): Promise<BranchMessage[]> => {
-  return customFetch<BranchMessage[]>(getListAdminMessagesUrl(), {
+  return customFetch<BranchMessage[]>(getListAdminMessagesUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getListAdminMessagesQueryKey = () => {
-  return [`/api/admin/messages`] as const;
+export const getListAdminMessagesQueryKey = (
+  params?: ListAdminMessagesParams,
+) => {
+  return [`/api/admin/messages`, ...(params ? [params] : [])] as const;
 };
 
 export const getListAdminMessagesQueryOptions = <
   TData = Awaited<ReturnType<typeof listAdminMessages>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listAdminMessages>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: ListAdminMessagesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminMessages>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getListAdminMessagesQueryKey();
+  const queryKey =
+    queryOptions?.queryKey ?? getListAdminMessagesQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof listAdminMessages>>
-  > = ({ signal }) => listAdminMessages({ signal, ...requestOptions });
+  > = ({ signal }) => listAdminMessages(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof listAdminMessages>>,
@@ -6174,15 +8953,18 @@ export type ListAdminMessagesQueryError = ErrorType<unknown>;
 export function useListAdminMessages<
   TData = Awaited<ReturnType<typeof listAdminMessages>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listAdminMessages>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getListAdminMessagesQueryOptions(options);
+>(
+  params?: ListAdminMessagesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminMessages>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminMessagesQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -6789,41 +9571,57 @@ export const useChangeAdminPassword = <
 /**
  * @summary List all staff accounts (super_admin only)
  */
-export const getListAdminStaffUrl = () => {
-  return `/api/admin/staff`;
+export const getListAdminStaffUrl = (params?: ListAdminStaffParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/staff?${stringifiedParams}`
+    : `/api/admin/staff`;
 };
 
 export const listAdminStaff = async (
+  params?: ListAdminStaffParams,
   options?: RequestInit,
 ): Promise<AdminAccount[]> => {
-  return customFetch<AdminAccount[]>(getListAdminStaffUrl(), {
+  return customFetch<AdminAccount[]>(getListAdminStaffUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getListAdminStaffQueryKey = () => {
-  return [`/api/admin/staff`] as const;
+export const getListAdminStaffQueryKey = (params?: ListAdminStaffParams) => {
+  return [`/api/admin/staff`, ...(params ? [params] : [])] as const;
 };
 
 export const getListAdminStaffQueryOptions = <
   TData = Awaited<ReturnType<typeof listAdminStaff>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listAdminStaff>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: ListAdminStaffParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminStaff>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getListAdminStaffQueryKey();
+  const queryKey = queryOptions?.queryKey ?? getListAdminStaffQueryKey(params);
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof listAdminStaff>>> = ({
     signal,
-  }) => listAdminStaff({ signal, ...requestOptions });
+  }) => listAdminStaff(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof listAdminStaff>>,
@@ -6844,15 +9642,18 @@ export type ListAdminStaffQueryError = ErrorType<unknown>;
 export function useListAdminStaff<
   TData = Awaited<ReturnType<typeof listAdminStaff>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listAdminStaff>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getListAdminStaffQueryOptions(options);
+>(
+  params?: ListAdminStaffParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminStaff>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminStaffQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -6946,6 +9747,91 @@ export const useCreateAdminStaff = <
 > => {
   return useMutation(getCreateAdminStaffMutationOptions(options));
 };
+
+/**
+ * @summary Get single staff account
+ */
+export const getGetStaffUrl = (staffId: number) => {
+  return `/api/admin/staff/${staffId}`;
+};
+
+export const getStaff = async (
+  staffId: number,
+  options?: RequestInit,
+): Promise<AdminAccount> => {
+  return customFetch<AdminAccount>(getGetStaffUrl(staffId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetStaffQueryKey = (staffId: number) => {
+  return [`/api/admin/staff/${staffId}`] as const;
+};
+
+export const getGetStaffQueryOptions = <
+  TData = Awaited<ReturnType<typeof getStaff>>,
+  TError = ErrorType<void>,
+>(
+  staffId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getStaff>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetStaffQueryKey(staffId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getStaff>>> = ({
+    signal,
+  }) => getStaff(staffId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!staffId,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getStaff>>, TError, TData> & {
+    queryKey: QueryKey;
+  };
+};
+
+export type GetStaffQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getStaff>>
+>;
+export type GetStaffQueryError = ErrorType<void>;
+
+/**
+ * @summary Get single staff account
+ */
+
+export function useGetStaff<
+  TData = Awaited<ReturnType<typeof getStaff>>,
+  TError = ErrorType<void>,
+>(
+  staffId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getStaff>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetStaffQueryOptions(staffId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Update a staff account (super_admin only)

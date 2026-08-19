@@ -63,6 +63,35 @@ export function adminLoginKey(ip: string, email: string): string {
   return `admin:${ip}:${email.toLowerCase()}`;
 }
 
+/**
+ * Check (without recording) whether a key has exceeded a custom cap within a custom window.
+ * Useful for success-rate caps (e.g. max 3 registrations per hour per IP).
+ */
+export function isCountExceeded(key: string, maxCount: number, windowMs: number): boolean {
+  const bucket = store.get(key);
+  if (!bucket) return false;
+  if (Date.now() - bucket.windowStart > windowMs) {
+    store.delete(key);
+    return false;
+  }
+  return bucket.count >= maxCount;
+}
+
+/**
+ * Record an event toward a custom-cap bucket (separate from the failure bucket).
+ * Returns the new count.
+ */
+export function recordEvent(key: string, windowMs: number): number {
+  const now = Date.now();
+  let bucket = store.get(key);
+  if (!bucket || now - bucket.windowStart > windowMs) {
+    bucket = { count: 0, windowStart: now };
+  }
+  bucket.count += 1;
+  store.set(key, bucket);
+  return bucket.count;
+}
+
 // Periodic pruning — removes windows that have already expired
 setInterval(() => {
   const now = Date.now();
