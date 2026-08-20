@@ -5,6 +5,7 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { validateEmailVerificationConfiguration } from "./lib/ownerEmailVerification";
 
 const app: Express = express();
 
@@ -36,6 +37,7 @@ if (!sessionSecret) throw new Error("SESSION_SECRET env var is required");
 
 const databaseUrl = process.env["DATABASE_URL"];
 if (!databaseUrl) throw new Error("DATABASE_URL env var is required");
+if (process.env.NODE_ENV === "production") validateEmailVerificationConfiguration();
 
 const PgSession = connectPgSimple(session);
 

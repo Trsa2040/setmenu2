@@ -44,7 +44,7 @@ export default function RegisterPage() {
   const { toast } = useToast();
   const registerMutation = useRegisterOwnerAccount();
   const agreementQuery = useGetOwnerRegistrationAgreement();
-  const { user, refetch } = useAuth();
+  const { user } = useAuth();
   const [, navigate] = useLocation();
 
   // Redirect already-authenticated owners to their dashboard
@@ -69,6 +69,12 @@ export default function RegisterPage() {
     commercialRegNumber: "",
     vatNumber: "",
   });
+  const passwordChecks = {
+    minimumLength: form.password.length >= 8,
+    hasDigit: /[0-9]/.test(form.password),
+    hasSpecialCharacter: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?]/.test(form.password),
+  };
+  const passwordIsStrong = Object.values(passwordChecks).every(Boolean);
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((p) => ({ ...p, [k]: e.target.value }));
@@ -115,12 +121,16 @@ export default function RegisterPage() {
         },
       },
       {
-        onSuccess: async () => {
-          await refetch();
-          navigate("/vendor");
+        onSuccess: () => {
+          navigate(`/vendor/verify-email?email=${encodeURIComponent(trimmedEmail)}`);
         },
         onError: (err) => {
           const status = (err as { status?: number }).status;
+          if (status === 503) {
+            toast({ title: "تم إنشاء الحساب، لكن تعذر إرسال الرابط. يمكنك طلب رابط جديد من صفحة التحقق.", variant: "destructive" });
+            navigate(`/vendor/verify-email?email=${encodeURIComponent(trimmedEmail)}`);
+            return;
+          }
           const msg =
             status === 409
               ? "البريد الإلكتروني مسجّل مسبقاً — يمكنك تسجيل الدخول مباشرةً"
@@ -219,14 +229,15 @@ export default function RegisterPage() {
               {fieldErrors.phone && <p className="text-xs text-red-500 mt-1">{fieldErrors.phone}</p>}
             </Field>
 
-            <Field label="كلمة المرور" required filled={!!form.password} icon={Lock}>
+            <Field label="كلمة المرور" required filled={passwordIsStrong} icon={Lock}>
               <div className="relative">
                 <input
                   className={cn(inputCls, "pl-10", fieldErrors.password && "border-red-400 focus:border-red-400")}
-                  placeholder="8 أحرف + رقم أو رمز"
+                  placeholder="8 أحرف على الأقل + رقم + رمز خاص"
                   type={showPass ? "text" : "password"}
                   value={form.password}
                   onChange={(e) => { set("password")(e); if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: "" })); }}
+                  maxLength={128}
                   dir="ltr"
                 />
                 <button
@@ -237,6 +248,17 @@ export default function RegisterPage() {
                   {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+              <ul className="space-y-1 pt-1 text-[11px]" aria-live="polite">
+                <li className={cn(passwordChecks.minimumLength ? "text-emerald-600" : "text-muted-foreground")}>
+                  {passwordChecks.minimumLength ? "✓" : "○"} 8 أحرف على الأقل
+                </li>
+                <li className={cn(passwordChecks.hasDigit ? "text-emerald-600" : "text-muted-foreground")}>
+                  {passwordChecks.hasDigit ? "✓" : "○"} رقم واحد على الأقل
+                </li>
+                <li className={cn(passwordChecks.hasSpecialCharacter ? "text-emerald-600" : "text-muted-foreground")}>
+                  {passwordChecks.hasSpecialCharacter ? "✓" : "○"} رمز خاص واحد على الأقل
+                </li>
+              </ul>
               {fieldErrors.password && <p className="text-xs text-red-500 mt-1">{fieldErrors.password}</p>}
             </Field>
 
@@ -401,7 +423,7 @@ export default function RegisterPage() {
       <div className="space-y-3">
         <Button
           onClick={() => { void handleSubmit(); }}
-          disabled={registerMutation.isPending || !termsAccepted || isUploadingCr || agreementQuery.isLoading || agreementQuery.isError || !agreementQuery.data}
+          disabled={registerMutation.isPending || !termsAccepted || !passwordIsStrong || isUploadingCr || agreementQuery.isLoading || agreementQuery.isError || !agreementQuery.data}
           className="w-full h-12 rounded-2xl font-bold text-base shadow-lg shadow-primary/25 gap-2"
         >
           {registerMutation.isPending ? (
@@ -412,7 +434,7 @@ export default function RegisterPage() {
         </Button>
 
         <div className="rounded-xl bg-blue-50 border border-blue-200 p-4 text-sm text-blue-700 text-center leading-6">
-          بعد إنشاء الحساب ستنتقل مباشرة للوحة التحكم حيث تُضيف فروعك ومنشآتك
+          بعد إنشاء الحساب سنرسل رابط تأكيد إلى بريدك الإلكتروني. فعّل البريد أولًا، ثم سجّل الدخول لإدارة منشأتك.
         </div>
 
         <div className="text-center">

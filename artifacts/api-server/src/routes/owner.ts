@@ -22,6 +22,7 @@ import {
   backfillRegistrationAgreementHistory,
   RegistrationAgreementHistoryConflictError,
 } from "../lib/registrationAgreementHistory";
+import { EmailVerificationDeliveryError, issueAndSendOwnerEmailVerification } from "../lib/ownerEmailVerification";
 
 const router: IRouter = Router();
 
@@ -194,6 +195,7 @@ router.post("/owner/register", async (req, res): Promise<void> => {
           commercialRegNumber: trimCR,
           vatNumber: trimVat || null,
           commercialRegFileUrl: body.data.commercialRegFileUrl,
+          requiresEmailVerification: true,
         })
         .returning();
 
@@ -228,7 +230,6 @@ router.post("/owner/register", async (req, res): Promise<void> => {
   }
 
   const { owner, agreement } = registration;
-  req.session.ownerAccountId = owner.id;
   reset(rlKey); // clear rate-limit counter on successful registration
   await logAudit(req, "registration_agreement_accepted", {
     targetType: "agreement",
@@ -237,7 +238,18 @@ router.post("/owner/register", async (req, res): Promise<void> => {
     details: `وافق على اتفاقية التسجيل الإصدار ${agreement.acceptedTermsVersion}`,
   });
 
-  res.status(201).json({ id: owner.id, name: owner.name, branches: [] });
+  try {
+    await issueAndSendOwnerEmailVerification(owner);
+  } catch (error) {
+    req.log.error({ err: error, ownerAccountId: owner.id }, "Could not send registration verification email");
+    const message = error instanceof EmailVerificationDeliveryError
+      ? "تم إنشاء الحساب، لكن تعذر إرسال رابط التحقق. استخدم صفحة التحقق لطلب رابط جديد."
+      : "تم إنشاء الحساب، لكن تعذر إرسال رابط التحقق. حاول طلب رابط جديد بعد قليل.";
+    res.status(503).json({ error: message });
+    return;
+  }
+
+  res.status(201).json({ id: owner.id, email: owner.email, verificationSent: true });
 });
 
 /* ─────────────────────────────────────────────
@@ -510,6 +522,18 @@ router.patch("/owner/profile", ownerSessionOnly, async (req, res): Promise<void>
       res.status(400).json({ error: "البريد الإلكتروني غير صالح" }); return;
     }
     if (trimmedEmail.length > 254) { res.status(400).json({ error: "البريد الإلكتروني طويل جداً" }); return; }
+    const [currentOwner] = await db
+      .select({ email: ownerAccountsTable.email })
+      .from(ownerAccountsTable)
+      .where(eq(ownerAccountsTable.id, req.session.ownerAccountId!))
+      .limit(1);
+    if (!currentOwner) {
+      res.status(401).json({ error: "حساب غير موجود" }); return;
+    }
+    if (trimmedEmail !== currentOwner.email) {
+      res.status(400).json({ error: "لا يمكن تغيير البريد الإلكتروني من الملف الشخصي حاليًا. تواصل مع الدعم لتحديثه بشكل آمن." });
+      return;
+    }
     const [emailConflict] = await db
       .select({ id: ownerAccountsTable.id })
       .from(ownerAccountsTable)

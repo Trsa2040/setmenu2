@@ -1,8 +1,17 @@
 import { Router, type Request } from "express";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { db, ownerAccountsTable, restaurantsTable } from "@workspace/db";
 import { isLocked, ownerLoginKey, recordFailure, reset } from "../lib/loginRateLimiter";
+import { allowRequest, ipKey } from "../lib/ipRateLimiter";
+import {
+  EmailVerificationDeliveryError,
+  EmailVerificationRateLimitError,
+  hashEmailVerificationToken,
+  issueAndSendOwnerEmailVerification,
+} from "../lib/ownerEmailVerification";
+import { logAudit } from "../lib/adminAuditLog";
+import { ResendOwnerEmailVerificationBody, VerifyOwnerEmailBody } from "@workspace/api-zod";
 
 const router = Router();
 
@@ -106,6 +115,13 @@ router.post("/auth/login", async (req, res): Promise<void> => {
       res.status(403).json({ error: "تم تعليق هذا الحساب. يرجى التواصل مع الدعم." });
       return;
     }
+    if (ownerAccount.requiresEmailVerification && !ownerAccount.emailVerifiedAt) {
+      res.status(403).json({
+        error: "يجب تأكيد بريدك الإلكتروني قبل تسجيل الدخول. يمكنك طلب رابط تحقق جديد.",
+        code: "EMAIL_NOT_VERIFIED",
+      });
+      return;
+    }
 
     // Successful login — clear rate-limit counter and rotate session ID
     reset(rlKey);
@@ -199,6 +215,104 @@ router.post("/auth/logout", (req, res): void => {
   });
 });
 
+router.post("/auth/verify-email", async (req, res): Promise<void> => {
+  const body = VerifyOwnerEmailBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: "رابط التحقق غير صالح" });
+    return;
+  }
+
+  const tokenHash = hashEmailVerificationToken(body.data.token);
+  const [owner] = await db
+    .update(ownerAccountsTable)
+    .set({
+      emailVerifiedAt: new Date(),
+      emailVerificationTokenHash: null,
+      emailVerificationExpiresAt: null,
+    })
+    .where(and(
+      eq(ownerAccountsTable.emailVerificationTokenHash, tokenHash),
+      gt(ownerAccountsTable.emailVerificationExpiresAt, new Date()),
+      eq(ownerAccountsTable.requiresEmailVerification, true),
+      isNull(ownerAccountsTable.emailVerifiedAt),
+    ))
+    .returning();
+
+  if (!owner) {
+    res.status(400).json({ error: "رابط التحقق غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا." });
+    return;
+  }
+
+  await logAudit(req, "owner_email_verified", {
+    targetType: "owner_account",
+    targetId: owner.id,
+    targetName: owner.email,
+    details: "تم تأكيد البريد الإلكتروني عبر رابط التحقق",
+  });
+  res.json({ verified: true, message: "تم تأكيد بريدك الإلكتروني بنجاح. يمكنك تسجيل الدخول الآن." });
+});
+
+router.post("/auth/resend-email-verification", async (req, res): Promise<void> => {
+  const body = ResendOwnerEmailVerificationBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: "أدخل بريدًا إلكترونيًا وكلمة مرور صحيحين" });
+    return;
+  }
+
+  const email = body.data.email.trim().toLowerCase();
+  const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("resend_email_verification", ip), 5, 15 * 60_000)) {
+    res.status(429).json({ error: "تم تجاوز حد إرسال الروابط. حاول مرة أخرى بعد 15 دقيقة." });
+    return;
+  }
+
+  const [owner] = await db
+    .select()
+    .from(ownerAccountsTable)
+    .where(eq(ownerAccountsTable.email, email))
+    .limit(1);
+
+  if (!owner) {
+    res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
+    return;
+  }
+  if (!await verifyOwnerPassword(body.data.password, owner.passwordHash, owner.id)) {
+    res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
+    return;
+  }
+  if (!owner.isActive) {
+    res.status(403).json({ error: "تم تعليق هذا الحساب. يرجى التواصل مع الدعم." });
+    return;
+  }
+  if (!owner.requiresEmailVerification || owner.emailVerifiedAt) {
+    res.json({ verified: true, message: "هذا البريد الإلكتروني مؤكد بالفعل. يمكنك تسجيل الدخول." });
+    return;
+  }
+
+  try {
+    await issueAndSendOwnerEmailVerification(owner, { isResend: true });
+  } catch (error) {
+    req.log.error({ err: error, ownerAccountId: owner.id }, "Could not resend verification email");
+    if (error instanceof EmailVerificationRateLimitError) {
+      res.status(429).json({ error: "يرجى الانتظار قبل طلب رابط جديد. الحد الأقصى خمسة روابط خلال 15 دقيقة." });
+      return;
+    }
+    const message = error instanceof EmailVerificationDeliveryError
+      ? "تعذر إرسال رابط التحقق. حاول مرة أخرى بعد قليل."
+      : "تعذر إرسال رابط التحقق. حاول مرة أخرى بعد قليل.";
+    res.status(503).json({ error: message });
+    return;
+  }
+
+  await logAudit(req, "owner_email_verification_resent", {
+    targetType: "owner_account",
+    targetId: owner.id,
+    targetName: owner.email,
+    details: "تم إرسال رابط جديد لتأكيد البريد الإلكتروني",
+  });
+  res.json({ verified: false, message: "أرسلنا رابط تحقق جديدًا إلى بريدك الإلكتروني." });
+});
+
 router.get("/auth/me", async (req, res): Promise<void> => {
   if (!req.session.ownerAccountId) {
     res.status(401).json({ error: "غير مسجل الدخول" });
@@ -211,7 +325,7 @@ router.get("/auth/me", async (req, res): Promise<void> => {
     .where(eq(ownerAccountsTable.id, req.session.ownerAccountId))
     .limit(1);
 
-  if (!owner || !owner.isActive) {
+  if (!owner || !owner.isActive || (owner.requiresEmailVerification && !owner.emailVerifiedAt)) {
     req.session.destroy(() => {
       res.clearCookie("connect.sid");
     });

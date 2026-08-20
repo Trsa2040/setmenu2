@@ -546,6 +546,35 @@ export interface OwnerLoginResponse {
   branches: BranchSummary[];
 }
 
+export interface OwnerRegistrationPendingResponse {
+  id: number;
+  email: string;
+  verificationSent: boolean;
+}
+
+export interface OwnerEmailVerificationInput {
+  /**
+   * @minLength 20
+   * @maxLength 200
+   */
+  token: string;
+}
+
+export interface OwnerEmailVerificationResendInput {
+  /** @maxLength 254 */
+  email: string;
+  /**
+   * @minLength 1
+   * @maxLength 128
+   */
+  password: string;
+}
+
+export interface OwnerEmailVerificationStatus {
+  verified: boolean;
+  message: string;
+}
+
 export type CreateBranchRequestVenueType =
   (typeof CreateBranchRequestVenueType)[keyof typeof CreateBranchRequestVenueType];
 

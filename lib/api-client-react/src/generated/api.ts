@@ -101,9 +101,12 @@ import type {
   OwnerAdItem,
   OwnerBranchAnalytics,
   OwnerBranchDetail,
+  OwnerEmailVerificationInput,
+  OwnerEmailVerificationResendInput,
+  OwnerEmailVerificationStatus,
   OwnerInvoiceItem,
-  OwnerLoginResponse,
   OwnerProfile,
+  OwnerRegistrationPendingResponse,
   OwnerToAdminMessage,
   RateRestaurantRequest,
   RatingResult,
@@ -2745,13 +2748,16 @@ export const getRegisterOwnerAccountUrl = () => {
 export const registerOwnerAccount = async (
   registerOwnerAccountRequest: RegisterOwnerAccountRequest,
   options?: RequestInit,
-): Promise<OwnerLoginResponse> => {
-  return customFetch<OwnerLoginResponse>(getRegisterOwnerAccountUrl(), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(registerOwnerAccountRequest),
-  });
+): Promise<OwnerRegistrationPendingResponse> => {
+  return customFetch<OwnerRegistrationPendingResponse>(
+    getRegisterOwnerAccountUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(registerOwnerAccountRequest),
+    },
+  );
 };
 
 export const getRegisterOwnerAccountMutationOptions = <
@@ -2820,6 +2826,183 @@ export const useRegisterOwnerAccount = <
   TContext
 > => {
   return useMutation(getRegisterOwnerAccountMutationOptions(options));
+};
+
+/**
+ * @summary Confirm an owner account email address with a one-time verification token
+ */
+export const getVerifyOwnerEmailUrl = () => {
+  return `/api/auth/verify-email`;
+};
+
+export const verifyOwnerEmail = async (
+  ownerEmailVerificationInput: OwnerEmailVerificationInput,
+  options?: RequestInit,
+): Promise<OwnerEmailVerificationStatus> => {
+  return customFetch<OwnerEmailVerificationStatus>(getVerifyOwnerEmailUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(ownerEmailVerificationInput),
+  });
+};
+
+export const getVerifyOwnerEmailMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verifyOwnerEmail>>,
+    TError,
+    { data: BodyType<OwnerEmailVerificationInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof verifyOwnerEmail>>,
+  TError,
+  { data: BodyType<OwnerEmailVerificationInput> },
+  TContext
+> => {
+  const mutationKey = ["verifyOwnerEmail"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof verifyOwnerEmail>>,
+    { data: BodyType<OwnerEmailVerificationInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return verifyOwnerEmail(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VerifyOwnerEmailMutationResult = NonNullable<
+  Awaited<ReturnType<typeof verifyOwnerEmail>>
+>;
+export type VerifyOwnerEmailMutationBody =
+  BodyType<OwnerEmailVerificationInput>;
+export type VerifyOwnerEmailMutationError = ErrorType<void>;
+
+/**
+ * @summary Confirm an owner account email address with a one-time verification token
+ */
+export const useVerifyOwnerEmail = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verifyOwnerEmail>>,
+    TError,
+    { data: BodyType<OwnerEmailVerificationInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof verifyOwnerEmail>>,
+  TError,
+  { data: BodyType<OwnerEmailVerificationInput> },
+  TContext
+> => {
+  return useMutation(getVerifyOwnerEmailMutationOptions(options));
+};
+
+/**
+ * @summary Send a new verification link after checking owner credentials
+ */
+export const getResendOwnerEmailVerificationUrl = () => {
+  return `/api/auth/resend-email-verification`;
+};
+
+export const resendOwnerEmailVerification = async (
+  ownerEmailVerificationResendInput: OwnerEmailVerificationResendInput,
+  options?: RequestInit,
+): Promise<OwnerEmailVerificationStatus> => {
+  return customFetch<OwnerEmailVerificationStatus>(
+    getResendOwnerEmailVerificationUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(ownerEmailVerificationResendInput),
+    },
+  );
+};
+
+export const getResendOwnerEmailVerificationMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resendOwnerEmailVerification>>,
+    TError,
+    { data: BodyType<OwnerEmailVerificationResendInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resendOwnerEmailVerification>>,
+  TError,
+  { data: BodyType<OwnerEmailVerificationResendInput> },
+  TContext
+> => {
+  const mutationKey = ["resendOwnerEmailVerification"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resendOwnerEmailVerification>>,
+    { data: BodyType<OwnerEmailVerificationResendInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return resendOwnerEmailVerification(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResendOwnerEmailVerificationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resendOwnerEmailVerification>>
+>;
+export type ResendOwnerEmailVerificationMutationBody =
+  BodyType<OwnerEmailVerificationResendInput>;
+export type ResendOwnerEmailVerificationMutationError = ErrorType<void>;
+
+/**
+ * @summary Send a new verification link after checking owner credentials
+ */
+export const useResendOwnerEmailVerification = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resendOwnerEmailVerification>>,
+    TError,
+    { data: BodyType<OwnerEmailVerificationResendInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resendOwnerEmailVerification>>,
+  TError,
+  { data: BodyType<OwnerEmailVerificationResendInput> },
+  TContext
+> => {
+  return useMutation(getResendOwnerEmailVerificationMutationOptions(options));
 };
 
 /**

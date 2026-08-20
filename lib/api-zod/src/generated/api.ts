@@ -1280,6 +1280,44 @@ export const RegisterOwnerAccountBody = zod.object({
 });
 
 /**
+ * @summary Confirm an owner account email address with a one-time verification token
+ */
+export const verifyOwnerEmailBodyTokenMin = 20;
+export const verifyOwnerEmailBodyTokenMax = 200;
+
+export const VerifyOwnerEmailBody = zod.object({
+  token: zod
+    .string()
+    .min(verifyOwnerEmailBodyTokenMin)
+    .max(verifyOwnerEmailBodyTokenMax),
+});
+
+export const VerifyOwnerEmailResponse = zod.object({
+  verified: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Send a new verification link after checking owner credentials
+ */
+export const resendOwnerEmailVerificationBodyEmailMax = 254;
+
+export const resendOwnerEmailVerificationBodyPasswordMax = 128;
+
+export const ResendOwnerEmailVerificationBody = zod.object({
+  email: zod.string().email().max(resendOwnerEmailVerificationBodyEmailMax),
+  password: zod
+    .string()
+    .min(1)
+    .max(resendOwnerEmailVerificationBodyPasswordMax),
+});
+
+export const ResendOwnerEmailVerificationResponse = zod.object({
+  verified: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
  * @summary Get the current agreement required for owner registration
  */
 export const GetOwnerRegistrationAgreementResponse = zod.object({

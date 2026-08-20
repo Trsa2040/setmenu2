@@ -35,6 +35,10 @@ export default function LoginPage() {
     const result = await login(email, password);
     setSubmitting(false);
     if (result.error) {
+      if (result.code === "EMAIL_NOT_VERIFIED") {
+        navigate(`/vendor/verify-email?email=${encodeURIComponent(email.trim().toLowerCase())}`);
+        return;
+      }
       toast({ title: result.error, variant: "destructive" });
       return;
     }

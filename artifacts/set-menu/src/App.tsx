@@ -15,6 +15,7 @@ const OwnerDashboard = lazy(() => import("@/pages/owner"));
 const AdminDashboard = lazy(() => import("@/pages/admin"));
 const RegisterPage = lazy(() => import("@/pages/register"));
 const LoginPage = lazy(() => import("@/pages/login"));
+const VerifyEmailPage = lazy(() => import("@/pages/verify-email"));
 
 const queryClient = new QueryClient();
 
@@ -62,6 +63,11 @@ function OwnerPortal() {
           <Route path="/vendor/register">
             <Suspense fallback={<PortalLoading />}>
               <RegisterPage />
+            </Suspense>
+          </Route>
+          <Route path="/vendor/verify-email">
+            <Suspense fallback={<PortalLoading />}>
+              <VerifyEmailPage />
             </Suspense>
           </Route>
           <Route component={NotFound} />

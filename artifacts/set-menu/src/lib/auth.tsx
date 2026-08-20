@@ -33,7 +33,7 @@ interface AuthContextValue {
   activeBranchId: number | null;
   setActiveBranchId: (id: number) => void;
   clearActiveBranch: () => void;
-  login: (email: string, password: string) => Promise<{ error?: string }>;
+  login: (email: string, password: string) => Promise<{ error?: string; code?: string }>;
   logout: () => Promise<void>;
   refetch: () => Promise<void>;
 }
@@ -101,8 +101,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setActiveBranchIdState(null);
       return {};
     }
-    const err = await res.json() as { error: string };
-    return { error: err.error ?? "خطأ في تسجيل الدخول" };
+    const err = await res.json() as { error?: string; code?: string };
+    return { error: err.error ?? "خطأ في تسجيل الدخول", code: err.code };
   }, []);
 
   const logout = useCallback(async () => {

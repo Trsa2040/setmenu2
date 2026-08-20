@@ -672,17 +672,65 @@ paths:
               $ref: "#/components/schemas/RegisterOwnerAccountRequest"
       responses:
         "201":
-          description: Account created and session started
+          description: Account created and verification email sent
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/OwnerLoginResponse"
+                $ref: "#/components/schemas/OwnerRegistrationPendingResponse"
         "409":
           description: Email already registered
         "400":
           description: Invalid registration details or agreement not accepted
         "429":
           description: Too many registration attempts
+        "503":
+          description: Account created but verification email could not be delivered
+  /auth/verify-email:
+    post:
+      operationId: verifyOwnerEmail
+      tags: [restaurants]
+      summary: Confirm an owner account email address with a one-time verification token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnerEmailVerificationInput"
+      responses:
+        "200":
+          description: Email confirmed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerEmailVerificationStatus"
+        "400":
+          description: Invalid or expired verification token
+  /auth/resend-email-verification:
+    post:
+      operationId: resendOwnerEmailVerification
+      tags: [restaurants]
+      summary: Send a new verification link after checking owner credentials
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnerEmailVerificationResendInput"
+      responses:
+        "200":
+          description: Verification status or link sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerEmailVerificationStatus"
+        "400":
+          description: Invalid input
+        "401":
+          description: Invalid owner credentials
+        "429":
+          description: Too many resend attempts
+        "503":
+          description: Email delivery failed
   /owner/registration-agreement:
     get:
       operationId: getOwnerRegistrationAgreement
@@ -3834,6 +3882,45 @@ components:
           items:
             $ref: "#/components/schemas/BranchSummary"
       required: [id, name, branches]
+    OwnerRegistrationPendingResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+          format: email
+        verificationSent:
+          type: boolean
+      required: [id, email, verificationSent]
+    OwnerEmailVerificationInput:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 20
+          maxLength: 200
+      required: [token]
+    OwnerEmailVerificationResendInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required: [email, password]
+    OwnerEmailVerificationStatus:
+      type: object
+      properties:
+        verified:
+          type: boolean
+        message:
+          type: string
+      required: [verified, message]
     CreateBranchRequest:
       type: object
       properties:

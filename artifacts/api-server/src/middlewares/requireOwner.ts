@@ -32,7 +32,13 @@ export function requireOwner({ checkOwnership = true } = {}) {
 
       try {
         const [row] = await db
-          .select({ restaurantId: restaurantsTable.id, isActive: ownerAccountsTable.isActive, approvalStatus: restaurantsTable.approvalStatus })
+          .select({
+            restaurantId: restaurantsTable.id,
+            isActive: ownerAccountsTable.isActive,
+            requiresEmailVerification: ownerAccountsTable.requiresEmailVerification,
+            emailVerifiedAt: ownerAccountsTable.emailVerifiedAt,
+            approvalStatus: restaurantsTable.approvalStatus,
+          })
           .from(restaurantsTable)
           .innerJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
           .where(
@@ -51,6 +57,11 @@ export function requireOwner({ checkOwnership = true } = {}) {
         if (!row.isActive) {
           req.session.destroy(() => {});
           res.status(403).json({ error: "تم تعطيل حسابك. يرجى التواصل مع الإدارة." });
+          return;
+        }
+        if (row.requiresEmailVerification && !row.emailVerifiedAt) {
+          req.session.destroy(() => {});
+          res.status(403).json({ error: "يجب تأكيد بريدك الإلكتروني قبل استخدام لوحة التحكم." });
           return;
         }
         // Only approved restaurants may update their content (packages, menu, gallery),
@@ -83,13 +94,22 @@ export function requireOwner({ checkOwnership = true } = {}) {
       // Session-only path: still must verify isActive
       try {
         const [owner] = await db
-          .select({ isActive: ownerAccountsTable.isActive })
+          .select({
+            isActive: ownerAccountsTable.isActive,
+            requiresEmailVerification: ownerAccountsTable.requiresEmailVerification,
+            emailVerifiedAt: ownerAccountsTable.emailVerifiedAt,
+          })
           .from(ownerAccountsTable)
           .where(eq(ownerAccountsTable.id, req.session.ownerAccountId))
           .limit(1);
         if (!owner || !owner.isActive) {
           req.session.destroy(() => {});
           res.status(403).json({ error: "تم تعطيل حسابك. يرجى التواصل مع الإدارة." });
+          return;
+        }
+        if (owner.requiresEmailVerification && !owner.emailVerifiedAt) {
+          req.session.destroy(() => {});
+          res.status(403).json({ error: "يجب تأكيد بريدك الإلكتروني قبل استخدام لوحة التحكم." });
           return;
         }
       } catch (err) {

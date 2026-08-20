@@ -12,8 +12,17 @@ export const ownerAccountsTable = pgTable("set_menu_owner_accounts", {
   vatNumber: text("vat_number"),
   commercialRegFileUrl: text("commercial_reg_file_url"),
   isActive: boolean("is_active").notNull().default(true),
+  requiresEmailVerification: boolean("requires_email_verification").notNull().default(false),
+  emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+  emailVerificationTokenHash: text("email_verification_token_hash"),
+  emailVerificationExpiresAt: timestamp("email_verification_expires_at", { withTimezone: true }),
+  emailVerificationSentAt: timestamp("email_verification_sent_at", { withTimezone: true }),
+  emailVerificationResendCount: integer("email_verification_resend_count").notNull().default(0),
+  emailVerificationResendWindowStartedAt: timestamp("email_verification_resend_window_started_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  index("idx_owner_accounts_email_verification_token").on(t.emailVerificationTokenHash),
+]);
 
 export const citiesTable = pgTable("set_menu_cities", {
   id: serial("id").primaryKey(),
