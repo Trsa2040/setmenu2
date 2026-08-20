@@ -118,7 +118,7 @@ function ChangeOwnerPasswordModal({ onClose }: { onClose: () => void }) {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!strength.ok) {
-      toast({ variant: "destructive", title: "كلمة المرور ضعيفة", description: "يجب أن تكون 8 أحرف على الأقل وتحتوي على رقم أو رمز خاص" });
+      toast({ variant: "destructive", title: "كلمة المرور ضعيفة", description: "يجب أن تكون 8 أحرف على الأقل وتحتوي على رقم ورمز خاص" });
       return;
     }
     if (form.newPassword !== form.confirmPassword) {

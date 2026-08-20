@@ -98,15 +98,15 @@ router.post("/owner/register", async (req, res): Promise<void> => {
     return;
   }
 
-  // Password strength: min 8, must contain at least one digit or special char
+  // Password strength: min 8, must contain at least one digit and one special char
   if (body.data.password.length < 8) {
     res.status(400).json({ error: "كلمة المرور يجب أن تكون 8 أحرف على الأقل" }); return;
   }
   if (body.data.password.length > 128) {
     res.status(400).json({ error: "كلمة المرور طويلة جداً" }); return;
   }
-  if (!/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(body.data.password)) {
-    res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم أو رمز خاص واحد على الأقل" }); return;
+  if (!/[0-9]/.test(body.data.password) || !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(body.data.password)) {
+    res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم ورمز خاص واحد على الأقل" }); return;
   }
   if (body.data.commercialRegFileUrl && body.data.commercialRegFileUrl.length > 1000) {
     res.status(400).json({ error: "رابط ملف السجل التجاري طويل جداً" }); return;
@@ -174,8 +174,8 @@ router.patch("/owner/auth/password", ownerSessionOnly, async (req, res): Promise
     return;
   }
 
-  if (!/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(newPassword)) {
-    res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم أو رمز خاص واحد على الأقل" });
+  if (!/[0-9]/.test(newPassword) || !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(newPassword)) {
+    res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم ورمز خاص واحد على الأقل" });
     return;
   }
 

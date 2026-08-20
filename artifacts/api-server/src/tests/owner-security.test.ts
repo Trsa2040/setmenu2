@@ -4,6 +4,7 @@
  * Covers:
  *  1. PATCH /owner/auth/password → other sessions invalidated, current session survives
  *  2. POST /auth/login           → rate limiter blocks after 10 failures (429)
+ *  3. PATCH /owner/auth/password → requires both a digit and special character
  *
  * Requires the API server on $API_BASE_URL (default: http://localhost:8080).
  * Uses Node's built-in fetch (Node 18+).
@@ -107,6 +108,14 @@ describe("Owner session invalidation after password change", () => {
   it("Both sessions reach /auth/me before password change", async () => {
     expect(await getMe(cookieA)).toBe(200);
     expect(await getMe(cookieB)).toBe(200);
+  });
+
+  it("Rejects new passwords that lack a digit or special character", async () => {
+    const noSpecialCharacter = await changeOwnerPassword(cookieA, OWNER_PASS, "NoSpecial9");
+    expect(noSpecialCharacter.status).toBe(400);
+
+    const noDigit = await changeOwnerPassword(cookieA, OWNER_PASS, "NoDigitOnly!");
+    expect(noDigit.status).toBe(400);
   });
 
   it("Changing password from Session A returns 200", async () => {
