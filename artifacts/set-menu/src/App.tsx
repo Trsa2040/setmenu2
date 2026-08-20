@@ -23,51 +23,58 @@ function ProtectedOwnerRoute() {
   return <OwnerDashboard />;
 }
 
-function Router() {
-  const [location] = useLocation();
+function AdminPortal() {
+  return (
+    <DashboardLayout>
+      <Switch>
+        <Route path="/admin" component={AdminDashboard} />
+        <Route component={NotFound} />
+      </Switch>
+    </DashboardLayout>
+  );
+}
 
-  // Dashboard: /vendor/* and /admin (also catches legacy /management/* for redirect)
-  const isDashboard =
-    location.startsWith("/vendor") ||
-    location.startsWith("/admin") ||
-    location.startsWith("/management");
-
-  if (isDashboard) {
-    return (
+function OwnerPortal() {
+  return (
+    <AuthProvider>
       <DashboardLayout>
         <Switch>
-          {/* Vendor portal */}
           <Route path="/vendor" component={ProtectedOwnerRoute} />
           <Route path="/vendor/login" component={LoginPage} />
           <Route path="/vendor/register" component={RegisterPage} />
-
-          {/* Admin portal */}
-          <Route path="/admin" component={AdminDashboard} />
-
-          {/* Legacy /management/* → permanent redirects */}
-          <Route path="/management/owner">
-            <Redirect to="/vendor" />
-          </Route>
-          <Route path="/management/login">
-            <Redirect to="/vendor/login" />
-          </Route>
-          <Route path="/management/admin">
-            <Redirect to="/admin" />
-          </Route>
-          <Route path="/management/register">
-            <Redirect to="/vendor/register" />
-          </Route>
-          <Route path="/management">
-            <Redirect to="/vendor/login" />
-          </Route>
-
           <Route component={NotFound} />
         </Switch>
       </DashboardLayout>
-    );
-  }
+    </AuthProvider>
+  );
+}
 
-  // Visitor mobile app
+function LegacyPortalRedirects() {
+  return (
+    <DashboardLayout>
+      <Switch>
+        <Route path="/management/owner">
+          <Redirect to="/vendor" />
+        </Route>
+        <Route path="/management/login">
+          <Redirect to="/vendor/login" />
+        </Route>
+        <Route path="/management/admin">
+          <Redirect to="/admin" />
+        </Route>
+        <Route path="/management/register">
+          <Redirect to="/vendor/register" />
+        </Route>
+        <Route path="/management">
+          <Redirect to="/vendor/login" />
+        </Route>
+        <Route component={NotFound} />
+      </Switch>
+    </DashboardLayout>
+  );
+}
+
+function VisitorApp() {
   return (
     <VisitorLayout>
       <Switch>
@@ -81,14 +88,21 @@ function Router() {
   );
 }
 
+function Router() {
+  const [location] = useLocation();
+
+  if (location.startsWith("/admin")) return <AdminPortal />;
+  if (location.startsWith("/vendor")) return <OwnerPortal />;
+  if (location.startsWith("/management")) return <LegacyPortalRedirects />;
+  return <VisitorApp />;
+}
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <AuthProvider>
-            <Router />
-          </AuthProvider>
+          <Router />
         </WouterRouter>
         <Toaster />
       </TooltipProvider>
