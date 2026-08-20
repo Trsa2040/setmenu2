@@ -66,6 +66,11 @@ async function restoreOriginalPassword(): Promise<void> {
 beforeAll(async () => {
   // Recover cleanly from a prior interrupted run that left the temporary password in place.
   await restoreOriginalPassword();
+  const agreementResponse = await fetch(`${BASE}/api/owner/registration-agreement`);
+  if (!agreementResponse.ok) {
+    throw new Error(`beforeAll: could not load registration agreement (status ${agreementResponse.status})`);
+  }
+  const agreement = await agreementResponse.json() as { version: string };
   // Only register if the account doesn't exist yet (idempotent)
   const res = await fetch(`${BASE}/api/owner/register`, {
     method: "POST",
@@ -77,12 +82,48 @@ beforeAll(async () => {
       phone: "0500000000",
       commercialRegNumber: "1234567890",
       commercialRegFileUrl: "https://example.com/reg.pdf",
+      agreementVersion: agreement.version,
+      agreementAccepted: true,
     }),
   });
   // 201 = created, 409 = already exists — both are fine
   if (res.status !== 201 && res.status !== 409) {
     throw new Error(`beforeAll: unexpected status ${res.status} when creating test owner`);
   }
+});
+
+describe("Registration agreement enforcement", () => {
+  const uniqueRegistration = () => {
+    const suffix = String(Date.now()).slice(-8);
+    return {
+      companyName: "Agreement Validation Test",
+      email: `agreement-validation-${suffix}@test.invalid`,
+      password: OWNER_PASS,
+      phone: "0500000000",
+      commercialRegNumber: `1${String(Date.now()).slice(-9)}`,
+      commercialRegFileUrl: "https://example.com/reg.pdf",
+    };
+  };
+
+  it("rejects registration when the agreement is not explicitly accepted", async () => {
+    const agreementResponse = await fetch(`${BASE}/api/owner/registration-agreement`);
+    const agreement = await agreementResponse.json() as { version: string };
+    const res = await fetch(`${BASE}/api/owner/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...uniqueRegistration(), agreementVersion: agreement.version, agreementAccepted: false }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("rejects an outdated registration agreement version", async () => {
+    const res = await fetch(`${BASE}/api/owner/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...uniqueRegistration(), agreementVersion: "0.0", agreementAccepted: true }),
+    });
+    expect(res.status).toBe(409);
+  });
 });
 
 /* ── Suite 1: Session invalidation on password change ───────────────── */

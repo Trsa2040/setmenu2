@@ -11,12 +11,18 @@
  */
 
 import { describe, it, expect, afterAll } from "vitest";
+import { pool } from "@workspace/db";
 
 const BASE = process.env.API_BASE_URL ?? "http://localhost:8080";
 const ADMIN_EMAIL = process.env.TEST_ADMIN_EMAIL ?? "admin@setmenu.app";
 const ADMIN_PASS = process.env.TEST_ADMIN_PASS ?? "Admin@2026";
 /** Temporary password used during the test — reset back afterwards. */
 const TEMP_PASS = "Temp@Test9!";
+const TEST_AGREEMENT_VERSION = "registration-immutability-test";
+const TEST_AGREEMENT_TEXT = "نص اختبار ثابت لاتفاقية التسجيل.";
+const LEGACY_AGREEMENT_VERSION = "legacy-registration-version";
+const LEGACY_AGREEMENT_TEXT = "نص قبول محفوظ من إصدار قديم.";
+const LEGACY_AGREEMENT_NUMBER = "TEST-LEGACY-REGISTRATION-AGREEMENT";
 
 function extractSessionCookie(headers: Headers): string {
   // express-session sends "connect.sid=…; Path=/; HttpOnly; …"
@@ -51,6 +57,23 @@ async function changePassword(
     method: "PATCH",
     headers: { "Content-Type": "application/json", Cookie: cookie },
     body: JSON.stringify({ currentPassword, newPassword, confirmPassword: newPassword }),
+  });
+  return res.status;
+}
+
+async function getCompanySettings(cookie: string): Promise<{ status: number; body: { registrationAgreementVersion: string; registrationAgreementText: string } }> {
+  const res = await fetch(`${BASE}/api/admin/company-settings`, { headers: { Cookie: cookie } });
+  return { status: res.status, body: await res.json() as { registrationAgreementVersion: string; registrationAgreementText: string } };
+}
+
+async function updateCompanySettings(
+  cookie: string,
+  body: { registrationAgreementVersion: string; registrationAgreementText: string },
+): Promise<number> {
+  const res = await fetch(`${BASE}/api/admin/company-settings`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify(body),
   });
   return res.status;
 }
@@ -93,6 +116,48 @@ describe("Session invalidation after password change", () => {
 
   it("Session B (the other session) is now invalidated — returns 401", async () => {
     expect(await getMe(cookieB)).toBe(401);
+  });
+
+  it("prevents reused terms versions, including legacy acceptance records", async () => {
+    const original = await getCompanySettings(cookieA);
+    expect(original.status).toBe(200);
+    await pool.query("DELETE FROM set_menu_registration_agreement_versions WHERE version = $1", [TEST_AGREEMENT_VERSION]);
+    await pool.query("DELETE FROM set_menu_registration_agreement_versions WHERE version = $1", [LEGACY_AGREEMENT_VERSION]);
+    await pool.query("DELETE FROM set_menu_agreements WHERE agreement_number = $1", [LEGACY_AGREEMENT_NUMBER]);
+    await pool.query(
+      `INSERT INTO set_menu_agreements (
+        agreement_number, agreement_type, status, party_name, start_date,
+        accepted_terms_version, accepted_terms_text, accepted_at
+      ) VALUES ($1, 'registration_acceptance', 'pending_signature', 'Legacy Agreement Test', CURRENT_DATE, $2, $3, NOW())`,
+      [LEGACY_AGREEMENT_NUMBER, LEGACY_AGREEMENT_VERSION, LEGACY_AGREEMENT_TEXT],
+    );
+
+    try {
+      expect(await updateCompanySettings(cookieA, {
+        registrationAgreementVersion: TEST_AGREEMENT_VERSION,
+        registrationAgreementText: TEST_AGREEMENT_TEXT,
+      })).toBe(200);
+      expect(await updateCompanySettings(cookieA, {
+        registrationAgreementVersion: TEST_AGREEMENT_VERSION,
+        registrationAgreementText: "نص مختلف يجب رفضه لنفس الإصدار.",
+      })).toBe(400);
+      expect(await updateCompanySettings(cookieA, {
+        registrationAgreementVersion: original.body.registrationAgreementVersion,
+        registrationAgreementText: original.body.registrationAgreementText,
+      })).toBe(200);
+      expect(await updateCompanySettings(cookieA, {
+        registrationAgreementVersion: LEGACY_AGREEMENT_VERSION,
+        registrationAgreementText: "نص مختلف يجب رفضه لإصدار قديم.",
+      })).toBe(400);
+    } finally {
+      await updateCompanySettings(cookieA, {
+        registrationAgreementVersion: original.body.registrationAgreementVersion,
+        registrationAgreementText: original.body.registrationAgreementText,
+      });
+      await pool.query("DELETE FROM set_menu_registration_agreement_versions WHERE version = $1", [TEST_AGREEMENT_VERSION]);
+      await pool.query("DELETE FROM set_menu_registration_agreement_versions WHERE version = $1", [LEGACY_AGREEMENT_VERSION]);
+      await pool.query("DELETE FROM set_menu_agreements WHERE agreement_number = $1", [LEGACY_AGREEMENT_NUMBER]);
+    }
   });
 
   afterAll(async () => {

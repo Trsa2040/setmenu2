@@ -36,6 +36,11 @@ export interface Agreement {
   signedAt?: Date | null;
   signedByName?: string | null;
   signedByTitle?: string | null;
+  acceptedTermsVersion?: string | null;
+  acceptedTermsText?: string | null;
+  acceptedAt?: Date | null;
+  acceptedIp?: string | null;
+  acceptedUserAgent?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

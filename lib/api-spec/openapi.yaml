@@ -679,6 +679,22 @@ paths:
                 $ref: "#/components/schemas/OwnerLoginResponse"
         "409":
           description: Email already registered
+        "400":
+          description: Invalid registration details or agreement not accepted
+        "429":
+          description: Too many registration attempts
+  /owner/registration-agreement:
+    get:
+      operationId: getOwnerRegistrationAgreement
+      tags: [restaurants]
+      summary: Get the current agreement required for owner registration
+      responses:
+        "200":
+          description: Active registration agreement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegistrationAgreement"
   /owner/branches:
     get:
       operationId: listOwnerBranches
@@ -3785,7 +3801,27 @@ components:
           type: string
         commercialRegFileUrl:
           type: string
-      required: [email, phone, password, companyName, commercialRegNumber, commercialRegFileUrl]
+        agreementVersion:
+          type: string
+          minLength: 1
+          maxLength: 30
+          pattern: "^[A-Za-z0-9._-]+$"
+        agreementAccepted:
+          type: boolean
+          const: true
+          description: Must be true to complete registration.
+      required: [email, phone, password, companyName, commercialRegNumber, commercialRegFileUrl, agreementVersion, agreementAccepted]
+    RegistrationAgreement:
+      type: object
+      properties:
+        version:
+          type: string
+        text:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+      required: [version, text, updatedAt]
     OwnerLoginResponse:
       type: object
       properties:
@@ -4799,8 +4835,10 @@ components:
         googleMapsUrl: { type: string, format: uri, nullable: true }
         latitude: { type: string, nullable: true }
         longitude: { type: string, nullable: true }
+        registrationAgreementVersion: { type: string }
+        registrationAgreementText: { type: string }
         updatedAt: { type: string, format: date-time }
-      required: [id, companyName, updatedAt]
+      required: [id, companyName, registrationAgreementVersion, registrationAgreementText, updatedAt]
     UpdateAdminCompanySettingsRequest:
       type: object
       properties:
@@ -4819,6 +4857,8 @@ components:
         googleMapsUrl: { type: string, format: uri, nullable: true, maxLength: 500 }
         latitude: { type: string, nullable: true, maxLength: 30 }
         longitude: { type: string, nullable: true, maxLength: 30 }
+        registrationAgreementVersion: { type: string, minLength: 1, maxLength: 30, pattern: "^[A-Za-z0-9._-]+$" }
+        registrationAgreementText: { type: string, minLength: 1, maxLength: 20000 }
       minProperties: 1
     AgreementStatus:
       type: string
@@ -4854,6 +4894,11 @@ components:
         signedAt: { type: string, format: date-time, nullable: true }
         signedByName: { type: string, nullable: true }
         signedByTitle: { type: string, nullable: true }
+        acceptedTermsVersion: { type: string, nullable: true }
+        acceptedTermsText: { type: string, nullable: true }
+        acceptedAt: { type: string, format: date-time, nullable: true }
+        acceptedIp: { type: string, nullable: true }
+        acceptedUserAgent: { type: string, nullable: true }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
       required: [id, agreementNumber, agreementType, status, partyName, startDate, createdAt, updatedAt]

@@ -1,4 +1,4 @@
-import { useRegisterOwnerAccount } from "@workspace/api-client-react";
+import { useGetOwnerRegistrationAgreement, useRegisterOwnerAccount } from "@workspace/api-client-react";
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,6 +43,7 @@ const Field = ({
 export default function RegisterPage() {
   const { toast } = useToast();
   const registerMutation = useRegisterOwnerAccount();
+  const agreementQuery = useGetOwnerRegistrationAgreement();
   const { user, refetch } = useAuth();
   const [, navigate] = useLocation();
 
@@ -76,6 +77,7 @@ export default function RegisterPage() {
     const trimmedEmail = form.email.trim().toLowerCase();
     const trimmedPhone = form.phone.trim().replace(/\s/g, "");
     const trimmedName  = form.companyName.trim();
+    const registrationAgreement = agreementQuery.data;
 
     const errs: Record<string, string> = {};
     if (!trimmedName)      errs.companyName = "اسم الشركة مطلوب";
@@ -91,10 +93,12 @@ export default function RegisterPage() {
     if (form.password && form.confirmPassword && form.password !== form.confirmPassword) errs.confirmPassword = "كلمتا المرور غير متطابقتين";
     if (!form.commercialRegNumber || form.commercialRegNumber.length !== 10) errs.commercialRegNumber = "السجل التجاري يجب أن يكون 10 أرقام";
     if (!crFileUrl)        errs.crFile = "يرجى رفع صورة السجل التجاري";
-    if (!termsAccepted)    errs.terms = "يرجى الموافقة على الشروط";
+    if (agreementQuery.isError || !registrationAgreement) errs.terms = "تعذّر تحميل اتفاقية التسجيل. أعد المحاولة قبل المتابعة.";
+    else if (!termsAccepted) errs.terms = "يرجى قراءة اتفاقية التسجيل والموافقة عليها";
 
     setFieldErrors(errs);
     if (Object.keys(errs).length > 0) return;
+    if (!registrationAgreement) return;
 
     registerMutation.mutate(
       {
@@ -106,6 +110,8 @@ export default function RegisterPage() {
           commercialRegNumber: form.commercialRegNumber,
           vatNumber: form.vatNumber || undefined,
           commercialRegFileUrl: crFileUrl,
+          agreementVersion: registrationAgreement.version,
+          agreementAccepted: true,
         },
       },
       {
@@ -348,23 +354,46 @@ export default function RegisterPage() {
         </CardContent>
       </Card>
 
-      {/* ── 3. الشروط والأحكام ── */}
+      {/* ── 3. اتفاقية التسجيل ── */}
       <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
-        <CardContent className="p-5">
-          <div className="flex items-start gap-3">
-            <Checkbox
-              id="terms"
-              checked={termsAccepted}
-              onCheckedChange={(v) => { setTermsAccepted(!!v); if (fieldErrors.terms) setFieldErrors((p) => ({ ...p, terms: "" })); }}
-              className="mt-0.5"
-            />
-            <label htmlFor="terms" className="text-sm leading-6 cursor-pointer select-none">
-              أوافق على{" "}
-              <span className="text-primary font-bold">الشروط والأحكام وسياسة الخصوصية</span>{" "}
-              الخاصة بمنصة Set Menu.
-            </label>
-          </div>
-          {fieldErrors.terms && <p className="text-xs text-red-500 mt-1 mr-7">{fieldErrors.terms}</p>}
+        <CardHeader className="border-b px-6 py-4 bg-muted/30">
+          <CardTitle className="font-black text-base flex items-center gap-2">
+            <FileText className="h-4 w-4 text-primary" />
+            اتفاقية التسجيل
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-5 space-y-4">
+          {agreementQuery.isLoading ? (
+            <div className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">جارٍ تحميل اتفاقية التسجيل...</div>
+          ) : agreementQuery.isError || !agreementQuery.data ? (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              تعذّر تحميل الاتفاقية.{" "}
+              <button type="button" onClick={() => void agreementQuery.refetch()} className="font-black underline">إعادة المحاولة</button>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-primary/5 px-4 py-3 text-sm">
+                <span className="font-black text-primary">اتفاقية التسجيل — الإصدار {agreementQuery.data.version}</span>
+                <span className="text-xs text-muted-foreground">يجب الموافقة على هذا الإصدار لإكمال التسجيل</span>
+              </div>
+              <div className="max-h-52 overflow-y-auto whitespace-pre-wrap rounded-xl border bg-muted/30 p-4 text-sm leading-7 text-foreground">
+                {agreementQuery.data.text}
+              </div>
+              <div className="flex items-start gap-3">
+                <Checkbox
+                  id="terms"
+                  checked={termsAccepted}
+                  onCheckedChange={(v) => { setTermsAccepted(!!v); if (fieldErrors.terms) setFieldErrors((p) => ({ ...p, terms: "" })); }}
+                  className="mt-0.5"
+                />
+                <label htmlFor="terms" className="text-sm leading-6 cursor-pointer select-none">
+                  قرأت اتفاقية التسجيل أعلاه وأوافق عليها وعلى الإصدار{" "}
+                  <span className="text-primary font-bold">{agreementQuery.data.version}</span>.
+                </label>
+              </div>
+            </>
+          )}
+          {fieldErrors.terms && <p className="text-xs text-red-500">{fieldErrors.terms}</p>}
         </CardContent>
       </Card>
 
@@ -372,7 +401,7 @@ export default function RegisterPage() {
       <div className="space-y-3">
         <Button
           onClick={() => { void handleSubmit(); }}
-          disabled={registerMutation.isPending || !termsAccepted || isUploadingCr}
+          disabled={registerMutation.isPending || !termsAccepted || isUploadingCr || agreementQuery.isLoading || agreementQuery.isError || !agreementQuery.data}
           className="w-full h-12 rounded-2xl font-bold text-base shadow-lg shadow-primary/25 gap-2"
         >
           {registerMutation.isPending ? (

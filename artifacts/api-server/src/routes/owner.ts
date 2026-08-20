@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import bcrypt from "bcrypt";
-import { adsTable, adInvoicesTable, adminAuditLogTable, branchMessagesTable, citiesTable, db, menuItemsTable, pool, mealPackagesTable, ownerAccountsTable, ownerToAdminMessagesTable, restaurantAnalyticsTable, restaurantAnalyticsDailyTable, restaurantImagesTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
+import { adsTable, adInvoicesTable, adminAuditLogTable, agreementsTable, branchMessagesTable, citiesTable, companySettingsTable, db, menuItemsTable, pool, mealPackagesTable, ownerAccountsTable, ownerToAdminMessagesTable, restaurantAnalyticsTable, restaurantAnalyticsDailyTable, restaurantImagesTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import {
   ChangeOwnerPasswordBody,
   CreateOwnerAdBody,
@@ -17,6 +17,11 @@ import { requireOwner } from "../middlewares/requireOwner";
 import { isLocked, recordFailure, reset } from "../lib/loginRateLimiter";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { logAudit } from "../lib/adminAuditLog";
+import {
+  assertRegistrationAgreementVersionMapping,
+  backfillRegistrationAgreementHistory,
+  RegistrationAgreementHistoryConflictError,
+} from "../lib/registrationAgreementHistory";
 
 const router: IRouter = Router();
 
@@ -35,6 +40,35 @@ const MEAL_TYPES_BY_KIND: Record<string, string[]> = {
   cafe: ["breakfast", "evening"],
 };
 
+class RegistrationAgreementChangedError extends Error {}
+
+async function getCurrentRegistrationAgreement() {
+  const [existing] = await db
+    .select()
+    .from(companySettingsTable)
+    .orderBy(desc(companySettingsTable.updatedAt), desc(companySettingsTable.id))
+    .limit(1);
+  if (existing) return existing;
+
+  const [created] = await db.insert(companySettingsTable).values({ companyName: "سيت منيو" }).returning();
+  return created;
+}
+
+router.get("/owner/registration-agreement", async (req, res): Promise<void> => {
+  const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("registration_agreement_get", ip), 120, 60_000)) {
+    res.status(429).json({ error: "طلبات كثيرة جداً، حاول مرة أخرى بعد قليل" });
+    return;
+  }
+
+  const agreement = await getCurrentRegistrationAgreement();
+  res.json({
+    version: agreement.registrationAgreementVersion,
+    text: agreement.registrationAgreementText,
+    updatedAt: agreement.updatedAt.toISOString(),
+  });
+});
+
 router.post("/owner/register", async (req, res): Promise<void> => {
   // Rate-limit registrations: max 10 per IP per 15-minute window
   const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
@@ -46,6 +80,7 @@ router.post("/owner/register", async (req, res): Promise<void> => {
 
   const body = RegisterOwnerAccountBody.safeParse(req.body);
   if (!body.success) {
+    recordFailure(rlKey);
     res.status(400).json({ error: body.error.message });
     return;
   }
@@ -116,23 +151,91 @@ router.post("/owner/register", async (req, res): Promise<void> => {
     res.status(400).json({ error: "رقم ضريبة القيمة المضافة يجب أن يتكون من 15 رقماً ويبدأ بالرقم 3" }); return;
   }
 
+  if (!body.data.agreementAccepted) {
+    recordFailure(rlKey);
+    res.status(400).json({ error: "يجب الموافقة على اتفاقية التسجيل لإكمال إنشاء الحساب" });
+    return;
+  }
+  // Ensure there is a current record before taking a transaction-level lock below.
+  await getCurrentRegistrationAgreement();
+
   const hashedPassword = await bcrypt.hash(body.data.password, 12);
+  const acceptedAt = new Date();
+  const acceptedIp = ip.slice(0, 64);
+  const acceptedUserAgent = (req.get("user-agent") ?? "").slice(0, 500) || null;
+  const agreementStartDate = acceptedAt.toISOString().slice(0, 10);
 
-  const [owner] = await db
-    .insert(ownerAccountsTable)
-    .values({
-      name: trimCompany,
-      email: trimEmail,
-      passwordHash: hashedPassword,
-      phone: trimPhone,
-      commercialRegNumber: trimCR,
-      vatNumber: trimVat || null,
-      commercialRegFileUrl: body.data.commercialRegFileUrl,
-    })
-    .returning();
+  let registration: { owner: typeof ownerAccountsTable.$inferSelect; agreement: typeof agreementsTable.$inferSelect };
+  try {
+    registration = await db.transaction(async (tx) => {
+      const [registrationAgreement] = await tx
+        .select()
+        .from(companySettingsTable)
+        .orderBy(desc(companySettingsTable.updatedAt), desc(companySettingsTable.id))
+        .limit(1)
+        .for("update");
+      if (!registrationAgreement || body.data.agreementVersion !== registrationAgreement.registrationAgreementVersion) {
+        throw new RegistrationAgreementChangedError();
+      }
+      await backfillRegistrationAgreementHistory(tx);
+      await assertRegistrationAgreementVersionMapping(
+        tx,
+        registrationAgreement.registrationAgreementVersion,
+        registrationAgreement.registrationAgreementText,
+      );
 
+      const [createdOwner] = await tx
+        .insert(ownerAccountsTable)
+        .values({
+          name: trimCompany,
+          email: trimEmail,
+          passwordHash: hashedPassword,
+          phone: trimPhone,
+          commercialRegNumber: trimCR,
+          vatNumber: trimVat || null,
+          commercialRegFileUrl: body.data.commercialRegFileUrl,
+        })
+        .returning();
+
+      const [createdAgreement] = await tx.insert(agreementsTable).values({
+        ownerAccountId: createdOwner.id,
+        agreementNumber: `REG-${createdOwner.id}-${registrationAgreement.registrationAgreementVersion}`,
+        agreementType: "registration_acceptance",
+        status: "pending_signature",
+        partyName: trimCompany,
+        partyCommercialRegNumber: trimCR,
+        partyVatNumber: trimVat || null,
+        representativeName: trimCompany,
+        representativeTitle: "صاحب الحساب",
+        representativeEmail: trimEmail,
+        representativePhone: trimPhone,
+        startDate: agreementStartDate,
+        acceptedTermsVersion: registrationAgreement.registrationAgreementVersion,
+        acceptedTermsText: registrationAgreement.registrationAgreementText,
+        acceptedAt,
+        acceptedIp,
+        acceptedUserAgent,
+      }).returning();
+
+      return { owner: createdOwner, agreement: createdAgreement };
+    });
+  } catch (error) {
+    if (error instanceof RegistrationAgreementChangedError || error instanceof RegistrationAgreementHistoryConflictError) {
+      res.status(409).json({ error: "تم تحديث اتفاقية التسجيل. يرجى مراجعة الإصدار الجديد والموافقة عليه قبل المتابعة." });
+      return;
+    }
+    throw error;
+  }
+
+  const { owner, agreement } = registration;
   req.session.ownerAccountId = owner.id;
   reset(rlKey); // clear rate-limit counter on successful registration
+  await logAudit(req, "registration_agreement_accepted", {
+    targetType: "agreement",
+    targetId: agreement.id,
+    targetName: agreement.agreementNumber,
+    details: `وافق على اتفاقية التسجيل الإصدار ${agreement.acceptedTermsVersion}`,
+  });
 
   res.status(201).json({ id: owner.id, name: owner.name, branches: [] });
 });

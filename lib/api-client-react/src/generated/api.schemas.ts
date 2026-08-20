@@ -524,6 +524,20 @@ export interface RegisterOwnerAccountRequest {
   commercialRegNumber: string;
   vatNumber?: string;
   commercialRegFileUrl: string;
+  /**
+   * @minLength 1
+   * @maxLength 30
+   * @pattern ^[A-Za-z0-9._-]+$
+   */
+  agreementVersion: string;
+  /** Must be true to complete registration. */
+  agreementAccepted: true;
+}
+
+export interface RegistrationAgreement {
+  version: string;
+  text: string;
+  updatedAt: string;
 }
 
 export interface OwnerLoginResponse {
@@ -1129,6 +1143,8 @@ export interface CompanySettings {
   googleMapsUrl?: string | null;
   latitude?: string | null;
   longitude?: string | null;
+  registrationAgreementVersion: string;
+  registrationAgreementText: string;
   updatedAt: string;
 }
 
@@ -1166,6 +1182,17 @@ export interface UpdateAdminCompanySettingsRequest {
   latitude?: string | null;
   /** @maxLength 30 */
   longitude?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 30
+   * @pattern ^[A-Za-z0-9._-]+$
+   */
+  registrationAgreementVersion?: string;
+  /**
+   * @minLength 1
+   * @maxLength 20000
+   */
+  registrationAgreementText?: string;
 }
 
 export type AgreementStatus =
@@ -1208,6 +1235,11 @@ export interface Agreement {
   signedAt?: string | null;
   signedByName?: string | null;
   signedByTitle?: string | null;
+  acceptedTermsVersion?: string | null;
+  acceptedTermsText?: string | null;
+  acceptedAt?: string | null;
+  acceptedIp?: string | null;
+  acceptedUserAgent?: string | null;
   createdAt: string;
   updatedAt: string;
 }

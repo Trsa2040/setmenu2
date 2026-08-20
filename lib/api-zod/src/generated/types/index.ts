@@ -151,6 +151,7 @@ export * from "./recordEventRequestEventType";
 export * from "./recordRestaurantEvent200";
 export * from "./registerOwnerAccountRequest";
 export * from "./registerPackageInput";
+export * from "./registrationAgreement";
 export * from "./replaceImagesRequest";
 export * from "./replaceImagesRequestImagesItem";
 export * from "./replaceMenuItemsRequest";

@@ -23,5 +23,7 @@ export interface CompanySettings {
   googleMapsUrl?: string | null;
   latitude?: string | null;
   longitude?: string | null;
+  registrationAgreementVersion: string;
+  registrationAgreementText: string;
   updatedAt: Date;
 }

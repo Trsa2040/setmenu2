@@ -34,6 +34,8 @@ type CompanyForm = {
   googleMapsUrl: string;
   latitude: string;
   longitude: string;
+  registrationAgreementVersion: string;
+  registrationAgreementText: string;
 };
 
 type AgreementForm = {
@@ -67,6 +69,7 @@ const emptyCompanyForm: CompanyForm = {
   companyName: "", legalName: "", commercialRegNumber: "", vatNumber: "",
   generalEmail: "", technicalEmail: "", billingEmail: "", phone: "", whatsapp: "",
   website: "", address: "", city: "", googleMapsUrl: "", latitude: "", longitude: "",
+  registrationAgreementVersion: "", registrationAgreementText: "",
 };
 
 const emptyAgreementForm = (): AgreementForm => ({
@@ -236,6 +239,8 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
       googleMapsUrl: settings.googleMapsUrl ?? "",
       latitude: settings.latitude ?? "",
       longitude: settings.longitude ?? "",
+      registrationAgreementVersion: settings.registrationAgreementVersion ?? "",
+      registrationAgreementText: settings.registrationAgreementText ?? "",
     });
   }, [companyQuery.data]);
 
@@ -266,6 +271,8 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
         googleMapsUrl: nullable(companyForm.googleMapsUrl),
         latitude: nullable(companyForm.latitude),
         longitude: nullable(companyForm.longitude),
+        registrationAgreementVersion: companyForm.registrationAgreementVersion.trim(),
+        registrationAgreementText: companyForm.registrationAgreementText.trim(),
       },
     }, {
       onSuccess: () => { void invalidateCompany(); toast({ title: "تم حفظ بيانات الشركة" }); },
@@ -405,6 +412,18 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
                 </div>
               </div>
             </div>
+            <div className="rounded-2xl border border-violet-200 bg-violet-50/40 p-4">
+              <div className="mb-3">
+                <h3 className="text-sm font-black">اتفاقية التسجيل</h3>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">تظهر هذه الاتفاقية لكل مالك جديد، ويُحفظ نصها وإصدارها مع موافقته عند إنشاء الحساب.</p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <InputField label="رقم الإصدار" value={companyForm.registrationAgreementVersion} onChange={(value) => updateCompany("registrationAgreementVersion", value)} required dir="ltr" placeholder="1.0" />
+                <div className="md:col-span-2">
+                  <TextAreaField label="نص اتفاقية التسجيل" value={companyForm.registrationAgreementText} onChange={(value) => updateCompany("registrationAgreementText", value)} placeholder="أدخل الشروط التي يجب أن يوافق عليها المالك عند التسجيل..." />
+                </div>
+              </div>
+            </div>
           </div>
         )}
       </section>
@@ -451,6 +470,7 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
                     <th className="px-4 py-3 font-bold">المنشأة / الطرف</th>
                     <th className="px-4 py-3 font-bold">النوع</th>
                     <th className="px-4 py-3 font-bold">المدة</th>
+                    <th className="px-4 py-3 font-bold">الموافقة</th>
                     <th className="px-4 py-3 font-bold">الحالة</th>
                     <th className="px-4 py-3 font-bold">مستند</th>
                     <th className="px-4 py-3 font-bold"><span className="sr-only">إجراءات</span></th>
@@ -466,6 +486,7 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
                       </td>
                       <td className="px-4 py-3">{agreement.agreementType}</td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">{agreement.startDate} {agreement.endDate ? `— ${agreement.endDate}` : "— مفتوحة"}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">{agreement.acceptedAt ? <span>الإصدار {agreement.acceptedTermsVersion ?? "—"}<br />{new Date(agreement.acceptedAt).toLocaleDateString("ar-SA")}</span> : "—"}</td>
                       <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-black ${statusClasses[agreement.status]}`}>{statusLabels[agreement.status]}</span></td>
                       <td className="px-4 py-3">
                         {agreement.documentUrl ? <a href={agreement.documentUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="h-3.5 w-3.5" />فتح</a> : <span className="text-xs text-muted-foreground">—</span>}
@@ -490,6 +511,22 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
             </div>
             <div className="flex-1 overflow-y-auto p-5">
               <div className="space-y-7">
+                {editingAgreement?.acceptedAt && (
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
+                    <h4 className="font-black text-sm text-emerald-900">توثيق قبول اتفاقية التسجيل</h4>
+                    <p className="mt-1 text-xs leading-5 text-emerald-800">تمت الموافقة على الإصدار {editingAgreement.acceptedTermsVersion ?? "—"} في {new Date(editingAgreement.acceptedAt).toLocaleString("ar-SA")}.</p>
+                    <div className="mt-3 grid grid-cols-1 gap-2 text-xs text-emerald-900 md:grid-cols-2">
+                      <span>عنوان IP: {editingAgreement.acceptedIp ?? "—"}</span>
+                      <span className="truncate">المتصفح: {editingAgreement.acceptedUserAgent ?? "—"}</span>
+                    </div>
+                    {editingAgreement.acceptedTermsText && (
+                      <details className="mt-3 rounded-xl bg-background/70 p-3 text-sm">
+                        <summary className="cursor-pointer font-bold">عرض النسخة المقبولة من النص</summary>
+                        <p className="mt-3 whitespace-pre-wrap leading-7">{editingAgreement.acceptedTermsText}</p>
+                      </details>
+                    )}
+                  </div>
+                )}
                 <div>
                   <h4 className="mb-3 text-sm font-black">التعريف والارتباط</h4>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

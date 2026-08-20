@@ -248,8 +248,23 @@ export const companySettingsTable = pgTable("set_menu_company_settings", {
   googleMapsUrl: text("google_maps_url"),
   latitude: text("latitude"),
   longitude: text("longitude"),
+  registrationAgreementVersion: text("registration_agreement_version").notNull().default("1.0"),
+  registrationAgreementText: text("registration_agreement_text").notNull().default(
+    "أقر بأن البيانات المقدمة صحيحة، وأوافق على شروط استخدام منصة سيت منيو وسياسة الخصوصية. كما أتعهد بالالتزام بالأنظمة واللوائح ذات الصلة وبسداد الالتزامات المالية المستحقة وفق الاتفاقية.",
+  ),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+});
+
+/**
+ * Immutable registry of the exact text associated with every registration
+ * agreement version. A version can never be reused with different terms.
+ */
+export const registrationAgreementVersionsTable = pgTable("set_menu_registration_agreement_versions", {
+  id: serial("id").primaryKey(),
+  version: text("version").notNull().unique(),
+  text: text("text").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 /**
@@ -283,6 +298,11 @@ export const agreementsTable = pgTable("set_menu_agreements", {
   signedAt: timestamp("signed_at", { withTimezone: true }),
   signedByName: text("signed_by_name"),
   signedByTitle: text("signed_by_title"),
+  acceptedTermsVersion: text("accepted_terms_version"),
+  acceptedTermsText: text("accepted_terms_text"),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  acceptedIp: text("accepted_ip"),
+  acceptedUserAgent: text("accepted_user_agent"),
   createdByAdminId: integer("created_by_admin_id").references(() => adminAccountsTable.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

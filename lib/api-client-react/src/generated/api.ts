@@ -110,6 +110,7 @@ import type {
   RecordEventRequest,
   RecordRestaurantEvent200,
   RegisterOwnerAccountRequest,
+  RegistrationAgreement,
   ReplaceImagesRequest,
   ReplaceMenuItemsRequest,
   ResetOwnerPasswordRequest,
@@ -2820,6 +2821,86 @@ export const useRegisterOwnerAccount = <
 > => {
   return useMutation(getRegisterOwnerAccountMutationOptions(options));
 };
+
+/**
+ * @summary Get the current agreement required for owner registration
+ */
+export const getGetOwnerRegistrationAgreementUrl = () => {
+  return `/api/owner/registration-agreement`;
+};
+
+export const getOwnerRegistrationAgreement = async (
+  options?: RequestInit,
+): Promise<RegistrationAgreement> => {
+  return customFetch<RegistrationAgreement>(
+    getGetOwnerRegistrationAgreementUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetOwnerRegistrationAgreementQueryKey = () => {
+  return [`/api/owner/registration-agreement`] as const;
+};
+
+export const getGetOwnerRegistrationAgreementQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOwnerRegistrationAgreement>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOwnerRegistrationAgreement>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetOwnerRegistrationAgreementQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getOwnerRegistrationAgreement>>
+  > = ({ signal }) =>
+    getOwnerRegistrationAgreement({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOwnerRegistrationAgreement>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetOwnerRegistrationAgreementQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOwnerRegistrationAgreement>>
+>;
+export type GetOwnerRegistrationAgreementQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get the current agreement required for owner registration
+ */
+
+export function useGetOwnerRegistrationAgreement<
+  TData = Awaited<ReturnType<typeof getOwnerRegistrationAgreement>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOwnerRegistrationAgreement>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOwnerRegistrationAgreementQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary List all branches for the current owner

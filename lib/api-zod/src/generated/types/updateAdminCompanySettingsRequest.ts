@@ -40,4 +40,15 @@ export interface UpdateAdminCompanySettingsRequest {
   latitude?: string | null;
   /** @maxLength 30 */
   longitude?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 30
+   * @pattern ^[A-Za-z0-9._-]+$
+   */
+  registrationAgreementVersion?: string;
+  /**
+   * @minLength 1
+   * @maxLength 20000
+   */
+  registrationAgreementText?: string;
 }

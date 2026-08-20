@@ -43,6 +43,11 @@ import { ensureSetMenuSeeded } from "../lib/setMenuSeed";
 import { getRestaurantForAdmin } from "../lib/setMenuUtils";
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
+import {
+  assertRegistrationAgreementVersionMapping,
+  backfillRegistrationAgreementHistory,
+  RegistrationAgreementHistoryConflictError,
+} from "../lib/registrationAgreementHistory";
 
 function lastOfCurrentMonth(): string {
   const d = new Date();
@@ -94,6 +99,7 @@ function serializeAgreement(
     startDate: toDateOnly(row.startDate) ?? "",
     endDate: toDateOnly(row.endDate),
     signedAt: toDateTime(row.signedAt),
+    acceptedAt: toDateTime(row.acceptedAt),
     createdAt: toDateTime(row.createdAt) ?? "",
     updatedAt: toDateTime(row.updatedAt) ?? "",
   };
@@ -2874,6 +2880,7 @@ router.patch("/admin/company-settings", requireAdmin(["super_admin"]), async (re
     "companyName", "legalName", "commercialRegNumber", "vatNumber",
     "generalEmail", "technicalEmail", "billingEmail", "phone", "whatsapp",
     "website", "address", "city", "googleMapsUrl", "latitude", "longitude",
+    "registrationAgreementVersion", "registrationAgreementText",
   ] as const;
 
   for (const field of fieldNames) {
@@ -2884,6 +2891,25 @@ router.patch("/admin/company-settings", requireAdmin(["super_admin"]), async (re
 
   if ("companyName" in raw && typeof updates.companyName !== "string") {
     res.status(400).json({ error: "اسم الشركة مطلوب" }); return;
+  }
+  const current = await getOrCreateCompanySettings();
+  if ("registrationAgreementVersion" in raw) {
+    if (typeof updates.registrationAgreementVersion !== "string" || !/^[A-Za-z0-9._-]{1,30}$/.test(updates.registrationAgreementVersion)) {
+      res.status(400).json({ error: "إصدار اتفاقية التسجيل يجب أن يحتوي على أحرف أو أرقام أو . أو _ أو -" }); return;
+    }
+  }
+  if ("registrationAgreementText" in raw && typeof updates.registrationAgreementText !== "string") {
+    res.status(400).json({ error: "نص اتفاقية التسجيل مطلوب" }); return;
+  }
+  const agreementTextChanged =
+    typeof updates.registrationAgreementText === "string" &&
+    updates.registrationAgreementText !== current.registrationAgreementText;
+  if (
+    agreementTextChanged &&
+    (typeof updates.registrationAgreementVersion !== "string" ||
+      updates.registrationAgreementVersion === current.registrationAgreementVersion)
+  ) {
+    res.status(400).json({ error: "عند تعديل نص اتفاقية التسجيل يجب إدخال إصدار جديد ومختلف" }); return;
   }
   for (const field of ["website", "googleMapsUrl"] as const) {
     const value = updates[field];
@@ -2906,12 +2932,55 @@ router.patch("/admin/company-settings", requireAdmin(["super_admin"]), async (re
     res.status(400).json({ error: "لم يتم توفير أي بيانات للتحديث" }); return;
   }
 
-  const current = await getOrCreateCompanySettings();
-  const [updated] = await db
-    .update(companySettingsTable)
-    .set(updates)
-    .where(eq(companySettingsTable.id, current.id))
-    .returning();
+  let updated: typeof companySettingsTable.$inferSelect;
+  try {
+    updated = await db.transaction(async (tx) => {
+      const [lockedCurrent] = await tx
+        .select()
+        .from(companySettingsTable)
+        .where(eq(companySettingsTable.id, current.id))
+        .limit(1)
+        .for("update");
+      if (!lockedCurrent) throw new Error("Company settings not found");
+      await backfillRegistrationAgreementHistory(tx);
+      await assertRegistrationAgreementVersionMapping(
+        tx,
+        lockedCurrent.registrationAgreementVersion,
+        lockedCurrent.registrationAgreementText,
+      );
+
+      const nextAgreementVersion =
+        typeof updates.registrationAgreementVersion === "string"
+          ? updates.registrationAgreementVersion
+          : lockedCurrent.registrationAgreementVersion;
+      const nextAgreementText =
+        typeof updates.registrationAgreementText === "string"
+          ? updates.registrationAgreementText
+          : lockedCurrent.registrationAgreementText;
+      const agreementTextChanged = nextAgreementText !== lockedCurrent.registrationAgreementText;
+      const agreementVersionChanged = nextAgreementVersion !== lockedCurrent.registrationAgreementVersion;
+      if (agreementTextChanged && !agreementVersionChanged) {
+        throw new RegistrationAgreementHistoryConflictError();
+      }
+
+      if (agreementTextChanged || agreementVersionChanged) {
+        await assertRegistrationAgreementVersionMapping(tx, nextAgreementVersion, nextAgreementText);
+      }
+
+      const [saved] = await tx
+        .update(companySettingsTable)
+        .set(updates)
+        .where(eq(companySettingsTable.id, lockedCurrent.id))
+        .returning();
+      return saved;
+    });
+  } catch (error) {
+    if (error instanceof RegistrationAgreementHistoryConflictError) {
+      res.status(400).json({ error: "لا يمكن ربط إصدار اتفاقية التسجيل بنص مختلف عن النص المحفوظ له" });
+      return;
+    }
+    throw error;
+  }
   await logAudit(req, "company_settings_update", {
     targetType: "company_settings",
     targetId: current.id,

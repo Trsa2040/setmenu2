@@ -14,4 +14,12 @@ export interface RegisterOwnerAccountRequest {
   commercialRegNumber: string;
   vatNumber?: string;
   commercialRegFileUrl: string;
+  /**
+   * @minLength 1
+   * @maxLength 30
+   * @pattern ^[A-Za-z0-9._-]+$
+   */
+  agreementVersion: string;
+  /** Must be true to complete registration. */
+  agreementAccepted: true;
 }

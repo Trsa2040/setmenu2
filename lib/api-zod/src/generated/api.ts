@@ -1255,6 +1255,12 @@ export const UpdateOwnerProfileResponse = zod.object({
 /**
  * @summary Register a new master owner account (Corporate Account Flow)
  */
+export const registerOwnerAccountBodyAgreementVersionMax = 30;
+
+export const registerOwnerAccountBodyAgreementVersionRegExp = new RegExp(
+  "^[A-Za-z0-9._-]+$",
+);
+
 export const RegisterOwnerAccountBody = zod.object({
   email: zod.string().email(),
   phone: zod.string(),
@@ -1263,6 +1269,23 @@ export const RegisterOwnerAccountBody = zod.object({
   commercialRegNumber: zod.string(),
   vatNumber: zod.string().optional(),
   commercialRegFileUrl: zod.string(),
+  agreementVersion: zod
+    .string()
+    .min(1)
+    .max(registerOwnerAccountBodyAgreementVersionMax)
+    .regex(registerOwnerAccountBodyAgreementVersionRegExp),
+  agreementAccepted: zod
+    .boolean()
+    .describe("Must be true to complete registration."),
+});
+
+/**
+ * @summary Get the current agreement required for owner registration
+ */
+export const GetOwnerRegistrationAgreementResponse = zod.object({
+  version: zod.string(),
+  text: zod.string(),
+  updatedAt: zod.coerce.date(),
 });
 
 /**
@@ -4309,6 +4332,8 @@ export const GetAdminCompanySettingsResponse = zod.object({
   googleMapsUrl: zod.string().url().nullish(),
   latitude: zod.string().nullish(),
   longitude: zod.string().nullish(),
+  registrationAgreementVersion: zod.string(),
+  registrationAgreementText: zod.string(),
   updatedAt: zod.coerce.date(),
 });
 
@@ -4344,6 +4369,12 @@ export const updateAdminCompanySettingsBodyGoogleMapsUrlMax = 500;
 export const updateAdminCompanySettingsBodyLatitudeMax = 30;
 
 export const updateAdminCompanySettingsBodyLongitudeMax = 30;
+
+export const updateAdminCompanySettingsBodyRegistrationAgreementVersionMax = 30;
+
+export const updateAdminCompanySettingsBodyRegistrationAgreementVersionRegExp =
+  new RegExp("^[A-Za-z0-9._-]+$");
+export const updateAdminCompanySettingsBodyRegistrationAgreementTextMax = 20000;
 
 export const UpdateAdminCompanySettingsBody = zod.object({
   companyName: zod
@@ -4403,6 +4434,17 @@ export const UpdateAdminCompanySettingsBody = zod.object({
     .string()
     .max(updateAdminCompanySettingsBodyLongitudeMax)
     .nullish(),
+  registrationAgreementVersion: zod
+    .string()
+    .min(1)
+    .max(updateAdminCompanySettingsBodyRegistrationAgreementVersionMax)
+    .regex(updateAdminCompanySettingsBodyRegistrationAgreementVersionRegExp)
+    .optional(),
+  registrationAgreementText: zod
+    .string()
+    .min(1)
+    .max(updateAdminCompanySettingsBodyRegistrationAgreementTextMax)
+    .optional(),
 });
 
 export const UpdateAdminCompanySettingsResponse = zod.object({
@@ -4422,6 +4464,8 @@ export const UpdateAdminCompanySettingsResponse = zod.object({
   googleMapsUrl: zod.string().url().nullish(),
   latitude: zod.string().nullish(),
   longitude: zod.string().nullish(),
+  registrationAgreementVersion: zod.string(),
+  registrationAgreementText: zod.string(),
   updatedAt: zod.coerce.date(),
 });
 
@@ -4475,6 +4519,11 @@ export const ListAdminAgreementsResponseItem = zod.object({
   signedAt: zod.coerce.date().nullish(),
   signedByName: zod.string().nullish(),
   signedByTitle: zod.string().nullish(),
+  acceptedTermsVersion: zod.string().nullish(),
+  acceptedTermsText: zod.string().nullish(),
+  acceptedAt: zod.coerce.date().nullish(),
+  acceptedIp: zod.string().nullish(),
+  acceptedUserAgent: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
@@ -4785,6 +4834,11 @@ export const UpdateAdminAgreementResponse = zod.object({
   signedAt: zod.coerce.date().nullish(),
   signedByName: zod.string().nullish(),
   signedByTitle: zod.string().nullish(),
+  acceptedTermsVersion: zod.string().nullish(),
+  acceptedTermsText: zod.string().nullish(),
+  acceptedAt: zod.coerce.date().nullish(),
+  acceptedIp: zod.string().nullish(),
+  acceptedUserAgent: zod.string().nullish(),
   createdAt: zod.coerce.date(),
   updatedAt: zod.coerce.date(),
 });
