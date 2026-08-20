@@ -43,8 +43,8 @@ import {
 /** Visual password strength indicator — place below a new-password input. */
 export function PasswordStrengthBar({ password }: { password: string }) {
   if (!password) return null;
-  const { ok, hasLength, hasDigitOrSymbol } = checkPasswordStrength(password);
-  const level = !hasLength ? 0 : !hasDigitOrSymbol ? 1 : 2;
+  const { ok, hasLength, hasDigit, hasSpecialCharacter } = checkPasswordStrength(password);
+  const level = !hasLength ? 0 : !(hasDigit && hasSpecialCharacter) ? 1 : 2;
   const colors = ["bg-red-400", "bg-amber-400", "bg-emerald-500"];
   return (
     <div className="mt-2 space-y-1.5">
@@ -57,8 +57,11 @@ export function PasswordStrengthBar({ password }: { password: string }) {
         <li className={`flex items-center gap-1.5 transition-colors ${hasLength ? "text-emerald-600" : "text-muted-foreground"}`}>
           <span className="text-[10px]">{hasLength ? "✓" : "○"}</span> 8 أحرف على الأقل
         </li>
-        <li className={`flex items-center gap-1.5 transition-colors ${hasDigitOrSymbol ? "text-emerald-600" : "text-muted-foreground"}`}>
-          <span className="text-[10px]">{hasDigitOrSymbol ? "✓" : "○"}</span> رقم أو رمز خاص واحد على الأقل
+        <li className={`flex items-center gap-1.5 transition-colors ${hasDigit ? "text-emerald-600" : "text-muted-foreground"}`}>
+          <span className="text-[10px]">{hasDigit ? "✓" : "○"}</span> رقم واحد على الأقل
+        </li>
+        <li className={`flex items-center gap-1.5 transition-colors ${hasSpecialCharacter ? "text-emerald-600" : "text-muted-foreground"}`}>
+          <span className="text-[10px]">{hasSpecialCharacter ? "✓" : "○"}</span> رمز خاص واحد على الأقل
         </li>
       </ul>
       {!ok && password.length > 0 && (
@@ -154,6 +157,7 @@ export function StaffTab() {
   const [staffSearch, setStaffSearch] = useState("");
   const [filterActive, setFilterActive] = useState<"all" | "active" | "inactive">("all");
   const [form, setForm] = useState({ name: "", email: "", phone: "", password: "", role: "verifier" as AdminRole, isActive: true });
+  const passwordStrength = checkPasswordStrength(form.password);
 
   const filteredStaff = (staffList ?? []).filter((s) => {
     const q = staffSearch.toLowerCase();
@@ -182,6 +186,10 @@ export function StaffTab() {
     const trimName  = form.name.trim();
     const trimEmail = form.email.trim().toLowerCase();
     const trimPhone = form.phone.trim();
+    if (form.password && !passwordStrength.ok) {
+      toast({ variant: "destructive", title: "كلمة المرور ضعيفة", description: "يجب أن تكون 8 أحرف على الأقل، وتحتوي على رقم ورمز خاص." });
+      return;
+    }
 
     if (editingId) {
       updateStaff.mutate(
@@ -322,7 +330,7 @@ export function StaffTab() {
                 </div>
               )}
               <div className="md:col-span-2 flex gap-3 mt-2">
-                <button type="submit" disabled={createStaff.isPending || updateStaff.isPending} className="h-11 px-8 rounded-xl bg-primary text-white font-bold text-sm hover:opacity-90 transition-opacity">
+                <button type="submit" disabled={createStaff.isPending || updateStaff.isPending || (!editingId && !passwordStrength.ok) || (!!editingId && !!form.password && !passwordStrength.ok)} className="h-11 px-8 rounded-xl bg-primary text-white font-bold text-sm hover:opacity-90 disabled:opacity-50 transition-opacity">
                   {editingId ? "حفظ التعديلات" : "إضافة الموظف"}
                 </button>
                 <button type="button" onClick={resetForm} className="h-11 px-6 rounded-xl border bg-muted/50 font-bold text-sm hover:bg-muted transition-colors">إلغاء</button>

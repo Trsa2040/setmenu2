@@ -42,17 +42,29 @@ async function changeOwnerPassword(
   cookie: string,
   currentPassword: string,
   newPassword: string,
-): Promise<number> {
+): Promise<{ status: number; cookie: string }> {
   const res = await fetch(`${BASE}/api/owner/auth/password`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Cookie: cookie },
     body: JSON.stringify({ currentPassword, newPassword, confirmPassword: newPassword }),
   });
-  return res.status;
+  return { status: res.status, cookie: extractCookie(res.headers) };
+}
+
+async function restoreOriginalPassword(): Promise<void> {
+  const temporaryLogin = await ownerLogin(OWNER_EMAIL, TEMP_PASS);
+  if (!temporaryLogin.ok) return;
+
+  const restore = await changeOwnerPassword(temporaryLogin.cookie, TEMP_PASS, OWNER_PASS);
+  if (restore.status !== 200) {
+    throw new Error(`Could not restore the owner test password (status ${restore.status})`);
+  }
 }
 
 /* ── Register a dedicated test owner once, before all tests ──────────── */
 beforeAll(async () => {
+  // Recover cleanly from a prior interrupted run that left the temporary password in place.
+  await restoreOriginalPassword();
   // Only register if the account doesn't exist yet (idempotent)
   const res = await fetch(`${BASE}/api/owner/register`, {
     method: "POST",
@@ -98,7 +110,12 @@ describe("Owner session invalidation after password change", () => {
   });
 
   it("Changing password from Session A returns 200", async () => {
-    expect(await changeOwnerPassword(cookieA, OWNER_PASS, TEMP_PASS)).toBe(200);
+    const result = await changeOwnerPassword(cookieA, OWNER_PASS, TEMP_PASS);
+    expect(result.status).toBe(200);
+    // The server rotates the current session; a browser automatically stores this cookie.
+    expect(result.cookie).toBeTruthy();
+    expect(result.cookie).not.toBe(cookieA);
+    cookieA = result.cookie;
   });
 
   it("Session A (the one that changed) remains authenticated", async () => {
@@ -110,8 +127,7 @@ describe("Owner session invalidation after password change", () => {
   });
 
   afterAll(async () => {
-    // Restore the original password
-    await changeOwnerPassword(cookieA, TEMP_PASS, OWNER_PASS);
+    await restoreOriginalPassword();
   });
 });
 

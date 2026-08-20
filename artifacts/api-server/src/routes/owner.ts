@@ -192,7 +192,31 @@ router.patch("/owner/auth/password", ownerSessionOnly, async (req, res): Promise
 
   const currentPasswordMatch = await bcrypt.compare(currentPassword, owner.passwordHash);
   if (!currentPasswordMatch) {
-    recordFailure(pwChangeKey);
+    const { isLocked: nowLocked, remaining } = recordFailure(pwChangeKey);
+    await db.insert(adminAuditLogTable).values({
+      adminId: null,
+      adminName: `مالك: ${owner.name}`,
+      adminRole: "owner",
+      actionType: "failed_password_change",
+      targetType: "owner",
+      targetId: owner.id,
+      targetName: owner.name,
+      details: `محاولة تغيير كلمة المرور فشلت — كلمة المرور الحالية غير صحيحة (${remaining} محاولات متبقية)`,
+    }).catch(() => {});
+    if (nowLocked) {
+      await db.insert(adminAuditLogTable).values({
+        adminId: null,
+        adminName: `مالك: ${owner.name}`,
+        adminRole: "owner",
+        actionType: "brute_force_blocked",
+        targetType: "owner",
+        targetId: owner.id,
+        targetName: owner.name,
+        details: "تم حجب محاولات تغيير كلمة المرور بعد تجاوز الحد المسموح",
+      }).catch(() => {});
+      res.status(429).json({ error: "تم تجاوز عدد المحاولات المسموح بها. يرجى المحاولة لاحقاً." });
+      return;
+    }
     res.status(401).json({ error: "كلمة المرور الحالية غير صحيحة" });
     return;
   }

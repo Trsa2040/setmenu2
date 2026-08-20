@@ -188,8 +188,8 @@ router.patch("/admin/auth/password", async (req, res): Promise<void> => {
     res.status(400).json({ error: "كلمة المرور طويلة جداً" });
     return;
   }
-  if (!/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(newPassword)) {
-    res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم أو رمز خاص واحد على الأقل" });
+  if (!/[0-9]/.test(newPassword) || !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(newPassword)) {
+    res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم ورمز خاص واحد على الأقل" });
     return;
   }
 
@@ -206,8 +206,7 @@ router.patch("/admin/auth/password", async (req, res): Promise<void> => {
 
   const currentPasswordMatch = await verifyAndMaybeRehash(currentPassword, account.passwordHash, account.id);
   if (!currentPasswordMatch) {
-    recordFailure(pwRlKey);
-    // Log the failed attempt
+    const { isLocked: nowLocked, remaining } = recordFailure(pwRlKey);
     await db.insert(adminAuditLogTable).values({
       adminId: account.id,
       adminName: account.name,
@@ -216,8 +215,22 @@ router.patch("/admin/auth/password", async (req, res): Promise<void> => {
       targetType: "staff",
       targetId: account.id,
       targetName: account.name,
-      details: "محاولة تغيير كلمة المرور فشلت — كلمة المرور الحالية غير صحيحة",
+      details: `محاولة تغيير كلمة المرور فشلت — كلمة المرور الحالية غير صحيحة (${remaining} محاولات متبقية)`,
     }).catch(() => {});
+    if (nowLocked) {
+      await db.insert(adminAuditLogTable).values({
+        adminId: account.id,
+        adminName: account.name,
+        adminRole: account.role,
+        actionType: "brute_force_blocked",
+        targetType: "staff",
+        targetId: account.id,
+        targetName: account.name,
+        details: "تم حجب محاولات تغيير كلمة المرور بعد تجاوز الحد المسموح",
+      }).catch(() => {});
+      res.status(429).json({ error: "تم تجاوز عدد المحاولات المسموح بها. يرجى المحاولة لاحقاً." });
+      return;
+    }
     res.status(401).json({ error: "كلمة المرور الحالية غير صحيحة" });
     return;
   }

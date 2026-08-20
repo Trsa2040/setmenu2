@@ -5,10 +5,11 @@
  */
 
 /** Rules that must all pass for a password to be accepted by the server. */
-export function checkPasswordStrength(pw: string): { ok: boolean; hasLength: boolean; hasDigitOrSymbol: boolean } {
+export function checkPasswordStrength(pw: string): { ok: boolean; hasLength: boolean; hasDigit: boolean; hasSpecialCharacter: boolean } {
   const hasLength = pw.length >= 8;
-  const hasDigitOrSymbol = /[\d!@#$%^&*()_+=\-[\]{};':"\\|,.<>/?`~]/.test(pw);
-  return { ok: hasLength && hasDigitOrSymbol, hasLength, hasDigitOrSymbol };
+  const hasDigit = /\d/.test(pw);
+  const hasSpecialCharacter = /[!@#$%^&*()_+=\-[\]{};':"\\|,.<>/?`~]/.test(pw);
+  return { ok: hasLength && hasDigit && hasSpecialCharacter, hasLength, hasDigit, hasSpecialCharacter };
 }
 
 /** Extract a user-facing error message from an unknown mutation error (async, reads JSON body). */
