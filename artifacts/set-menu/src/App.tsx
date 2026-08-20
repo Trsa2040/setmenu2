@@ -1,4 +1,5 @@
 import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
+import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -9,25 +10,38 @@ import Home from "@/pages/home";
 import Cafes from "@/pages/cafes";
 import RestaurantDetail from "@/pages/restaurant-detail";
 import Favorites from "@/pages/favorites";
-import OwnerDashboard from "@/pages/owner";
-import AdminDashboard from "@/pages/admin";
-import RegisterPage from "@/pages/register";
-import LoginPage from "@/pages/login";
+
+const OwnerDashboard = lazy(() => import("@/pages/owner"));
+const AdminDashboard = lazy(() => import("@/pages/admin"));
+const RegisterPage = lazy(() => import("@/pages/register"));
+const LoginPage = lazy(() => import("@/pages/login"));
 
 const queryClient = new QueryClient();
+
+function PortalLoading() {
+  return <div className="flex min-h-[40vh] items-center justify-center text-sm font-medium text-muted-foreground">جارٍ التحميل...</div>;
+}
 
 function ProtectedOwnerRoute() {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (!user) return <Redirect to="/vendor/login" />;
-  return <OwnerDashboard />;
+  return (
+    <Suspense fallback={<PortalLoading />}>
+      <OwnerDashboard />
+    </Suspense>
+  );
 }
 
 function AdminPortal() {
   return (
     <DashboardLayout>
       <Switch>
-        <Route path="/admin" component={AdminDashboard} />
+        <Route path="/admin">
+          <Suspense fallback={<PortalLoading />}>
+            <AdminDashboard />
+          </Suspense>
+        </Route>
         <Route component={NotFound} />
       </Switch>
     </DashboardLayout>
@@ -40,8 +54,16 @@ function OwnerPortal() {
       <DashboardLayout>
         <Switch>
           <Route path="/vendor" component={ProtectedOwnerRoute} />
-          <Route path="/vendor/login" component={LoginPage} />
-          <Route path="/vendor/register" component={RegisterPage} />
+          <Route path="/vendor/login">
+            <Suspense fallback={<PortalLoading />}>
+              <LoginPage />
+            </Suspense>
+          </Route>
+          <Route path="/vendor/register">
+            <Suspense fallback={<PortalLoading />}>
+              <RegisterPage />
+            </Suspense>
+          </Route>
           <Route component={NotFound} />
         </Switch>
       </DashboardLayout>
