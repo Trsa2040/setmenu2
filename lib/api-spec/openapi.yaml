@@ -2658,6 +2658,104 @@ paths:
           description: Validation error
         "401":
           description: Not authenticated or current password wrong
+  /admin/company-settings:
+    get:
+      operationId: getAdminCompanySettings
+      tags: [admin]
+      summary: Get platform company settings (super admin only)
+      responses:
+        "200":
+          description: Company settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanySettings"
+    patch:
+      operationId: updateAdminCompanySettings
+      tags: [admin]
+      summary: Update platform company settings (super admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminCompanySettingsRequest"
+      responses:
+        "200":
+          description: Updated company settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanySettings"
+  /admin/agreements:
+    get:
+      operationId: listAdminAgreements
+      tags: [admin]
+      summary: List agreements (super admin only)
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [draft, pending_signature, active, expired, cancelled]
+        - in: query
+          name: ownerAccountId
+          schema: { type: integer, minimum: 1 }
+        - in: query
+          name: restaurantId
+          schema: { type: integer, minimum: 1 }
+        - in: query
+          name: search
+          schema: { type: string, maxLength: 100 }
+      responses:
+        "200":
+          description: Agreement list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Agreement"
+    post:
+      operationId: createAdminAgreement
+      tags: [admin]
+      summary: Create an agreement (super admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdminAgreementRequest"
+      responses:
+        "201":
+          description: Created agreement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agreement"
+  /admin/agreements/{agreementId}:
+    patch:
+      operationId: updateAdminAgreement
+      tags: [admin]
+      summary: Update an agreement (super admin only)
+      parameters:
+        - name: agreementId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminAgreementRequest"
+      responses:
+        "200":
+          description: Updated agreement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agreement"
   /admin/staff:
     get:
       operationId: listAdminStaff
@@ -4682,6 +4780,142 @@ components:
         role:
           $ref: "#/components/schemas/AdminRole"
       required: [id, name, email, role]
+    CompanySettings:
+      type: object
+      properties:
+        id: { type: integer }
+        companyName: { type: string }
+        legalName: { type: string, nullable: true }
+        commercialRegNumber: { type: string, nullable: true }
+        vatNumber: { type: string, nullable: true }
+        generalEmail: { type: string, format: email, nullable: true }
+        technicalEmail: { type: string, format: email, nullable: true }
+        billingEmail: { type: string, format: email, nullable: true }
+        phone: { type: string, nullable: true }
+        whatsapp: { type: string, nullable: true }
+        website: { type: string, format: uri, nullable: true }
+        address: { type: string, nullable: true }
+        city: { type: string, nullable: true }
+        googleMapsUrl: { type: string, format: uri, nullable: true }
+        latitude: { type: string, nullable: true }
+        longitude: { type: string, nullable: true }
+        updatedAt: { type: string, format: date-time }
+      required: [id, companyName, updatedAt]
+    UpdateAdminCompanySettingsRequest:
+      type: object
+      properties:
+        companyName: { type: string, minLength: 1, maxLength: 150 }
+        legalName: { type: string, nullable: true, maxLength: 200 }
+        commercialRegNumber: { type: string, nullable: true, maxLength: 30 }
+        vatNumber: { type: string, nullable: true, maxLength: 30 }
+        generalEmail: { type: string, format: email, nullable: true, maxLength: 254 }
+        technicalEmail: { type: string, format: email, nullable: true, maxLength: 254 }
+        billingEmail: { type: string, format: email, nullable: true, maxLength: 254 }
+        phone: { type: string, nullable: true, maxLength: 30 }
+        whatsapp: { type: string, nullable: true, maxLength: 30 }
+        website: { type: string, format: uri, nullable: true, maxLength: 500 }
+        address: { type: string, nullable: true, maxLength: 500 }
+        city: { type: string, nullable: true, maxLength: 100 }
+        googleMapsUrl: { type: string, format: uri, nullable: true, maxLength: 500 }
+        latitude: { type: string, nullable: true, maxLength: 30 }
+        longitude: { type: string, nullable: true, maxLength: 30 }
+      minProperties: 1
+    AgreementStatus:
+      type: string
+      enum: [draft, pending_signature, active, expired, cancelled]
+    Agreement:
+      type: object
+      properties:
+        id: { type: integer }
+        ownerAccountId: { type: integer, nullable: true }
+        ownerName: { type: string, nullable: true }
+        restaurantId: { type: integer, nullable: true }
+        restaurantName: { type: string, nullable: true }
+        agreementNumber: { type: string }
+        agreementType: { type: string }
+        status: { $ref: "#/components/schemas/AgreementStatus" }
+        partyName: { type: string }
+        partyCommercialRegNumber: { type: string, nullable: true }
+        partyVatNumber: { type: string, nullable: true }
+        representativeName: { type: string, nullable: true }
+        representativeTitle: { type: string, nullable: true }
+        representativeEmail: { type: string, format: email, nullable: true }
+        representativePhone: { type: string, nullable: true }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date, nullable: true }
+        subscriptionPlan: { type: string, nullable: true }
+        amountSar: { type: integer, nullable: true }
+        billingTerms: { type: string, nullable: true }
+        renewalTerms: { type: string, nullable: true }
+        cancellationTerms: { type: string, nullable: true }
+        obligations: { type: string, nullable: true }
+        notes: { type: string, nullable: true }
+        documentUrl: { type: string, format: uri, nullable: true }
+        signedAt: { type: string, format: date-time, nullable: true }
+        signedByName: { type: string, nullable: true }
+        signedByTitle: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, agreementNumber, agreementType, status, partyName, startDate, createdAt, updatedAt]
+    CreateAdminAgreementRequest:
+      type: object
+      properties:
+        ownerAccountId: { type: integer, minimum: 1, nullable: true }
+        restaurantId: { type: integer, minimum: 1, nullable: true }
+        agreementNumber: { type: string, minLength: 1, maxLength: 100 }
+        agreementType: { type: string, minLength: 1, maxLength: 100 }
+        status: { $ref: "#/components/schemas/AgreementStatus" }
+        partyName: { type: string, minLength: 1, maxLength: 200 }
+        partyCommercialRegNumber: { type: string, nullable: true, maxLength: 30 }
+        partyVatNumber: { type: string, nullable: true, maxLength: 30 }
+        representativeName: { type: string, nullable: true, maxLength: 150 }
+        representativeTitle: { type: string, nullable: true, maxLength: 150 }
+        representativeEmail: { type: string, format: email, nullable: true, maxLength: 254 }
+        representativePhone: { type: string, nullable: true, maxLength: 30 }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date, nullable: true }
+        subscriptionPlan: { type: string, nullable: true, maxLength: 150 }
+        amountSar: { type: integer, minimum: 0, maximum: 100000000, nullable: true }
+        billingTerms: { type: string, nullable: true, maxLength: 5000 }
+        renewalTerms: { type: string, nullable: true, maxLength: 5000 }
+        cancellationTerms: { type: string, nullable: true, maxLength: 5000 }
+        obligations: { type: string, nullable: true, maxLength: 5000 }
+        notes: { type: string, nullable: true, maxLength: 5000 }
+        documentUrl: { type: string, format: uri, nullable: true, maxLength: 1000 }
+        signedAt: { type: string, format: date-time, nullable: true }
+        signedByName: { type: string, nullable: true, maxLength: 150 }
+        signedByTitle: { type: string, nullable: true, maxLength: 150 }
+      required: [agreementNumber, agreementType, partyName, startDate]
+      description: An agreement must be linked to an owner account or restaurant. The API enforces this cross-field rule.
+    UpdateAdminAgreementRequest:
+      type: object
+      properties:
+        ownerAccountId: { type: integer, minimum: 1, nullable: true }
+        restaurantId: { type: integer, minimum: 1, nullable: true }
+        agreementNumber: { type: string, minLength: 1, maxLength: 100 }
+        agreementType: { type: string, minLength: 1, maxLength: 100 }
+        status: { $ref: "#/components/schemas/AgreementStatus" }
+        partyName: { type: string, minLength: 1, maxLength: 200 }
+        partyCommercialRegNumber: { type: string, nullable: true, maxLength: 30 }
+        partyVatNumber: { type: string, nullable: true, maxLength: 30 }
+        representativeName: { type: string, nullable: true, maxLength: 150 }
+        representativeTitle: { type: string, nullable: true, maxLength: 150 }
+        representativeEmail: { type: string, format: email, nullable: true, maxLength: 254 }
+        representativePhone: { type: string, nullable: true, maxLength: 30 }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date, nullable: true }
+        subscriptionPlan: { type: string, nullable: true, maxLength: 150 }
+        amountSar: { type: integer, minimum: 0, maximum: 100000000, nullable: true }
+        billingTerms: { type: string, nullable: true, maxLength: 5000 }
+        renewalTerms: { type: string, nullable: true, maxLength: 5000 }
+        cancellationTerms: { type: string, nullable: true, maxLength: 5000 }
+        obligations: { type: string, nullable: true, maxLength: 5000 }
+        notes: { type: string, nullable: true, maxLength: 5000 }
+        documentUrl: { type: string, format: uri, nullable: true, maxLength: 1000 }
+        signedAt: { type: string, format: date-time, nullable: true }
+        signedByName: { type: string, nullable: true, maxLength: 150 }
+        signedByTitle: { type: string, nullable: true, maxLength: 150 }
+      minProperties: 1
     CreateAdminStaffRequest:
       type: object
       properties:

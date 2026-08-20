@@ -55,6 +55,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, useEffect } from "react";
 import { AdminLoginScreen, StaffTab, AuditTab, ChangePasswordModal, OwnerAccountsTab, CitiesTab } from "@/components/admin-extensions";
+import { CompanySettingsAndAgreementsTab } from "@/components/company-settings-agreements";
 import { type MealType } from "@workspace/api-client-react";
 import { ROLE_LABELS } from "@/components/admin-constants";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1749,7 +1750,7 @@ function AdminRestaurantDetailPanel({
   );
 }
 
-type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "subscription-invoices" | "archive" | "messages" | "staff" | "owners" | "audit" | "cities";
+type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "subscription-invoices" | "archive" | "messages" | "staff" | "owners" | "audit" | "cities" | "company";
 
 function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [tab, setTab] = useState<AdminTab>("restaurants");
@@ -2314,6 +2315,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       { key: "staff" as const, label: "فريق العمل", icon: User },
       { key: "owners" as const, label: "الحسابات المشتركة", icon: User },
       { key: "cities" as const, label: "المدن", icon: MapPin },
+      { key: "company" as const, label: "الشركة والاتفاقيات", icon: Building2 },
     ] : []),
     { key: "audit" as const, label: "سجل الأنشطة", icon: ClipboardList },
   ];
@@ -5066,6 +5068,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
       {/* ── Cities Tab ── */}
       {tab === "cities" && <CitiesTab />}
+
+      {/* ── Company Settings & Agreements Tab ── */}
+      {tab === "company" && me.role === "super_admin" && (
+        <CompanySettingsAndAgreementsTab restaurants={overview.restaurants.map((restaurant) => ({ id: restaurant.id, name: restaurant.name }))} />
+      )}
 
       {/* ── Audit Tab ── */}
       {tab === "audit" && <AuditTab />}

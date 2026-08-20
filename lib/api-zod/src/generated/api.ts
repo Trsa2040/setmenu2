@@ -4290,6 +4290,506 @@ export const ChangeAdminPasswordResponse = zod.object({
 });
 
 /**
+ * @summary Get platform company settings (super admin only)
+ */
+export const GetAdminCompanySettingsResponse = zod.object({
+  id: zod.number(),
+  companyName: zod.string(),
+  legalName: zod.string().nullish(),
+  commercialRegNumber: zod.string().nullish(),
+  vatNumber: zod.string().nullish(),
+  generalEmail: zod.string().email().nullish(),
+  technicalEmail: zod.string().email().nullish(),
+  billingEmail: zod.string().email().nullish(),
+  phone: zod.string().nullish(),
+  whatsapp: zod.string().nullish(),
+  website: zod.string().url().nullish(),
+  address: zod.string().nullish(),
+  city: zod.string().nullish(),
+  googleMapsUrl: zod.string().url().nullish(),
+  latitude: zod.string().nullish(),
+  longitude: zod.string().nullish(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Update platform company settings (super admin only)
+ */
+export const updateAdminCompanySettingsBodyCompanyNameMax = 150;
+
+export const updateAdminCompanySettingsBodyLegalNameMax = 200;
+
+export const updateAdminCompanySettingsBodyCommercialRegNumberMax = 30;
+
+export const updateAdminCompanySettingsBodyVatNumberMax = 30;
+
+export const updateAdminCompanySettingsBodyGeneralEmailMax = 254;
+
+export const updateAdminCompanySettingsBodyTechnicalEmailMax = 254;
+
+export const updateAdminCompanySettingsBodyBillingEmailMax = 254;
+
+export const updateAdminCompanySettingsBodyPhoneMax = 30;
+
+export const updateAdminCompanySettingsBodyWhatsappMax = 30;
+
+export const updateAdminCompanySettingsBodyWebsiteMax = 500;
+
+export const updateAdminCompanySettingsBodyAddressMax = 500;
+
+export const updateAdminCompanySettingsBodyCityMax = 100;
+
+export const updateAdminCompanySettingsBodyGoogleMapsUrlMax = 500;
+
+export const updateAdminCompanySettingsBodyLatitudeMax = 30;
+
+export const updateAdminCompanySettingsBodyLongitudeMax = 30;
+
+export const UpdateAdminCompanySettingsBody = zod.object({
+  companyName: zod
+    .string()
+    .min(1)
+    .max(updateAdminCompanySettingsBodyCompanyNameMax)
+    .optional(),
+  legalName: zod
+    .string()
+    .max(updateAdminCompanySettingsBodyLegalNameMax)
+    .nullish(),
+  commercialRegNumber: zod
+    .string()
+    .max(updateAdminCompanySettingsBodyCommercialRegNumberMax)
+    .nullish(),
+  vatNumber: zod
+    .string()
+    .max(updateAdminCompanySettingsBodyVatNumberMax)
+    .nullish(),
+  generalEmail: zod
+    .string()
+    .email()
+    .max(updateAdminCompanySettingsBodyGeneralEmailMax)
+    .nullish(),
+  technicalEmail: zod
+    .string()
+    .email()
+    .max(updateAdminCompanySettingsBodyTechnicalEmailMax)
+    .nullish(),
+  billingEmail: zod
+    .string()
+    .email()
+    .max(updateAdminCompanySettingsBodyBillingEmailMax)
+    .nullish(),
+  phone: zod.string().max(updateAdminCompanySettingsBodyPhoneMax).nullish(),
+  whatsapp: zod
+    .string()
+    .max(updateAdminCompanySettingsBodyWhatsappMax)
+    .nullish(),
+  website: zod
+    .string()
+    .url()
+    .max(updateAdminCompanySettingsBodyWebsiteMax)
+    .nullish(),
+  address: zod.string().max(updateAdminCompanySettingsBodyAddressMax).nullish(),
+  city: zod.string().max(updateAdminCompanySettingsBodyCityMax).nullish(),
+  googleMapsUrl: zod
+    .string()
+    .url()
+    .max(updateAdminCompanySettingsBodyGoogleMapsUrlMax)
+    .nullish(),
+  latitude: zod
+    .string()
+    .max(updateAdminCompanySettingsBodyLatitudeMax)
+    .nullish(),
+  longitude: zod
+    .string()
+    .max(updateAdminCompanySettingsBodyLongitudeMax)
+    .nullish(),
+});
+
+export const UpdateAdminCompanySettingsResponse = zod.object({
+  id: zod.number(),
+  companyName: zod.string(),
+  legalName: zod.string().nullish(),
+  commercialRegNumber: zod.string().nullish(),
+  vatNumber: zod.string().nullish(),
+  generalEmail: zod.string().email().nullish(),
+  technicalEmail: zod.string().email().nullish(),
+  billingEmail: zod.string().email().nullish(),
+  phone: zod.string().nullish(),
+  whatsapp: zod.string().nullish(),
+  website: zod.string().url().nullish(),
+  address: zod.string().nullish(),
+  city: zod.string().nullish(),
+  googleMapsUrl: zod.string().url().nullish(),
+  latitude: zod.string().nullish(),
+  longitude: zod.string().nullish(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary List agreements (super admin only)
+ */
+
+export const listAdminAgreementsQuerySearchMax = 100;
+
+export const ListAdminAgreementsQueryParams = zod.object({
+  status: zod
+    .enum(["draft", "pending_signature", "active", "expired", "cancelled"])
+    .optional(),
+  ownerAccountId: zod.coerce.number().min(1).optional(),
+  restaurantId: zod.coerce.number().min(1).optional(),
+  search: zod.coerce.string().max(listAdminAgreementsQuerySearchMax).optional(),
+});
+
+export const ListAdminAgreementsResponseItem = zod.object({
+  id: zod.number(),
+  ownerAccountId: zod.number().nullish(),
+  ownerName: zod.string().nullish(),
+  restaurantId: zod.number().nullish(),
+  restaurantName: zod.string().nullish(),
+  agreementNumber: zod.string(),
+  agreementType: zod.string(),
+  status: zod.enum([
+    "draft",
+    "pending_signature",
+    "active",
+    "expired",
+    "cancelled",
+  ]),
+  partyName: zod.string(),
+  partyCommercialRegNumber: zod.string().nullish(),
+  partyVatNumber: zod.string().nullish(),
+  representativeName: zod.string().nullish(),
+  representativeTitle: zod.string().nullish(),
+  representativeEmail: zod.string().email().nullish(),
+  representativePhone: zod.string().nullish(),
+  startDate: zod.coerce.date(),
+  endDate: zod.coerce.date().nullish(),
+  subscriptionPlan: zod.string().nullish(),
+  amountSar: zod.number().nullish(),
+  billingTerms: zod.string().nullish(),
+  renewalTerms: zod.string().nullish(),
+  cancellationTerms: zod.string().nullish(),
+  obligations: zod.string().nullish(),
+  notes: zod.string().nullish(),
+  documentUrl: zod.string().url().nullish(),
+  signedAt: zod.coerce.date().nullish(),
+  signedByName: zod.string().nullish(),
+  signedByTitle: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+export const ListAdminAgreementsResponse = zod.array(
+  ListAdminAgreementsResponseItem,
+);
+
+/**
+ * @summary Create an agreement (super admin only)
+ */
+
+export const createAdminAgreementBodyAgreementNumberMax = 100;
+
+export const createAdminAgreementBodyAgreementTypeMax = 100;
+
+export const createAdminAgreementBodyPartyNameMax = 200;
+
+export const createAdminAgreementBodyPartyCommercialRegNumberMax = 30;
+
+export const createAdminAgreementBodyPartyVatNumberMax = 30;
+
+export const createAdminAgreementBodyRepresentativeNameMax = 150;
+
+export const createAdminAgreementBodyRepresentativeTitleMax = 150;
+
+export const createAdminAgreementBodyRepresentativeEmailMax = 254;
+
+export const createAdminAgreementBodyRepresentativePhoneMax = 30;
+
+export const createAdminAgreementBodySubscriptionPlanMax = 150;
+
+export const createAdminAgreementBodyAmountSarMin = 0;
+export const createAdminAgreementBodyAmountSarMax = 100000000;
+
+export const createAdminAgreementBodyBillingTermsMax = 5000;
+
+export const createAdminAgreementBodyRenewalTermsMax = 5000;
+
+export const createAdminAgreementBodyCancellationTermsMax = 5000;
+
+export const createAdminAgreementBodyObligationsMax = 5000;
+
+export const createAdminAgreementBodyNotesMax = 5000;
+
+export const createAdminAgreementBodyDocumentUrlMax = 1000;
+
+export const createAdminAgreementBodySignedByNameMax = 150;
+
+export const createAdminAgreementBodySignedByTitleMax = 150;
+
+export const CreateAdminAgreementBody = zod
+  .object({
+    ownerAccountId: zod.number().min(1).nullish(),
+    restaurantId: zod.number().min(1).nullish(),
+    agreementNumber: zod
+      .string()
+      .min(1)
+      .max(createAdminAgreementBodyAgreementNumberMax),
+    agreementType: zod
+      .string()
+      .min(1)
+      .max(createAdminAgreementBodyAgreementTypeMax),
+    status: zod
+      .enum(["draft", "pending_signature", "active", "expired", "cancelled"])
+      .optional(),
+    partyName: zod.string().min(1).max(createAdminAgreementBodyPartyNameMax),
+    partyCommercialRegNumber: zod
+      .string()
+      .max(createAdminAgreementBodyPartyCommercialRegNumberMax)
+      .nullish(),
+    partyVatNumber: zod
+      .string()
+      .max(createAdminAgreementBodyPartyVatNumberMax)
+      .nullish(),
+    representativeName: zod
+      .string()
+      .max(createAdminAgreementBodyRepresentativeNameMax)
+      .nullish(),
+    representativeTitle: zod
+      .string()
+      .max(createAdminAgreementBodyRepresentativeTitleMax)
+      .nullish(),
+    representativeEmail: zod
+      .string()
+      .email()
+      .max(createAdminAgreementBodyRepresentativeEmailMax)
+      .nullish(),
+    representativePhone: zod
+      .string()
+      .max(createAdminAgreementBodyRepresentativePhoneMax)
+      .nullish(),
+    startDate: zod.coerce.date(),
+    endDate: zod.coerce.date().nullish(),
+    subscriptionPlan: zod
+      .string()
+      .max(createAdminAgreementBodySubscriptionPlanMax)
+      .nullish(),
+    amountSar: zod
+      .number()
+      .min(createAdminAgreementBodyAmountSarMin)
+      .max(createAdminAgreementBodyAmountSarMax)
+      .nullish(),
+    billingTerms: zod
+      .string()
+      .max(createAdminAgreementBodyBillingTermsMax)
+      .nullish(),
+    renewalTerms: zod
+      .string()
+      .max(createAdminAgreementBodyRenewalTermsMax)
+      .nullish(),
+    cancellationTerms: zod
+      .string()
+      .max(createAdminAgreementBodyCancellationTermsMax)
+      .nullish(),
+    obligations: zod
+      .string()
+      .max(createAdminAgreementBodyObligationsMax)
+      .nullish(),
+    notes: zod.string().max(createAdminAgreementBodyNotesMax).nullish(),
+    documentUrl: zod
+      .string()
+      .url()
+      .max(createAdminAgreementBodyDocumentUrlMax)
+      .nullish(),
+    signedAt: zod.coerce.date().nullish(),
+    signedByName: zod
+      .string()
+      .max(createAdminAgreementBodySignedByNameMax)
+      .nullish(),
+    signedByTitle: zod
+      .string()
+      .max(createAdminAgreementBodySignedByTitleMax)
+      .nullish(),
+  })
+  .describe(
+    "An agreement must be linked to an owner account or restaurant. The API enforces this cross-field rule.",
+  );
+
+/**
+ * @summary Update an agreement (super admin only)
+ */
+
+export const UpdateAdminAgreementParams = zod.object({
+  agreementId: zod.coerce.number().min(1),
+});
+
+export const updateAdminAgreementBodyAgreementNumberMax = 100;
+
+export const updateAdminAgreementBodyAgreementTypeMax = 100;
+
+export const updateAdminAgreementBodyPartyNameMax = 200;
+
+export const updateAdminAgreementBodyPartyCommercialRegNumberMax = 30;
+
+export const updateAdminAgreementBodyPartyVatNumberMax = 30;
+
+export const updateAdminAgreementBodyRepresentativeNameMax = 150;
+
+export const updateAdminAgreementBodyRepresentativeTitleMax = 150;
+
+export const updateAdminAgreementBodyRepresentativeEmailMax = 254;
+
+export const updateAdminAgreementBodyRepresentativePhoneMax = 30;
+
+export const updateAdminAgreementBodySubscriptionPlanMax = 150;
+
+export const updateAdminAgreementBodyAmountSarMin = 0;
+export const updateAdminAgreementBodyAmountSarMax = 100000000;
+
+export const updateAdminAgreementBodyBillingTermsMax = 5000;
+
+export const updateAdminAgreementBodyRenewalTermsMax = 5000;
+
+export const updateAdminAgreementBodyCancellationTermsMax = 5000;
+
+export const updateAdminAgreementBodyObligationsMax = 5000;
+
+export const updateAdminAgreementBodyNotesMax = 5000;
+
+export const updateAdminAgreementBodyDocumentUrlMax = 1000;
+
+export const updateAdminAgreementBodySignedByNameMax = 150;
+
+export const updateAdminAgreementBodySignedByTitleMax = 150;
+
+export const UpdateAdminAgreementBody = zod.object({
+  ownerAccountId: zod.number().min(1).nullish(),
+  restaurantId: zod.number().min(1).nullish(),
+  agreementNumber: zod
+    .string()
+    .min(1)
+    .max(updateAdminAgreementBodyAgreementNumberMax)
+    .optional(),
+  agreementType: zod
+    .string()
+    .min(1)
+    .max(updateAdminAgreementBodyAgreementTypeMax)
+    .optional(),
+  status: zod
+    .enum(["draft", "pending_signature", "active", "expired", "cancelled"])
+    .optional(),
+  partyName: zod
+    .string()
+    .min(1)
+    .max(updateAdminAgreementBodyPartyNameMax)
+    .optional(),
+  partyCommercialRegNumber: zod
+    .string()
+    .max(updateAdminAgreementBodyPartyCommercialRegNumberMax)
+    .nullish(),
+  partyVatNumber: zod
+    .string()
+    .max(updateAdminAgreementBodyPartyVatNumberMax)
+    .nullish(),
+  representativeName: zod
+    .string()
+    .max(updateAdminAgreementBodyRepresentativeNameMax)
+    .nullish(),
+  representativeTitle: zod
+    .string()
+    .max(updateAdminAgreementBodyRepresentativeTitleMax)
+    .nullish(),
+  representativeEmail: zod
+    .string()
+    .email()
+    .max(updateAdminAgreementBodyRepresentativeEmailMax)
+    .nullish(),
+  representativePhone: zod
+    .string()
+    .max(updateAdminAgreementBodyRepresentativePhoneMax)
+    .nullish(),
+  startDate: zod.coerce.date().optional(),
+  endDate: zod.coerce.date().nullish(),
+  subscriptionPlan: zod
+    .string()
+    .max(updateAdminAgreementBodySubscriptionPlanMax)
+    .nullish(),
+  amountSar: zod
+    .number()
+    .min(updateAdminAgreementBodyAmountSarMin)
+    .max(updateAdminAgreementBodyAmountSarMax)
+    .nullish(),
+  billingTerms: zod
+    .string()
+    .max(updateAdminAgreementBodyBillingTermsMax)
+    .nullish(),
+  renewalTerms: zod
+    .string()
+    .max(updateAdminAgreementBodyRenewalTermsMax)
+    .nullish(),
+  cancellationTerms: zod
+    .string()
+    .max(updateAdminAgreementBodyCancellationTermsMax)
+    .nullish(),
+  obligations: zod
+    .string()
+    .max(updateAdminAgreementBodyObligationsMax)
+    .nullish(),
+  notes: zod.string().max(updateAdminAgreementBodyNotesMax).nullish(),
+  documentUrl: zod
+    .string()
+    .url()
+    .max(updateAdminAgreementBodyDocumentUrlMax)
+    .nullish(),
+  signedAt: zod.coerce.date().nullish(),
+  signedByName: zod
+    .string()
+    .max(updateAdminAgreementBodySignedByNameMax)
+    .nullish(),
+  signedByTitle: zod
+    .string()
+    .max(updateAdminAgreementBodySignedByTitleMax)
+    .nullish(),
+});
+
+export const UpdateAdminAgreementResponse = zod.object({
+  id: zod.number(),
+  ownerAccountId: zod.number().nullish(),
+  ownerName: zod.string().nullish(),
+  restaurantId: zod.number().nullish(),
+  restaurantName: zod.string().nullish(),
+  agreementNumber: zod.string(),
+  agreementType: zod.string(),
+  status: zod.enum([
+    "draft",
+    "pending_signature",
+    "active",
+    "expired",
+    "cancelled",
+  ]),
+  partyName: zod.string(),
+  partyCommercialRegNumber: zod.string().nullish(),
+  partyVatNumber: zod.string().nullish(),
+  representativeName: zod.string().nullish(),
+  representativeTitle: zod.string().nullish(),
+  representativeEmail: zod.string().email().nullish(),
+  representativePhone: zod.string().nullish(),
+  startDate: zod.coerce.date(),
+  endDate: zod.coerce.date().nullish(),
+  subscriptionPlan: zod.string().nullish(),
+  amountSar: zod.number().nullish(),
+  billingTerms: zod.string().nullish(),
+  renewalTerms: zod.string().nullish(),
+  cancellationTerms: zod.string().nullish(),
+  obligations: zod.string().nullish(),
+  notes: zod.string().nullish(),
+  documentUrl: zod.string().url().nullish(),
+  signedAt: zod.coerce.date().nullish(),
+  signedByName: zod.string().nullish(),
+  signedByTitle: zod.string().nullish(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
  * @summary List all staff accounts (super_admin only)
  */
 export const listAdminStaffQueryLimitDefault = 100;

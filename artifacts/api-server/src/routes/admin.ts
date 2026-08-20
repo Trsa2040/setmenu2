@@ -6,7 +6,9 @@ import {
   adsTable,
   branchMessagesTable,
   citiesTable,
+  companySettingsTable,
   db,
+  agreementsTable,
   mealPackagesTable,
   menuItemsTable,
   ownerAccountsTable,
@@ -25,12 +27,17 @@ import {
   GetAdminOverviewResponse,
   GetAdminRestaurantFullResponse,
   GetArchivedRestaurantsResponse,
+  CreateAdminAgreementBody,
+  ListAdminAgreementsQueryParams,
   UpdateRestaurantApprovalBody,
   UpdateRestaurantApprovalParams,
   UpdateRestaurantApprovalResponse,
   UpdateRestaurantSubscriptionBody,
   UpdateRestaurantSubscriptionParams,
   UpdateRestaurantSubscriptionResponse,
+  UpdateAdminAgreementBody,
+  UpdateAdminAgreementParams,
+  UpdateAdminCompanySettingsBody,
 } from "@workspace/api-zod";
 import { ensureSetMenuSeeded } from "../lib/setMenuSeed";
 import { getRestaurantForAdmin } from "../lib/setMenuUtils";
@@ -40,6 +47,71 @@ import { logAudit } from "../lib/adminAuditLog";
 function lastOfCurrentMonth(): string {
   const d = new Date();
   return new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().slice(0, 10);
+}
+
+const AGREEMENT_STATUSES = ["draft", "pending_signature", "active", "expired", "cancelled"] as const;
+
+function toDateOnly(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+}
+
+function toDateTime(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  return value instanceof Date ? value.toISOString() : String(value);
+}
+
+function isSecureUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function cleanOptionalString(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  return typeof value === "string" ? value.trim() || null : undefined;
+}
+
+function serializeCompanySettings(row: typeof companySettingsTable.$inferSelect) {
+  return {
+    ...row,
+    updatedAt: toDateTime(row.updatedAt),
+  };
+}
+
+function serializeAgreement(
+  row: typeof agreementsTable.$inferSelect,
+  ownerName?: string | null,
+  restaurantName?: string | null,
+) {
+  return {
+    ...row,
+    ownerName: ownerName ?? null,
+    restaurantName: restaurantName ?? null,
+    startDate: toDateOnly(row.startDate) ?? "",
+    endDate: toDateOnly(row.endDate),
+    signedAt: toDateTime(row.signedAt),
+    createdAt: toDateTime(row.createdAt) ?? "",
+    updatedAt: toDateTime(row.updatedAt) ?? "",
+  };
+}
+
+async function getAgreementForAdmin(agreementId: number) {
+  const [result] = await db
+    .select({
+      agreement: agreementsTable,
+      ownerName: ownerAccountsTable.name,
+      restaurantName: restaurantsTable.name,
+    })
+    .from(agreementsTable)
+    .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, agreementsTable.ownerAccountId))
+    .leftJoin(restaurantsTable, eq(restaurantsTable.id, agreementsTable.restaurantId))
+    .where(eq(agreementsTable.id, agreementId))
+    .limit(1);
+  return result ? serializeAgreement(result.agreement, result.ownerName, result.restaurantName) : null;
 }
 
 const router: IRouter = Router();
@@ -176,7 +248,7 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
     commercialRegNumber: row.commercialRegNumber ?? null,
     commercialRegName: row.commercialRegName ?? null,
     adminNotes: row.adminNotes ?? null,
-    rating: row.rating ?? "0",
+    rating: Number(row.rating ?? 0),
     ratingCount: row.ratingCount ?? 0,
     unreadMessageCount: Number(row.unreadMessageCount) || 0,
   }));
@@ -2767,6 +2839,254 @@ router.delete("/admin/cities/:cityId", requireAdmin(["super_admin"]), async (req
   if (!city) { res.status(404).json({ error: "المدينة غير موجودة" }); return; }
   await logAudit(req, "delete_city", { targetType: "city", targetId: cityId, targetName: city.nameAr, details: "حذف مدينة" });
   res.json({ ok: true });
+});
+
+/* ── Platform company settings ── */
+
+async function getOrCreateCompanySettings() {
+  const [existing] = await db
+    .select()
+    .from(companySettingsTable)
+    .orderBy(desc(companySettingsTable.updatedAt), desc(companySettingsTable.id))
+    .limit(1);
+  if (existing) return existing;
+  const [created] = await db.insert(companySettingsTable).values({ companyName: "سيت منيو" }).returning();
+  return created;
+}
+
+router.get("/admin/company-settings", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const settingsRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_company_settings_get", settingsRlIp), 60, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const settings = await getOrCreateCompanySettings();
+  res.json(serializeCompanySettings(settings));
+});
+
+router.patch("/admin/company-settings", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const settingsRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_company_settings_patch", settingsRlIp), 20, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+
+  const parsed = UpdateAdminCompanySettingsBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "بيانات الشركة المدخلة غير صالحة" }); return; }
+
+  const raw = parsed.data as Record<string, unknown>;
+  const updates: Partial<typeof companySettingsTable.$inferInsert> = { updatedAt: new Date() };
+  const fieldNames = [
+    "companyName", "legalName", "commercialRegNumber", "vatNumber",
+    "generalEmail", "technicalEmail", "billingEmail", "phone", "whatsapp",
+    "website", "address", "city", "googleMapsUrl", "latitude", "longitude",
+  ] as const;
+
+  for (const field of fieldNames) {
+    if (!(field in raw)) continue;
+    const value = cleanOptionalString(raw[field]);
+    if (value !== undefined) (updates as Record<string, unknown>)[field] = value;
+  }
+
+  if ("companyName" in raw && typeof updates.companyName !== "string") {
+    res.status(400).json({ error: "اسم الشركة مطلوب" }); return;
+  }
+  for (const field of ["website", "googleMapsUrl"] as const) {
+    const value = updates[field];
+    if (typeof value === "string" && !isSecureUrl(value)) {
+      res.status(400).json({ error: "روابط الموقع والخريطة يجب أن تبدأ بـ https://" }); return;
+    }
+  }
+  for (const [field, min, max] of [["latitude", -90, 90], ["longitude", -180, 180]] as const) {
+    const value = updates[field];
+    if (typeof value === "string") {
+      const coordinate = Number(value);
+      if (!Number.isFinite(coordinate) || coordinate < min || coordinate > max) {
+        res.status(400).json({ error: field === "latitude" ? "خط العرض غير صالح" : "خط الطول غير صالح" }); return;
+      }
+      (updates as Record<string, unknown>)[field] = String(coordinate);
+    }
+  }
+
+  if (Object.keys(updates).length === 1) {
+    res.status(400).json({ error: "لم يتم توفير أي بيانات للتحديث" }); return;
+  }
+
+  const current = await getOrCreateCompanySettings();
+  const [updated] = await db
+    .update(companySettingsTable)
+    .set(updates)
+    .where(eq(companySettingsTable.id, current.id))
+    .returning();
+  await logAudit(req, "company_settings_update", {
+    targetType: "company_settings",
+    targetId: current.id,
+    targetName: updated.companyName,
+    details: `Updated fields: ${Object.keys(updates).filter((key) => key !== "updatedAt").join(", ")}`,
+  });
+  res.json(serializeCompanySettings(updated));
+});
+
+/* ── Company agreements ── */
+
+async function verifyAgreementLinks(ownerAccountId: number | null, restaurantId: number | null): Promise<string | null> {
+  if (!ownerAccountId && !restaurantId) return "يجب ربط الاتفاقية بمالك أو منشأة واحدة على الأقل";
+  if (ownerAccountId) {
+    const [owner] = await db.select({ id: ownerAccountsTable.id }).from(ownerAccountsTable)
+      .where(eq(ownerAccountsTable.id, ownerAccountId)).limit(1);
+    if (!owner) return "حساب المالك المحدد غير موجود";
+  }
+  if (restaurantId) {
+    const [restaurant] = await db.select({ id: restaurantsTable.id, deletedAt: restaurantsTable.deletedAt }).from(restaurantsTable)
+      .where(eq(restaurantsTable.id, restaurantId)).limit(1);
+    if (!restaurant || restaurant.deletedAt) return "المنشأة المحددة غير موجودة";
+  }
+  return null;
+}
+
+router.get("/admin/agreements", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const agreementsRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_agreements_list", agreementsRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const parsed = ListAdminAgreementsQueryParams.safeParse(req.query);
+  if (!parsed.success) { res.status(400).json({ error: "مرشحات الاتفاقيات غير صالحة" }); return; }
+
+  const conditions: SQL[] = [];
+  const { status, ownerAccountId, restaurantId, search } = parsed.data;
+  if (status) conditions.push(eq(agreementsTable.status, status));
+  if (ownerAccountId) conditions.push(eq(agreementsTable.ownerAccountId, ownerAccountId));
+  if (restaurantId) conditions.push(eq(agreementsTable.restaurantId, restaurantId));
+  if (search?.trim()) {
+    const escapedSearch = search.trim().replace(/[%_\\]/g, "\\$&");
+    conditions.push(sql`(${agreementsTable.agreementNumber} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${agreementsTable.partyName} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${ownerAccountsTable.name} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${restaurantsTable.name} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\')`);
+  }
+
+  const rows = await db
+    .select({
+      agreement: agreementsTable,
+      ownerName: ownerAccountsTable.name,
+      restaurantName: restaurantsTable.name,
+    })
+    .from(agreementsTable)
+    .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, agreementsTable.ownerAccountId))
+    .leftJoin(restaurantsTable, eq(restaurantsTable.id, agreementsTable.restaurantId))
+    .where(conditions.length ? and(...conditions) : undefined)
+    .orderBy(desc(agreementsTable.updatedAt), desc(agreementsTable.id));
+  res.json(rows.map((row) => serializeAgreement(row.agreement, row.ownerName, row.restaurantName)));
+});
+
+router.post("/admin/agreements", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const agreementsRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_agreements_create", agreementsRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const parsed = CreateAdminAgreementBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "بيانات الاتفاقية المدخلة غير صالحة" }); return; }
+  const data = parsed.data;
+  const ownerAccountId = data.ownerAccountId ?? null;
+  const restaurantId = data.restaurantId ?? null;
+  const linkError = await verifyAgreementLinks(ownerAccountId, restaurantId);
+  if (linkError) { res.status(400).json({ error: linkError }); return; }
+  if (!data.agreementNumber.trim() || !data.agreementType.trim() || !data.partyName.trim()) {
+    res.status(400).json({ error: "رقم الاتفاقية ونوعها واسم الطرف الآخر حقول مطلوبة" }); return;
+  }
+  if (data.endDate && data.endDate < data.startDate) { res.status(400).json({ error: "تاريخ النهاية لا يمكن أن يسبق تاريخ البداية" }); return; }
+  if (data.documentUrl && !isSecureUrl(data.documentUrl)) { res.status(400).json({ error: "رابط مستند الاتفاقية يجب أن يبدأ بـ https://" }); return; }
+
+  const agreementNumber = data.agreementNumber.trim();
+  const [duplicate] = await db.select({ id: agreementsTable.id }).from(agreementsTable)
+    .where(eq(agreementsTable.agreementNumber, agreementNumber)).limit(1);
+  if (duplicate) { res.status(409).json({ error: "رقم الاتفاقية مستخدم مسبقاً" }); return; }
+
+  const [created] = await db.insert(agreementsTable).values({
+    ownerAccountId,
+    restaurantId,
+    agreementNumber,
+    agreementType: data.agreementType.trim(),
+    status: data.status ?? "draft",
+    partyName: data.partyName.trim(),
+    partyCommercialRegNumber: cleanOptionalString(data.partyCommercialRegNumber) ?? null,
+    partyVatNumber: cleanOptionalString(data.partyVatNumber) ?? null,
+    representativeName: cleanOptionalString(data.representativeName) ?? null,
+    representativeTitle: cleanOptionalString(data.representativeTitle) ?? null,
+    representativeEmail: cleanOptionalString(data.representativeEmail) ?? null,
+    representativePhone: cleanOptionalString(data.representativePhone) ?? null,
+    startDate: data.startDate.toISOString().slice(0, 10),
+    endDate: data.endDate ? data.endDate.toISOString().slice(0, 10) : null,
+    subscriptionPlan: cleanOptionalString(data.subscriptionPlan) ?? null,
+    amountSar: data.amountSar ?? null,
+    billingTerms: cleanOptionalString(data.billingTerms) ?? null,
+    renewalTerms: cleanOptionalString(data.renewalTerms) ?? null,
+    cancellationTerms: cleanOptionalString(data.cancellationTerms) ?? null,
+    obligations: cleanOptionalString(data.obligations) ?? null,
+    notes: cleanOptionalString(data.notes) ?? null,
+    documentUrl: cleanOptionalString(data.documentUrl) ?? null,
+    signedAt: data.signedAt ?? null,
+    signedByName: cleanOptionalString(data.signedByName) ?? null,
+    signedByTitle: cleanOptionalString(data.signedByTitle) ?? null,
+    createdByAdminId: req.session.adminAccountId ?? null,
+  }).returning();
+  await logAudit(req, "agreement_create", {
+    targetType: "agreement",
+    targetId: created.id,
+    targetName: created.agreementNumber,
+    details: `Created ${created.agreementType} agreement with status ${created.status}`,
+  });
+  res.status(201).json(await getAgreementForAdmin(created.id));
+});
+
+router.patch("/admin/agreements/:agreementId", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const agreementsRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_agreements_update", agreementsRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const params = UpdateAdminAgreementParams.safeParse(req.params);
+  const parsed = UpdateAdminAgreementBody.safeParse(req.body);
+  if (!params.success || !parsed.success) { res.status(400).json({ error: "بيانات الاتفاقية المدخلة غير صالحة" }); return; }
+
+  const agreementId = params.data.agreementId;
+  const [existing] = await db.select().from(agreementsTable).where(eq(agreementsTable.id, agreementId)).limit(1);
+  if (!existing) { res.status(404).json({ error: "الاتفاقية غير موجودة" }); return; }
+  const raw = parsed.data as Record<string, unknown>;
+  const nextOwnerId = raw.ownerAccountId === undefined ? existing.ownerAccountId : (raw.ownerAccountId as number | null);
+  const nextRestaurantId = raw.restaurantId === undefined ? existing.restaurantId : (raw.restaurantId as number | null);
+  const linkError = await verifyAgreementLinks(nextOwnerId, nextRestaurantId);
+  if (linkError) { res.status(400).json({ error: linkError }); return; }
+
+  const updates: Partial<typeof agreementsTable.$inferInsert> = { updatedAt: new Date() };
+  const textFields = [
+    "agreementNumber", "agreementType", "partyName", "partyCommercialRegNumber", "partyVatNumber",
+    "representativeName", "representativeTitle", "representativeEmail", "representativePhone",
+    "subscriptionPlan", "billingTerms", "renewalTerms", "cancellationTerms", "obligations",
+    "notes", "documentUrl", "signedByName", "signedByTitle",
+  ] as const;
+  for (const field of textFields) {
+    if (field in raw) {
+      const value = cleanOptionalString(raw[field]);
+      if (value !== undefined) (updates as Record<string, unknown>)[field] = value;
+    }
+  }
+  if ("ownerAccountId" in raw) updates.ownerAccountId = nextOwnerId;
+  if ("restaurantId" in raw) updates.restaurantId = nextRestaurantId;
+  if ("status" in raw && typeof raw.status === "string" && AGREEMENT_STATUSES.includes(raw.status as typeof AGREEMENT_STATUSES[number])) updates.status = raw.status;
+  if ("amountSar" in raw) updates.amountSar = raw.amountSar as number | null;
+  if ("startDate" in raw && raw.startDate instanceof Date) updates.startDate = raw.startDate.toISOString().slice(0, 10);
+  if ("endDate" in raw) updates.endDate = raw.endDate instanceof Date ? raw.endDate.toISOString().slice(0, 10) : null;
+  if ("signedAt" in raw) updates.signedAt = raw.signedAt instanceof Date ? raw.signedAt : null;
+
+  if ("agreementNumber" in raw) {
+    if (typeof updates.agreementNumber !== "string") { res.status(400).json({ error: "رقم الاتفاقية مطلوب" }); return; }
+    const [duplicate] = await db.select({ id: agreementsTable.id }).from(agreementsTable)
+      .where(and(eq(agreementsTable.agreementNumber, updates.agreementNumber), ne(agreementsTable.id, agreementId))).limit(1);
+    if (duplicate) { res.status(409).json({ error: "رقم الاتفاقية مستخدم مسبقاً" }); return; }
+  }
+  if ("agreementType" in raw && typeof updates.agreementType !== "string") { res.status(400).json({ error: "نوع الاتفاقية مطلوب" }); return; }
+  if ("partyName" in raw && typeof updates.partyName !== "string") { res.status(400).json({ error: "اسم الطرف الآخر مطلوب" }); return; }
+  if (typeof updates.documentUrl === "string" && !isSecureUrl(updates.documentUrl)) { res.status(400).json({ error: "رابط مستند الاتفاقية يجب أن يبدأ بـ https://" }); return; }
+
+  const nextStartDate = updates.startDate ?? existing.startDate;
+  const nextEndDate = updates.endDate === undefined ? existing.endDate : updates.endDate;
+  if (nextEndDate && String(nextEndDate) < String(nextStartDate)) { res.status(400).json({ error: "تاريخ النهاية لا يمكن أن يسبق تاريخ البداية" }); return; }
+  if (Object.keys(updates).length === 1) { res.status(400).json({ error: "لم يتم توفير أي بيانات للتحديث" }); return; }
+
+  await db.update(agreementsTable).set(updates).where(eq(agreementsTable.id, agreementId));
+  const updated = await getAgreementForAdmin(agreementId);
+  await logAudit(req, "agreement_update", {
+    targetType: "agreement",
+    targetId: agreementId,
+    targetName: updated?.agreementNumber ?? existing.agreementNumber,
+    details: `Updated fields: ${Object.keys(updates).filter((key) => key !== "updatedAt").join(", ")}`,
+  });
+  res.json(updated);
 });
 
 export default router;

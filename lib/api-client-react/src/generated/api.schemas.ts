@@ -1112,6 +1112,231 @@ export interface AdminSessionInfo {
   role: AdminRole;
 }
 
+export interface CompanySettings {
+  id: number;
+  companyName: string;
+  legalName?: string | null;
+  commercialRegNumber?: string | null;
+  vatNumber?: string | null;
+  generalEmail?: string | null;
+  technicalEmail?: string | null;
+  billingEmail?: string | null;
+  phone?: string | null;
+  whatsapp?: string | null;
+  website?: string | null;
+  address?: string | null;
+  city?: string | null;
+  googleMapsUrl?: string | null;
+  latitude?: string | null;
+  longitude?: string | null;
+  updatedAt: string;
+}
+
+export interface UpdateAdminCompanySettingsRequest {
+  /**
+   * @minLength 1
+   * @maxLength 150
+   */
+  companyName?: string;
+  /** @maxLength 200 */
+  legalName?: string | null;
+  /** @maxLength 30 */
+  commercialRegNumber?: string | null;
+  /** @maxLength 30 */
+  vatNumber?: string | null;
+  /** @maxLength 254 */
+  generalEmail?: string | null;
+  /** @maxLength 254 */
+  technicalEmail?: string | null;
+  /** @maxLength 254 */
+  billingEmail?: string | null;
+  /** @maxLength 30 */
+  phone?: string | null;
+  /** @maxLength 30 */
+  whatsapp?: string | null;
+  /** @maxLength 500 */
+  website?: string | null;
+  /** @maxLength 500 */
+  address?: string | null;
+  /** @maxLength 100 */
+  city?: string | null;
+  /** @maxLength 500 */
+  googleMapsUrl?: string | null;
+  /** @maxLength 30 */
+  latitude?: string | null;
+  /** @maxLength 30 */
+  longitude?: string | null;
+}
+
+export type AgreementStatus =
+  (typeof AgreementStatus)[keyof typeof AgreementStatus];
+
+export const AgreementStatus = {
+  draft: "draft",
+  pending_signature: "pending_signature",
+  active: "active",
+  expired: "expired",
+  cancelled: "cancelled",
+} as const;
+
+export interface Agreement {
+  id: number;
+  ownerAccountId?: number | null;
+  ownerName?: string | null;
+  restaurantId?: number | null;
+  restaurantName?: string | null;
+  agreementNumber: string;
+  agreementType: string;
+  status: AgreementStatus;
+  partyName: string;
+  partyCommercialRegNumber?: string | null;
+  partyVatNumber?: string | null;
+  representativeName?: string | null;
+  representativeTitle?: string | null;
+  representativeEmail?: string | null;
+  representativePhone?: string | null;
+  startDate: string;
+  endDate?: string | null;
+  subscriptionPlan?: string | null;
+  amountSar?: number | null;
+  billingTerms?: string | null;
+  renewalTerms?: string | null;
+  cancellationTerms?: string | null;
+  obligations?: string | null;
+  notes?: string | null;
+  documentUrl?: string | null;
+  signedAt?: string | null;
+  signedByName?: string | null;
+  signedByTitle?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * An agreement must be linked to an owner account or restaurant. The API enforces this cross-field rule.
+ */
+export interface CreateAdminAgreementRequest {
+  /** @minimum 1 */
+  ownerAccountId?: number | null;
+  /** @minimum 1 */
+  restaurantId?: number | null;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  agreementNumber: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  agreementType: string;
+  status?: AgreementStatus;
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  partyName: string;
+  /** @maxLength 30 */
+  partyCommercialRegNumber?: string | null;
+  /** @maxLength 30 */
+  partyVatNumber?: string | null;
+  /** @maxLength 150 */
+  representativeName?: string | null;
+  /** @maxLength 150 */
+  representativeTitle?: string | null;
+  /** @maxLength 254 */
+  representativeEmail?: string | null;
+  /** @maxLength 30 */
+  representativePhone?: string | null;
+  startDate: string;
+  endDate?: string | null;
+  /** @maxLength 150 */
+  subscriptionPlan?: string | null;
+  /**
+   * @minimum 0
+   * @maximum 100000000
+   */
+  amountSar?: number | null;
+  /** @maxLength 5000 */
+  billingTerms?: string | null;
+  /** @maxLength 5000 */
+  renewalTerms?: string | null;
+  /** @maxLength 5000 */
+  cancellationTerms?: string | null;
+  /** @maxLength 5000 */
+  obligations?: string | null;
+  /** @maxLength 5000 */
+  notes?: string | null;
+  /** @maxLength 1000 */
+  documentUrl?: string | null;
+  signedAt?: string | null;
+  /** @maxLength 150 */
+  signedByName?: string | null;
+  /** @maxLength 150 */
+  signedByTitle?: string | null;
+}
+
+export interface UpdateAdminAgreementRequest {
+  /** @minimum 1 */
+  ownerAccountId?: number | null;
+  /** @minimum 1 */
+  restaurantId?: number | null;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  agreementNumber?: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  agreementType?: string;
+  status?: AgreementStatus;
+  /**
+   * @minLength 1
+   * @maxLength 200
+   */
+  partyName?: string;
+  /** @maxLength 30 */
+  partyCommercialRegNumber?: string | null;
+  /** @maxLength 30 */
+  partyVatNumber?: string | null;
+  /** @maxLength 150 */
+  representativeName?: string | null;
+  /** @maxLength 150 */
+  representativeTitle?: string | null;
+  /** @maxLength 254 */
+  representativeEmail?: string | null;
+  /** @maxLength 30 */
+  representativePhone?: string | null;
+  startDate?: string;
+  endDate?: string | null;
+  /** @maxLength 150 */
+  subscriptionPlan?: string | null;
+  /**
+   * @minimum 0
+   * @maximum 100000000
+   */
+  amountSar?: number | null;
+  /** @maxLength 5000 */
+  billingTerms?: string | null;
+  /** @maxLength 5000 */
+  renewalTerms?: string | null;
+  /** @maxLength 5000 */
+  cancellationTerms?: string | null;
+  /** @maxLength 5000 */
+  obligations?: string | null;
+  /** @maxLength 5000 */
+  notes?: string | null;
+  /** @maxLength 1000 */
+  documentUrl?: string | null;
+  signedAt?: string | null;
+  /** @maxLength 150 */
+  signedByName?: string | null;
+  /** @maxLength 150 */
+  signedByTitle?: string | null;
+}
+
 export interface CreateAdminStaffRequest {
   name: string;
   email: string;
@@ -2102,6 +2327,33 @@ export type UpdateRestaurantAdminNotes200 = {
   adminNotes?: string | null;
   rejectionReason?: string | null;
 };
+
+export type ListAdminAgreementsParams = {
+  status?: ListAdminAgreementsStatus;
+  /**
+   * @minimum 1
+   */
+  ownerAccountId?: number;
+  /**
+   * @minimum 1
+   */
+  restaurantId?: number;
+  /**
+   * @maxLength 100
+   */
+  search?: string;
+};
+
+export type ListAdminAgreementsStatus =
+  (typeof ListAdminAgreementsStatus)[keyof typeof ListAdminAgreementsStatus];
+
+export const ListAdminAgreementsStatus = {
+  draft: "draft",
+  pending_signature: "pending_signature",
+  active: "active",
+  expired: "expired",
+  cancelled: "cancelled",
+} as const;
 
 export type ListAdminStaffParams = {
   /**

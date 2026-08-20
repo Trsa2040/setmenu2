@@ -31,6 +31,7 @@ import type {
   AdminRestaurantStatus,
   AdminSessionInfo,
   AdminUpdateRestaurantProfileBody,
+  Agreement,
   AnalyticsSummary,
   ApiError,
   ArchivedRestaurantItem,
@@ -40,8 +41,10 @@ import type {
   ChangeOwnerPasswordRequest,
   City,
   ClearRestaurantReapproval200,
+  CompanySettings,
   CreateAdInvoiceRequest,
   CreateAdRequest,
+  CreateAdminAgreementRequest,
   CreateAdminOwnerAccountRequest,
   CreateAdminStaffRequest,
   CreateBranchRequest,
@@ -72,6 +75,7 @@ import type {
   HealthStatus,
   ListAdInvoicesParams,
   ListAdminAdsParams,
+  ListAdminAgreementsParams,
   ListAdminCitiesParams,
   ListAdminInboxParams,
   ListAdminMessagesParams,
@@ -115,6 +119,8 @@ import type {
   SubscriptionInvoiceWithDetails,
   UpdateAdInvoiceRequest,
   UpdateAdRequest,
+  UpdateAdminAgreementRequest,
+  UpdateAdminCompanySettingsRequest,
   UpdateAdminOwnerAccountRequest,
   UpdateAdminStaffRequest,
   UpdateApprovalRequest,
@@ -9566,6 +9572,444 @@ export const useChangeAdminPassword = <
   TContext
 > => {
   return useMutation(getChangeAdminPasswordMutationOptions(options));
+};
+
+/**
+ * @summary Get platform company settings (super admin only)
+ */
+export const getGetAdminCompanySettingsUrl = () => {
+  return `/api/admin/company-settings`;
+};
+
+export const getAdminCompanySettings = async (
+  options?: RequestInit,
+): Promise<CompanySettings> => {
+  return customFetch<CompanySettings>(getGetAdminCompanySettingsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAdminCompanySettingsQueryKey = () => {
+  return [`/api/admin/company-settings`] as const;
+};
+
+export const getGetAdminCompanySettingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminCompanySettings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminCompanySettings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAdminCompanySettingsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminCompanySettings>>
+  > = ({ signal }) => getAdminCompanySettings({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminCompanySettings>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminCompanySettingsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminCompanySettings>>
+>;
+export type GetAdminCompanySettingsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get platform company settings (super admin only)
+ */
+
+export function useGetAdminCompanySettings<
+  TData = Awaited<ReturnType<typeof getAdminCompanySettings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminCompanySettings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminCompanySettingsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update platform company settings (super admin only)
+ */
+export const getUpdateAdminCompanySettingsUrl = () => {
+  return `/api/admin/company-settings`;
+};
+
+export const updateAdminCompanySettings = async (
+  updateAdminCompanySettingsRequest: UpdateAdminCompanySettingsRequest,
+  options?: RequestInit,
+): Promise<CompanySettings> => {
+  return customFetch<CompanySettings>(getUpdateAdminCompanySettingsUrl(), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateAdminCompanySettingsRequest),
+  });
+};
+
+export const getUpdateAdminCompanySettingsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdminCompanySettings>>,
+    TError,
+    { data: BodyType<UpdateAdminCompanySettingsRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAdminCompanySettings>>,
+  TError,
+  { data: BodyType<UpdateAdminCompanySettingsRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateAdminCompanySettings"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAdminCompanySettings>>,
+    { data: BodyType<UpdateAdminCompanySettingsRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateAdminCompanySettings(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAdminCompanySettingsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAdminCompanySettings>>
+>;
+export type UpdateAdminCompanySettingsMutationBody =
+  BodyType<UpdateAdminCompanySettingsRequest>;
+export type UpdateAdminCompanySettingsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update platform company settings (super admin only)
+ */
+export const useUpdateAdminCompanySettings = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdminCompanySettings>>,
+    TError,
+    { data: BodyType<UpdateAdminCompanySettingsRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateAdminCompanySettings>>,
+  TError,
+  { data: BodyType<UpdateAdminCompanySettingsRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateAdminCompanySettingsMutationOptions(options));
+};
+
+/**
+ * @summary List agreements (super admin only)
+ */
+export const getListAdminAgreementsUrl = (
+  params?: ListAdminAgreementsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/agreements?${stringifiedParams}`
+    : `/api/admin/agreements`;
+};
+
+export const listAdminAgreements = async (
+  params?: ListAdminAgreementsParams,
+  options?: RequestInit,
+): Promise<Agreement[]> => {
+  return customFetch<Agreement[]>(getListAdminAgreementsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAdminAgreementsQueryKey = (
+  params?: ListAdminAgreementsParams,
+) => {
+  return [`/api/admin/agreements`, ...(params ? [params] : [])] as const;
+};
+
+export const getListAdminAgreementsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAdminAgreements>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListAdminAgreementsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminAgreements>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListAdminAgreementsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAdminAgreements>>
+  > = ({ signal }) =>
+    listAdminAgreements(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminAgreements>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdminAgreementsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAdminAgreements>>
+>;
+export type ListAdminAgreementsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List agreements (super admin only)
+ */
+
+export function useListAdminAgreements<
+  TData = Awaited<ReturnType<typeof listAdminAgreements>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListAdminAgreementsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminAgreements>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminAgreementsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create an agreement (super admin only)
+ */
+export const getCreateAdminAgreementUrl = () => {
+  return `/api/admin/agreements`;
+};
+
+export const createAdminAgreement = async (
+  createAdminAgreementRequest: CreateAdminAgreementRequest,
+  options?: RequestInit,
+): Promise<Agreement> => {
+  return customFetch<Agreement>(getCreateAdminAgreementUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createAdminAgreementRequest),
+  });
+};
+
+export const getCreateAdminAgreementMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAdminAgreement>>,
+    TError,
+    { data: BodyType<CreateAdminAgreementRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createAdminAgreement>>,
+  TError,
+  { data: BodyType<CreateAdminAgreementRequest> },
+  TContext
+> => {
+  const mutationKey = ["createAdminAgreement"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createAdminAgreement>>,
+    { data: BodyType<CreateAdminAgreementRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createAdminAgreement(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateAdminAgreementMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createAdminAgreement>>
+>;
+export type CreateAdminAgreementMutationBody =
+  BodyType<CreateAdminAgreementRequest>;
+export type CreateAdminAgreementMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create an agreement (super admin only)
+ */
+export const useCreateAdminAgreement = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAdminAgreement>>,
+    TError,
+    { data: BodyType<CreateAdminAgreementRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createAdminAgreement>>,
+  TError,
+  { data: BodyType<CreateAdminAgreementRequest> },
+  TContext
+> => {
+  return useMutation(getCreateAdminAgreementMutationOptions(options));
+};
+
+/**
+ * @summary Update an agreement (super admin only)
+ */
+export const getUpdateAdminAgreementUrl = (agreementId: number) => {
+  return `/api/admin/agreements/${agreementId}`;
+};
+
+export const updateAdminAgreement = async (
+  agreementId: number,
+  updateAdminAgreementRequest: UpdateAdminAgreementRequest,
+  options?: RequestInit,
+): Promise<Agreement> => {
+  return customFetch<Agreement>(getUpdateAdminAgreementUrl(agreementId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateAdminAgreementRequest),
+  });
+};
+
+export const getUpdateAdminAgreementMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdminAgreement>>,
+    TError,
+    { agreementId: number; data: BodyType<UpdateAdminAgreementRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAdminAgreement>>,
+  TError,
+  { agreementId: number; data: BodyType<UpdateAdminAgreementRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateAdminAgreement"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAdminAgreement>>,
+    { agreementId: number; data: BodyType<UpdateAdminAgreementRequest> }
+  > = (props) => {
+    const { agreementId, data } = props ?? {};
+
+    return updateAdminAgreement(agreementId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAdminAgreementMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAdminAgreement>>
+>;
+export type UpdateAdminAgreementMutationBody =
+  BodyType<UpdateAdminAgreementRequest>;
+export type UpdateAdminAgreementMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update an agreement (super admin only)
+ */
+export const useUpdateAdminAgreement = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdminAgreement>>,
+    TError,
+    { agreementId: number; data: BodyType<UpdateAdminAgreementRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateAdminAgreement>>,
+  TError,
+  { agreementId: number; data: BodyType<UpdateAdminAgreementRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateAdminAgreementMutationOptions(options));
 };
 
 /**

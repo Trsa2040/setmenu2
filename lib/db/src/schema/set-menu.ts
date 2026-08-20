@@ -227,6 +227,72 @@ export const adminAccountsTable = pgTable("set_menu_admin_accounts", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
 
+/**
+ * Central, platform-level information. This intentionally lives apart from
+ * restaurant and owner data, which represent third-party establishments.
+ */
+export const companySettingsTable = pgTable("set_menu_company_settings", {
+  id: serial("id").primaryKey(),
+  companyName: text("company_name").notNull().default("سيت منيو"),
+  legalName: text("legal_name"),
+  commercialRegNumber: text("commercial_reg_number"),
+  vatNumber: text("vat_number"),
+  generalEmail: text("general_email"),
+  technicalEmail: text("technical_email"),
+  billingEmail: text("billing_email"),
+  phone: text("phone"),
+  whatsapp: text("whatsapp"),
+  website: text("website"),
+  address: text("address"),
+  city: text("city"),
+  googleMapsUrl: text("google_maps_url"),
+  latitude: text("latitude"),
+  longitude: text("longitude"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+});
+
+/**
+ * Commercial agreements retain party details as a snapshot so the legal record
+ * remains useful even if the linked owner or restaurant is later removed.
+ */
+export const agreementsTable = pgTable("set_menu_agreements", {
+  id: serial("id").primaryKey(),
+  ownerAccountId: integer("owner_account_id").references(() => ownerAccountsTable.id, { onDelete: "set null" }),
+  restaurantId: integer("restaurant_id").references(() => restaurantsTable.id, { onDelete: "set null" }),
+  agreementNumber: text("agreement_number").notNull().unique(),
+  agreementType: text("agreement_type").notNull().default("subscription"),
+  status: text("status").notNull().default("draft"),
+  partyName: text("party_name").notNull(),
+  partyCommercialRegNumber: text("party_commercial_reg_number"),
+  partyVatNumber: text("party_vat_number"),
+  representativeName: text("representative_name"),
+  representativeTitle: text("representative_title"),
+  representativeEmail: text("representative_email"),
+  representativePhone: text("representative_phone"),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date"),
+  subscriptionPlan: text("subscription_plan"),
+  amountSar: integer("amount_sar"),
+  billingTerms: text("billing_terms"),
+  renewalTerms: text("renewal_terms"),
+  cancellationTerms: text("cancellation_terms"),
+  obligations: text("obligations"),
+  notes: text("notes"),
+  documentUrl: text("document_url"),
+  signedAt: timestamp("signed_at", { withTimezone: true }),
+  signedByName: text("signed_by_name"),
+  signedByTitle: text("signed_by_title"),
+  createdByAdminId: integer("created_by_admin_id").references(() => adminAccountsTable.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+}, (t) => [
+  index("idx_agreements_owner_account_id").on(t.ownerAccountId),
+  index("idx_agreements_restaurant_id").on(t.restaurantId),
+  index("idx_agreements_status").on(t.status),
+  index("idx_agreements_end_date").on(t.endDate),
+]);
+
 export const adminAuditLogTable = pgTable("set_menu_admin_audit_log", {
   id: serial("id").primaryKey(),
   adminId: integer("admin_id"),
@@ -282,4 +348,6 @@ export type OwnerToAdminMessage = typeof ownerToAdminMessagesTable.$inferSelect;
 export type InsertOwnerToAdminMessage = z.infer<typeof insertOwnerToAdminMessageSchema>;
 
 export type AdminAccount = typeof adminAccountsTable.$inferSelect;
+export type CompanySettings = typeof companySettingsTable.$inferSelect;
+export type Agreement = typeof agreementsTable.$inferSelect;
 export type AdminAuditLog = typeof adminAuditLogTable.$inferSelect;

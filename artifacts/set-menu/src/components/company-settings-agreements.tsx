@@ -1,0 +1,566 @@
+import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Building2, ExternalLink, FileSignature, Pencil, Plus, Save, X } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import {
+  getGetAdminCompanySettingsQueryKey,
+  getListAdminAgreementsQueryKey,
+  type Agreement,
+  type AgreementStatus,
+  type CreateAdminAgreementRequest,
+  type UpdateAdminAgreementRequest,
+  useCreateAdminAgreement,
+  useGetAdminCompanySettings,
+  useListAdminAgreements,
+  useUpdateAdminAgreement,
+  useUpdateAdminCompanySettings,
+} from "@workspace/api-client-react";
+
+type RestaurantOption = { id: number; name: string };
+
+type CompanyForm = {
+  companyName: string;
+  legalName: string;
+  commercialRegNumber: string;
+  vatNumber: string;
+  generalEmail: string;
+  technicalEmail: string;
+  billingEmail: string;
+  phone: string;
+  whatsapp: string;
+  website: string;
+  address: string;
+  city: string;
+  googleMapsUrl: string;
+  latitude: string;
+  longitude: string;
+};
+
+type AgreementForm = {
+  restaurantId: string;
+  agreementNumber: string;
+  agreementType: string;
+  status: AgreementStatus;
+  partyName: string;
+  partyCommercialRegNumber: string;
+  partyVatNumber: string;
+  representativeName: string;
+  representativeTitle: string;
+  representativeEmail: string;
+  representativePhone: string;
+  startDate: string;
+  endDate: string;
+  subscriptionPlan: string;
+  amountSar: string;
+  billingTerms: string;
+  renewalTerms: string;
+  cancellationTerms: string;
+  obligations: string;
+  notes: string;
+  documentUrl: string;
+  signedAt: string;
+  signedByName: string;
+  signedByTitle: string;
+};
+
+const emptyCompanyForm: CompanyForm = {
+  companyName: "", legalName: "", commercialRegNumber: "", vatNumber: "",
+  generalEmail: "", technicalEmail: "", billingEmail: "", phone: "", whatsapp: "",
+  website: "", address: "", city: "", googleMapsUrl: "", latitude: "", longitude: "",
+};
+
+const emptyAgreementForm = (): AgreementForm => ({
+  restaurantId: "",
+  agreementNumber: "",
+  agreementType: "اشتراك منصة",
+  status: "draft",
+  partyName: "",
+  partyCommercialRegNumber: "",
+  partyVatNumber: "",
+  representativeName: "",
+  representativeTitle: "",
+  representativeEmail: "",
+  representativePhone: "",
+  startDate: new Date().toISOString().slice(0, 10),
+  endDate: "",
+  subscriptionPlan: "",
+  amountSar: "",
+  billingTerms: "",
+  renewalTerms: "",
+  cancellationTerms: "",
+  obligations: "",
+  notes: "",
+  documentUrl: "",
+  signedAt: "",
+  signedByName: "",
+  signedByTitle: "",
+});
+
+const statusLabels: Record<AgreementStatus, string> = {
+  draft: "مسودة",
+  pending_signature: "بانتظار التوقيع",
+  active: "سارية",
+  expired: "منتهية",
+  cancelled: "ملغاة",
+};
+
+const statusClasses: Record<AgreementStatus, string> = {
+  draft: "bg-slate-100 text-slate-700",
+  pending_signature: "bg-amber-100 text-amber-800",
+  active: "bg-emerald-100 text-emerald-800",
+  expired: "bg-orange-100 text-orange-800",
+  cancelled: "bg-red-100 text-red-800",
+};
+
+function nullable(value: string): string | null {
+  return value.trim() || null;
+}
+
+function apiErrorMessage(error: unknown): string {
+  return error instanceof Error && error.message ? error.message : "تعذّر حفظ البيانات، حاول مرة أخرى.";
+}
+
+function agreementToForm(agreement: Agreement): AgreementForm {
+  return {
+    restaurantId: agreement.restaurantId ? String(agreement.restaurantId) : "",
+    agreementNumber: agreement.agreementNumber,
+    agreementType: agreement.agreementType,
+    status: agreement.status,
+    partyName: agreement.partyName,
+    partyCommercialRegNumber: agreement.partyCommercialRegNumber ?? "",
+    partyVatNumber: agreement.partyVatNumber ?? "",
+    representativeName: agreement.representativeName ?? "",
+    representativeTitle: agreement.representativeTitle ?? "",
+    representativeEmail: agreement.representativeEmail ?? "",
+    representativePhone: agreement.representativePhone ?? "",
+    startDate: agreement.startDate.slice(0, 10),
+    endDate: agreement.endDate?.slice(0, 10) ?? "",
+    subscriptionPlan: agreement.subscriptionPlan ?? "",
+    amountSar: agreement.amountSar === null || agreement.amountSar === undefined ? "" : String(agreement.amountSar),
+    billingTerms: agreement.billingTerms ?? "",
+    renewalTerms: agreement.renewalTerms ?? "",
+    cancellationTerms: agreement.cancellationTerms ?? "",
+    obligations: agreement.obligations ?? "",
+    notes: agreement.notes ?? "",
+    documentUrl: agreement.documentUrl ?? "",
+    signedAt: agreement.signedAt?.slice(0, 16) ?? "",
+    signedByName: agreement.signedByName ?? "",
+    signedByTitle: agreement.signedByTitle ?? "",
+  };
+}
+
+function InputField({
+  label,
+  value,
+  onChange,
+  type = "text",
+  placeholder,
+  required,
+  dir,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: string;
+  placeholder?: string;
+  required?: boolean;
+  dir?: "rtl" | "ltr";
+}) {
+  return (
+    <label className="space-y-1.5 block">
+      <span className="text-xs font-bold text-muted-foreground">{label}{required && <span className="text-destructive mr-1">*</span>}</span>
+      <input
+        type={type}
+        value={value}
+        required={required}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        dir={dir}
+        className="h-10 w-full rounded-xl border bg-background px-3 text-sm outline-none transition focus:ring-2 focus:ring-primary"
+      />
+    </label>
+  );
+}
+
+function TextAreaField({ label, value, onChange, placeholder }: Omit<React.ComponentProps<typeof InputField>, "type" | "required" | "dir">) {
+  return (
+    <label className="space-y-1.5 block">
+      <span className="text-xs font-bold text-muted-foreground">{label}</span>
+      <textarea
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        rows={3}
+        className="w-full resize-y rounded-xl border bg-background p-3 text-sm outline-none transition focus:ring-2 focus:ring-primary"
+      />
+    </label>
+  );
+}
+
+export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: RestaurantOption[] }) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [companyForm, setCompanyForm] = useState<CompanyForm>(emptyCompanyForm);
+  const [statusFilter, setStatusFilter] = useState<AgreementStatus | "all">("all");
+  const [search, setSearch] = useState("");
+  const [showAgreementForm, setShowAgreementForm] = useState(false);
+  const [editingAgreement, setEditingAgreement] = useState<Agreement | null>(null);
+  const [agreementForm, setAgreementForm] = useState<AgreementForm>(emptyAgreementForm);
+
+  const companyQuery = useGetAdminCompanySettings();
+  const companyMutation = useUpdateAdminCompanySettings();
+  const agreementParams = useMemo(() => ({
+    ...(statusFilter !== "all" ? { status: statusFilter } : {}),
+    ...(search.trim() ? { search: search.trim() } : {}),
+  }), [search, statusFilter]);
+  const agreementsQuery = useListAdminAgreements(agreementParams);
+  const createAgreement = useCreateAdminAgreement();
+  const updateAgreement = useUpdateAdminAgreement();
+
+  useEffect(() => {
+    if (!companyQuery.data) return;
+    const settings = companyQuery.data;
+    setCompanyForm({
+      companyName: settings.companyName ?? "",
+      legalName: settings.legalName ?? "",
+      commercialRegNumber: settings.commercialRegNumber ?? "",
+      vatNumber: settings.vatNumber ?? "",
+      generalEmail: settings.generalEmail ?? "",
+      technicalEmail: settings.technicalEmail ?? "",
+      billingEmail: settings.billingEmail ?? "",
+      phone: settings.phone ?? "",
+      whatsapp: settings.whatsapp ?? "",
+      website: settings.website ?? "",
+      address: settings.address ?? "",
+      city: settings.city ?? "",
+      googleMapsUrl: settings.googleMapsUrl ?? "",
+      latitude: settings.latitude ?? "",
+      longitude: settings.longitude ?? "",
+    });
+  }, [companyQuery.data]);
+
+  const invalidateCompany = () => queryClient.invalidateQueries({ queryKey: getGetAdminCompanySettingsQueryKey() });
+  const invalidateAgreements = () => queryClient.invalidateQueries({ queryKey: getListAdminAgreementsQueryKey() });
+  const updateCompany = (field: keyof CompanyForm, value: string) => setCompanyForm((current) => ({ ...current, [field]: value }));
+  const updateAgreementForm = (field: keyof AgreementForm, value: string) => setAgreementForm((current) => ({ ...current, [field]: value }));
+
+  const saveCompany = () => {
+    if (!companyForm.companyName.trim()) {
+      toast({ variant: "destructive", title: "اسم الشركة مطلوب" });
+      return;
+    }
+    companyMutation.mutate({
+      data: {
+        companyName: companyForm.companyName.trim(),
+        legalName: nullable(companyForm.legalName),
+        commercialRegNumber: nullable(companyForm.commercialRegNumber),
+        vatNumber: nullable(companyForm.vatNumber),
+        generalEmail: nullable(companyForm.generalEmail),
+        technicalEmail: nullable(companyForm.technicalEmail),
+        billingEmail: nullable(companyForm.billingEmail),
+        phone: nullable(companyForm.phone),
+        whatsapp: nullable(companyForm.whatsapp),
+        website: nullable(companyForm.website),
+        address: nullable(companyForm.address),
+        city: nullable(companyForm.city),
+        googleMapsUrl: nullable(companyForm.googleMapsUrl),
+        latitude: nullable(companyForm.latitude),
+        longitude: nullable(companyForm.longitude),
+      },
+    }, {
+      onSuccess: () => { void invalidateCompany(); toast({ title: "تم حفظ بيانات الشركة" }); },
+      onError: (error: unknown) => toast({ variant: "destructive", title: apiErrorMessage(error) }),
+    });
+  };
+
+  const openCreateAgreement = () => {
+    setEditingAgreement(null);
+    setAgreementForm(emptyAgreementForm());
+    setShowAgreementForm(true);
+  };
+
+  const openEditAgreement = (agreement: Agreement) => {
+    setEditingAgreement(agreement);
+    setAgreementForm(agreementToForm(agreement));
+    setShowAgreementForm(true);
+  };
+
+  const saveAgreement = () => {
+    const restaurantId = Number(agreementForm.restaurantId);
+    if (!Number.isInteger(restaurantId) || restaurantId <= 0) {
+      toast({ variant: "destructive", title: "اختر منشأة مرتبطة بالاتفاقية" });
+      return;
+    }
+    if (!agreementForm.agreementNumber.trim() || !agreementForm.partyName.trim() || !agreementForm.startDate) {
+      toast({ variant: "destructive", title: "رقم الاتفاقية والطرف الآخر وتاريخ البداية حقول مطلوبة" });
+      return;
+    }
+    const amountSar = agreementForm.amountSar === "" ? null : Number(agreementForm.amountSar);
+    if (amountSar !== null && (!Number.isInteger(amountSar) || amountSar < 0)) {
+      toast({ variant: "destructive", title: "مبلغ الاتفاقية يجب أن يكون رقمًا صحيحًا موجبًا" });
+      return;
+    }
+    if (agreementForm.endDate && agreementForm.endDate < agreementForm.startDate) {
+      toast({ variant: "destructive", title: "تاريخ النهاية لا يمكن أن يسبق تاريخ البداية" });
+      return;
+    }
+    const payload = {
+      restaurantId,
+      agreementNumber: agreementForm.agreementNumber.trim(),
+      agreementType: agreementForm.agreementType.trim() || "اشتراك منصة",
+      status: agreementForm.status,
+      partyName: agreementForm.partyName.trim(),
+      partyCommercialRegNumber: nullable(agreementForm.partyCommercialRegNumber),
+      partyVatNumber: nullable(agreementForm.partyVatNumber),
+      representativeName: nullable(agreementForm.representativeName),
+      representativeTitle: nullable(agreementForm.representativeTitle),
+      representativeEmail: nullable(agreementForm.representativeEmail),
+      representativePhone: nullable(agreementForm.representativePhone),
+      startDate: agreementForm.startDate,
+      endDate: nullable(agreementForm.endDate),
+      subscriptionPlan: nullable(agreementForm.subscriptionPlan),
+      amountSar,
+      billingTerms: nullable(agreementForm.billingTerms),
+      renewalTerms: nullable(agreementForm.renewalTerms),
+      cancellationTerms: nullable(agreementForm.cancellationTerms),
+      obligations: nullable(agreementForm.obligations),
+      notes: nullable(agreementForm.notes),
+      documentUrl: nullable(agreementForm.documentUrl),
+      signedAt: nullable(agreementForm.signedAt) ? new Date(agreementForm.signedAt).toISOString() : null,
+      signedByName: nullable(agreementForm.signedByName),
+      signedByTitle: nullable(agreementForm.signedByTitle),
+    };
+
+    const onSuccess = () => {
+      setShowAgreementForm(false);
+      setEditingAgreement(null);
+      void invalidateAgreements();
+      toast({ title: editingAgreement ? "تم تحديث الاتفاقية" : "تمت إضافة الاتفاقية" });
+    };
+    const onError = (error: unknown) => toast({ variant: "destructive", title: apiErrorMessage(error) });
+    if (editingAgreement) {
+      updateAgreement.mutate({ agreementId: editingAgreement.id, data: payload satisfies UpdateAdminAgreementRequest }, { onSuccess, onError });
+    } else {
+      createAgreement.mutate({ data: payload satisfies CreateAdminAgreementRequest }, { onSuccess, onError });
+    }
+  };
+
+  const isSavingAgreement = createAgreement.isPending || updateAgreement.isPending;
+
+  return (
+    <div className="space-y-8" dir="rtl">
+      <section className="rounded-[1.5rem] border bg-card p-5 shadow-sm md:p-6">
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-primary/10 p-2.5 text-primary"><Building2 className="h-5 w-5" /></div>
+            <div>
+              <h2 className="text-lg font-black">بيانات الشركة</h2>
+              <p className="text-sm text-muted-foreground">بيانات الاتصال والبيانات النظامية لمنصة سيت منيو.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={saveCompany}
+            disabled={companyMutation.isPending || companyQuery.isLoading}
+            className="h-10 rounded-xl bg-primary px-5 text-sm font-black text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+          >
+            <span className="inline-flex items-center gap-2"><Save className="h-4 w-4" />{companyMutation.isPending ? "جارٍ الحفظ..." : "حفظ البيانات"}</span>
+          </button>
+        </div>
+        {companyQuery.isError ? (
+          <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+            تعذّر تحميل بيانات الشركة. <button type="button" onClick={() => void companyQuery.refetch()} className="font-black underline">إعادة المحاولة</button>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            <div>
+              <h3 className="mb-3 text-sm font-black">البيانات النظامية</h3>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <InputField label="اسم الشركة" value={companyForm.companyName} onChange={(value) => updateCompany("companyName", value)} required />
+                <InputField label="الاسم القانوني" value={companyForm.legalName} onChange={(value) => updateCompany("legalName", value)} />
+                <InputField label="السجل التجاري" value={companyForm.commercialRegNumber} onChange={(value) => updateCompany("commercialRegNumber", value)} dir="ltr" />
+                <InputField label="الرقم الضريبي" value={companyForm.vatNumber} onChange={(value) => updateCompany("vatNumber", value)} dir="ltr" />
+              </div>
+            </div>
+            <div>
+              <h3 className="mb-3 text-sm font-black">قنوات التواصل</h3>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <InputField label="البريد العام" value={companyForm.generalEmail} onChange={(value) => updateCompany("generalEmail", value)} type="email" dir="ltr" />
+                <InputField label="البريد التقني" value={companyForm.technicalEmail} onChange={(value) => updateCompany("technicalEmail", value)} type="email" dir="ltr" />
+                <InputField label="بريد الفواتير" value={companyForm.billingEmail} onChange={(value) => updateCompany("billingEmail", value)} type="email" dir="ltr" />
+                <InputField label="رقم الهاتف" value={companyForm.phone} onChange={(value) => updateCompany("phone", value)} type="tel" dir="ltr" />
+                <InputField label="واتساب" value={companyForm.whatsapp} onChange={(value) => updateCompany("whatsapp", value)} type="tel" dir="ltr" />
+                <InputField label="الموقع الإلكتروني" value={companyForm.website} onChange={(value) => updateCompany("website", value)} type="url" placeholder="https://" dir="ltr" />
+              </div>
+            </div>
+            <div>
+              <h3 className="mb-3 text-sm font-black">الموقع والعنوان</h3>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <InputField label="العنوان" value={companyForm.address} onChange={(value) => updateCompany("address", value)} />
+                <InputField label="المدينة" value={companyForm.city} onChange={(value) => updateCompany("city", value)} />
+                <InputField label="رابط خرائط Google" value={companyForm.googleMapsUrl} onChange={(value) => updateCompany("googleMapsUrl", value)} type="url" placeholder="https://" dir="ltr" />
+                <div className="grid grid-cols-2 gap-2">
+                  <InputField label="خط العرض" value={companyForm.latitude} onChange={(value) => updateCompany("latitude", value)} dir="ltr" />
+                  <InputField label="خط الطول" value={companyForm.longitude} onChange={(value) => updateCompany("longitude", value)} dir="ltr" />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-[1.5rem] border bg-card p-5 shadow-sm md:p-6">
+        <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-violet-500/10 p-2.5 text-violet-700"><FileSignature className="h-5 w-5" /></div>
+            <div>
+              <h2 className="text-lg font-black">الاتفاقيات</h2>
+              <p className="text-sm text-muted-foreground">سجل العقود المرتبطة بالمنشآت، مع الشروط والتوقيعات ومراجع المستندات.</p>
+            </div>
+          </div>
+          <button type="button" onClick={openCreateAgreement} className="h-10 rounded-xl bg-primary px-5 text-sm font-black text-primary-foreground transition hover:opacity-90">
+            <span className="inline-flex items-center gap-2"><Plus className="h-4 w-4" />إضافة اتفاقية</span>
+          </button>
+        </div>
+        <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_190px]">
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث برقم الاتفاقية أو اسم الطرف..." className="h-10 rounded-xl border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary" />
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as AgreementStatus | "all")} className="h-10 rounded-xl border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary">
+            <option value="all">كل الحالات</option>
+            {(Object.keys(statusLabels) as AgreementStatus[]).map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
+          </select>
+        </div>
+        {agreementsQuery.isLoading ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">جارٍ تحميل الاتفاقيات...</p>
+        ) : agreementsQuery.isError ? (
+          <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-center text-sm text-destructive">
+            تعذّر تحميل الاتفاقيات. <button type="button" onClick={() => void agreementsQuery.refetch()} className="font-black underline">إعادة المحاولة</button>
+          </div>
+        ) : agreementsQuery.data?.length === 0 ? (
+          <div className="rounded-2xl border border-dashed p-10 text-center">
+            <FileSignature className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+            <p className="font-bold">لا توجد اتفاقيات مطابقة</p>
+            <p className="mt-1 text-sm text-muted-foreground">أضف أول اتفاقية لتوثيق العلاقة مع منشأة أو مالك.</p>
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-2xl border">
+            <div className="overflow-x-auto">
+              <table className="min-w-[800px] w-full text-right text-sm">
+                <thead className="bg-muted/50 text-xs text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-3 font-bold">رقم الاتفاقية</th>
+                    <th className="px-4 py-3 font-bold">المنشأة / الطرف</th>
+                    <th className="px-4 py-3 font-bold">النوع</th>
+                    <th className="px-4 py-3 font-bold">المدة</th>
+                    <th className="px-4 py-3 font-bold">الحالة</th>
+                    <th className="px-4 py-3 font-bold">مستند</th>
+                    <th className="px-4 py-3 font-bold"><span className="sr-only">إجراءات</span></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {agreementsQuery.data?.map((agreement) => (
+                    <tr key={agreement.id} className="hover:bg-muted/30">
+                      <td className="px-4 py-3 font-black">{agreement.agreementNumber}</td>
+                      <td className="px-4 py-3">
+                        <p className="font-bold">{agreement.restaurantName || agreement.partyName}</p>
+                        <p className="text-xs text-muted-foreground">{agreement.partyName}</p>
+                      </td>
+                      <td className="px-4 py-3">{agreement.agreementType}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">{agreement.startDate} {agreement.endDate ? `— ${agreement.endDate}` : "— مفتوحة"}</td>
+                      <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-black ${statusClasses[agreement.status]}`}>{statusLabels[agreement.status]}</span></td>
+                      <td className="px-4 py-3">
+                        {agreement.documentUrl ? <a href={agreement.documentUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="h-3.5 w-3.5" />فتح</a> : <span className="text-xs text-muted-foreground">—</span>}
+                      </td>
+                      <td className="px-4 py-3"><button type="button" onClick={() => openEditAgreement(agreement)} className="inline-flex h-8 items-center gap-1 rounded-lg border px-3 text-xs font-bold hover:bg-muted"><Pencil className="h-3.5 w-3.5" />تعديل</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {showAgreementForm && (
+        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-0 backdrop-blur-sm md:items-center md:p-5">
+          <div className="flex max-h-[95dvh] w-full max-w-4xl flex-col rounded-t-[2rem] bg-background shadow-2xl md:rounded-[2rem]">
+            <div className="flex items-center gap-3 border-b px-5 py-4">
+              <FileSignature className="h-5 w-5 text-primary" />
+              <h3 className="flex-1 text-base font-black">{editingAgreement ? "تعديل الاتفاقية" : "إضافة اتفاقية"}</h3>
+              <button type="button" onClick={() => setShowAgreementForm(false)} className="grid h-9 w-9 place-items-center rounded-full bg-muted hover:bg-muted/80"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5">
+              <div className="space-y-7">
+                <div>
+                  <h4 className="mb-3 text-sm font-black">التعريف والارتباط</h4>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <label className="space-y-1.5 block">
+                      <span className="text-xs font-bold text-muted-foreground">المنشأة المرتبطة<span className="text-destructive mr-1">*</span></span>
+                      <select value={agreementForm.restaurantId} required onChange={(event) => updateAgreementForm("restaurantId", event.target.value)} className="h-10 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary">
+                        <option value="">اختر منشأة</option>
+                        {restaurants.map((restaurant) => <option key={restaurant.id} value={restaurant.id}>{restaurant.name}</option>)}
+                      </select>
+                    </label>
+                    <InputField label="رقم الاتفاقية" value={agreementForm.agreementNumber} onChange={(value) => updateAgreementForm("agreementNumber", value)} required />
+                    <InputField label="نوع الاتفاقية" value={agreementForm.agreementType} onChange={(value) => updateAgreementForm("agreementType", value)} required />
+                    <label className="space-y-1.5 block">
+                      <span className="text-xs font-bold text-muted-foreground">الحالة</span>
+                      <select value={agreementForm.status} onChange={(event) => updateAgreementForm("status", event.target.value)} className="h-10 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary">
+                        {(Object.keys(statusLabels) as AgreementStatus[]).map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                </div>
+                <div>
+                  <h4 className="mb-3 text-sm font-black">الطرف الآخر والممثل</h4>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                    <InputField label="اسم الطرف الآخر" value={agreementForm.partyName} onChange={(value) => updateAgreementForm("partyName", value)} required />
+                    <InputField label="السجل التجاري للطرف" value={agreementForm.partyCommercialRegNumber} onChange={(value) => updateAgreementForm("partyCommercialRegNumber", value)} dir="ltr" />
+                    <InputField label="الرقم الضريبي للطرف" value={agreementForm.partyVatNumber} onChange={(value) => updateAgreementForm("partyVatNumber", value)} dir="ltr" />
+                    <InputField label="اسم الممثل" value={agreementForm.representativeName} onChange={(value) => updateAgreementForm("representativeName", value)} />
+                    <InputField label="صفة الممثل" value={agreementForm.representativeTitle} onChange={(value) => updateAgreementForm("representativeTitle", value)} />
+                    <InputField label="بريد الممثل" value={agreementForm.representativeEmail} onChange={(value) => updateAgreementForm("representativeEmail", value)} type="email" dir="ltr" />
+                    <InputField label="هاتف الممثل" value={agreementForm.representativePhone} onChange={(value) => updateAgreementForm("representativePhone", value)} type="tel" dir="ltr" />
+                  </div>
+                </div>
+                <div>
+                  <h4 className="mb-3 text-sm font-black">المدة والقيمة</h4>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+                    <InputField label="تاريخ البداية" value={agreementForm.startDate} onChange={(value) => updateAgreementForm("startDate", value)} type="date" required dir="ltr" />
+                    <InputField label="تاريخ النهاية" value={agreementForm.endDate} onChange={(value) => updateAgreementForm("endDate", value)} type="date" dir="ltr" />
+                    <InputField label="الخطة / الباقة" value={agreementForm.subscriptionPlan} onChange={(value) => updateAgreementForm("subscriptionPlan", value)} />
+                    <InputField label="المبلغ (ر.س)" value={agreementForm.amountSar} onChange={(value) => updateAgreementForm("amountSar", value)} type="number" dir="ltr" />
+                  </div>
+                </div>
+                <div>
+                  <h4 className="mb-3 text-sm font-black">الشروط والملاحظات</h4>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <TextAreaField label="شروط الفوترة" value={agreementForm.billingTerms} onChange={(value) => updateAgreementForm("billingTerms", value)} />
+                    <TextAreaField label="شروط التجديد" value={agreementForm.renewalTerms} onChange={(value) => updateAgreementForm("renewalTerms", value)} />
+                    <TextAreaField label="شروط الإلغاء" value={agreementForm.cancellationTerms} onChange={(value) => updateAgreementForm("cancellationTerms", value)} />
+                    <TextAreaField label="الالتزامات" value={agreementForm.obligations} onChange={(value) => updateAgreementForm("obligations", value)} />
+                    <TextAreaField label="ملاحظات داخلية" value={agreementForm.notes} onChange={(value) => updateAgreementForm("notes", value)} />
+                  </div>
+                </div>
+                <div>
+                  <h4 className="mb-3 text-sm font-black">التوقيع والمستند</h4>
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+                    <InputField label="رابط المستند" value={agreementForm.documentUrl} onChange={(value) => updateAgreementForm("documentUrl", value)} type="url" placeholder="https://" dir="ltr" />
+                    <InputField label="تاريخ التوقيع" value={agreementForm.signedAt} onChange={(value) => updateAgreementForm("signedAt", value)} type="datetime-local" dir="ltr" />
+                    <InputField label="اسم الموقّع" value={agreementForm.signedByName} onChange={(value) => updateAgreementForm("signedByName", value)} />
+                    <InputField label="صفة الموقّع" value={agreementForm.signedByTitle} onChange={(value) => updateAgreementForm("signedByTitle", value)} />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="flex gap-3 border-t p-4">
+              <button type="button" onClick={saveAgreement} disabled={isSavingAgreement} className="h-10 flex-1 rounded-xl bg-primary text-sm font-black text-primary-foreground hover:opacity-90 disabled:opacity-60">
+                {isSavingAgreement ? "جارٍ الحفظ..." : "حفظ الاتفاقية"}
+              </button>
+              <button type="button" onClick={() => setShowAgreementForm(false)} className="h-10 rounded-xl border px-5 text-sm font-bold hover:bg-muted">إلغاء</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

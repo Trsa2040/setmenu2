@@ -19,3 +19,4 @@
 - [requireOwner admin bypass](requireOwner-admin-bypass.md) — requireOwner middleware always calls next() for adminAccountId sessions; use ownerOnly middleware for routes that need owner-or-admin access (no separate ownerOrAdmin needed).
 - [Owner branch ads](owner-branch-ads.md) — GET /owner/branches/:branchId/ads added (owner scoped); POST /owner/branches/:branchId/ads already existed; documented in openapi.yaml.
 - [Owner invoices endpoint](owner-invoices.md) — GET /owner/invoices combines subscription + ad invoices; supports type/status/limit/offset filters; OwnerInvoiceItem.notes is nullable; documented at openapi.yaml:2276.
+- [Agreement cross-field validation](agreement-cross-field-validation.md) — keep owner-or-restaurant business rules in the API route; generated OpenAPI schemas should expose optional links without fragile anyOf unions.
