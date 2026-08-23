@@ -181,8 +181,15 @@ export default function RegisterPage() {
         </div>
       </div>
 
-      {/* ── 1. بيانات الحساب والاتصال ── */}
-      <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleSubmit();
+        }}
+        className="space-y-6"
+      >
+        {/* ── 1. بيانات الحساب والاتصال ── */}
+        <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
         <CardHeader className="border-b px-6 py-4 bg-muted/30">
           <CardTitle className="font-black text-base flex items-center gap-2">
             <Mail className="h-4 w-4 text-primary" />
@@ -297,10 +304,10 @@ export default function RegisterPage() {
             </Field>
           </div>
         </CardContent>
-      </Card>
+        </Card>
 
-      {/* ── 2. البيانات التجارية والتوثيق ── */}
-      <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
+        {/* ── 2. البيانات التجارية والتوثيق ── */}
+        <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
         <CardHeader className="border-b px-6 py-4 bg-muted/30">
           <CardTitle className="font-black text-base flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-primary" />
@@ -374,10 +381,10 @@ export default function RegisterPage() {
             </Field>
           </div>
         </CardContent>
-      </Card>
+        </Card>
 
-      {/* ── 3. اتفاقية التسجيل ── */}
-      <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
+        {/* ── 3. اتفاقية التسجيل ── */}
+        <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
         <CardHeader className="border-b px-6 py-4 bg-muted/30">
           <CardTitle className="font-black text-base flex items-center gap-2">
             <FileText className="h-4 w-4 text-primary" />
@@ -417,32 +424,33 @@ export default function RegisterPage() {
           )}
           {fieldErrors.terms && <p className="text-xs text-red-500">{fieldErrors.terms}</p>}
         </CardContent>
-      </Card>
+        </Card>
 
-      {/* ── 4. Submit ── */}
-      <div className="space-y-3">
-        <Button
-          onClick={() => { void handleSubmit(); }}
-          disabled={registerMutation.isPending || !termsAccepted || !passwordIsStrong || isUploadingCr || agreementQuery.isLoading || agreementQuery.isError || !agreementQuery.data}
-          className="w-full h-12 rounded-2xl font-bold text-base shadow-lg shadow-primary/25 gap-2"
-        >
-          {registerMutation.isPending ? (
-            <><Loader2 className="h-4 w-4 animate-spin" /> جاري إنشاء الحساب...</>
-          ) : (
-            <><Building2 className="h-4 w-4" /> إنشاء حساب الإدارة الرئيسية</>
-          )}
-        </Button>
+        {/* ── 4. Submit ── */}
+        <div className="space-y-3">
+          <Button
+            type="submit"
+            disabled={registerMutation.isPending || !termsAccepted || !passwordIsStrong || isUploadingCr || agreementQuery.isLoading || agreementQuery.isError || !agreementQuery.data}
+            className="w-full h-12 rounded-2xl font-bold text-base shadow-lg shadow-primary/25 gap-2"
+          >
+            {registerMutation.isPending ? (
+              <><Loader2 className="h-4 w-4 animate-spin" /> جاري إنشاء الحساب...</>
+            ) : (
+              <><Building2 className="h-4 w-4" /> إنشاء حساب الإدارة الرئيسية</>
+            )}
+          </Button>
 
-        <div className="rounded-xl bg-blue-50 border border-blue-200 p-4 text-sm text-blue-700 text-center leading-6">
-          بعد إنشاء الحساب سنرسل رابط تأكيد إلى بريدك الإلكتروني. فعّل البريد أولًا، ثم سجّل الدخول لإدارة منشأتك.
+          <div className="rounded-xl bg-blue-50 border border-blue-200 p-4 text-sm text-blue-700 text-center leading-6">
+            بعد إنشاء الحساب سنرسل رابط تأكيد إلى بريدك الإلكتروني. فعّل البريد أولًا، ثم سجّل الدخول لإدارة منشأتك.
+          </div>
+
+          <div className="text-center">
+            <Link href="/vendor/login" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+              ← العودة لصفحة الإدارة
+            </Link>
+          </div>
         </div>
-
-        <div className="text-center">
-          <Link href="/vendor/login" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-            ← العودة لصفحة الإدارة
-          </Link>
-        </div>
-      </div>
+      </form>
 
     </div>
   );
