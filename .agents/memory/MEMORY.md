@@ -21,3 +21,4 @@
 - [Owner invoices endpoint](owner-invoices.md) — GET /owner/invoices combines subscription + ad invoices; supports type/status/limit/offset filters; OwnerInvoiceItem.notes is nullable; documented at openapi.yaml:2276.
 - [Agreement cross-field validation](agreement-cross-field-validation.md) — keep owner-or-restaurant business rules in the API route; generated OpenAPI schemas should expose optional links without fragile anyOf unions.
 - [Registration agreement version history](registration-agreement-version-history.md) — agreement versions map immutably to one text; backfill historical acceptances and fail closed on conflicts.
+- [Owner email verification security](owner-email-verification-security.md) — activation links use a configured canonical URL, atomic redemption, and database-backed resend limits.
