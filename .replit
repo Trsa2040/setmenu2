@@ -24,3 +24,9 @@ channel = "stable-25_05"
 
 [objectStorage]
 defaultBucketID = "replit-objstore-736e20b2-5887-49ea-8461-9ac9ffa2a079"
+
+[userenv]
+
+[userenv.shared]
+SET_MENU_EMAIL_FROM = "no-reply@setmenu.com"
+SET_MENU_PUBLIC_URL = "https://document-manager-turkialobaykah.replit.app"
