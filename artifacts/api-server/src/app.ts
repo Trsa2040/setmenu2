@@ -37,7 +37,10 @@ if (!sessionSecret) throw new Error("SESSION_SECRET env var is required");
 
 const databaseUrl = process.env["DATABASE_URL"];
 if (!databaseUrl) throw new Error("DATABASE_URL env var is required");
-if (process.env.NODE_ENV === "production") validateEmailVerificationConfiguration();
+// Email verification is part of the registration flow in every running app.
+// Validate its sender and public URL at startup so a missing configuration
+// cannot surface later as a failed "resend link" request for an owner.
+if (process.env.NODE_ENV !== "test") validateEmailVerificationConfiguration();
 
 const PgSession = connectPgSimple(session);
 
