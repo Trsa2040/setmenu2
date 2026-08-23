@@ -1154,8 +1154,32 @@ export function OwnerAccountsTab({ onViewOwnerRestaurants }: { onViewOwnerRestau
   const [showCreateOwner, setShowCreateOwner] = useState(false);
   const [createOwnerForm, setCreateOwnerForm] = useState({ name: "", email: "", phone: "", password: "" });
   const createOwner = useCreateAdminOwnerAccount();
+  const deleteOwner = useDeleteAdminOwnerAccount();
+  const [ownerPendingDeletion, setOwnerPendingDeletion] = useState<{
+    id: number;
+    name: string;
+    email: string;
+    restaurantCount: number;
+  } | null>(null);
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
+  const confirmPermanentOwnerDelete = () => {
+    if (!ownerPendingDeletion || ownerPendingDeletion.restaurantCount > 0) return;
+    deleteOwner.mutate(
+      { ownerId: ownerPendingDeletion.id },
+      {
+        onSuccess: () => {
+          toast({ title: "تم حذف حساب المشترك نهائياً", description: `تم حذف "${ownerPendingDeletion.name}" من النظام.` });
+          queryClient.invalidateQueries({ queryKey: getListAdminOwnerAccountsQueryKey() });
+          setOwnerPendingDeletion(null);
+        },
+        onError: (err: unknown) => {
+          toast({ variant: "destructive", title: "تعذّر الحذف", description: syncApiErrorMsg(err) });
+        },
+      },
+    );
+  };
 
   const filtered = owners
     .filter((o) => {
@@ -1370,18 +1394,36 @@ export function OwnerAccountsTab({ onViewOwnerRestaurants }: { onViewOwnerRestau
                     {new Date(owner.createdAt).toLocaleDateString("ar-SA")}
                   </TableCell>
                   <TableCell>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setSelectedOwnerId(owner.id); }}
-                      className="h-8 px-4 rounded-xl bg-primary/10 hover:bg-primary hover:text-white text-primary font-black text-xs flex items-center gap-1.5 transition-colors"
-                    >
-                      <Eye className="h-3.5 w-3.5" /> إدارة
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setSelectedOwnerId(owner.id); }}
+                        className="h-8 px-4 rounded-xl bg-primary/10 hover:bg-primary hover:text-white text-primary font-black text-xs flex items-center gap-1.5 transition-colors"
+                      >
+                        <Eye className="h-3.5 w-3.5" /> إدارة
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOwnerPendingDeletion({
+                            id: owner.id,
+                            name: owner.name,
+                            email: owner.email,
+                            restaurantCount: owner.restaurantCount ?? 0,
+                          });
+                        }}
+                        className="h-8 w-8 rounded-xl border border-red-200 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-colors flex items-center justify-center"
+                        title="حذف حساب المشترك نهائياً"
+                        aria-label={`حذف حساب ${owner.name} نهائياً`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
+                  <TableCell colSpan={10} className="text-center py-12 text-muted-foreground">
                     {search || filterStatus !== "all" ? "لا توجد نتائج" : "لا يوجد حسابات مسجلة حتى الآن"}
                   </TableCell>
                 </TableRow>
@@ -1390,6 +1432,38 @@ export function OwnerAccountsTab({ onViewOwnerRestaurants }: { onViewOwnerRestau
           </Table>
         )}
       </div>
+
+      <AlertDialog
+        open={ownerPendingDeletion !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleteOwner.isPending) setOwnerPendingDeletion(null);
+        }}
+      >
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-red-700">
+              <Trash2 className="h-5 w-5" /> حذف حساب المشترك نهائياً
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-right leading-6">
+              {ownerPendingDeletion?.restaurantCount
+                ? `لا يمكن حذف "${ownerPendingDeletion.name}" حالياً لأنه مرتبط بـ ${ownerPendingDeletion.restaurantCount} منشأة. احذف المنشآت نهائياً من الأرشيف أولاً، ثم أعد المحاولة.`
+                : `سيُحذف حساب "${ownerPendingDeletion?.name ?? ""}" (${ownerPendingDeletion?.email ?? ""}) نهائياً ولا يمكن التراجع عن هذا الإجراء.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteOwner.isPending}>إلغاء</AlertDialogCancel>
+            <button
+              type="button"
+              onClick={confirmPermanentOwnerDelete}
+              disabled={deleteOwner.isPending || (ownerPendingDeletion?.restaurantCount ?? 0) > 0}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-red-600 px-4 text-sm font-bold text-white transition-colors hover:bg-red-700 disabled:pointer-events-none disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4" />
+              {deleteOwner.isPending ? "جاري الحذف..." : "تأكيد الحذف النهائي"}
+            </button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
