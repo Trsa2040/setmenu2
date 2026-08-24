@@ -9,6 +9,17 @@ import { logAudit } from "../lib/adminAuditLog";
 const router = Router();
 const superAdminOnly = requireAdmin(["super_admin"]);
 
+// Keep this as a Drizzle-built fragment so table names remain correct when the
+// database schema is namespaced/prefixed.
+const paidOwnerRevenue = sql<number>`COALESCE((
+  SELECT SUM(${subscriptionInvoicesTable.amount})
+  FROM ${subscriptionInvoicesTable}
+  INNER JOIN ${restaurantsTable}
+    ON ${restaurantsTable.id} = ${subscriptionInvoicesTable.restaurantId}
+  WHERE ${restaurantsTable.ownerAccountId} = ${ownerAccountsTable.id}
+    AND ${subscriptionInvoicesTable.status} = 'paid'
+), 0)`;
+
 // Safe fields — never expose passwordHash
 function formatOwner(
   o: typeof ownerAccountsTable.$inferSelect,
@@ -144,7 +155,7 @@ router.get(
       createdAt:       desc(ownerAccountsTable.createdAt),
       name:            asc(ownerAccountsTable.name),
       restaurantCount: desc(sql`count(${restaurantsTable.id})`),
-      totalRevenuePaid: desc(sql`COALESCE((SELECT SUM(si.amount) FROM subscription_invoices si INNER JOIN restaurants r2 ON r2.id = si.restaurant_id WHERE r2.owner_account_id = ${ownerAccountsTable.id} AND si.status = 'paid'), 0)`),
+      totalRevenuePaid: desc(paidOwnerRevenue),
     };
     const ownerOrderBy = ownerOrderByMap[rawOwnerSort] ?? ownerOrderByMap.id;
 
@@ -162,7 +173,7 @@ router.get(
           createdAt: ownerAccountsTable.createdAt,
           restaurantCount: count(restaurantsTable.id),
           activeSubscriptionCount: sql<number>`count(case when ${restaurantsTable.subscriptionStatus} = 'active' and ${restaurantsTable.subscriptionEndsAt}::date >= current_date then 1 end)`,
-          totalRevenuePaid: sql<string>`COALESCE((SELECT SUM(si.amount) FROM subscription_invoices si INNER JOIN restaurants r2 ON r2.id = si.restaurant_id WHERE r2.owner_account_id = ${ownerAccountsTable.id} AND si.status = 'paid'), 0)`,
+          totalRevenuePaid: paidOwnerRevenue,
         })
         .from(ownerAccountsTable)
         .leftJoin(

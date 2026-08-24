@@ -1754,6 +1754,7 @@ type AdminTab = "restaurants" | "cafes" | "ads" | "invoices" | "subscription-inv
 
 function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [tab, setTab] = useState<AdminTab>("restaurants");
+  const [ownerCreatedSince, setOwnerCreatedSince] = useState<string | null>(null);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showAdForm, setShowAdForm] = useState(false);
   const [previewId, setPreviewId] = useState<number | null>(null);
@@ -2441,6 +2442,12 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     setAdsListSearch("");
   };
 
+  const openOwners = (createdSince: string | null = null) => {
+    if (!canAccessStaff) return;
+    setOwnerCreatedSince(createdSince);
+    setTab("owners");
+  };
+
   const canUseKpiAction = (action: string) => {
     if ([
       "restaurants", "approved-restaurants", "active-subscriptions", "expired-subscriptions",
@@ -2449,7 +2456,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     ].includes(action)) return canAccessRestaurants;
     if (["ads-active", "ad-invoices-pending", "ad-invoices-overdue"].includes(action)) return canAccessAds;
     if (["subscription-invoices", "subscription-invoices-pending", "subscription-invoices-overdue"].includes(action)) return canAccessSubscriptions;
-    if (action === "archive" || action === "owners") return canAccessStaff;
+    if (action === "archive" || action === "owners" || action === "new-owners") return canAccessStaff;
     return false;
   };
 
@@ -2492,8 +2499,13 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         openCafes();
         break;
       case "owners":
-        if (canAccessStaff) setTab("owners");
+        openOwners();
         break;
+      case "new-owners": {
+        const now = new Date();
+        openOwners(new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10));
+        break;
+      }
       case "new-restaurants": {
         const now = new Date();
         openRestaurants({
@@ -2606,7 +2618,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           { label: "منشآت جديدة هذا الشهر", value: (overview as { newRestaurantsThisMonth?: number }).newRestaurantsThisMonth ?? 0, icon: Store, action: "new-restaurants", color: "bg-lime-100 text-lime-700", numColor: "text-lime-700", format: "number" },
           { label: "اشتراكات تنتهي هذا الشهر", value: (overview as { expiringThisMonth?: number }).expiringThisMonth ?? 0, icon: AlertTriangle, action: "expiring-this-month", color: "bg-yellow-100 text-yellow-700", numColor: "text-yellow-700", format: "number" },
           { label: "منشآت مخفية", value: (overview as { hiddenRestaurantsCount?: number }).hiddenRestaurantsCount ?? 0, icon: EyeOff, action: "hidden-restaurants", color: "bg-slate-100 text-slate-600", numColor: "text-slate-600", format: "number" },
-          { label: "ملاك جدد هذا الشهر", value: (overview as { newOwnersThisMonth?: number }).newOwnersThisMonth ?? 0, icon: User, action: "owners", color: "bg-blue-100 text-blue-700", numColor: "text-blue-700", format: "number" },
+          { label: "ملاك جدد هذا الشهر", value: (overview as { newOwnersThisMonth?: number }).newOwnersThisMonth ?? 0, icon: User, action: "new-owners", color: "bg-blue-100 text-blue-700", numColor: "text-blue-700", format: "number" },
           { label: "إعلانات نشطة", value: overview.totalActiveAds, icon: Megaphone, action: "ads-active", color: "bg-rose-100 text-rose-600", numColor: "text-rose-600", format: "number" },
           { label: "فواتير اشتراك معلقة", value: overview.pendingSubscriptionRequests, icon: FileText, action: "subscription-invoices-pending", color: "bg-purple-100 text-purple-600", numColor: "text-purple-600", format: "number" },
           { label: "اشتراكات تنتهي قريباً", value: (overview as { expiring7DaysCount?: number }).expiring7DaysCount ?? 0, icon: AlertTriangle, action: "expiring-soon", color: "bg-yellow-100 text-yellow-600", numColor: "text-yellow-600", format: "number" },
@@ -2911,7 +2923,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         {tabs.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
-            onClick={() => { setTab(key); if (key !== "restaurants" && key !== "cafes") { setUnreadMsgFilter(false); setHasAdminNotesFilter(false); setRestaurantSubStatusFilter("all"); setRestaurantVenueTypeFilter("all"); setRequiresReApprovalFilter(false); setExpiryFilter("all"); setRestaurantStatusFilter("all"); setRestaurantCityFilter(""); setRestaurantSearch(""); setRestaurantCreatedFrom(""); setRestaurantCreatedTo(""); } }}
+            onClick={() => { if (key === "owners") setOwnerCreatedSince(null); setTab(key); if (key !== "restaurants" && key !== "cafes") { setUnreadMsgFilter(false); setHasAdminNotesFilter(false); setRestaurantSubStatusFilter("all"); setRestaurantVenueTypeFilter("all"); setRequiresReApprovalFilter(false); setExpiryFilter("all"); setRestaurantStatusFilter("all"); setRestaurantCityFilter(""); setRestaurantSearch(""); setRestaurantCreatedFrom(""); setRestaurantCreatedTo(""); } }}
             className={cn(
               "relative shrink-0 flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-sm font-bold transition-all whitespace-nowrap",
               tab === key ? "bg-white shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
@@ -5209,7 +5221,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {tab === "staff" && <StaffTab />}
 
       {/* ── Owner Accounts Tab ── */}
-      {tab === "owners" && <OwnerAccountsTab onViewOwnerRestaurants={(ownerName) => { setRestaurantSearch(ownerName); setTab("restaurants"); }} />}
+      {tab === "owners" && <OwnerAccountsTab createdSince={ownerCreatedSince} onViewOwnerRestaurants={(ownerName) => { setRestaurantSearch(ownerName); setTab("restaurants"); }} />}
 
       {/* ── Cities Tab ── */}
       {tab === "cities" && <CitiesTab />}

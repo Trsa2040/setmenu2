@@ -1144,7 +1144,13 @@ function OwnerDetailDialog({
   );
 }
 
-export function OwnerAccountsTab({ onViewOwnerRestaurants }: { onViewOwnerRestaurants?: (ownerName: string) => void } = {}) {
+export function OwnerAccountsTab({
+  onViewOwnerRestaurants,
+  createdSince,
+}: {
+  onViewOwnerRestaurants?: (ownerName: string) => void;
+  createdSince?: string | null;
+} = {}) {
   const { data: owners = [], isLoading } = useListAdminOwnerAccounts();
   const [selectedOwnerId, setSelectedOwnerId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
@@ -1191,7 +1197,8 @@ export function OwnerAccountsTab({ onViewOwnerRestaurants }: { onViewOwnerRestau
         filterStatus === "all" ||
         (filterStatus === "active" && o.isActive) ||
         (filterStatus === "suspended" && !o.isActive);
-      return matchesSearch && matchesStatus;
+      const matchesCreatedSince = !createdSince || o.createdAt.slice(0, 10) >= createdSince;
+      return matchesSearch && matchesStatus && matchesCreatedSince;
     })
     .slice()
     .sort((a, b) => {
@@ -1275,7 +1282,9 @@ export function OwnerAccountsTab({ onViewOwnerRestaurants }: { onViewOwnerRestau
             <h2 className="text-xl font-black flex items-center gap-2">
               <Users className="w-5 h-5 text-primary" /> الحسابات المشتركة
             </h2>
-            <p className="text-sm text-muted-foreground mt-1">جميع حسابات أصحاب المنشآت المسجلة في المنصة</p>
+            <p className="text-sm text-muted-foreground mt-1">
+              {createdSince ? "حسابات أصحاب المنشآت المسجلة منذ بداية الشهر الحالي" : "جميع حسابات أصحاب المنشآت المسجلة في المنصة"}
+            </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-sm font-bold text-muted-foreground bg-muted/60 px-3 py-1.5 rounded-xl">{owners.length} إجمالي</span>
@@ -1424,7 +1433,7 @@ export function OwnerAccountsTab({ onViewOwnerRestaurants }: { onViewOwnerRestau
               {filtered.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={10} className="text-center py-12 text-muted-foreground">
-                    {search || filterStatus !== "all" ? "لا توجد نتائج" : "لا يوجد حسابات مسجلة حتى الآن"}
+                    {search || filterStatus !== "all" || createdSince ? "لا توجد نتائج" : "لا يوجد حسابات مسجلة حتى الآن"}
                   </TableCell>
                 </TableRow>
               )}
