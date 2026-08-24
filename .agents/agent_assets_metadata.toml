@@ -6,3 +6,10 @@ id = "FYRSx5ArcYN5l1lU4iVeK"
 uri = "file://set-menu-project.tar.gz"
 type = "unspecified"
 title = "سيت منيو — المشروع الكامل"
+
+[[outputs]]
+id = "cmwGom954K1p7PoBq6vYR"
+uri = "file://outputs/set-menu-feasibility-study.docx"
+type = "word_document"
+title = "دراسة جدوى مشروع Set Menu"
+description = "دراسة جدوى عربية مفصلة تشمل السوق، المنافسين، نموذج الإيرادات، التسعير، التوقعات المالية، نقطة التعادل، الميزانية، خطة التسويق، التشغيل، المخاطر، وخارطة الطريق."
