@@ -6,6 +6,7 @@ import { Heart, MapPin, Phone, Share2, CheckCircle2, Star, UtensilsCrossed, Sun,
 import { useFavorites } from "@/hooks/use-favorites";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { useVisitorAuth } from "@/components/visitor-auth";
 
 const MEAL_META: Record<string, { label: string; icon: typeof Sun; bg: string; badge: string }> = {
   breakfast: { label: "فطور", icon: Sun, bg: "bg-amber-50", badge: "bg-amber-100 text-amber-700" },
@@ -62,6 +63,7 @@ export default function RestaurantDetail() {
   const { toggleFavorite, isFavorite } = useFavorites();
   const recordEvent = useRecordRestaurantEvent();
   const rateRestaurant = useRateRestaurant();
+  const { requireVerification } = useVisitorAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [ratingOpen, setRatingOpen] = useState(false);
@@ -212,7 +214,9 @@ export default function RestaurantDetail() {
             onFav={() => toggleFavorite(restaurant.id)}
             onShare={() => handleAction("share")}
             hasRated={hasRated}
-            onRating={() => { if (!hasRated) setRatingOpen(true); }}
+            onRating={() => {
+              if (!hasRated) requireVerification(() => setRatingOpen(true), "تحقق من رقم جوالك قبل إضافة تقييمك.");
+            }}
             onImageClick={(idx) => openLightbox(heroSlides.map((s) => ({ url: s.url, alt: s.alt ?? restaurant.name })), idx)}
           />
         );
@@ -496,7 +500,8 @@ export default function RestaurantDetail() {
                   onMouseEnter={() => !rateRestaurant.isPending && !hasRated && setHoverStar(n)}
                   onMouseLeave={() => setHoverStar(0)}
                   onClick={() => {
-                    rateRestaurant.mutate(
+                    requireVerification(() => {
+                      rateRestaurant.mutate(
                       { restaurantId, data: { stars: n } },
                       {
                         onSuccess: () => {
@@ -516,7 +521,8 @@ export default function RestaurantDetail() {
                           }
                         },
                       }
-                    );
+                      );
+                    }, "تحقق من رقم جوالك قبل إضافة تقييمك.");
                   }}
                   className="transition-transform active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
                 >

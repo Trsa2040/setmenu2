@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Heart, UtensilsCrossed, Coffee, User, LayoutDashboard } from "lucide-react";
+import { Heart, UtensilsCrossed, Coffee, LifeBuoy, LayoutDashboard } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFavorites } from "@/hooks/use-favorites";
 
@@ -20,6 +20,7 @@ export function VisitorLayout({ children }: LayoutProps) {
     { href: "/", icon: UtensilsCrossed, label: "مطاعم" },
     { href: "/cafes", icon: Coffee, label: "كفيهات" },
     { href: "/favorites", icon: Heart, label: "المفضلة" },
+    { href: "/contact", icon: LifeBuoy, label: "اتصل بنا" },
   ];
 
   const isActive = (href: string) =>

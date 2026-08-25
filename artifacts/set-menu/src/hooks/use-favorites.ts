@@ -1,33 +1,37 @@
-import { useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  getListVisitorFavoritesQueryKey,
+  useAddVisitorFavorite,
+  useListVisitorFavorites,
+  useRemoveVisitorFavorite,
+} from "@workspace/api-client-react";
+import { useVisitorAuth } from "@/components/visitor-auth";
 
 export function useFavorites() {
-  const [favorites, setFavorites] = useState<number[]>(() => {
-    try {
-      const item = window.localStorage.getItem("set-menu-favorites");
-      return item ? JSON.parse(item) : [];
-    } catch (error) {
-      console.error(error);
-      return [];
-    }
-  });
+  const { isVerified, requireVerification } = useVisitorAuth();
+  const queryClient = useQueryClient();
+  const favoritesQuery = useListVisitorFavorites({ query: { queryKey: getListVisitorFavoritesQueryKey(), enabled: isVerified, retry: false } });
+  const addFavorite = useAddVisitorFavorite();
+  const removeFavorite = useRemoveVisitorFavorite();
+  const favorites = favoritesQuery.data?.restaurantIds ?? [];
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem("set-menu-favorites", JSON.stringify(favorites));
-    } catch (error) {
-      console.error(error);
-    }
-  }, [favorites]);
-
+  const refresh = () => queryClient.invalidateQueries({ queryKey: getListVisitorFavoritesQueryKey() });
   const toggleFavorite = (id: number) => {
-    setFavorites((prev) =>
-      prev.includes(id) ? prev.filter((favId) => favId !== id) : [...prev, id]
-    );
+    const run = async () => {
+      if (favorites.includes(id)) await removeFavorite.mutateAsync({ restaurantId: id });
+      else await addFavorite.mutateAsync({ restaurantId: id });
+      await refresh();
+    };
+    if (!isVerified) requireVerification(run, "تحقق من رقم جوالك لحفظ المنشآت في مفضلتك.");
+    else void run();
   };
 
-  const clearFavorites = () => setFavorites([]);
+  const clearFavorites = async () => {
+    await Promise.all(favorites.map((restaurantId) => removeFavorite.mutateAsync({ restaurantId })));
+    await refresh();
+  };
 
   const isFavorite = (id: number) => favorites.includes(id);
 
-  return { favorites, toggleFavorite, isFavorite, clearFavorites };
+  return { favorites, toggleFavorite, isFavorite, clearFavorites, isLoading: favoritesQuery.isLoading };
 }

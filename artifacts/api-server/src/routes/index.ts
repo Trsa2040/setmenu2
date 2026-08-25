@@ -10,6 +10,7 @@ import ownerRouter from "./owner";
 import adminAuthRouter from "./adminAuth";
 import staffRouter from "./staff";
 import ownerAccountsRouter from "./ownerAccounts";
+import visitorRouter from "./visitor";
 
 const router: IRouter = Router();
 
@@ -19,10 +20,11 @@ router.use(ownerRouter);
 router.use(healthRouter);
 router.use(citiesRouter);
 router.use(restaurantsRouter);
+router.use(visitorRouter);
+router.use(adsRouter);
+router.use(storageRouter);
 router.use(adminRouter);
 router.use(staffRouter);
 router.use(ownerAccountsRouter);
-router.use(adsRouter);
-router.use(storageRouter);
 
 export default router;

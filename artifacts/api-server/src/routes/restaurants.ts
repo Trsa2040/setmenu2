@@ -15,6 +15,7 @@ import {
   restaurantImagesTable,
   restaurantsTable,
   subscriptionInvoicesTable,
+  visitorRestaurantRatingsTable,
 } from "@workspace/db";
 import { MONTHLY_SUBSCRIPTION_PRICE_SAR, firstOfNextMonth } from "../lib/billingCron";
 import {
@@ -130,7 +131,7 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[], { includeIna
     coverImageUrl: ids.length === 1
       ? (images.find((i) => i.restaurantId === restaurant.id && i.imageType === "venue")?.url ?? null)
       : (coverImageMap.get(restaurant.id) ?? null),
-    requiresReApproval: restaurant.requiresReApproval,
+    requiresReApproval: restaurant.requiresReApproval ?? false,
     rejectionReason: restaurant.rejectionReason,
     // Admin/owner-only fields — included for full detail; stripped from public responses by the caller.
     shopLicenseImageUrl: restaurant.shopLicenseImageUrl,
@@ -682,7 +683,7 @@ router.get("/restaurants/:restaurantId", async (req, res): Promise<void> => {
           return ownerView;
         })()
       : (() => {
-          const { requiresReApproval: _r, rejectionReason: _rj, commercialRegImageUrl: _ci, shopLicenseImageUrl: _sl, commercialRegNumber: _cn, commercialRegName: _cm, subscriptionEndsAt: _sea, subscriptionStatus: _ss, adminNotes: _an, approvalStatus: _as, analytics: _analytics, ...pub } = detail as typeof detail & { rejectionReason?: unknown; shopLicenseImageUrl?: unknown; commercialRegNumber?: unknown; commercialRegName?: unknown; subscriptionEndsAt?: unknown; subscriptionStatus?: unknown; adminNotes?: unknown; approvalStatus?: unknown; analytics?: unknown };
+          const { rejectionReason: _rj, commercialRegImageUrl: _ci, shopLicenseImageUrl: _sl, commercialRegNumber: _cn, commercialRegName: _cm, subscriptionEndsAt: _sea, subscriptionStatus: _ss, adminNotes: _an, approvalStatus: _as, analytics: _analytics, ...pub } = detail as typeof detail & { rejectionReason?: unknown; shopLicenseImageUrl?: unknown; commercialRegNumber?: unknown; commercialRegName?: unknown; subscriptionEndsAt?: unknown; subscriptionStatus?: unknown; adminNotes?: unknown; approvalStatus?: unknown; analytics?: unknown };
           return pub;
         })();
 
@@ -1274,6 +1275,10 @@ router.get("/restaurants/:restaurantId/ratings", async (req, res): Promise<void>
 });
 
 router.post("/restaurants/:restaurantId/rate", async (req, res): Promise<void> => {
+  if (!req.session.visitorAccountId) {
+    res.status(401).json({ error: "يلزم التحقق من رقم الجوال قبل إضافة تقييم" });
+    return;
+  }
   // IP-based rate limit: max 10 ratings per IP per 15 min (anti-abuse)
   const rateIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   const rateRlKey = `rate_restaurant:${rateIp}`;
@@ -1290,27 +1295,12 @@ router.post("/restaurants/:restaurantId/rate", async (req, res): Promise<void> =
     return;
   }
 
-  // Dedup: prevent the same visitor from rating the same restaurant twice
-  // Uses both session (per-browser) and IP+restaurantId (cross-session) tracking
   // Enforce integer stars within bounds on the server side
   if (!Number.isInteger(body.data.stars) || body.data.stars < 1 || body.data.stars > 5) {
     res.status(400).json({ error: "التقييم يجب أن يكون عدداً صحيحاً بين 1 و5" }); return;
   }
 
   const restaurantId = params.data.restaurantId;
-  const alreadyRated = req.session.ratedRestaurantIds ?? [];
-  if (alreadyRated.includes(restaurantId)) {
-    res.status(409).json({ error: "لقد أرسلت تقييمك لهذه المنشأة بالفعل" });
-    return;
-  }
-  const ratingIpKey = `${req.ip ?? "anon"}:${restaurantId}`;
-  if (_ratingIpStore.has(ratingIpKey)) {
-    res.status(409).json({ error: "لقد أرسلت تقييمك لهذه المنشأة بالفعل" });
-    return;
-  }
-  // Reserve the slot BEFORE the DB call to prevent the check-then-act race condition
-  // (concurrent requests both passing before either writes to the store)
-  _ratingIpStore.set(ratingIpKey, true);
 
   // Prevent owner self-rating their own restaurant
   if (req.session.ownerAccountId) {
@@ -1325,47 +1315,53 @@ router.post("/restaurants/:restaurantId/rate", async (req, res): Promise<void> =
     }
   }
 
-  // Atomic increment — also guard against integer overflow (max 2 billion ratings)
-  const [updated] = await db
-    .update(restaurantsTable)
-    .set({
-      ratingCount: sql`${restaurantsTable.ratingCount} + 1`,
-      rating: sql`ROUND(
-        ((${restaurantsTable.rating}::numeric * ${restaurantsTable.ratingCount}) + ${body.data.stars})
-        / (${restaurantsTable.ratingCount} + 1),
-        1
-      )::text`,
-    })
-    .where(and(
-      eq(restaurantsTable.id, params.data.restaurantId),
-      isNull(restaurantsTable.deletedAt),
-      eq(restaurantsTable.approvalStatus, "approved"),
-      eq(restaurantsTable.subscriptionStatus, "active"),
-      sql`${restaurantsTable.subscriptionEndsAt}::date >= CURRENT_DATE`,
-      sql`${restaurantsTable.ratingCount} < 2000000000`,
-    ))
-    .returning({ rating: restaurantsTable.rating, ratingCount: restaurantsTable.ratingCount });
+  const { insertedRating, updated } = await db.transaction(async (tx) => {
+    const [insertedRating] = await tx
+      .insert(visitorRestaurantRatingsTable)
+      .values({ visitorId: req.session.visitorAccountId!, restaurantId, stars: body.data.stars })
+      .onConflictDoNothing()
+      .returning({ id: visitorRestaurantRatingsTable.id });
+    if (!insertedRating) return { insertedRating: false, updated: undefined };
 
+    const [updated] = await tx
+      .update(restaurantsTable)
+      .set({
+        ratingCount: sql`${restaurantsTable.ratingCount} + 1`,
+        rating: sql`ROUND(
+          ((${restaurantsTable.rating}::numeric * ${restaurantsTable.ratingCount}) + ${body.data.stars})
+          / (${restaurantsTable.ratingCount} + 1),
+          1
+        )::text`,
+      })
+      .where(and(
+        eq(restaurantsTable.id, restaurantId),
+        isNull(restaurantsTable.deletedAt),
+        eq(restaurantsTable.approvalStatus, "approved"),
+        eq(restaurantsTable.subscriptionStatus, "active"),
+        sql`${restaurantsTable.subscriptionEndsAt}::date >= CURRENT_DATE`,
+        sql`${restaurantsTable.ratingCount} < 2000000000`,
+      ))
+      .returning({ rating: restaurantsTable.rating, ratingCount: restaurantsTable.ratingCount });
+    if (!updated) {
+      await tx.delete(visitorRestaurantRatingsTable).where(eq(visitorRestaurantRatingsTable.id, insertedRating.id));
+    }
+    return { insertedRating: true, updated };
+  });
+
+  if (!insertedRating) {
+    res.status(409).json({ error: "لقد أرسلت تقييمك لهذه المنشأة بالفعل" });
+    return;
+  }
   if (!updated) {
-    // Release the reservation so the visitor can retry on a valid restaurant
-    _ratingIpStore.delete(ratingIpKey);
     res.status(404).json({ error: "المنشأة غير موجودة أو غير متاحة للتقييم" });
     return;
   }
 
-  // Record in session and IP store so this visitor cannot rate this restaurant again
+  // Cache the state in the session for a faster UI response; the database
+  // uniqueness rule remains the authoritative duplicate protection.
+  const alreadyRated = req.session.ratedRestaurantIds ?? [];
   const updatedRated = [...alreadyRated, restaurantId];
   req.session.ratedRestaurantIds = updatedRated.length > 500 ? updatedRated.slice(-500) : updatedRated;
-  // IP store: prune when it gets too large (oldest half) to prevent unbounded memory growth
-  // The slot was already reserved at the top; only prune if we're above the cap
-  if (_ratingIpStore.size > RATING_IP_STORE_MAX) {
-    let pruned = 0;
-    for (const k of _ratingIpStore.keys()) {
-      if (k === ratingIpKey) continue; // keep the current reservation
-      _ratingIpStore.delete(k);
-      if (++pruned >= RATING_IP_STORE_MAX / 2) break;
-    }
-  }
 
   res.json({ rating: updated.rating, ratingCount: updated.ratingCount });
 });
@@ -1441,16 +1437,30 @@ router.post("/restaurants/:restaurantId/events", async (req, res): Promise<void>
 
   const today = new Date().toISOString().slice(0, 10);
 
-  await Promise.all([
-    db.update(restaurantAnalyticsTable).set(analyticsUpdates).where(eq(restaurantAnalyticsTable.restaurantId, params.data.restaurantId)),
-    // Atomic upsert: insert row with count=1 on first event of the day; on conflict increment only the relevant column
-    db.insert(restaurantAnalyticsDailyTable)
-      .values({ restaurantId: params.data.restaurantId, day: today, visitClicks: body.data.eventType === "view" ? 1 : 0, callClicks: body.data.eventType === "call" ? 1 : 0, locationClicks: body.data.eventType === "location" ? 1 : 0, shareClicks: body.data.eventType === "share" ? 1 : 0 })
-      .onConflictDoUpdate({
-        target: [restaurantAnalyticsDailyTable.restaurantId, restaurantAnalyticsDailyTable.day],
-        set: dailyUpdates,
-      }),
-  ]);
+  const initialAnalytics = {
+    restaurantId: params.data.restaurantId,
+    visitClicks: body.data.eventType === "view" ? 1 : 0,
+    callClicks: body.data.eventType === "call" ? 1 : 0,
+    locationClicks: body.data.eventType === "location" ? 1 : 0,
+    shareClicks: body.data.eventType === "share" ? 1 : 0,
+  };
+  // Older development databases may not yet have the unique restaurant_id
+  // index declared in the schema, so update-then-insert works with both shapes.
+  const [updatedAnalytics] = await db
+    .update(restaurantAnalyticsTable)
+    .set(analyticsUpdates)
+    .where(eq(restaurantAnalyticsTable.restaurantId, params.data.restaurantId))
+    .returning({ id: restaurantAnalyticsTable.id });
+  if (!updatedAnalytics) {
+    await db.insert(restaurantAnalyticsTable).values(initialAnalytics);
+  }
+  // Atomic upsert: insert row with count=1 on first event of the day; on conflict increment only the relevant column
+  await db.insert(restaurantAnalyticsDailyTable)
+    .values({ ...initialAnalytics, day: today })
+    .onConflictDoUpdate({
+      target: [restaurantAnalyticsDailyTable.restaurantId, restaurantAnalyticsDailyTable.day],
+      set: dailyUpdates,
+    });
 
   const [analytics] = await db.select().from(restaurantAnalyticsTable).where(eq(restaurantAnalyticsTable.restaurantId, params.data.restaurantId));
   res.status(201).json({ visitClicks: analytics.visitClicks, callClicks: analytics.callClicks, locationClicks: analytics.locationClicks, shareClicks: analytics.shareClicks });

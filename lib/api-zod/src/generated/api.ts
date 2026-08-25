@@ -3805,6 +3805,161 @@ export const UpdateRestaurantApprovalResponse = zod
   );
 
 /**
+ * @summary Send a one-time verification code to a visitor phone
+ */
+export const requestVisitorOtpBodyPhoneRegExp = new RegExp(
+  "^(05\\d{8}|\\+9665\\d{8})$",
+);
+
+export const RequestVisitorOtpBody = zod.object({
+  phone: zod.string().regex(requestVisitorOtpBodyPhoneRegExp),
+  purpose: zod.enum(["visitor"]).optional(),
+});
+
+export const RequestVisitorOtpResponse = zod.object({
+  message: zod.string(),
+  expiresIn: zod.number(),
+});
+
+/**
+ * @summary Verify a visitor phone and create a visitor session
+ */
+export const verifyVisitorOtpBodyPhoneRegExp = new RegExp(
+  "^(05\\d{8}|\\+9665\\d{8})$",
+);
+export const verifyVisitorOtpBodyCodeRegExp = new RegExp("^\\d{6}$");
+
+export const VerifyVisitorOtpBody = zod.object({
+  phone: zod.string().regex(verifyVisitorOtpBodyPhoneRegExp),
+  code: zod.string().regex(verifyVisitorOtpBodyCodeRegExp),
+});
+
+export const VerifyVisitorOtpResponse = zod.object({
+  id: zod.number(),
+  phone: zod.string(),
+  verifiedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Get the current verified visitor
+ */
+export const GetVisitorMeResponse = zod.object({
+  id: zod.number(),
+  phone: zod.string(),
+  verifiedAt: zod.coerce.date(),
+});
+
+/**
+ * @summary List restaurant IDs saved by the current visitor
+ */
+export const ListVisitorFavoritesResponse = zod.object({
+  restaurantIds: zod.array(zod.number()),
+});
+
+/**
+ * @summary Save a restaurant for the current visitor
+ */
+export const AddVisitorFavoriteParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+/**
+ * @summary Remove a restaurant from the current visitor's favorites
+ */
+export const RemoveVisitorFavoriteParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+/**
+ * @summary Submit a complaint, suggestion, or content report
+ */
+export const createVisitorReportBodySubjectMin = 2;
+export const createVisitorReportBodySubjectMax = 120;
+
+export const createVisitorReportBodyDetailsMin = 5;
+export const createVisitorReportBodyDetailsMax = 3000;
+
+export const createVisitorReportBodyImageUrlMax = 1000;
+
+export const CreateVisitorReportBody = zod.object({
+  restaurantId: zod.number().nullish(),
+  reportType: zod.enum(["content_violation", "complaint", "suggestion"]),
+  subject: zod
+    .string()
+    .min(createVisitorReportBodySubjectMin)
+    .max(createVisitorReportBodySubjectMax),
+  details: zod
+    .string()
+    .min(createVisitorReportBodyDetailsMin)
+    .max(createVisitorReportBodyDetailsMax),
+  imageUrl: zod.string().max(createVisitorReportBodyImageUrlMax).nullish(),
+});
+
+/**
+ * @summary List visitor complaints and reports
+ */
+export const listAdminVisitorReportsQueryLimitMax = 200;
+
+export const listAdminVisitorReportsQueryOffsetMin = 0;
+
+export const ListAdminVisitorReportsQueryParams = zod.object({
+  status: zod.enum(["pending", "in_review", "resolved", "rejected"]).optional(),
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listAdminVisitorReportsQueryLimitMax)
+    .optional(),
+  offset: zod.coerce
+    .number()
+    .min(listAdminVisitorReportsQueryOffsetMin)
+    .optional(),
+});
+
+export const ListAdminVisitorReportsResponseItem = zod.object({
+  id: zod.number(),
+  visitorId: zod.number().nullable(),
+  phone: zod.string(),
+  restaurantId: zod.number().nullable(),
+  restaurantName: zod.string().nullable(),
+  reportType: zod.enum(["content_violation", "complaint", "suggestion"]),
+  subject: zod.string(),
+  details: zod.string(),
+  imageUrl: zod.string().nullable(),
+  status: zod.enum(["pending", "in_review", "resolved", "rejected"]),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+export const ListAdminVisitorReportsResponse = zod.array(
+  ListAdminVisitorReportsResponseItem,
+);
+
+/**
+ * @summary Update the status of a visitor report
+ */
+export const UpdateAdminVisitorReportParams = zod.object({
+  reportId: zod.coerce.number(),
+});
+
+export const UpdateAdminVisitorReportBody = zod.object({
+  status: zod.enum(["pending", "in_review", "resolved", "rejected"]),
+});
+
+export const UpdateAdminVisitorReportResponse = zod.object({
+  id: zod.number(),
+  visitorId: zod.number().nullable(),
+  phone: zod.string(),
+  restaurantId: zod.number().nullable(),
+  restaurantName: zod.string().nullable(),
+  reportType: zod.enum(["content_violation", "complaint", "suggestion"]),
+  subject: zod.string(),
+  details: zod.string(),
+  imageUrl: zod.string().nullable(),
+  status: zod.enum(["pending", "in_review", "resolved", "rejected"]),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
  * @summary Request a presigned URL for file upload
  */
 export const RequestUploadUrlBody = zod.object({

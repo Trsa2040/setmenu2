@@ -82,6 +82,7 @@ import type {
   ListAdminOwnerAccountsParams,
   ListAdminRestaurantsParams,
   ListAdminStaffParams,
+  ListAdminVisitorReportsParams,
   ListAdsParams,
   ListMenuItemsParams,
   ListOwnerAdsParams,
@@ -141,6 +142,15 @@ import type {
   UpdateSubscriptionRequest,
   UploadUrlRequest,
   UploadUrlResponse,
+  VisitorFavoriteResponse,
+  VisitorFavoritesResponse,
+  VisitorOtpRequest,
+  VisitorOtpResponse,
+  VisitorOtpVerifyRequest,
+  VisitorReport,
+  VisitorReportInput,
+  VisitorReportUpdate,
+  VisitorSession,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -8008,6 +8018,773 @@ export const useUpdateRestaurantApproval = <
   TContext
 > => {
   return useMutation(getUpdateRestaurantApprovalMutationOptions(options));
+};
+
+/**
+ * @summary Send a one-time verification code to a visitor phone
+ */
+export const getRequestVisitorOtpUrl = () => {
+  return `/api/visitor/otp/request`;
+};
+
+export const requestVisitorOtp = async (
+  visitorOtpRequest: VisitorOtpRequest,
+  options?: RequestInit,
+): Promise<VisitorOtpResponse> => {
+  return customFetch<VisitorOtpResponse>(getRequestVisitorOtpUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(visitorOtpRequest),
+  });
+};
+
+export const getRequestVisitorOtpMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestVisitorOtp>>,
+    TError,
+    { data: BodyType<VisitorOtpRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestVisitorOtp>>,
+  TError,
+  { data: BodyType<VisitorOtpRequest> },
+  TContext
+> => {
+  const mutationKey = ["requestVisitorOtp"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestVisitorOtp>>,
+    { data: BodyType<VisitorOtpRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return requestVisitorOtp(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RequestVisitorOtpMutationResult = NonNullable<
+  Awaited<ReturnType<typeof requestVisitorOtp>>
+>;
+export type RequestVisitorOtpMutationBody = BodyType<VisitorOtpRequest>;
+export type RequestVisitorOtpMutationError = ErrorType<void>;
+
+/**
+ * @summary Send a one-time verification code to a visitor phone
+ */
+export const useRequestVisitorOtp = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestVisitorOtp>>,
+    TError,
+    { data: BodyType<VisitorOtpRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof requestVisitorOtp>>,
+  TError,
+  { data: BodyType<VisitorOtpRequest> },
+  TContext
+> => {
+  return useMutation(getRequestVisitorOtpMutationOptions(options));
+};
+
+/**
+ * @summary Verify a visitor phone and create a visitor session
+ */
+export const getVerifyVisitorOtpUrl = () => {
+  return `/api/visitor/otp/verify`;
+};
+
+export const verifyVisitorOtp = async (
+  visitorOtpVerifyRequest: VisitorOtpVerifyRequest,
+  options?: RequestInit,
+): Promise<VisitorSession> => {
+  return customFetch<VisitorSession>(getVerifyVisitorOtpUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(visitorOtpVerifyRequest),
+  });
+};
+
+export const getVerifyVisitorOtpMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verifyVisitorOtp>>,
+    TError,
+    { data: BodyType<VisitorOtpVerifyRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof verifyVisitorOtp>>,
+  TError,
+  { data: BodyType<VisitorOtpVerifyRequest> },
+  TContext
+> => {
+  const mutationKey = ["verifyVisitorOtp"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof verifyVisitorOtp>>,
+    { data: BodyType<VisitorOtpVerifyRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return verifyVisitorOtp(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VerifyVisitorOtpMutationResult = NonNullable<
+  Awaited<ReturnType<typeof verifyVisitorOtp>>
+>;
+export type VerifyVisitorOtpMutationBody = BodyType<VisitorOtpVerifyRequest>;
+export type VerifyVisitorOtpMutationError = ErrorType<void>;
+
+/**
+ * @summary Verify a visitor phone and create a visitor session
+ */
+export const useVerifyVisitorOtp = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verifyVisitorOtp>>,
+    TError,
+    { data: BodyType<VisitorOtpVerifyRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof verifyVisitorOtp>>,
+  TError,
+  { data: BodyType<VisitorOtpVerifyRequest> },
+  TContext
+> => {
+  return useMutation(getVerifyVisitorOtpMutationOptions(options));
+};
+
+/**
+ * @summary Get the current verified visitor
+ */
+export const getGetVisitorMeUrl = () => {
+  return `/api/visitor/me`;
+};
+
+export const getVisitorMe = async (
+  options?: RequestInit,
+): Promise<VisitorSession> => {
+  return customFetch<VisitorSession>(getGetVisitorMeUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetVisitorMeQueryKey = () => {
+  return [`/api/visitor/me`] as const;
+};
+
+export const getGetVisitorMeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getVisitorMe>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getVisitorMe>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetVisitorMeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getVisitorMe>>> = ({
+    signal,
+  }) => getVisitorMe({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getVisitorMe>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetVisitorMeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getVisitorMe>>
+>;
+export type GetVisitorMeQueryError = ErrorType<void>;
+
+/**
+ * @summary Get the current verified visitor
+ */
+
+export function useGetVisitorMe<
+  TData = Awaited<ReturnType<typeof getVisitorMe>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getVisitorMe>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetVisitorMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List restaurant IDs saved by the current visitor
+ */
+export const getListVisitorFavoritesUrl = () => {
+  return `/api/visitor/favorites`;
+};
+
+export const listVisitorFavorites = async (
+  options?: RequestInit,
+): Promise<VisitorFavoritesResponse> => {
+  return customFetch<VisitorFavoritesResponse>(getListVisitorFavoritesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListVisitorFavoritesQueryKey = () => {
+  return [`/api/visitor/favorites`] as const;
+};
+
+export const getListVisitorFavoritesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listVisitorFavorites>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listVisitorFavorites>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListVisitorFavoritesQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listVisitorFavorites>>
+  > = ({ signal }) => listVisitorFavorites({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listVisitorFavorites>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListVisitorFavoritesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listVisitorFavorites>>
+>;
+export type ListVisitorFavoritesQueryError = ErrorType<void>;
+
+/**
+ * @summary List restaurant IDs saved by the current visitor
+ */
+
+export function useListVisitorFavorites<
+  TData = Awaited<ReturnType<typeof listVisitorFavorites>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listVisitorFavorites>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListVisitorFavoritesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Save a restaurant for the current visitor
+ */
+export const getAddVisitorFavoriteUrl = (restaurantId: number) => {
+  return `/api/visitor/favorites/${restaurantId}`;
+};
+
+export const addVisitorFavorite = async (
+  restaurantId: number,
+  options?: RequestInit,
+): Promise<VisitorFavoriteResponse> => {
+  return customFetch<VisitorFavoriteResponse>(
+    getAddVisitorFavoriteUrl(restaurantId),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getAddVisitorFavoriteMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addVisitorFavorite>>,
+    TError,
+    { restaurantId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addVisitorFavorite>>,
+  TError,
+  { restaurantId: number },
+  TContext
+> => {
+  const mutationKey = ["addVisitorFavorite"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addVisitorFavorite>>,
+    { restaurantId: number }
+  > = (props) => {
+    const { restaurantId } = props ?? {};
+
+    return addVisitorFavorite(restaurantId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddVisitorFavoriteMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addVisitorFavorite>>
+>;
+
+export type AddVisitorFavoriteMutationError = ErrorType<void>;
+
+/**
+ * @summary Save a restaurant for the current visitor
+ */
+export const useAddVisitorFavorite = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addVisitorFavorite>>,
+    TError,
+    { restaurantId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof addVisitorFavorite>>,
+  TError,
+  { restaurantId: number },
+  TContext
+> => {
+  return useMutation(getAddVisitorFavoriteMutationOptions(options));
+};
+
+/**
+ * @summary Remove a restaurant from the current visitor's favorites
+ */
+export const getRemoveVisitorFavoriteUrl = (restaurantId: number) => {
+  return `/api/visitor/favorites/${restaurantId}`;
+};
+
+export const removeVisitorFavorite = async (
+  restaurantId: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getRemoveVisitorFavoriteUrl(restaurantId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getRemoveVisitorFavoriteMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof removeVisitorFavorite>>,
+    TError,
+    { restaurantId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof removeVisitorFavorite>>,
+  TError,
+  { restaurantId: number },
+  TContext
+> => {
+  const mutationKey = ["removeVisitorFavorite"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof removeVisitorFavorite>>,
+    { restaurantId: number }
+  > = (props) => {
+    const { restaurantId } = props ?? {};
+
+    return removeVisitorFavorite(restaurantId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RemoveVisitorFavoriteMutationResult = NonNullable<
+  Awaited<ReturnType<typeof removeVisitorFavorite>>
+>;
+
+export type RemoveVisitorFavoriteMutationError = ErrorType<void>;
+
+/**
+ * @summary Remove a restaurant from the current visitor's favorites
+ */
+export const useRemoveVisitorFavorite = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof removeVisitorFavorite>>,
+    TError,
+    { restaurantId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof removeVisitorFavorite>>,
+  TError,
+  { restaurantId: number },
+  TContext
+> => {
+  return useMutation(getRemoveVisitorFavoriteMutationOptions(options));
+};
+
+/**
+ * @summary Submit a complaint, suggestion, or content report
+ */
+export const getCreateVisitorReportUrl = () => {
+  return `/api/visitor/reports`;
+};
+
+export const createVisitorReport = async (
+  visitorReportInput: VisitorReportInput,
+  options?: RequestInit,
+): Promise<VisitorReport> => {
+  return customFetch<VisitorReport>(getCreateVisitorReportUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(visitorReportInput),
+  });
+};
+
+export const getCreateVisitorReportMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createVisitorReport>>,
+    TError,
+    { data: BodyType<VisitorReportInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createVisitorReport>>,
+  TError,
+  { data: BodyType<VisitorReportInput> },
+  TContext
+> => {
+  const mutationKey = ["createVisitorReport"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createVisitorReport>>,
+    { data: BodyType<VisitorReportInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createVisitorReport(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateVisitorReportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createVisitorReport>>
+>;
+export type CreateVisitorReportMutationBody = BodyType<VisitorReportInput>;
+export type CreateVisitorReportMutationError = ErrorType<void>;
+
+/**
+ * @summary Submit a complaint, suggestion, or content report
+ */
+export const useCreateVisitorReport = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createVisitorReport>>,
+    TError,
+    { data: BodyType<VisitorReportInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createVisitorReport>>,
+  TError,
+  { data: BodyType<VisitorReportInput> },
+  TContext
+> => {
+  return useMutation(getCreateVisitorReportMutationOptions(options));
+};
+
+/**
+ * @summary List visitor complaints and reports
+ */
+export const getListAdminVisitorReportsUrl = (
+  params?: ListAdminVisitorReportsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/visitor-reports?${stringifiedParams}`
+    : `/api/admin/visitor-reports`;
+};
+
+export const listAdminVisitorReports = async (
+  params?: ListAdminVisitorReportsParams,
+  options?: RequestInit,
+): Promise<VisitorReport[]> => {
+  return customFetch<VisitorReport[]>(getListAdminVisitorReportsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAdminVisitorReportsQueryKey = (
+  params?: ListAdminVisitorReportsParams,
+) => {
+  return [`/api/admin/visitor-reports`, ...(params ? [params] : [])] as const;
+};
+
+export const getListAdminVisitorReportsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAdminVisitorReports>>,
+  TError = ErrorType<void>,
+>(
+  params?: ListAdminVisitorReportsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminVisitorReports>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListAdminVisitorReportsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAdminVisitorReports>>
+  > = ({ signal }) =>
+    listAdminVisitorReports(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAdminVisitorReports>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAdminVisitorReportsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAdminVisitorReports>>
+>;
+export type ListAdminVisitorReportsQueryError = ErrorType<void>;
+
+/**
+ * @summary List visitor complaints and reports
+ */
+
+export function useListAdminVisitorReports<
+  TData = Awaited<ReturnType<typeof listAdminVisitorReports>>,
+  TError = ErrorType<void>,
+>(
+  params?: ListAdminVisitorReportsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listAdminVisitorReports>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAdminVisitorReportsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update the status of a visitor report
+ */
+export const getUpdateAdminVisitorReportUrl = (reportId: number) => {
+  return `/api/admin/visitor-reports/${reportId}`;
+};
+
+export const updateAdminVisitorReport = async (
+  reportId: number,
+  visitorReportUpdate: VisitorReportUpdate,
+  options?: RequestInit,
+): Promise<VisitorReport> => {
+  return customFetch<VisitorReport>(getUpdateAdminVisitorReportUrl(reportId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(visitorReportUpdate),
+  });
+};
+
+export const getUpdateAdminVisitorReportMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdminVisitorReport>>,
+    TError,
+    { reportId: number; data: BodyType<VisitorReportUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAdminVisitorReport>>,
+  TError,
+  { reportId: number; data: BodyType<VisitorReportUpdate> },
+  TContext
+> => {
+  const mutationKey = ["updateAdminVisitorReport"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAdminVisitorReport>>,
+    { reportId: number; data: BodyType<VisitorReportUpdate> }
+  > = (props) => {
+    const { reportId, data } = props ?? {};
+
+    return updateAdminVisitorReport(reportId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAdminVisitorReportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAdminVisitorReport>>
+>;
+export type UpdateAdminVisitorReportMutationBody =
+  BodyType<VisitorReportUpdate>;
+export type UpdateAdminVisitorReportMutationError = ErrorType<void>;
+
+/**
+ * @summary Update the status of a visitor report
+ */
+export const useUpdateAdminVisitorReport = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdminVisitorReport>>,
+    TError,
+    { reportId: number; data: BodyType<VisitorReportUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateAdminVisitorReport>>,
+  TError,
+  { reportId: number; data: BodyType<VisitorReportUpdate> },
+  TContext
+> => {
+  return useMutation(getUpdateAdminVisitorReportMutationOptions(options));
 };
 
 /**

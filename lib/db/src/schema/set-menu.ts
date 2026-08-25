@@ -1,5 +1,5 @@
 import { createInsertSchema } from "drizzle-zod";
-import { boolean, date, index, integer, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, date, index, integer, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 
 export const ownerAccountsTable = pgTable("set_menu_owner_accounts", {
@@ -339,6 +339,68 @@ export const adminAuditLogTable = pgTable("set_menu_admin_audit_log", {
   index("idx_audit_log_created_at").on(t.createdAt),
 ]);
 
+export const visitorAccountsTable = pgTable("set_menu_visitor_accounts", {
+  id: serial("id").primaryKey(),
+  phone: text("phone").notNull().unique(),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+});
+
+export const visitorOtpCodesTable = pgTable("set_menu_visitor_otp_codes", {
+  id: serial("id").primaryKey(),
+  phone: text("phone").notNull(),
+  codeHash: text("code_hash").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  consumedAt: timestamp("consumed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  requestIp: text("request_ip"),
+}, (t) => [
+  index("idx_visitor_otp_phone_created").on(t.phone, t.createdAt),
+  index("idx_visitor_otp_expires").on(t.expiresAt),
+]);
+
+export const visitorFavoritesTable = pgTable("set_menu_visitor_favorites", {
+  id: serial("id").primaryKey(),
+  visitorId: integer("visitor_id").notNull().references(() => visitorAccountsTable.id, { onDelete: "cascade" }),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("idx_visitor_favorites_visitor").on(t.visitorId),
+  index("idx_visitor_favorites_restaurant").on(t.restaurantId),
+  uniqueIndex("uq_visitor_favorite").on(t.visitorId, t.restaurantId),
+]);
+
+export const visitorRestaurantRatingsTable = pgTable("set_menu_visitor_restaurant_ratings", {
+  id: serial("id").primaryKey(),
+  visitorId: integer("visitor_id").notNull().references(() => visitorAccountsTable.id, { onDelete: "cascade" }),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id, { onDelete: "cascade" }),
+  stars: integer("stars").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("idx_visitor_ratings_restaurant").on(t.restaurantId),
+  uniqueIndex("uq_visitor_restaurant_rating").on(t.visitorId, t.restaurantId),
+]);
+
+export const visitorReportsTable = pgTable("set_menu_visitor_reports", {
+  id: serial("id").primaryKey(),
+  visitorId: integer("visitor_id").references(() => visitorAccountsTable.id, { onDelete: "set null" }),
+  phone: text("phone").notNull(),
+  restaurantId: integer("restaurant_id").references(() => restaurantsTable.id, { onDelete: "set null" }),
+  reportType: text("report_type").notNull(),
+  subject: text("subject").notNull(),
+  details: text("details").notNull(),
+  imageUrl: text("image_url"),
+  status: text("status").notNull().default("pending"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+}, (t) => [
+  index("idx_visitor_reports_status_created").on(t.status, t.createdAt),
+  index("idx_visitor_reports_restaurant").on(t.restaurantId),
+  index("idx_visitor_reports_visitor").on(t.visitorId),
+]);
+
 export const insertOwnerAccountSchema = createInsertSchema(ownerAccountsTable).omit({ id: true, createdAt: true });
 export const insertCitySchema = createInsertSchema(citiesTable).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertRestaurantSchema = createInsertSchema(restaurantsTable).omit({ id: true, createdAt: true, updatedAt: true });
@@ -380,3 +442,8 @@ export type AdminAccount = typeof adminAccountsTable.$inferSelect;
 export type CompanySettings = typeof companySettingsTable.$inferSelect;
 export type Agreement = typeof agreementsTable.$inferSelect;
 export type AdminAuditLog = typeof adminAuditLogTable.$inferSelect;
+export type VisitorAccount = typeof visitorAccountsTable.$inferSelect;
+export type VisitorOtpCode = typeof visitorOtpCodesTable.$inferSelect;
+export type VisitorFavorite = typeof visitorFavoritesTable.$inferSelect;
+export type VisitorRestaurantRating = typeof visitorRestaurantRatingsTable.$inferSelect;
+export type VisitorReport = typeof visitorReportsTable.$inferSelect;

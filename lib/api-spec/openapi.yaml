@@ -2256,6 +2256,187 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RestaurantDetail"
+  /visitor/otp/request:
+    post:
+      operationId: requestVisitorOtp
+      tags: [visitor]
+      summary: Send a one-time verification code to a visitor phone
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VisitorOtpRequest"
+      responses:
+        "200":
+          description: OTP sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisitorOtpResponse"
+        "429":
+          description: Too many requests
+  /visitor/otp/verify:
+    post:
+      operationId: verifyVisitorOtp
+      tags: [visitor]
+      summary: Verify a visitor phone and create a visitor session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VisitorOtpVerifyRequest"
+      responses:
+        "200":
+          description: Verified visitor session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisitorSession"
+        "400":
+          description: Invalid or expired code
+        "429":
+          description: Too many attempts
+  /visitor/me:
+    get:
+      operationId: getVisitorMe
+      tags: [visitor]
+      summary: Get the current verified visitor
+      responses:
+        "200":
+          description: Current visitor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisitorSession"
+        "401":
+          description: No verified visitor session
+  /visitor/favorites:
+    get:
+      operationId: listVisitorFavorites
+      tags: [visitor]
+      summary: List restaurant IDs saved by the current visitor
+      responses:
+        "200":
+          description: Favorite restaurant IDs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisitorFavoritesResponse"
+        "401":
+          description: No verified visitor session
+  /visitor/favorites/{restaurantId}:
+    post:
+      operationId: addVisitorFavorite
+      tags: [visitor]
+      summary: Save a restaurant for the current visitor
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      responses:
+        "201":
+          description: Favorite saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisitorFavoriteResponse"
+        "401":
+          description: No verified visitor session
+    delete:
+      operationId: removeVisitorFavorite
+      tags: [visitor]
+      summary: Remove a restaurant from the current visitor's favorites
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      responses:
+        "204":
+          description: Favorite removed
+        "401":
+          description: No verified visitor session
+  /visitor/reports:
+    post:
+      operationId: createVisitorReport
+      tags: [visitor]
+      summary: Submit a complaint, suggestion, or content report
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VisitorReportInput"
+      responses:
+        "201":
+          description: Report submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisitorReport"
+        "401":
+          description: No verified visitor session
+  /admin/visitor-reports:
+    get:
+      operationId: listAdminVisitorReports
+      tags: [admin]
+      summary: List visitor complaints and reports
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, in_review, resolved, rejected]
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        "200":
+          description: Visitor reports
+          headers:
+            X-Total-Count:
+              schema: { type: integer }
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VisitorReport"
+        "401":
+          description: Admin authentication required
+  /admin/visitor-reports/{reportId}:
+    patch:
+      operationId: updateAdminVisitorReport
+      tags: [admin]
+      summary: Update the status of a visitor report
+      parameters:
+        - in: path
+          name: reportId
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VisitorReportUpdate"
+      responses:
+        "200":
+          description: Updated report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisitorReport"
+        "401":
+          description: Admin authentication required
+        "404":
+          description: Report not found
   /storage/uploads/request-url:
     post:
       tags: [Storage]
@@ -4227,6 +4408,128 @@ components:
           type: string
           enum: [call, location, share, view]
       required: [eventType]
+    VisitorOtpRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          pattern: "^(05\\d{8}|\\+9665\\d{8})$"
+        purpose:
+          type: string
+          enum: [visitor]
+      required: [phone]
+    VisitorOtpVerifyRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          pattern: "^(05\\d{8}|\\+9665\\d{8})$"
+        code:
+          type: string
+          pattern: "^\\d{6}$"
+      required: [phone, code]
+    VisitorOtpResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        expiresIn:
+          type: integer
+      required: [message, expiresIn]
+    VisitorSession:
+      type: object
+      properties:
+        id:
+          type: integer
+        phone:
+          type: string
+        verifiedAt:
+          type: string
+          format: date-time
+      required: [id, phone, verifiedAt]
+    VisitorFavoritesResponse:
+      type: object
+      properties:
+        restaurantIds:
+          type: array
+          items:
+            type: integer
+      required: [restaurantIds]
+    VisitorFavoriteResponse:
+      type: object
+      properties:
+        restaurantId:
+          type: integer
+        saved:
+          type: boolean
+      required: [restaurantId, saved]
+    VisitorReportType:
+      type: string
+      enum: [content_violation, complaint, suggestion]
+    VisitorReportStatus:
+      type: string
+      enum: [pending, in_review, resolved, rejected]
+    VisitorReportInput:
+      type: object
+      properties:
+        restaurantId:
+          type: integer
+          nullable: true
+        reportType:
+          $ref: "#/components/schemas/VisitorReportType"
+        subject:
+          type: string
+          minLength: 2
+          maxLength: 120
+        details:
+          type: string
+          minLength: 5
+          maxLength: 3000
+        imageUrl:
+          type: string
+          nullable: true
+          maxLength: 1000
+      required: [reportType, subject, details]
+    VisitorReport:
+      type: object
+      properties:
+        id:
+          type: integer
+        visitorId:
+          type: integer
+          nullable: true
+        phone:
+          type: string
+        restaurantId:
+          type: integer
+          nullable: true
+        restaurantName:
+          type: string
+          nullable: true
+        reportType:
+          $ref: "#/components/schemas/VisitorReportType"
+        subject:
+          type: string
+        details:
+          type: string
+        imageUrl:
+          type: string
+          nullable: true
+        status:
+          $ref: "#/components/schemas/VisitorReportStatus"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, visitorId, phone, restaurantId, restaurantName, reportType, subject, details, imageUrl, status, createdAt, updatedAt]
+    VisitorReportUpdate:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/VisitorReportStatus"
+      required: [status]
     UpdateApprovalRequest:
       type: object
       properties:

@@ -781,6 +781,101 @@ export interface RecordEventRequest {
   eventType: RecordEventRequestEventType;
 }
 
+export type VisitorOtpRequestPurpose =
+  (typeof VisitorOtpRequestPurpose)[keyof typeof VisitorOtpRequestPurpose];
+
+export const VisitorOtpRequestPurpose = {
+  visitor: "visitor",
+} as const;
+
+export interface VisitorOtpRequest {
+  /** @pattern ^(05\d{8}|\+9665\d{8})$ */
+  phone: string;
+  purpose?: VisitorOtpRequestPurpose;
+}
+
+export interface VisitorOtpVerifyRequest {
+  /** @pattern ^(05\d{8}|\+9665\d{8})$ */
+  phone: string;
+  /** @pattern ^\d{6}$ */
+  code: string;
+}
+
+export interface VisitorOtpResponse {
+  message: string;
+  expiresIn: number;
+}
+
+export interface VisitorSession {
+  id: number;
+  phone: string;
+  verifiedAt: string;
+}
+
+export interface VisitorFavoritesResponse {
+  restaurantIds: number[];
+}
+
+export interface VisitorFavoriteResponse {
+  restaurantId: number;
+  saved: boolean;
+}
+
+export type VisitorReportType =
+  (typeof VisitorReportType)[keyof typeof VisitorReportType];
+
+export const VisitorReportType = {
+  content_violation: "content_violation",
+  complaint: "complaint",
+  suggestion: "suggestion",
+} as const;
+
+export type VisitorReportStatus =
+  (typeof VisitorReportStatus)[keyof typeof VisitorReportStatus];
+
+export const VisitorReportStatus = {
+  pending: "pending",
+  in_review: "in_review",
+  resolved: "resolved",
+  rejected: "rejected",
+} as const;
+
+export interface VisitorReportInput {
+  restaurantId?: number | null;
+  reportType: VisitorReportType;
+  /**
+   * @minLength 2
+   * @maxLength 120
+   */
+  subject: string;
+  /**
+   * @minLength 5
+   * @maxLength 3000
+   */
+  details: string;
+  /** @maxLength 1000 */
+  imageUrl?: string | null;
+}
+
+export interface VisitorReport {
+  id: number;
+  visitorId: number | null;
+  phone: string;
+  restaurantId: number | null;
+  restaurantName: string | null;
+  reportType: VisitorReportType;
+  subject: string;
+  details: string;
+  imageUrl: string | null;
+  status: VisitorReportStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VisitorReportUpdate {
+  status: VisitorReportStatus;
+}
+
 export interface UpdateApprovalRequest {
   approvalStatus: ApprovalStatus;
   /** @maxLength 500 */
@@ -2244,6 +2339,29 @@ export const GetArchivedRestaurantsKind = {
 export type ClearRestaurantReapproval200 = {
   ok: boolean;
 };
+
+export type ListAdminVisitorReportsParams = {
+  status?: ListAdminVisitorReportsStatus;
+  /**
+   * @minimum 1
+   * @maximum 200
+   */
+  limit?: number;
+  /**
+   * @minimum 0
+   */
+  offset?: number;
+};
+
+export type ListAdminVisitorReportsStatus =
+  (typeof ListAdminVisitorReportsStatus)[keyof typeof ListAdminVisitorReportsStatus];
+
+export const ListAdminVisitorReportsStatus = {
+  pending: "pending",
+  in_review: "in_review",
+  resolved: "resolved",
+  rejected: "rejected",
+} as const;
 
 export type ListOwnerMessagesParams = {
   /**

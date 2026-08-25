@@ -9,6 +9,8 @@ declare module "express-session" {
     adminAccountId?: number;
     adminRole?: string;
     adminName?: string;
+    /** Verified phone-based identity for public visitor actions. */
+    visitorAccountId?: number;
     /** Restaurant IDs this visitor has already rated (session-scoped dedup) */
     ratedRestaurantIds?: number[];
   }
