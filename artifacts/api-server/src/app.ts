@@ -8,6 +8,10 @@ import { validateEmailVerificationConfiguration } from "./lib/ownerEmailVerifica
 
 const app: Express = express();
 app.disable("x-powered-by");
+// Replit terminates HTTPS at its proxy before forwarding requests here.
+// Trust only that first proxy hop so express-session can set secure cookies
+// for production requests without trusting arbitrary client-supplied hops.
+app.set("trust proxy", 1);
 
 app.use(
   pinoHttp({

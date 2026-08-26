@@ -25,3 +25,4 @@
 - [Legacy analytics table compatibility](legacy-analytics-table-compatibility.md) — development databases may lack the declared unique restaurant analytics key; public event handling must support a missing aggregate row.
 - [Secure user uploads](secure-user-uploads.md) — use bounded signature-validated server ingestion; never restore unconstrained direct signed PUT uploads.
 - [Authenticated cache policy](authenticated-cache-policy.md) — owner/admin representations are private/no-store; only stripped public responses may be shared-cacheable.
+- [Secure sessions behind Replit proxy](secure-session-proxy.md) — production secure cookies require trusting exactly the first proxy hop or login state is immediately lost.
