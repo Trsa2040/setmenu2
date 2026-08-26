@@ -148,7 +148,7 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[], { includeIna
     packages: packages.filter((item) => item.restaurantId === restaurant.id && (includeInactivePackages || item.isActive)),
     venueGallery: images.filter((item) => item.restaurantId === restaurant.id && item.imageType === "venue").map(({ imageType, restaurantId, ...image }) => image),
     menuGallery: images.filter((item) => item.restaurantId === restaurant.id && item.imageType === "menu").map(({ imageType, restaurantId, ...image }) => image),
-    menuItems: menuItems.filter((item) => item.restaurantId === restaurant.id).map(({ restaurantId, ...item }) => item),
+    menuItems: menuItems.filter((item) => item.restaurantId === restaurant.id),
     // Only include analytics for single-restaurant detail view (not public list)
     ...(ids.length === 1 ? { analytics: analyticsRows.find((item) => item.restaurantId === restaurant.id) ?? { visitClicks: 0, callClicks: 0, locationClicks: 0, shareClicks: 0 } } : {}),
     // Active ads only in detail view; strip price field from public response

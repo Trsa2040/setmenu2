@@ -6,6 +6,7 @@ import {
   pool,
   adminAccountsTable,
   citiesTable,
+  menuItemsTable,
   restaurantsTable,
   visitorAccountsTable,
   visitorOtpCodesTable,
@@ -123,6 +124,13 @@ describe("Security hardening", () => {
       commercialRegImageUrl: "/api/storage/objects/uploads/00000000-0000-4000-8000-000000000000",
     }).returning({ id: restaurantsTable.id });
     createdRestaurantId = restaurant.id;
+    await db.insert(menuItemsTable).values({
+      restaurantId: restaurant.id,
+      category: "QA",
+      name: "Schema regression item",
+      price: 12,
+      sortOrder: 0,
+    });
 
     const login = await fetch(`${BASE}/api/admin/auth/login`, {
       method: "POST",
@@ -149,8 +157,12 @@ describe("Security hardening", () => {
     expect(publicDetail.status).toBe(200);
     expect(publicDetail.headers.get("cache-control")).toContain("public");
     expect(publicDetail.headers.get("vary")).toContain("Cookie");
-    const publicBody = await publicDetail.json() as { commercialRegImageUrl?: string };
+    const publicBody = await publicDetail.json() as {
+      commercialRegImageUrl?: string;
+      menuItems: Array<{ restaurantId: number }>;
+    };
     expect(publicBody.commercialRegImageUrl).toBeUndefined();
+    expect(publicBody.menuItems[0]?.restaurantId).toBe(restaurant.id);
 
     await db.update(restaurantsTable)
       .set({ approvalStatus: "pending" })
@@ -197,6 +209,7 @@ afterAll(async () => {
     await db.delete(adminAccountsTable).where(eq(adminAccountsTable.id, createdAdminId));
   }
   if (createdRestaurantId) {
+    await db.delete(menuItemsTable).where(eq(menuItemsTable.restaurantId, createdRestaurantId));
     await db.delete(restaurantsTable).where(eq(restaurantsTable.id, createdRestaurantId));
   }
   if (createdVisitorId) {
