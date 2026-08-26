@@ -5,6 +5,7 @@ import bcrypt from "bcrypt";
 import { db, pool, adminAccountsTable, adminAuditLogTable } from "@workspace/db";
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
+import { getAdminPasswordPolicyError } from "../lib/passwordPolicy";
 
 const ROLE_LABELS: Record<string, string> = {
   super_admin: "مدير عام",
@@ -111,20 +112,9 @@ router.post("/admin/staff", superAdminOnly, async (req, res): Promise<void> => {
     res.status(400).json({ error: "البريد الإلكتروني طويل جداً" }); return;
   }
 
-  if (password.length < 8) {
-    res.status(400).json({ error: "كلمة المرور يجب أن تكون 8 أحرف على الأقل" });
-    return;
-  }
-  if (password.length > 128) {
-    res.status(400).json({ error: "كلمة المرور طويلة جداً" });
-    return;
-  }
-  if (!/[0-9]/.test(password)) {
-    res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم واحد على الأقل" });
-    return;
-  }
-  if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(password)) {
-    res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رمز خاص واحد على الأقل (!@#$%...)" });
+  const passwordError = getAdminPasswordPolicyError(password);
+  if (passwordError) {
+    res.status(400).json({ error: passwordError });
     return;
   }
 
@@ -243,20 +233,9 @@ router.patch("/admin/staff/:staffId", superAdminOnly, async (req, res): Promise<
   }
   if (isActive !== undefined) updates.isActive = isActive;
   if (password !== undefined && password.trim() !== "") {
-    if (password.length < 8) {
-      res.status(400).json({ error: "كلمة المرور يجب أن تكون 8 أحرف على الأقل" });
-      return;
-    }
-    if (password.length > 128) {
-      res.status(400).json({ error: "كلمة المرور طويلة جداً" });
-      return;
-    }
-    if (!/[0-9]/.test(password)) {
-      res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم واحد على الأقل" });
-      return;
-    }
-    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
-      res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رمز خاص واحد على الأقل" });
+    const passwordError = getAdminPasswordPolicyError(password);
+    if (passwordError) {
+      res.status(400).json({ error: passwordError });
       return;
     }
     updates.passwordHash = await bcrypt.hash(password, 12);

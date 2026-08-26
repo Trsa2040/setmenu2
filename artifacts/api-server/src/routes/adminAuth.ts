@@ -5,6 +5,7 @@ import { db, pool, adminAccountsTable, adminAuditLogTable } from "@workspace/db"
 import { AdminLoginBody, AdminLoginResponse, GetAdminMeResponse, ChangeAdminPasswordBody } from "@workspace/api-zod";
 import { logAudit } from "../lib/adminAuditLog";
 import { isLocked, recordFailure, reset, adminLoginKey } from "../lib/loginRateLimiter";
+import { getAdminPasswordPolicyError } from "../lib/passwordPolicy";
 
 /** Insert an audit log entry without a session (e.g. for failed logins). */
 async function logSystemAudit(
@@ -167,16 +168,9 @@ router.patch("/admin/auth/password", async (req, res): Promise<void> => {
     return;
   }
 
-  if (newPassword.length < 8) {
-    res.status(400).json({ error: "كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل" });
-    return;
-  }
-  if (newPassword.length > 128) {
-    res.status(400).json({ error: "كلمة المرور طويلة جداً" });
-    return;
-  }
-  if (!/[0-9]/.test(newPassword) || !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(newPassword)) {
-    res.status(400).json({ error: "كلمة المرور يجب أن تحتوي على رقم ورمز خاص واحد على الأقل" });
+  const passwordError = getAdminPasswordPolicyError(newPassword, "كلمة المرور الجديدة");
+  if (passwordError) {
+    res.status(400).json({ error: passwordError });
     return;
   }
 
