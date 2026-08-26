@@ -48,6 +48,7 @@ export const ACTION_LABELS: Record<string, string> = {
   update_staff: "تعديل موظف",
   deactivate_staff: "تعطيل موظف",
   change_password: "تغيير كلمة المرور",
+  change_password_failed: "محاولة تغيير كلمة المرور فاشلة",
   failed_password_change: "محاولة تغيير كلمة المرور فاشلة",
   failed_login: "محاولة دخول فاشلة",
   update_owner_account: "تعديل حساب مالك",

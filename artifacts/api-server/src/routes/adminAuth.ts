@@ -188,11 +188,7 @@ router.patch("/admin/auth/password", async (req, res): Promise<void> => {
   const currentPasswordMatch = await verifyAndMaybeRehash(currentPassword, account.passwordHash, account.id);
   if (!currentPasswordMatch) {
     const { isLocked: nowLocked, remaining } = recordFailure(pwRlKey);
-    await db.insert(adminAuditLogTable).values({
-      adminId: account.id,
-      adminName: account.name,
-      adminRole: account.role,
-      actionType: "failed_password_change",
+    await logAudit(req, "change_password_failed", {
       targetType: "staff",
       targetId: account.id,
       targetName: account.name,
