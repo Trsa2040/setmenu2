@@ -2441,20 +2441,55 @@ paths:
     post:
       tags: [Storage]
       operationId: requestUploadUrl
-      summary: Request a presigned URL for file upload
+      deprecated: true
+      summary: Disabled legacy direct-upload endpoint
+      responses:
+        '410':
+          description: Direct signed uploads are disabled because they cannot enforce actual byte size.
+  /storage/uploads/image:
+    post:
+      tags: [Storage]
+      operationId: uploadValidatedImage
+      summary: Upload a bounded, signature-validated raster image
+      parameters:
+        - name: X-File-Name
+          in: header
+          required: false
+          schema: { type: string, maxLength: 255 }
       requestBody:
         required: true
         content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UploadUrlRequest'
+          image/jpeg:
+            schema: { type: string, format: binary, maxLength: 5242880 }
+          image/png:
+            schema: { type: string, format: binary, maxLength: 5242880 }
+          image/gif:
+            schema: { type: string, format: binary, maxLength: 5242880 }
+          image/webp:
+            schema: { type: string, format: binary, maxLength: 5242880 }
       responses:
-        '200':
-          description: Presigned upload URL generated.
+        '201':
+          description: Image validated and stored.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UploadUrlResponse'
+                type: object
+                required: [objectPath, metadata]
+                properties:
+                  objectPath: { type: string }
+                  metadata:
+                    type: object
+                    required: [name, size, contentType]
+                    properties:
+                      name: { type: string }
+                      size: { type: integer }
+                      contentType: { type: string }
+        '400':
+          description: Invalid image content or type.
+        '413':
+          description: Image exceeds 5 MiB.
+        '429':
+          description: Upload rate limit exceeded.
   /storage/objects/{objectPath}:
     get:
       tags: [Storage]

@@ -23,6 +23,7 @@ import {
   RegistrationAgreementHistoryConflictError,
 } from "../lib/registrationAgreementHistory";
 import { EmailVerificationDeliveryError, issueAndSendOwnerEmailVerification } from "../lib/ownerEmailVerification";
+import { isAllowedImageUrl, isManagedPrivateObjectPath } from "../lib/uploadValidation";
 
 const router: IRouter = Router();
 
@@ -146,6 +147,9 @@ router.post("/owner/register", async (req, res): Promise<void> => {
   }
   if (body.data.commercialRegFileUrl && body.data.commercialRegFileUrl.length > 1000) {
     res.status(400).json({ error: "رابط ملف السجل التجاري طويل جداً" }); return;
+  }
+  if (!isManagedPrivateObjectPath(body.data.commercialRegFileUrl)) {
+    res.status(400).json({ error: "يجب رفع ملف السجل التجاري عبر المنصة" }); return;
   }
   const trimVat = body.data.vatNumber?.trim() ?? "";
   if (trimVat && !/^3\d{14}$/.test(trimVat)) {
@@ -586,8 +590,8 @@ router.patch("/owner/profile", ownerSessionOnly, async (req, res): Promise<void>
       if (body.data.commercialRegFileUrl.length > 1000) {
         res.status(400).json({ error: "رابط ملف السجل التجاري طويل جداً" }); return;
       }
-      if (!body.data.commercialRegFileUrl.startsWith("https://")) {
-        res.status(400).json({ error: "رابط ملف السجل التجاري يجب أن يبدأ بـ https://" }); return;
+      if (!isManagedPrivateObjectPath(body.data.commercialRegFileUrl)) {
+        res.status(400).json({ error: "يجب رفع ملف السجل التجاري عبر المنصة" }); return;
       }
     }
     updates.commercialRegFileUrl = body.data.commercialRegFileUrl || null;
@@ -741,6 +745,12 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
   }
   if (body.data.shopLicenseImageUrl && body.data.shopLicenseImageUrl.length > 1000) {
     res.status(400).json({ error: "رابط صورة رخصة المحل طويل جداً" }); return;
+  }
+  if (!isManagedPrivateObjectPath(body.data.commercialRegImageUrl)) {
+    res.status(400).json({ error: "يجب رفع صورة السجل التجاري عبر المنصة" }); return;
+  }
+  if (body.data.shopLicenseImageUrl && !isManagedPrivateObjectPath(body.data.shopLicenseImageUrl)) {
+    res.status(400).json({ error: "يجب رفع صورة رخصة المحل عبر المنصة" }); return;
   }
   const branchPhone = body.data.phone?.trim().replace(/\s/g, "") ?? "";
   if (branchPhone && !/^(05\d{8}|\+9665\d{8})$/.test(branchPhone)) {
@@ -1164,7 +1174,7 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
   }
   if (typeof logoUrl === "string") {
     if (logoUrl.trim().length > 1000) { res.status(400).json({ error: "رابط الشعار لا يتجاوز 1000 حرف" }); return; }
-    if (logoUrl.trim() && !logoUrl.trim().startsWith("https://")) { res.status(400).json({ error: "رابط الشعار يجب أن يبدأ بـ https://" }); return; }
+    if (logoUrl.trim() && !isAllowedImageUrl(logoUrl.trim())) { res.status(400).json({ error: "رابط الشعار غير صالح" }); return; }
     if (logoUrl.trim() !== (branch.logoUrl ?? "")) {
       updates.logoUrl = logoUrl.trim();
       requiresReApproval = true; // Logo (brand identity) change requires re-approval
@@ -1172,13 +1182,13 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
   }
   if (typeof commercialRegImageUrl === "string") {
     if (commercialRegImageUrl.trim().length > 1000) { res.status(400).json({ error: "رابط صورة السجل التجاري لا يتجاوز 1000 حرف" }); return; }
-    if (commercialRegImageUrl.trim() && !commercialRegImageUrl.trim().startsWith("https://")) { res.status(400).json({ error: "رابط صورة السجل التجاري يجب أن يبدأ بـ https://" }); return; }
+    if (commercialRegImageUrl.trim() && !isManagedPrivateObjectPath(commercialRegImageUrl.trim())) { res.status(400).json({ error: "يجب رفع صورة السجل التجاري عبر المنصة" }); return; }
     updates.commercialRegImageUrl = commercialRegImageUrl.trim() || null;
     requiresReApproval = true; // Commercial reg document change requires re-approval
   }
   if (typeof shopLicenseImageUrl === "string") {
     if (shopLicenseImageUrl.trim().length > 1000) { res.status(400).json({ error: "رابط صورة رخصة المحل لا يتجاوز 1000 حرف" }); return; }
-    if (shopLicenseImageUrl.trim() && !shopLicenseImageUrl.trim().startsWith("https://")) { res.status(400).json({ error: "رابط صورة رخصة المحل يجب أن يبدأ بـ https://" }); return; }
+    if (shopLicenseImageUrl.trim() && !isManagedPrivateObjectPath(shopLicenseImageUrl.trim())) { res.status(400).json({ error: "يجب رفع صورة رخصة المحل عبر المنصة" }); return; }
     updates.shopLicenseImageUrl = shopLicenseImageUrl.trim() || null;
     requiresReApproval = true; // Shop license document change requires re-approval
   }
@@ -1640,8 +1650,8 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
   if (body.data.imageUrl && body.data.imageUrl.length > 1000) {
     res.status(400).json({ error: "رابط صورة الإعلان طويل جداً" }); return;
   }
-  if (body.data.imageUrl && !body.data.imageUrl.startsWith("https://")) {
-    res.status(400).json({ error: "رابط صورة الإعلان يجب أن يبدأ بـ https://" }); return;
+  if (body.data.imageUrl && !isAllowedImageUrl(body.data.imageUrl)) {
+    res.status(400).json({ error: "رابط صورة الإعلان غير صالح" }); return;
   }
   const startMs = body.data.startDate.getTime();
   const endMs   = body.data.endDate.getTime();
@@ -1765,7 +1775,7 @@ router.patch("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<voi
   }
   if (typeof imageUrl === "string") {
     if (imageUrl.trim().length > 1000) { res.status(400).json({ error: "رابط صورة الإعلان طويل جداً" }); return; }
-    if (imageUrl.trim() && !imageUrl.trim().startsWith("https://")) { res.status(400).json({ error: "رابط صورة الإعلان يجب أن يبدأ بـ https://" }); return; }
+    if (imageUrl.trim() && !isAllowedImageUrl(imageUrl.trim())) { res.status(400).json({ error: "رابط صورة الإعلان غير صالح" }); return; }
     updates.imageUrl = imageUrl.trim() || undefined;
   }
   if (startDate !== undefined || endDate !== undefined) {

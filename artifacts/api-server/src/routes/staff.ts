@@ -2,7 +2,7 @@ import { Router } from "express";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import bcrypt from "bcrypt";
-import { db, adminAccountsTable, adminAuditLogTable } from "@workspace/db";
+import { db, pool, adminAccountsTable, adminAuditLogTable } from "@workspace/db";
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
 
@@ -268,6 +268,13 @@ router.patch("/admin/staff/:staffId", superAdminOnly, async (req, res): Promise<
     .where(eq(adminAccountsTable.id, staffId))
     .returning();
 
+  if (role !== undefined || isActive !== undefined || (password !== undefined && password.trim() !== "")) {
+    await pool.query(
+      `DELETE FROM session WHERE sess->>'adminAccountId' = $1`,
+      [String(staffId)],
+    );
+  }
+
   const changeParts: string[] = [];
   if (email !== undefined) changeParts.push(`البريد: ${email}`);
   if (name) changeParts.push(`الاسم: ${name}`);
@@ -315,6 +322,11 @@ router.delete("/admin/staff/:staffId", superAdminOnly, async (req, res): Promise
     .returning();
 
   if (!updated) { res.status(404).json({ error: "الموظف غير موجود" }); return; }
+
+  await pool.query(
+    `DELETE FROM session WHERE sess->>'adminAccountId' = $1`,
+    [String(staffId)],
+  );
 
   await logAudit(req, "deactivate_staff", {
     targetType: "staff",

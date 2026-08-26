@@ -3960,17 +3960,15 @@ export const UpdateAdminVisitorReportResponse = zod.object({
 });
 
 /**
- * @summary Request a presigned URL for file upload
+ * @summary Upload a bounded, signature-validated raster image
  */
-export const RequestUploadUrlBody = zod.object({
-  name: zod.string(),
-  size: zod.number(),
-  contentType: zod.string(),
-});
+export const uploadValidatedImageHeaderXFileNameMax = 255;
 
-export const RequestUploadUrlResponse = zod.object({
-  uploadURL: zod.string(),
-  objectPath: zod.string(),
+export const UploadValidatedImageHeader = zod.object({
+  "X-File-Name": zod
+    .string()
+    .max(uploadValidatedImageHeaderXFileNameMax)
+    .optional(),
 });
 
 /**

@@ -1,14 +1,15 @@
-import { Router, type IRouter, type Request, type Response } from "express";
+import { Router, raw as rawBody, type IRouter, type Request, type Response } from "express";
 import { Readable } from "stream";
-import {
-  RequestUploadUrlBody,
-  RequestUploadUrlResponse,
-} from "@workspace/api-zod";
-import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
-import { ObjectPermission } from "../lib/objectAcl";
+import { and, eq, or } from "drizzle-orm";
+import { adminAccountsTable, db, ownerAccountsTable, restaurantsTable, visitorReportsTable } from "@workspace/db";
+import { ObjectStorageService, ObjectNotFoundError, detectSafeImageType } from "../lib/objectStorage";
+import { allowRequest, ipKey } from "../lib/ipRateLimiter";
+import { allowPersistentRequest } from "../lib/persistentRateLimiter";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
 
 /**
  * POST /storage/uploads/request-url
@@ -18,30 +19,53 @@ const objectStorageService = new ObjectStorageService();
  * Then uploads the file directly to the returned presigned URL.
  */
 router.post("/storage/uploads/request-url", async (req: Request, res: Response) => {
-  const parsed = RequestUploadUrlBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Missing or invalid required fields" });
+  const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("storage_upload_url", ip), 20, 60 * 60 * 1000)) {
+    res.status(429).json({ error: "تم تجاوز حد رفع الصور. حاول لاحقًا." });
     return;
   }
-
-  try {
-    const { name, size, contentType } = parsed.data;
-
-    const uploadURL = await objectStorageService.getObjectEntityUploadURL();
-    const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
-
-    res.json(
-      RequestUploadUrlResponse.parse({
-        uploadURL,
-        objectPath,
-        metadata: { name, size, contentType },
-      }),
-    );
-  } catch (error) {
-    req.log.error({ err: error }, "Error generating upload URL");
-    res.status(500).json({ error: "Failed to generate upload URL" });
-  }
+  res.status(410).json({ error: "تم إيقاف الرفع المباشر. استخدم مسار رفع الصور الآمن." });
 });
+
+router.post(
+  "/storage/uploads/image",
+  rawBody({ type: [...ALLOWED_IMAGE_TYPES], limit: MAX_IMAGE_BYTES }),
+  async (req: Request, res: Response) => {
+    const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+    if (
+      !allowRequest(ipKey("storage_image_upload", ip), 20, 60 * 60 * 1000) ||
+      !(await allowPersistentRequest(`storage_image_upload:${ip}`, 20, 60 * 60 * 1000))
+    ) {
+      res.status(429).json({ error: "تم تجاوز حد رفع الصور. حاول لاحقًا." });
+      return;
+    }
+    const contentType = (req.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    if (
+      body.length < 1 ||
+      body.length > MAX_IMAGE_BYTES ||
+      !ALLOWED_IMAGE_TYPES.has(contentType) ||
+      !detectSafeImageType(body.subarray(0, 32), contentType)
+    ) {
+      res.status(400).json({ error: "محتوى الصورة غير صالح أو يتجاوز 5 ميجابايت" });
+      return;
+    }
+    try {
+      const objectPath = await objectStorageService.uploadPrivateImage(body, contentType);
+      res.status(201).json({
+        objectPath,
+        metadata: {
+          name: (req.get("x-file-name") ?? "image").slice(0, 255),
+          size: body.length,
+          contentType,
+        },
+      });
+    } catch (error) {
+      req.log.error({ err: error }, "Error uploading validated image");
+      res.status(500).json({ error: "فشل رفع الصورة" });
+    }
+  },
+);
 
 /**
  * GET /storage/public-objects/*
@@ -60,7 +84,7 @@ router.get("/storage/public-objects/*filePath", async (req: Request, res: Respon
       return;
     }
 
-    const response = await objectStorageService.downloadObject(file);
+    const response = await objectStorageService.downloadObject(file, 3600, true);
 
     res.status(response.status);
     response.headers.forEach((value, key) => res.setHeader(key, value));
@@ -90,21 +114,56 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
     const wildcardPath = Array.isArray(raw) ? raw.join("/") : raw;
     const objectPath = `/objects/${wildcardPath}`;
     const objectFile = await objectStorageService.getObjectEntityFile(objectPath);
+    const apiPath = `/api/storage/objects/${wildcardPath}`;
+    const [[reportReference], [sensitiveRestaurantReference], [sensitiveOwnerReference]] = await Promise.all([
+      db.select({ id: visitorReportsTable.id })
+        .from(visitorReportsTable)
+        .where(eq(visitorReportsTable.imageUrl, apiPath))
+        .limit(1),
+      db.select({ ownerAccountId: restaurantsTable.ownerAccountId })
+        .from(restaurantsTable)
+        .where(and(
+          or(
+            eq(restaurantsTable.commercialRegImageUrl, apiPath),
+            eq(restaurantsTable.shopLicenseImageUrl, apiPath),
+          ),
+        ))
+        .limit(1),
+      db.select({ ownerAccountId: ownerAccountsTable.id })
+        .from(ownerAccountsTable)
+        .where(eq(ownerAccountsTable.commercialRegFileUrl, apiPath))
+        .limit(1),
+    ]);
 
-    // --- Protected route example (uncomment when using replit-auth) ---
-    // if (!req.isAuthenticated()) {
-    //   res.status(401).json({ error: "Unauthorized" });
-    //   return;
-    // }
-    // const canAccess = await objectStorageService.canAccessObjectEntity({
-    //   userId: req.user.id,
-    //   objectFile,
-    //   requestedPermission: ObjectPermission.READ,
-    // });
-    // if (!canAccess) {
-    //   res.status(403).json({ error: "Forbidden" });
-    //   return;
-    // }
+    if (reportReference || sensitiveRestaurantReference || sensitiveOwnerReference) {
+      const adminId = req.session.adminAccountId;
+      const [activeAdmin] = adminId
+        ? await db.select({ id: adminAccountsTable.id })
+            .from(adminAccountsTable)
+            .where(and(eq(adminAccountsTable.id, adminId), eq(adminAccountsTable.isActive, true)))
+            .limit(1)
+        : [];
+      const isOwningAccount = Boolean(
+        req.session.ownerAccountId &&
+        (
+          req.session.ownerAccountId === sensitiveRestaurantReference?.ownerAccountId ||
+          req.session.ownerAccountId === sensitiveOwnerReference?.ownerAccountId
+        ),
+      );
+      const [activeOwner] = isOwningAccount
+        ? await db.select({ id: ownerAccountsTable.id })
+            .from(ownerAccountsTable)
+            .where(and(
+              eq(ownerAccountsTable.id, req.session.ownerAccountId!),
+              eq(ownerAccountsTable.isActive, true),
+            ))
+            .limit(1)
+        : [];
+      if (!activeAdmin && !activeOwner) {
+        res.status(403).json({ error: "ليس لديك صلاحية لعرض هذا الملف" });
+        return;
+      }
+    }
 
     const response = await objectStorageService.downloadObject(objectFile);
 

@@ -361,6 +361,15 @@ export const visitorOtpCodesTable = pgTable("set_menu_visitor_otp_codes", {
   index("idx_visitor_otp_expires").on(t.expiresAt),
 ]);
 
+export const persistentRateLimitsTable = pgTable("set_menu_persistent_rate_limits", {
+  keyHash: text("key_hash").primaryKey(),
+  windowStartedAt: timestamp("window_started_at", { withTimezone: true }).notNull(),
+  requestCount: integer("request_count").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("idx_persistent_rate_limits_updated").on(t.updatedAt),
+]);
+
 export const visitorFavoritesTable = pgTable("set_menu_visitor_favorites", {
   id: serial("id").primaryKey(),
   visitorId: integer("visitor_id").notNull().references(() => visitorAccountsTable.id, { onDelete: "cascade" }),

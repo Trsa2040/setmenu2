@@ -367,14 +367,14 @@ export default function RegisterPage() {
               />
             </Field>
 
-            <Field label="ملف السجل التجاري" required filled={!!crFileUrl} icon={FileText} col2
-              hint="PDF أو صورة — للتحقق من قِبل الإدارة المركزية">
+            <Field label="صورة السجل التجاري" required filled={!!crFileUrl} icon={FileText} col2
+              hint="صورة JPEG أو PNG أو WebP — للتحقق من قِبل الإدارة المركزية">
               <ImageUploadButton
                 onUploaded={(url) => { setCrFileUrl(url); setIsUploadingCr(false); if (fieldErrors.crFile) setFieldErrors((p) => ({ ...p, crFile: "" })); }}
                 existingUrl={crFileUrl}
                 onRemove={() => setCrFileUrl("")}
                 onUploadStart={() => setIsUploadingCr(true)}
-                label="ارفع ملف السجل التجاري (PDF أو صورة)"
+                label="ارفع صورة السجل التجاري"
                 required
               />
               {fieldErrors.crFile && <p className="text-xs text-red-500 mt-1">{fieldErrors.crFile}</p>}

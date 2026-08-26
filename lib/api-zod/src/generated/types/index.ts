@@ -191,6 +191,8 @@ export * from "./updateSubscriptionInvoiceRequest";
 export * from "./updateSubscriptionRequest";
 export * from "./uploadUrlRequest";
 export * from "./uploadUrlResponse";
+export * from "./uploadValidatedImage201";
+export * from "./uploadValidatedImage201Metadata";
 export * from "./visitorFavoriteResponse";
 export * from "./visitorFavoritesResponse";
 export * from "./visitorOtpRequest";

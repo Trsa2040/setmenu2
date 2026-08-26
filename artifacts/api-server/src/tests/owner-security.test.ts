@@ -11,6 +11,8 @@
  */
 
 import { describe, it, expect, afterAll, beforeAll } from "vitest";
+import { db, ownerAccountsTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
 
 const BASE = process.env.API_BASE_URL ?? "http://localhost:8080";
 const OWNER_EMAIL = process.env.TEST_OWNER_EMAIL ?? "owner-security-test@setmenu.app";
@@ -81,15 +83,18 @@ beforeAll(async () => {
       password: OWNER_PASS,
       phone: "0500000000",
       commercialRegNumber: "1234567890",
-      commercialRegFileUrl: "https://example.com/reg.pdf",
+      commercialRegFileUrl: "/api/storage/objects/uploads/00000000-0000-4000-8000-000000000001",
       agreementVersion: agreement.version,
       agreementAccepted: true,
     }),
   });
-  // 201 = created, 409 = already exists — both are fine
-  if (res.status !== 201 && res.status !== 409) {
+  // 503 still means the account was created; only verification-email delivery failed.
+  if (res.status !== 201 && res.status !== 409 && res.status !== 503) {
     throw new Error(`beforeAll: unexpected status ${res.status} when creating test owner`);
   }
+  await db.update(ownerAccountsTable)
+    .set({ requiresEmailVerification: false, emailVerifiedAt: new Date() })
+    .where(eq(ownerAccountsTable.email, OWNER_EMAIL));
 });
 
 describe("Registration agreement enforcement", () => {
@@ -101,7 +106,7 @@ describe("Registration agreement enforcement", () => {
       password: OWNER_PASS,
       phone: "0500000000",
       commercialRegNumber: `1${String(Date.now()).slice(-9)}`,
-      commercialRegFileUrl: "https://example.com/reg.pdf",
+      commercialRegFileUrl: "/api/storage/objects/uploads/00000000-0000-4000-8000-000000000002",
     };
   };
 

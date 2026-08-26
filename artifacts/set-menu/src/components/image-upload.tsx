@@ -1,5 +1,5 @@
 import { useRef, useState, useCallback } from "react";
-import { useUpload } from "@workspace/object-storage-web";
+import { useSecureImageUpload } from "@/hooks/use-secure-image-upload";
 import { Upload, X, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -30,7 +30,7 @@ export function ImageUploadButton({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const { uploadFile, isUploading, progress } = useUpload();
+  const { uploadFile, isUploading, progress } = useSecureImageUpload();
   const { toast } = useToast();
 
   const handleFile = useCallback(

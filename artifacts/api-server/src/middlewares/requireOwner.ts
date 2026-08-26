@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { db } from "@workspace/db";
-import { restaurantsTable, ownerAccountsTable } from "@workspace/db";
+import { adminAccountsTable, restaurantsTable, ownerAccountsTable } from "@workspace/db";
 import { eq, and, isNull } from "drizzle-orm";
 
 /**
@@ -11,10 +11,28 @@ import { eq, and, isNull } from "drizzle-orm";
  */
 export function requireOwner({ checkOwnership = true } = {}) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    // Admins can always proceed
+    // Only a currently active admin may bypass owner checks.
     if (req.session.adminAccountId) {
-      next();
-      return;
+      try {
+        const [admin] = await db
+          .select({ id: adminAccountsTable.id })
+          .from(adminAccountsTable)
+          .where(and(
+            eq(adminAccountsTable.id, req.session.adminAccountId),
+            eq(adminAccountsTable.isActive, true),
+          ))
+          .limit(1);
+        if (admin) {
+          next();
+          return;
+        }
+        req.session.adminAccountId = undefined;
+        req.session.adminRole = undefined;
+        req.session.adminName = undefined;
+      } catch (err) {
+        next(err);
+        return;
+      }
     }
 
     if (!req.session.ownerAccountId) {

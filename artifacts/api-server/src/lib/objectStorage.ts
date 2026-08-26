@@ -70,6 +70,20 @@ export class ObjectStorageService {
     return dir;
   }
 
+  async uploadPrivateImage(buffer: Buffer, contentType: string): Promise<string> {
+    const privateDir = this.getPrivateObjectDir();
+    const objectId = randomUUID();
+    const fullPath = `${privateDir}/uploads/${objectId}`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+    await objectStorageClient.bucket(bucketName).file(objectName).save(buffer, {
+      contentType,
+      resumable: false,
+      validation: "crc32c",
+      metadata: { cacheControl: "private, max-age=3600" },
+    });
+    return `/objects/uploads/${objectId}`;
+  }
+
   async searchPublicObject(filePath: string): Promise<File | null> {
     for (const searchPath of this.getPublicObjectSearchPaths()) {
       const fullPath = `${searchPath}/${filePath}`;
@@ -87,18 +101,33 @@ export class ObjectStorageService {
     return null;
   }
 
-  async downloadObject(file: File, cacheTtlSec: number = 3600): Promise<Response> {
+  async downloadObject(
+    file: File,
+    cacheTtlSec: number = 3600,
+    trustedPublicObject: boolean = false,
+  ): Promise<Response> {
     const [metadata] = await file.getMetadata();
     const aclPolicy = await getObjectAclPolicy(file);
     const isPublic = aclPolicy?.visibility === "public";
+    const declaredContentType = (metadata.contentType as string) || "application/octet-stream";
+    const prefix = trustedPublicObject ? null : await readObjectPrefix(file, 32);
+    const safeInlineType = prefix ? detectSafeImageType(prefix, declaredContentType) : null;
+    const responseContentType = trustedPublicObject
+      ? declaredContentType
+      : safeInlineType ?? "application/octet-stream";
 
     const nodeStream = file.createReadStream();
     const webStream = Readable.toWeb(nodeStream) as ReadableStream;
 
     const headers: Record<string, string> = {
-      "Content-Type": (metadata.contentType as string) || "application/octet-stream",
+      "Content-Type": responseContentType,
       "Cache-Control": `${isPublic ? "public" : "private"}, max-age=${cacheTtlSec}`,
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
     };
+    if (!trustedPublicObject && !safeInlineType) {
+      headers["Content-Disposition"] = 'attachment; filename="download"';
+    }
     if (metadata.size) {
       headers["Content-Length"] = String(metadata.size);
     }
@@ -204,6 +233,47 @@ export class ObjectStorageService {
       requestedPermission: requestedPermission ?? ObjectPermission.READ,
     });
   }
+}
+
+const SAFE_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
+
+async function readObjectPrefix(file: File, maxBytes: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    const stream = file.createReadStream({ start: 0, end: maxBytes - 1 });
+    stream.on("data", (chunk: Buffer | Uint8Array) => chunks.push(Buffer.from(chunk)));
+    stream.on("end", () => resolve(Buffer.concat(chunks).subarray(0, maxBytes)));
+    stream.on("error", reject);
+  });
+}
+
+export function detectSafeImageType(prefix: Buffer, declaredContentType: string): string | null {
+  if (!SAFE_IMAGE_TYPES.has(declaredContentType)) return null;
+  if (
+    declaredContentType === "image/jpeg" &&
+    prefix.length >= 3 &&
+    prefix[0] === 0xff &&
+    prefix[1] === 0xd8 &&
+    prefix[2] === 0xff
+  ) return declaredContentType;
+  if (
+    declaredContentType === "image/png" &&
+    prefix.length >= 8 &&
+    prefix.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+  ) return declaredContentType;
+  if (
+    declaredContentType === "image/gif" &&
+    prefix.length >= 6 &&
+    (prefix.subarray(0, 6).toString("ascii") === "GIF87a" ||
+      prefix.subarray(0, 6).toString("ascii") === "GIF89a")
+  ) return declaredContentType;
+  if (
+    declaredContentType === "image/webp" &&
+    prefix.length >= 12 &&
+    prefix.subarray(0, 4).toString("ascii") === "RIFF" &&
+    prefix.subarray(8, 12).toString("ascii") === "WEBP"
+  ) return declaredContentType;
+  return null;
 }
 
 function parseObjectPath(path: string): {

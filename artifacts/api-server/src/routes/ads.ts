@@ -5,6 +5,7 @@ import { adInvoicesTable, adsTable, branchMessagesTable, citiesTable, db, ownerA
 import { firstOfNextMonth } from "../lib/billingCron";
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
+import { isAllowedImageUrl } from "../lib/uploadValidation";
 import {
   CreateAdBody,
   CreateAdInvoiceBody,
@@ -189,7 +190,7 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
   if (trimTitle.length > 100) { res.status(400).json({ error: "عنوان الإعلان لا يتجاوز 100 حرف" }); return; }
   if (trimDesc.length > 300) { res.status(400).json({ error: "وصف الإعلان لا يتجاوز 300 حرف" }); return; }
   if (body.data.imageUrl && body.data.imageUrl.length > 1000) { res.status(400).json({ error: "رابط صورة الإعلان طويل جداً" }); return; }
-  if (body.data.imageUrl && !body.data.imageUrl.startsWith("https://")) { res.status(400).json({ error: "رابط صورة الإعلان يجب أن يبدأ بـ https://" }); return; }
+  if (body.data.imageUrl && !isAllowedImageUrl(body.data.imageUrl)) { res.status(400).json({ error: "رابط صورة الإعلان غير صالح" }); return; }
 
   // Enforce per-restaurant active ad cap (max 10 active ads per restaurant)
   if (body.data.restaurantId) {
@@ -270,7 +271,7 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
   const updates: Record<string, unknown> = {};
   if (body.data.imageUrl !== undefined) {
     if (body.data.imageUrl && body.data.imageUrl.length > 1000) { res.status(400).json({ error: "رابط صورة الإعلان طويل جداً" }); return; }
-    if (body.data.imageUrl && !body.data.imageUrl.startsWith("https://")) { res.status(400).json({ error: "رابط صورة الإعلان يجب أن يبدأ بـ https://" }); return; }
+    if (body.data.imageUrl && !isAllowedImageUrl(body.data.imageUrl)) { res.status(400).json({ error: "رابط صورة الإعلان غير صالح" }); return; }
     updates.imageUrl = body.data.imageUrl;
   }
   if (body.data.title !== undefined) {
@@ -1072,8 +1073,8 @@ router.patch("/owner/ads/:adId", async (req, res): Promise<void> => {
   }
   if (typeof b.imageUrl === "string") {
     const trimmedUrl = b.imageUrl.trim();
-    if (trimmedUrl && (!trimmedUrl.startsWith("https://") || trimmedUrl.length > 1000)) {
-      res.status(400).json({ error: "رابط الصورة يجب أن يبدأ بـ https:// ولا يتجاوز 1000 حرف" }); return;
+    if (trimmedUrl && (!isAllowedImageUrl(trimmedUrl) || trimmedUrl.length > 1000)) {
+      res.status(400).json({ error: "رابط الصورة غير صالح أو يتجاوز 1000 حرف" }); return;
     }
     updates.imageUrl = trimmedUrl || null;
   }

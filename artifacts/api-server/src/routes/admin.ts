@@ -43,6 +43,7 @@ import { ensureSetMenuSeeded } from "../lib/setMenuSeed";
 import { getRestaurantForAdmin } from "../lib/setMenuUtils";
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
+import { isAllowedImageUrl, isManagedPrivateObjectPath } from "../lib/uploadValidation";
 import {
   assertRegistrationAgreementVersionMapping,
   backfillRegistrationAgreementHistory,
@@ -726,7 +727,7 @@ router.post("/admin/restaurants", requireAdmin(["super_admin"]), async (req, res
   const googleMapsUrl = typeof rawMaps === "string" ? rawMaps.trim() : "";
   if (!googleMapsUrl || !googleMapsUrl.startsWith("https://") || googleMapsUrl.length > 500) { res.status(400).json({ error: "googleMapsUrl مطلوب ويجب أن يبدأ بـ https:// ولا يتجاوز 500 حرف" }); return; }
   const logoUrl = typeof rawLogo === "string" ? rawLogo.trim() : "";
-  if (!logoUrl || !logoUrl.startsWith("https://") || logoUrl.length > 1000) { res.status(400).json({ error: "logoUrl مطلوب ويجب أن يبدأ بـ https:// ولا يتجاوز 1000 حرف" }); return; }
+  if (!logoUrl || !isAllowedImageUrl(logoUrl) || logoUrl.length > 1000) { res.status(400).json({ error: "logoUrl مطلوب ويجب أن يكون رابط صورة صالحاً ولا يتجاوز 1000 حرف" }); return; }
   const summary = typeof rawSummary === "string" ? rawSummary.trim() : "";
   if (!summary) { res.status(400).json({ error: "summary مطلوب" }); return; }
   const subEndsAt = typeof rawSubEnds === "string" ? rawSubEnds.trim() : "";
@@ -752,6 +753,8 @@ router.post("/admin/restaurants", requireAdmin(["super_admin"]), async (req, res
   const commercialRegNumber   = typeof rawCrNum === "string" ? rawCrNum.trim().slice(0, 10) || null : null;
   const commercialRegName     = typeof rawCrName === "string" ? rawCrName.trim().slice(0, 100) || null : null;
   const shopLicenseImageUrl   = typeof rawShopLic === "string" ? rawShopLic.trim() || null : null;
+  if (commercialRegImageUrl && !isManagedPrivateObjectPath(commercialRegImageUrl)) { res.status(400).json({ error: "يجب رفع السجل التجاري عبر المنصة" }); return; }
+  if (shopLicenseImageUrl && !isManagedPrivateObjectPath(shopLicenseImageUrl)) { res.status(400).json({ error: "يجب رفع رخصة المحل عبر المنصة" }); return; }
   const adminNotes            = typeof rawAdminNotes === "string" ? rawAdminNotes.trim().slice(0, 2000) || null : null;
   const validApprovals = ["draft", "pending", "approved", "rejected", "hidden"] as const;
   const approvalStatus = typeof rawApproval === "string" && validApprovals.includes(rawApproval as typeof validApprovals[number]) ? rawApproval as typeof validApprovals[number] : "approved";
@@ -994,7 +997,7 @@ router.post("/admin/restaurants/:restaurantId/packages", requireAdmin(["super_ad
   if (trimTitle.length > 100) { res.status(400).json({ error: "عنوان الباقة لا يتجاوز 100 حرف" }); return; }
   if (trimDesc.length > 300) { res.status(400).json({ error: "وصف الباقة لا يتجاوز 300 حرف" }); return; }
   if (!Number.isFinite(pkgPrice) || !Number.isInteger(pkgPrice) || pkgPrice < 0 || pkgPrice > 99999) { res.status(400).json({ error: "السعر يجب أن يكون رقماً صحيحاً بين 0 و99,999" }); return; }
-  if (typeof imageUrl === "string" && imageUrl && !imageUrl.startsWith("https://")) { res.status(400).json({ error: "رابط صورة الباقة يجب أن يبدأ بـ https://" }); return; }
+  if (typeof imageUrl === "string" && imageUrl && !isAllowedImageUrl(imageUrl)) { res.status(400).json({ error: "رابط صورة الباقة غير صالح" }); return; }
   if (typeof imageUrl === "string" && imageUrl.length > 1000) { res.status(400).json({ error: "رابط صورة الباقة طويل جداً" }); return; }
 
   const [pkg] = await db.insert(mealPackagesTable).values({
@@ -1035,7 +1038,7 @@ router.patch("/admin/restaurants/:restaurantId/packages/:packageId", requireAdmi
     updates.shortDescription = shortDescription.trim();
   }
   if (typeof imageUrl === "string") {
-    if (imageUrl && !imageUrl.startsWith("https://")) { res.status(400).json({ error: "رابط صورة الباقة يجب أن يبدأ بـ https://" }); return; }
+    if (imageUrl && !isAllowedImageUrl(imageUrl)) { res.status(400).json({ error: "رابط صورة الباقة غير صالح" }); return; }
     if (imageUrl.length > 1000) { res.status(400).json({ error: "رابط صورة الباقة طويل جداً" }); return; }
     updates.imageUrl = imageUrl;
   }
@@ -1510,7 +1513,7 @@ router.patch("/admin/restaurants/:restaurantId/profile", requireAdmin(["super_ad
     updates.logoUrl = null;
   } else if (typeof b.logoUrl === "string") {
     const v = b.logoUrl.trim();
-    if (v && (!v.startsWith("https://") || v.length > 1000)) { res.status(400).json({ error: "logoUrl يجب أن يبدأ بـ https:// ولا يتجاوز 1000 حرف" }); return; }
+    if (v && (!isAllowedImageUrl(v) || v.length > 1000)) { res.status(400).json({ error: "logoUrl غير صالح أو يتجاوز 1000 حرف" }); return; }
     updates.logoUrl = v || null;
   }
   // commercialRegImageUrl (null explicitly clears the field)
@@ -1518,7 +1521,7 @@ router.patch("/admin/restaurants/:restaurantId/profile", requireAdmin(["super_ad
     updates.commercialRegImageUrl = null;
   } else if (typeof b.commercialRegImageUrl === "string") {
     const v = b.commercialRegImageUrl.trim();
-    if (v && (!v.startsWith("https://") || v.length > 1000)) { res.status(400).json({ error: "commercialRegImageUrl يجب أن يبدأ بـ https:// ولا يتجاوز 1000 حرف" }); return; }
+    if (v && (!isManagedPrivateObjectPath(v) || v.length > 1000)) { res.status(400).json({ error: "يجب رفع السجل التجاري عبر المنصة" }); return; }
     updates.commercialRegImageUrl = v || null;
   }
   // shopLicenseImageUrl (null explicitly clears the field)
@@ -1526,7 +1529,7 @@ router.patch("/admin/restaurants/:restaurantId/profile", requireAdmin(["super_ad
     updates.shopLicenseImageUrl = null;
   } else if (typeof b.shopLicenseImageUrl === "string") {
     const v = b.shopLicenseImageUrl.trim();
-    if (v && (!v.startsWith("https://") || v.length > 1000)) { res.status(400).json({ error: "shopLicenseImageUrl يجب أن يبدأ بـ https:// ولا يتجاوز 1000 حرف" }); return; }
+    if (v && (!isManagedPrivateObjectPath(v) || v.length > 1000)) { res.status(400).json({ error: "يجب رفع رخصة المحل عبر المنصة" }); return; }
     updates.shopLicenseImageUrl = v || null;
   }
   // googleMapsUrl (null explicitly clears the field)

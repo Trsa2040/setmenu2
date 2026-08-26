@@ -77,6 +77,13 @@ onlyBuiltDependencies:
 overrides:
   # Pin security fixes for dependencies that are also pulled in transitively.
   vite: ^7.3.5
+  brace-expansion: 2.1.4
+  fast-uri: 3.1.5
+  js-yaml: 4.3.1
+  linkify-it: 5.0.2
+  lodash: 4.18.0
+  path-to-regexp: 8.4.0
+  postcss: 8.5.18
   "micromatch>picomatch": 2.3.2
   "vite>picomatch": 4.0.4
   "vitest>picomatch": 4.0.4

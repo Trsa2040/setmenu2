@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, ilike, inArray, isNull, sql, gte } from "dri
 import bcrypt from "bcrypt";
 import {
   adsTable,
+  adminAccountsTable,
   branchMessagesTable,
   citiesTable,
   db,
@@ -50,6 +51,7 @@ import { requireOwner } from "../middlewares/requireOwner";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { isLocked, isCountExceeded, recordEvent, recordFailure, reset } from "../lib/loginRateLimiter";
 import { logAudit } from "../lib/adminAuditLog";
+import { isAllowedImageUrl, isManagedPrivateObjectPath } from "../lib/uploadValidation";
 
 const ownerOnly = requireOwner();
 
@@ -347,14 +349,14 @@ router.post("/restaurants", async (req, res): Promise<void> => {
   if (body.data.commercialRegImageUrl.length > 1000) {
     fail400("رابط صورة السجل التجاري طويل جداً"); return;
   }
-  if (!body.data.commercialRegImageUrl.startsWith("https://")) {
-    fail400("رابط صورة السجل التجاري يجب أن يبدأ بـ https://"); return;
+  if (!isManagedPrivateObjectPath(body.data.commercialRegImageUrl)) {
+    fail400("يجب رفع صورة السجل التجاري عبر المنصة"); return;
   }
   if (body.data.shopLicenseImageUrl && body.data.shopLicenseImageUrl.length > 1000) {
     fail400("رابط صورة رخصة المحل طويل جداً"); return;
   }
-  if (body.data.shopLicenseImageUrl && !body.data.shopLicenseImageUrl.startsWith("https://")) {
-    fail400("رابط صورة رخصة المحل يجب أن يبدأ بـ https://"); return;
+  if (body.data.shopLicenseImageUrl && !isManagedPrivateObjectPath(body.data.shopLicenseImageUrl)) {
+    fail400("يجب رفع صورة رخصة المحل عبر المنصة"); return;
   }
   if (!body.data.commercialRegName.trim()) {
     fail400("اسم السجل التجاري مطلوب"); return;
@@ -628,7 +630,17 @@ router.get("/restaurants/:restaurantId", async (req, res): Promise<void> => {
     }
   }
 
-  const isAdminSession = !!req.session.adminAccountId;
+  let isAdminSession = false;
+  if (req.session.adminAccountId !== undefined) {
+    const [activeAdmin] = await db.select({ id: adminAccountsTable.id })
+      .from(adminAccountsTable)
+      .where(and(
+        eq(adminAccountsTable.id, req.session.adminAccountId),
+        eq(adminAccountsTable.isActive, true),
+      ))
+      .limit(1);
+    isAdminSession = Boolean(activeAdmin);
+  }
 
   // Determine if the requesting owner actually owns this specific restaurant
   // (must be checked before bypassing visibility filters)
@@ -637,9 +649,11 @@ router.get("/restaurants/:restaurantId", async (req, res): Promise<void> => {
     const [ownerCheck] = await db
       .select({ id: restaurantsTable.id })
       .from(restaurantsTable)
+      .innerJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
       .where(and(
         eq(restaurantsTable.id, parsed.data.restaurantId),
         eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId),
+        eq(ownerAccountsTable.isActive, true),
         isNull(restaurantsTable.deletedAt),
       ))
       .limit(1);
@@ -687,7 +701,13 @@ router.get("/restaurants/:restaurantId", async (req, res): Promise<void> => {
           return pub;
         })();
 
-  res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+  res.setHeader("Vary", "Cookie");
+  res.setHeader(
+    "Cache-Control",
+    isAdmin || isOwner
+      ? "private, no-store"
+      : "public, max-age=30, stale-while-revalidate=60",
+  );
   res.json(GetRestaurantResponse.parse(responseData));
 });
 
@@ -738,8 +758,8 @@ router.patch("/restaurants/:restaurantId/profile", ownerOnly, async (req, res): 
   if (sanitized.logoUrl && sanitized.logoUrl.length > 1000) {
     res.status(400).json({ error: "رابط الشعار طويل جداً" }); return;
   }
-  if (sanitized.logoUrl && !sanitized.logoUrl.startsWith("https://")) {
-    res.status(400).json({ error: "رابط الشعار يجب أن يبدأ بـ https://" }); return;
+  if (sanitized.logoUrl && !isAllowedImageUrl(sanitized.logoUrl)) {
+    res.status(400).json({ error: "رابط الشعار غير صالح" }); return;
   }
   // Validate Google Maps URL — must be a known Google Maps domain AND not contain a suspicious path component
   if (sanitized.googleMapsUrl) {
@@ -959,8 +979,8 @@ router.put("/restaurants/:restaurantId/gallery", ownerOnly, async (req, res): Pr
     res.status(400).json({ error: "رابط الصورة طويل جداً (الحد الأقصى 1000 حرف)" });
     return;
   }
-  if (body.data.images.some((img) => !img.url.startsWith("https://"))) {
-    res.status(400).json({ error: "جميع روابط الصور يجب أن تبدأ بـ https://" });
+  if (body.data.images.some((img) => !isAllowedImageUrl(img.url))) {
+    res.status(400).json({ error: "أحد روابط الصور غير صالح" });
     return;
   }
   if (body.data.images.some((img) => img.alt && img.alt.length > 200)) {
@@ -996,8 +1016,8 @@ router.put("/restaurants/:restaurantId/menu-gallery", ownerOnly, async (req, res
     res.status(400).json({ error: "رابط الصورة طويل جداً (الحد الأقصى 1000 حرف)" });
     return;
   }
-  if (body.data.images.some((img) => !img.url.startsWith("https://"))) {
-    res.status(400).json({ error: "جميع روابط الصور يجب أن تبدأ بـ https://" });
+  if (body.data.images.some((img) => !isAllowedImageUrl(img.url))) {
+    res.status(400).json({ error: "أحد روابط الصور غير صالح" });
     return;
   }
   if (body.data.images.some((img) => img.alt && img.alt.length > 200)) {
@@ -1025,7 +1045,7 @@ router.post("/restaurants/:restaurantId/packages", ownerOnly, async (req, res): 
   if (pkgTitle.length > 100) { res.status(400).json({ error: "اسم الباقة لا يتجاوز 100 حرف" }); return; }
   if (pkgDesc.length > 300) { res.status(400).json({ error: "وصف الباقة لا يتجاوز 300 حرف" }); return; }
   if (body.data.imageUrl && body.data.imageUrl.length > 1000) { res.status(400).json({ error: "رابط صورة الباقة طويل جداً" }); return; }
-  if (body.data.imageUrl && !body.data.imageUrl.startsWith("https://")) { res.status(400).json({ error: "رابط صورة الباقة يجب أن يبدأ بـ https://" }); return; }
+  if (body.data.imageUrl && !isAllowedImageUrl(body.data.imageUrl)) { res.status(400).json({ error: "رابط صورة الباقة غير صالح" }); return; }
   const pkgPrice = body.data.price ?? 0;
   if (!Number.isFinite(pkgPrice) || !Number.isInteger(pkgPrice) || pkgPrice < 0 || pkgPrice > 99999) {
     res.status(400).json({ error: "السعر يجب أن يكون رقماً صحيحاً بين 0 و99,999" }); return;
@@ -1104,8 +1124,8 @@ router.patch("/restaurants/:restaurantId/packages/:packageId", ownerOnly, async 
   if (sanitized.imageUrl !== undefined && sanitized.imageUrl.length > 1000) {
     res.status(400).json({ error: "رابط صورة الباقة طويل جداً" }); return;
   }
-  if (sanitized.imageUrl && !sanitized.imageUrl.startsWith("https://")) {
-    res.status(400).json({ error: "رابط صورة الباقة يجب أن يبدأ بـ https://" }); return;
+  if (sanitized.imageUrl && !isAllowedImageUrl(sanitized.imageUrl)) {
+    res.status(400).json({ error: "رابط صورة الباقة غير صالح" }); return;
   }
   if (sanitized.price !== undefined && (!Number.isFinite(sanitized.price) || !Number.isInteger(sanitized.price) || sanitized.price < 0 || sanitized.price > 99999)) {
     res.status(400).json({ error: "السعر يجب أن يكون رقماً صحيحاً بين 0 و99,999" }); return;

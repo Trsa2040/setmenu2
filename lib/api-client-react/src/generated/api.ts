@@ -140,8 +140,7 @@ import type {
   UpdateRestaurantProfileRequest,
   UpdateSubscriptionInvoiceRequest,
   UpdateSubscriptionRequest,
-  UploadUrlRequest,
-  UploadUrlResponse,
+  UploadValidatedImage201,
   VisitorFavoriteResponse,
   VisitorFavoritesResponse,
   VisitorOtpRequest,
@@ -8788,39 +8787,37 @@ export const useUpdateAdminVisitorReport = <
 };
 
 /**
- * @summary Request a presigned URL for file upload
+ * @deprecated
+ * @summary Disabled legacy direct-upload endpoint
  */
 export const getRequestUploadUrlUrl = () => {
   return `/api/storage/uploads/request-url`;
 };
 
 export const requestUploadUrl = async (
-  uploadUrlRequest: UploadUrlRequest,
   options?: RequestInit,
-): Promise<UploadUrlResponse> => {
-  return customFetch<UploadUrlResponse>(getRequestUploadUrlUrl(), {
+): Promise<unknown> => {
+  return customFetch<unknown>(getRequestUploadUrlUrl(), {
     ...options,
     method: "POST",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(uploadUrlRequest),
   });
 };
 
 export const getRequestUploadUrlMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof requestUploadUrl>>,
     TError,
-    { data: BodyType<UploadUrlRequest> },
+    void,
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof requestUploadUrl>>,
   TError,
-  { data: BodyType<UploadUrlRequest> },
+  void,
   TContext
 > => {
   const mutationKey = ["requestUploadUrl"];
@@ -8834,11 +8831,9 @@ export const getRequestUploadUrlMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof requestUploadUrl>>,
-    { data: BodyType<UploadUrlRequest> }
-  > = (props) => {
-    const { data } = props ?? {};
-
-    return requestUploadUrl(data, requestOptions);
+    void
+  > = () => {
+    return requestUploadUrl(requestOptions);
   };
 
   return { mutationFn, ...mutationOptions };
@@ -8847,30 +8842,117 @@ export const getRequestUploadUrlMutationOptions = <
 export type RequestUploadUrlMutationResult = NonNullable<
   Awaited<ReturnType<typeof requestUploadUrl>>
 >;
-export type RequestUploadUrlMutationBody = BodyType<UploadUrlRequest>;
-export type RequestUploadUrlMutationError = ErrorType<unknown>;
+
+export type RequestUploadUrlMutationError = ErrorType<void>;
 
 /**
- * @summary Request a presigned URL for file upload
+ * @deprecated
+ * @summary Disabled legacy direct-upload endpoint
  */
 export const useRequestUploadUrl = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof requestUploadUrl>>,
     TError,
-    { data: BodyType<UploadUrlRequest> },
+    void,
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof requestUploadUrl>>,
   TError,
-  { data: BodyType<UploadUrlRequest> },
+  void,
   TContext
 > => {
   return useMutation(getRequestUploadUrlMutationOptions(options));
+};
+
+/**
+ * @summary Upload a bounded, signature-validated raster image
+ */
+export const getUploadValidatedImageUrl = () => {
+  return `/api/storage/uploads/image`;
+};
+
+export const uploadValidatedImage = async (
+  uploadValidatedImageBody: Blob,
+  options?: RequestInit,
+): Promise<UploadValidatedImage201> => {
+  return customFetch<UploadValidatedImage201>(getUploadValidatedImageUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "image/jpeg", ...options?.headers },
+    body: JSON.stringify(uploadValidatedImageBody),
+  });
+};
+
+export const getUploadValidatedImageMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadValidatedImage>>,
+    TError,
+    { data: BodyType<Blob> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uploadValidatedImage>>,
+  TError,
+  { data: BodyType<Blob> },
+  TContext
+> => {
+  const mutationKey = ["uploadValidatedImage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uploadValidatedImage>>,
+    { data: BodyType<Blob> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return uploadValidatedImage(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UploadValidatedImageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof uploadValidatedImage>>
+>;
+export type UploadValidatedImageMutationBody = BodyType<Blob>;
+export type UploadValidatedImageMutationError = ErrorType<void>;
+
+/**
+ * @summary Upload a bounded, signature-validated raster image
+ */
+export const useUploadValidatedImage = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadValidatedImage>>,
+    TError,
+    { data: BodyType<Blob> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof uploadValidatedImage>>,
+  TError,
+  { data: BodyType<Blob> },
+  TContext
+> => {
+  return useMutation(getUploadValidatedImageMutationOptions(options));
 };
 
 /**

@@ -23,3 +23,5 @@
 - [Registration agreement version history](registration-agreement-version-history.md) — agreement versions map immutably to one text; backfill historical acceptances and fail closed on conflicts.
 - [Owner email verification security](owner-email-verification-security.md) — activation links use a configured canonical URL, atomic redemption, and database-backed resend limits.
 - [Legacy analytics table compatibility](legacy-analytics-table-compatibility.md) — development databases may lack the declared unique restaurant analytics key; public event handling must support a missing aggregate row.
+- [Secure user uploads](secure-user-uploads.md) — use bounded signature-validated server ingestion; never restore unconstrained direct signed PUT uploads.
+- [Authenticated cache policy](authenticated-cache-policy.md) — owner/admin representations are private/no-store; only stripped public responses may be shared-cacheable.

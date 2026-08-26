@@ -1,7 +1,7 @@
 import { randomInt } from "crypto";
 import bcrypt from "bcrypt";
 import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
-import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import {
   db,
   restaurantsTable,
@@ -27,6 +27,7 @@ import {
   VerifyVisitorOtpResponse,
 } from "@workspace/api-zod";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
+import { allowPersistentRequest } from "../lib/persistentRateLimiter";
 import { sendVisitorOtpSms } from "../lib/twilioSms";
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
@@ -34,6 +35,8 @@ import { logAudit } from "../lib/adminAuditLog";
 const router: IRouter = Router();
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
+
+class OtpAlreadyConsumedError extends Error {}
 
 function normalizeSaudiPhone(phone: string): string | null {
   const normalized = phone.trim().replace(/[\s-]/g, "");
@@ -98,26 +101,35 @@ router.post("/visitor/otp/request", async (req, res): Promise<void> => {
     res.status(429).json({ error: "تم إرسال رموز كثيرة لهذا الرقم. حاول مجددًا بعد قليل." });
     return;
   }
+  const persistentIpAllowed = await allowPersistentRequest(`visitor_otp_ip:${ip}`, 5, 15 * 60 * 1000);
+  const persistentPhoneAllowed = await allowPersistentRequest(`visitor_otp_phone:${phone}`, 3, 15 * 60 * 1000);
+  if (!persistentIpAllowed || !persistentPhoneAllowed) {
+    res.status(429).json({ error: "تم تجاوز عدد طلبات الرمز. حاول مجددًا بعد قليل." });
+    return;
+  }
 
   const code = String(randomInt(100000, 1_000_000));
   const codeHash = await bcrypt.hash(code, 12);
   const expiresAt = new Date(Date.now() + OTP_TTL_MS);
+  const [otpRecord] = await db.transaction(async (tx) => {
+    await tx
+      .update(visitorOtpCodesTable)
+      .set({ consumedAt: new Date() })
+      .where(and(eq(visitorOtpCodesTable.phone, phone), isNull(visitorOtpCodesTable.consumedAt)));
+    return tx.insert(visitorOtpCodesTable).values({ phone, codeHash, expiresAt, requestIp: ip }).returning();
+  });
 
   try {
     await sendVisitorOtpSms(phone, code);
   } catch (error) {
+    await db.update(visitorOtpCodesTable)
+      .set({ consumedAt: new Date() })
+      .where(eq(visitorOtpCodesTable.id, otpRecord.id));
     req.log.error({ err: error }, "Unable to send visitor OTP");
     res.status(502).json({ error: "تعذّر إرسال رمز التحقق حاليًا. تأكد من إعداد رقم الإرسال في Twilio ثم حاول مجددًا." });
     return;
   }
 
-  await db.transaction(async (tx) => {
-    await tx
-      .update(visitorOtpCodesTable)
-      .set({ consumedAt: new Date() })
-      .where(and(eq(visitorOtpCodesTable.phone, phone), isNull(visitorOtpCodesTable.consumedAt)));
-    await tx.insert(visitorOtpCodesTable).values({ phone, codeHash, expiresAt, requestIp: ip });
-  });
   res.json(RequestVisitorOtpResponse.parse({ message: "تم إرسال رمز التحقق", expiresIn: OTP_TTL_MS / 1000 }));
 });
 
@@ -137,6 +149,12 @@ router.post("/visitor/otp/verify", async (req, res): Promise<void> => {
     res.status(400).json({ error: "رقم الجوال السعودي غير صالح" });
     return;
   }
+  const persistentIpAllowed = await allowPersistentRequest(`visitor_otp_verify_ip:${ip}`, 12, 15 * 60 * 1000);
+  const persistentPhoneAllowed = await allowPersistentRequest(`visitor_otp_verify_phone:${phone}`, 8, 15 * 60 * 1000);
+  if (!persistentIpAllowed || !persistentPhoneAllowed) {
+    res.status(429).json({ error: "محاولات كثيرة للتحقق. حاول مجددًا بعد قليل." });
+    return;
+  }
   const [otp] = await db
     .select()
     .from(visitorOtpCodesTable)
@@ -154,21 +172,55 @@ router.post("/visitor/otp/verify", async (req, res): Promise<void> => {
   }
   const matches = await bcrypt.compare(parsed.data.code, otp.codeHash);
   if (!matches) {
-    await db.update(visitorOtpCodesTable).set({ attempts: sql`${visitorOtpCodesTable.attempts} + 1` }).where(eq(visitorOtpCodesTable.id, otp.id));
+    const [attempted] = await db
+      .update(visitorOtpCodesTable)
+      .set({ attempts: sql`${visitorOtpCodesTable.attempts} + 1` })
+      .where(and(
+        eq(visitorOtpCodesTable.id, otp.id),
+        isNull(visitorOtpCodesTable.consumedAt),
+        gt(visitorOtpCodesTable.expiresAt, new Date()),
+        lt(visitorOtpCodesTable.attempts, OTP_MAX_ATTEMPTS),
+      ))
+      .returning({ attempts: visitorOtpCodesTable.attempts });
+    if (!attempted) {
+      res.status(429).json({ error: "تم تجاوز عدد محاولات الرمز. اطلب رمزًا جديدًا." });
+      return;
+    }
     res.status(400).json({ error: "رمز التحقق غير صحيح" });
     return;
   }
 
-  const visitor = await db.transaction(async (tx) => {
-    await tx.update(visitorOtpCodesTable).set({ consumedAt: new Date() }).where(eq(visitorOtpCodesTable.id, otp.id));
-    const [existing] = await tx.select().from(visitorAccountsTable).where(eq(visitorAccountsTable.phone, phone)).limit(1);
-    if (existing) {
-      const [updated] = await tx.update(visitorAccountsTable).set({ verifiedAt: new Date() }).where(eq(visitorAccountsTable.id, existing.id)).returning();
-      return updated;
+  let visitor: typeof visitorAccountsTable.$inferSelect;
+  try {
+    visitor = await db.transaction(async (tx) => {
+      const [consumed] = await tx
+        .update(visitorOtpCodesTable)
+        .set({ consumedAt: new Date() })
+        .where(and(
+          eq(visitorOtpCodesTable.id, otp.id),
+          isNull(visitorOtpCodesTable.consumedAt),
+          gt(visitorOtpCodesTable.expiresAt, new Date()),
+          lt(visitorOtpCodesTable.attempts, OTP_MAX_ATTEMPTS),
+        ))
+        .returning({ id: visitorOtpCodesTable.id });
+      if (!consumed) throw new OtpAlreadyConsumedError();
+      const [verifiedVisitor] = await tx
+        .insert(visitorAccountsTable)
+        .values({ phone, verifiedAt: new Date() })
+        .onConflictDoUpdate({
+          target: visitorAccountsTable.phone,
+          set: { verifiedAt: new Date() },
+        })
+        .returning();
+      return verifiedVisitor;
+    });
+  } catch (error) {
+    if (error instanceof OtpAlreadyConsumedError) {
+      res.status(400).json({ error: "تم استخدام الرمز أو انتهت صلاحيته. اطلب رمزًا جديدًا." });
+      return;
     }
-    const [created] = await tx.insert(visitorAccountsTable).values({ phone, verifiedAt: new Date() }).returning();
-    return created;
-  });
+    throw error;
+  }
 
   const retainedSession = {
     restaurantId: req.session.restaurantId,

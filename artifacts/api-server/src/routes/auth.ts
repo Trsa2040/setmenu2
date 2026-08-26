@@ -21,27 +21,16 @@ function isBcryptHash(value: string): boolean {
 }
 
 /**
- * Verify an owner password against a stored value that may be either a bcrypt
- * hash (new-style) or a legacy plaintext value. Transparently migrates
- * plaintext passwords to bcrypt on first successful login.
+ * Verify an owner password. Plaintext legacy values are deliberately rejected;
+ * all known legacy rows are migrated before this fallback is removed.
  */
 async function verifyOwnerPassword(
   plaintext: string,
   stored: string,
-  ownerAccountId: number,
+  _ownerAccountId: number,
 ): Promise<boolean> {
-  if (isBcryptHash(stored)) {
-    return bcrypt.compare(plaintext, stored);
-  }
-  // Legacy plaintext — compare directly
-  if (plaintext !== stored) return false;
-  // Match: migrate to bcrypt
-  const newHash = await bcrypt.hash(plaintext, 12);
-  db.update(ownerAccountsTable)
-    .set({ passwordHash: newHash })
-    .where(eq(ownerAccountsTable.id, ownerAccountId))
-    .catch(() => { /* best-effort */ });
-  return true;
+  if (!isBcryptHash(stored)) return false;
+  return bcrypt.compare(plaintext, stored);
 }
 
 async function getBranches(ownerAccountId: number) {
@@ -147,7 +136,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   const restaurantMatch = restaurant && restaurant.passwordHash
     ? await (isBcryptHash(restaurant.passwordHash)
         ? bcrypt.compare(password, restaurant.passwordHash)
-        : Promise.resolve(restaurant.passwordHash === password))
+        : Promise.resolve(false))
     : Promise.resolve(false);
 
   if (!restaurant || !restaurantMatch) {
@@ -175,9 +164,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   if (restaurant.ownerAccountId) {
     ownerId = restaurant.ownerAccountId;
   } else {
-    const hashedPw = restaurant.passwordHash && isBcryptHash(restaurant.passwordHash)
-      ? restaurant.passwordHash
-      : await bcrypt.hash(password, 12);
+    const hashedPw = restaurant.passwordHash!;
     const [created] = await db
       .insert(ownerAccountsTable)
       .values({ name: restaurant.name ?? email, email: email, passwordHash: hashedPw })

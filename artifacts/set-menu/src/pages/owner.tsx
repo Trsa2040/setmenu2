@@ -69,7 +69,7 @@ import {
   Bell, MessageSquare, FileCheck, Send, Pencil,
 } from "lucide-react";
 import { useAuth, type Branch } from "@/lib/auth";
-import { useUpload } from "@workspace/object-storage-web";
+import { useSecureImageUpload } from "@/hooks/use-secure-image-upload";
 import { ImageUploadButton } from "@/components/image-upload";
 import { processImageForUpload } from "@/lib/image-process";
 import { cn } from "@/lib/utils";
@@ -2550,7 +2550,7 @@ function SetupWizard({
   const updatePackage  = useUpdateMealPackage();
   const replaceItems   = useReplaceMenuItems();
 
-  const { uploadFile, isUploading: isGalleryUploading } = useUpload({
+  const { uploadFile, isUploading: isGalleryUploading } = useSecureImageUpload({
     onError: () => toast({ variant: "destructive", title: "خطأ في الرفع", description: "فشل رفع الصورة" }),
   });
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -3251,7 +3251,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
   const [previewFile,      setPreviewFile]      = useState<File | null>(null);
   const [previewObjUrl,    setPreviewObjUrl]    = useState<string>("");
   const imageInputRef = useRef<HTMLInputElement>(null);
-  const { uploadFile, isUploading: isImageUploading } = useUpload();
+  const { uploadFile, isUploading: isImageUploading } = useSecureImageUpload();
   const updatePackage = useUpdateMealPackage();
   const deletePackage = useDeleteMealPackage();
   const queryClient = useQueryClient();
@@ -3552,7 +3552,7 @@ function VenueGalleryEditor({
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { uploadFile, isUploading } = useUpload({
+  const { uploadFile, isUploading } = useSecureImageUpload({
     onError: () => toast({ variant: "destructive", title: "خطأ في الرفع", description: "فشل رفع الصورة، حاول مجدداً" }),
   });
 

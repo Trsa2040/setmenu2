@@ -32,28 +32,15 @@ function isBcryptHash(value: string): boolean {
 }
 
 /**
- * Verify a password against a stored value that may be either a bcrypt hash
- * (new-style) or a legacy plaintext value. If it's plaintext and matches,
- * immediately re-hashes and persists the bcrypt hash so the account is
- * transparently migrated on first login.
+ * Verify a bcrypt password. Plaintext legacy values are deliberately rejected.
  */
 async function verifyAndMaybeRehash(
   plaintext: string,
   stored: string,
-  accountId: number,
+  _accountId: number,
 ): Promise<boolean> {
-  if (isBcryptHash(stored)) {
-    return bcrypt.compare(plaintext, stored);
-  }
-  // Legacy plaintext — compare directly
-  if (plaintext !== stored) return false;
-  // Match: migrate to bcrypt in the background (don't await to keep login fast)
-  const newHash = await bcrypt.hash(plaintext, 12);
-  db.update(adminAccountsTable)
-    .set({ passwordHash: newHash })
-    .where(eq(adminAccountsTable.id, accountId))
-    .catch(() => { /* best-effort — next login will retry */ });
-  return true;
+  if (!isBcryptHash(stored)) return false;
+  return bcrypt.compare(plaintext, stored);
 }
 
 router.post("/admin/auth/login", async (req, res): Promise<void> => {

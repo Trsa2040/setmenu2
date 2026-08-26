@@ -2363,6 +2363,17 @@ export const ListAdminVisitorReportsStatus = {
   rejected: "rejected",
 } as const;
 
+export type UploadValidatedImage201Metadata = {
+  name: string;
+  size: number;
+  contentType: string;
+};
+
+export type UploadValidatedImage201 = {
+  objectPath: string;
+  metadata: UploadValidatedImage201Metadata;
+};
+
 export type ListOwnerMessagesParams = {
   /**
    * Filter messages to a specific branch

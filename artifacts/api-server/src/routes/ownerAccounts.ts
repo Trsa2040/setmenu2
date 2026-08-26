@@ -5,6 +5,7 @@ import bcrypt from "bcrypt";
 import { branchMessagesTable, db, pool, ownerAccountsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
+import { isManagedPrivateObjectPath } from "../lib/uploadValidation";
 
 const router = Router();
 const superAdminOnly = requireAdmin(["super_admin"]);
@@ -392,8 +393,8 @@ router.patch(
     }
     if (commercialRegFileUrl !== undefined) {
       const trimmedUrl = commercialRegFileUrl?.trim() ?? "";
-      if (trimmedUrl && (!trimmedUrl.startsWith("https://") || trimmedUrl.length > 1000)) {
-        res.status(400).json({ error: "رابط ملف السجل التجاري يجب أن يبدأ بـ https:// ولا يتجاوز 1000 حرف" }); return;
+      if (trimmedUrl && (!isManagedPrivateObjectPath(trimmedUrl) || trimmedUrl.length > 1000)) {
+        res.status(400).json({ error: "يجب رفع ملف السجل التجاري عبر المنصة" }); return;
       }
       updates.commercialRegFileUrl = trimmedUrl || null;
     }
