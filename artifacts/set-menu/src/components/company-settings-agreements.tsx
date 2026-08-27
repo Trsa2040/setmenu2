@@ -294,7 +294,8 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
 
   const saveAgreement = () => {
     const restaurantId = Number(agreementForm.restaurantId);
-    if (!Number.isInteger(restaurantId) || restaurantId <= 0) {
+    const isRegistrationAcceptance = editingAgreement?.agreementType === "registration_acceptance";
+    if (!isRegistrationAcceptance && (!Number.isInteger(restaurantId) || restaurantId <= 0)) {
       toast({ variant: "destructive", title: "اختر منشأة مرتبطة بالاتفاقية" });
       return;
     }
@@ -312,7 +313,7 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
       return;
     }
     const payload = {
-      restaurantId,
+      ...(Number.isInteger(restaurantId) && restaurantId > 0 ? { restaurantId } : {}),
       agreementNumber: agreementForm.agreementNumber.trim(),
       agreementType: agreementForm.agreementType.trim() || "اشتراك منصة",
       status: agreementForm.status,
@@ -530,13 +531,21 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
                 <div>
                   <h4 className="mb-3 text-sm font-black">التعريف والارتباط</h4>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <label className="space-y-1.5 block">
-                      <span className="text-xs font-bold text-muted-foreground">المنشأة المرتبطة<span className="text-destructive mr-1">*</span></span>
-                      <select value={agreementForm.restaurantId} required onChange={(event) => updateAgreementForm("restaurantId", event.target.value)} className="h-10 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary">
-                        <option value="">اختر منشأة</option>
-                        {restaurants.map((restaurant) => <option key={restaurant.id} value={restaurant.id}>{restaurant.name}</option>)}
-                      </select>
-                    </label>
+                    {editingAgreement?.agreementType === "registration_acceptance" ? (
+                      <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">
+                        <p className="text-xs font-bold text-muted-foreground">الحساب المرتبط</p>
+                        <p className="mt-1 font-black">{editingAgreement.ownerName || editingAgreement.partyName}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">اتفاقية قبول التسجيل — لا تتطلب منشأة مرتبطة</p>
+                      </div>
+                    ) : (
+                      <label className="space-y-1.5 block">
+                        <span className="text-xs font-bold text-muted-foreground">المنشأة المرتبطة<span className="text-destructive mr-1">*</span></span>
+                        <select value={agreementForm.restaurantId} required onChange={(event) => updateAgreementForm("restaurantId", event.target.value)} className="h-10 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary">
+                          <option value="">اختر منشأة</option>
+                          {restaurants.map((restaurant) => <option key={restaurant.id} value={restaurant.id}>{restaurant.name}</option>)}
+                        </select>
+                      </label>
+                    )}
                     <InputField label="رقم الاتفاقية" value={agreementForm.agreementNumber} onChange={(value) => updateAgreementForm("agreementNumber", value)} required />
                     <InputField label="نوع الاتفاقية" value={agreementForm.agreementType} onChange={(value) => updateAgreementForm("agreementType", value)} required />
                     <label className="space-y-1.5 block">
