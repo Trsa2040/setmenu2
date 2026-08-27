@@ -61,6 +61,9 @@ app.use(
       conString: databaseUrl,
       tableName: "session",
     }),
+    // express-session has its own proxy switch. Set it explicitly so the
+    // Secure-cookie check uses Replit's X-Forwarded-Proto value in production.
+    proxy: true,
     secret: sessionSecret,
     resave: false,
     saveUninitialized: false,

@@ -6,6 +6,7 @@ import { AdminLoginBody, AdminLoginResponse, GetAdminMeResponse, ChangeAdminPass
 import { logAudit } from "../lib/adminAuditLog";
 import { isLocked, recordFailure, reset, adminLoginKey } from "../lib/loginRateLimiter";
 import { getAdminPasswordPolicyError } from "../lib/passwordPolicy";
+import { logger } from "../lib/logger";
 
 /** Insert an audit log entry without a session (e.g. for failed logins). */
 async function logSystemAudit(
@@ -104,6 +105,16 @@ router.post("/admin/auth/login", async (req, res): Promise<void> => {
         res.status(500).json({ error: "خطأ داخلي في الخادم" });
         return;
       }
+      res.once("finish", () => {
+        logger.info(
+          {
+            requestSecure: req.secure,
+            forwardedProto: req.get("x-forwarded-proto") ?? null,
+            sessionCookieIssued: res.hasHeader("set-cookie"),
+          },
+          "admin login session cookie status",
+        );
+      });
       res.json(AdminLoginResponse.parse({ id: account.id, name: account.name, email: account.email, role: account.role }));
     });
   });
