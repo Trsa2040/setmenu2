@@ -26,3 +26,4 @@
 - [Secure user uploads](secure-user-uploads.md) — use bounded signature-validated server ingestion; never restore unconstrained direct signed PUT uploads.
 - [Authenticated cache policy](authenticated-cache-policy.md) — owner/admin representations are private/no-store; only stripped public responses may be shared-cacheable.
 - [Secure sessions behind Replit proxy](secure-session-proxy.md) — production secure cookies require trusting exactly the first proxy hop or login state is immediately lost.
+- [Resend connector delivery](resend-connector-delivery.md) — an added Resend connection can still fail when its key or sender-domain authorization is invalid.
