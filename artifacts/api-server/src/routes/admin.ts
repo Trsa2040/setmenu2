@@ -904,7 +904,16 @@ router.get("/admin/restaurants/:restaurantId/full", requireAdmin(), async (req, 
     db.select().from(restaurantImagesTable).where(eq(restaurantImagesTable.restaurantId, row.id)).orderBy(asc(restaurantImagesTable.sortOrder)),
     db.select().from(restaurantAnalyticsTable).where(eq(restaurantAnalyticsTable.restaurantId, row.id)),
     db.select().from(menuItemsTable).where(eq(menuItemsTable.restaurantId, row.id)).orderBy(asc(menuItemsTable.sortOrder)),
-    db.select().from(branchMessagesTable).where(eq(branchMessagesTable.restaurantId, row.id)).orderBy(desc(branchMessagesTable.createdAt)).limit(20),
+    // Production message tables may predate the optional updated_at column.
+    // Select only columns shared by the current and legacy schemas.
+    db.select({
+      id: branchMessagesTable.id,
+      restaurantId: branchMessagesTable.restaurantId,
+      subject: branchMessagesTable.subject,
+      body: branchMessagesTable.body,
+      isRead: branchMessagesTable.isRead,
+      createdAt: branchMessagesTable.createdAt,
+    }).from(branchMessagesTable).where(eq(branchMessagesTable.restaurantId, row.id)).orderBy(desc(branchMessagesTable.createdAt)).limit(20),
     db.select().from(adsTable).where(eq(adsTable.restaurantId, row.id)).orderBy(desc(adsTable.createdAt)).limit(50),
     db.select({ total: sql<string>`COALESCE(SUM(amount), 0)` }).from(subscriptionInvoicesTable).where(and(eq(subscriptionInvoicesTable.restaurantId, row.id), eq(subscriptionInvoicesTable.status, "paid"))),
     row.ownerAccountId
