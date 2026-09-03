@@ -1257,30 +1257,46 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
     ))
     .limit(1) : [];
 
-  await Promise.all([
+  const messageSubject = requiresReApproval && updates.approvalStatus === "pending"
+    ? "🔄 تم إعادة طلب اعتماد الفرع"
+    : "✅ تم تحديث بيانات الفرع";
+  const messageBody = requiresReApproval && updates.approvalStatus === "pending"
+    ? `تم حفظ تعديلاتك على منشأتك «${branch.name}».\n\nنظراً لتغيير الاسم أو المدينة، أُعيدت المنشأة إلى قائمة المراجعة. سيظهر فرعك للزوار بعد موافقة الإدارة، وقد يستغرق ذلك بضعة أيام.`
+    : `تم حفظ التعديلات على بيانات منشأتك «${branch.name}» بنجاح.`;
+
+  const notificationTasks: Promise<unknown>[] = [
     logAudit(req, "update_branch_profile", {
       targetType: "restaurant",
       targetId: branchId,
       targetName: branch.name,
       details: `تحديث ملف الفرع — الحقول: ${Object.keys(updates).join(", ")}`,
     }),
-    ...(!recentMsg ? [db.insert(branchMessagesTable).values({
-      restaurantId: branchId,
-      subject: requiresReApproval && updates.approvalStatus === "pending" ? "🔄 تم إعادة طلب اعتماد الفرع" : "✅ تم تحديث بيانات الفرع",
-      body: requiresReApproval && updates.approvalStatus === "pending"
-        ? `تم حفظ تعديلاتك على منشأتك «${branch.name}».\n\nنظراً لتغيير الاسم أو المدينة، أُعيدت المنشأة إلى قائمة المراجعة. سيظهر فرعك للزوار بعد موافقة الإدارة، وقد يستغرق ذلك بضعة أيام.`
-        : `تم حفظ التعديلات على بيانات منشأتك «${branch.name}» بنجاح.`,
-      isRead: false,
-    })] : []),
-    // Notify admin when significant fields trigger re-approval (all cases, not just approved→pending)
-    ...(requiresReApproval ? [
-      db.insert(ownerToAdminMessagesTable).values({
-        restaurantId: branchId,
-        subject: `🔄 طلب إعادة مراجعة — ${branch.name}`,
-        body: `قام مالك المنشأة «${branch.name}» بتحديث بيانات جوهرية (مثل المدينة أو نوع المنشأة أو معلومات التواصل) وتحتاج إلى إعادة الموافقة.\n\nيرجى مراجعة الملف واتخاذ الإجراء المناسب.`,
-      }),
-    ] : []),
-  ]);
+  ];
+
+  // Production message tables may predate the optional updated_at column.
+  // Insert only shared columns so saving the branch does not fail after the
+  // restaurant update has already succeeded.
+  if (!recentMsg) {
+    notificationTasks.push(db.execute(sql`
+      INSERT INTO set_menu_branch_messages (restaurant_id, subject, body, is_read)
+      VALUES (${branchId}, ${messageSubject}, ${messageBody}, false)
+    `));
+  }
+
+  // Notify admin when significant fields trigger re-approval (all cases, not just approved→pending).
+  if (requiresReApproval) {
+    notificationTasks.push(db.execute(sql`
+      INSERT INTO set_menu_owner_to_admin_messages (restaurant_id, subject, body, is_read)
+      VALUES (
+        ${branchId},
+        ${`🔄 طلب إعادة مراجعة — ${branch.name}`},
+        ${`قام مالك المنشأة «${branch.name}» بتحديث بيانات جوهرية (مثل المدينة أو نوع المنشأة أو معلومات التواصل) وتحتاج إلى إعادة الموافقة.\n\nيرجى مراجعة الملف واتخاذ الإجراء المناسب.`},
+        false
+      )
+    `));
+  }
+
+  await Promise.all(notificationTasks);
 
   res.json({
     id: updated.id,
