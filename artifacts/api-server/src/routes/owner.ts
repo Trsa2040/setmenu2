@@ -1489,11 +1489,17 @@ router.post("/owner/branches/:branchId/request-approval", ownerSessionOnly, asyn
       targetName: branch.name,
       details: "طلب المالك اعتماد الفرع",
     }),
-    db.insert(ownerToAdminMessagesTable).values({
-      restaurantId: branchId,
-      subject: `📋 طلب اعتماد جديد — ${branch.name}`,
-      body: `قدّمت المنشأة «${branch.name}» طلب اعتماد لنشرها على المنصة.\n\nيرجى مراجعة البيانات والاعتماد أو الرفض من لوحة التحكم.`,
-    }),
+    // Production may not have the optional updated_at column yet.
+    // Use only columns shared by the current and legacy schemas.
+    db.execute(sql`
+      INSERT INTO set_menu_owner_to_admin_messages (restaurant_id, subject, body, is_read)
+      VALUES (
+        ${branchId},
+        ${`📋 طلب اعتماد جديد — ${branch.name}`},
+        ${`قدّمت المنشأة «${branch.name}» طلب اعتماد لنشرها على المنصة.\n\nيرجى مراجعة البيانات والاعتماد أو الرفض من لوحة التحكم.`},
+        false
+      )
+    `),
   ]);
 
   res.json({
