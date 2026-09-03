@@ -2511,8 +2511,8 @@ function SetupWizard({
   const WIZARD_MAX_GALLERY = 10;
   const WIZARD_MAX_MB      = 5;
 
-  // Uploads gallery images sequentially, atomically reserving a slot per image
-  // to prevent race conditions when multiple files are selected at once.
+  // Upload gallery images sequentially so several selected files are all handled
+  // without relying on an asynchronous React state update as a slot reservation.
   const handleGalleryFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -2523,18 +2523,18 @@ function SetupWizard({
       return;
     }
 
-    for (const file of files) {
-      // Atomically check if a slot is available; reserve it or abort
-      let reserved = false;
-      setGallery((prev) => {
-        if (prev.length >= WIZARD_MAX_GALLERY) return prev;
-        reserved = true;
-        return prev; // actual append happens after upload completes
-      });
-      if (!reserved) {
-        toast({ variant: "destructive", title: "وصلت للحد الأقصى", description: `لا يمكن إضافة أكثر من ${WIZARD_MAX_GALLERY} صور في المعرض` });
-        break;
-      }
+    const availableSlots = Math.max(0, WIZARD_MAX_GALLERY - gallery.length);
+    if (availableSlots === 0) {
+      toast({ variant: "destructive", title: "وصلت للحد الأقصى", description: `لا يمكن إضافة أكثر من ${WIZARD_MAX_GALLERY} صور في المعرض` });
+      return;
+    }
+
+    const filesToUpload = files.slice(0, availableSlots);
+    if (filesToUpload.length < files.length) {
+      toast({ title: "تنبيه", description: `سيتم رفع ${filesToUpload.length} صورة فقط (الحد الأقصى ${WIZARD_MAX_GALLERY})` });
+    }
+
+    for (const file of filesToUpload) {
       const result = await uploadFile(file);
       if (result) {
         setGallery((prev) => {
