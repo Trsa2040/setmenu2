@@ -1779,12 +1779,12 @@ router.patch("/admin/restaurants/:restaurantId/subscription", requireAdmin(["sup
       targetName: subRestaurant?.name,
       details: `${actionLabel} — من: ${prevEndsAt} → إلى: ${effectiveEndsAt}`,
     }),
-    db.insert(branchMessagesTable).values({
-      restaurantId: params.data.restaurantId,
-      subject: notifySubject,
-      body: notifyBody,
-      isRead: false,
-    }),
+    // Production message tables may predate the optional updated_at column.
+    // Insert only columns shared by the current and legacy schemas.
+    db.execute(sql`
+      INSERT INTO set_menu_branch_messages (restaurant_id, subject, body, is_read)
+      VALUES (${params.data.restaurantId}, ${notifySubject}, ${notifyBody}, false)
+    `),
   ]);
 
   // When deactivating, cancel any outstanding pending invoices for this restaurant
