@@ -16,6 +16,7 @@ export function ImageUploadButton({
   aspectRatio,
   maxWidth = 1200,
   maxHeight = 1200,
+  fit = "cover",
 }: {
   onUploaded: (url: string) => void;
   existingUrl?: string;
@@ -27,6 +28,7 @@ export function ImageUploadButton({
   aspectRatio?: number;
   maxWidth?: number;
   maxHeight?: number;
+  fit?: "cover" | "contain";
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -65,7 +67,14 @@ export function ImageUploadButton({
   if (existingUrl) {
     return (
       <div className={cn("relative rounded-xl overflow-hidden border", compact ? "h-24 w-24" : "h-36 w-full")}>
-        <img src={existingUrl} alt="uploaded" className="w-full h-full object-cover" />
+        <img
+          src={existingUrl}
+          alt="uploaded"
+          className={cn(
+            "w-full h-full",
+            fit === "contain" ? "object-contain bg-white p-3" : "object-cover",
+          )}
+        />
         {onRemove && (
           <button
             type="button"

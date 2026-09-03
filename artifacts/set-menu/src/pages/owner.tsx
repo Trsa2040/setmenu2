@@ -504,7 +504,7 @@ function MainAccountDashboard({
                     : "border-border/60"
                 )}>
                 {branch.logoUrl ? (
-                  <img src={branch.logoUrl} alt={branch.name} className="w-12 h-12 rounded-xl object-cover shrink-0 border border-border/40" />
+                  <img src={branch.logoUrl} alt={branch.name} className="w-12 h-12 rounded-xl object-contain bg-white p-1 shrink-0 border border-border/40" />
                 ) : (
                   <div className={cn(
                     "w-12 h-12 rounded-xl flex items-center justify-center shrink-0",
@@ -1732,7 +1732,7 @@ export default function OwnerDashboard() {
           </div>
           <div className="flex items-center gap-4">
             {restaurant.logoUrl ? (
-              <img src={restaurant.logoUrl} alt={restaurant.name ?? ""} className="w-14 h-14 rounded-2xl object-cover border border-border/40 shadow-sm shrink-0" />
+              <img src={restaurant.logoUrl} alt={restaurant.name ?? ""} className="w-14 h-14 rounded-2xl object-contain bg-white p-1 border border-border/40 shadow-sm shrink-0" />
             ) : null}
             <div>
               <h1 className="text-3xl font-black tracking-tight">{restaurant.name}</h1>
@@ -2239,6 +2239,7 @@ export default function OwnerDashboard() {
                   onRemove={() => setLogoUrl("")}
                   label="رفع"
                   compact
+                  fit="contain"
                   aspectRatio={1}
                   maxWidth={500}
                   maxHeight={500}
@@ -2707,9 +2708,9 @@ function SetupWizard({
                 onRemove={() => setLogoUrl("")}
                 label="ارفع شعار منشأتك"
                 required
-                aspectRatio={1}
                 maxWidth={500}
                 maxHeight={500}
+                fit="contain"
               />
             </CardContent>
           </Card>
