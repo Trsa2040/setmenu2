@@ -1164,7 +1164,6 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
     kind: "restaurant" as "restaurant" | "cafe",
     phone: "",
     commercialRegNumber: "",
-    commercialRegName: "",
     venueType: "standalone" as "standalone" | "hotel",
   });
   const [crFileUrl, setCrFileUrl] = useState("");
@@ -1174,7 +1173,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
   const { toast } = useToast();
 
   const resetForm = () => {
-    setForm({ name: "", cityId: "", kind: "restaurant", phone: "", commercialRegNumber: "", commercialRegName: "", venueType: "standalone" });
+    setForm({ name: "", cityId: "", kind: "restaurant", phone: "", commercialRegNumber: "", venueType: "standalone" });
     setCrFileUrl("");
     setShopLicenseUrl("");
   };
@@ -1215,7 +1214,6 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
           commercialRegImageUrl: crFileUrl,
           commercialRegNumber: trimmedCR,
           venueType: form.venueType,
-          ...(form.commercialRegName.trim() ? { commercialRegName: form.commercialRegName.trim() } : {}),
           ...(shopLicenseUrl ? { shopLicenseImageUrl: shopLicenseUrl } : {}),
         },
       },
@@ -1315,16 +1313,6 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
               dir="ltr"
               inputMode="numeric"
               maxLength={10}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm">اسم السجل التجاري <span className="text-xs font-normal text-muted-foreground">(اختياري)</span></Label>
-            <Input
-              placeholder="الاسم كما في السجل التجاري"
-              value={form.commercialRegName}
-              onChange={(e) => setForm((f) => ({ ...f, commercialRegName: e.target.value }))}
-              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
-              maxLength={100}
             />
           </div>
           <div className="space-y-1.5">
