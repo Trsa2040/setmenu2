@@ -879,29 +879,48 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
       }))
     );
 
+    const welcomeSubject = "🎉 تم استلام طلب تسجيل منشأتك";
+    const welcomeBody = `مرحباً،
+
+تم استلام طلب تسجيل منشأتك «${restaurant.name}» بنجاح وهو قيد المراجعة من قِبل فريق سيت منيو.
+
+📋 الخطوات التالية:
+1. أكمل بيانات ملف المنشأة (الشعار، الوصف، الجوال، الموقع).
+2. أضف قائمتك وصورها.
+3. انتظر موافقة الإدارة — سيتم إشعارك فور اتخاذ أي قرار.
+
+شكراً لتسجيلك معنا، يسعدنا خدمتك!`;
+
+    // Production message tables may predate the optional updated_at column.
+    // Insert only the shared columns so branch creation stays backward-compatible.
+    await tx.execute(sql`
+      INSERT INTO set_menu_branch_messages (restaurant_id, subject, body, is_read)
+      VALUES (${restaurant.id}, ${welcomeSubject}, ${welcomeBody}, false)
+    `);
+
+    await tx.execute(sql`
+      INSERT INTO set_menu_owner_to_admin_messages (restaurant_id, subject, body, is_read)
+      VALUES (
+        ${restaurant.id},
+        ${`🆕 تسجيل فرع جديد — ${restaurant.name}`},
+        ${`قام مالك (${req.session.ownerAccountId ?? "غير معروف"}) بتسجيل منشأة/فرع جديد بعنوان «${restaurant.name}» (النوع: ${kind}). يرجى مراجعة الطلب واتخاذ القرار المناسب.`},
+        false
+      )
+    `);
+
+    await tx.insert(adminAuditLogTable).values({
+      adminId: req.session.adminAccountId ?? null,
+      adminName: req.session.adminName ?? "النظام",
+      adminRole: req.session.adminRole ?? "system",
+      actionType: "create_branch",
+      targetType: "restaurant",
+      targetId: restaurant.id,
+      targetName: restaurant.name,
+      details: `أنشأ المالك فرعاً جديداً — النوع: ${kind}`,
+    });
+
     return restaurant;
   });
-
-  await Promise.all([
-    logAudit(req, "create_branch", {
-      targetType: "restaurant",
-      targetId: created.id,
-      targetName: created.name,
-      details: `أنشأ المالك فرعاً جديداً — النوع: ${kind}`,
-    }),
-    db.insert(branchMessagesTable).values({
-      restaurantId: created.id,
-      subject: "🎉 تم استلام طلب تسجيل منشأتك",
-      body: `مرحباً،\n\nتم استلام طلب تسجيل منشأتك «${created.name}» بنجاح وهو قيد المراجعة من قِبل فريق سيت منيو.\n\n📋 الخطوات التالية:\n1. أكمل بيانات ملف المنشأة (الشعار، الوصف، الجوال، الموقع).\n2. أضف قائمتك وصورها.\n3. انتظر موافقة الإدارة — سيتم إشعارك فور اتخاذ أي قرار.\n\nشكراً لتسجيلك معنا، يسعدنا خدمتك!`,
-      isRead: false,
-    }),
-    // Notify admin inbox so they are aware of the new branch registration
-    db.insert(ownerToAdminMessagesTable).values({
-      restaurantId: created.id,
-      subject: `🆕 تسجيل فرع جديد — ${created.name}`,
-      body: `قام مالك (${req.session.ownerAccountId ?? "غير معروف"}) بتسجيل منشأة/فرع جديد بعنوان «${created.name}» (النوع: ${kind}). يرجى مراجعة الطلب واتخاذ القرار المناسب.`,
-    }),
-  ]);
 
   res.status(201).json({
     id: created.id,
