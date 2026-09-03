@@ -1234,7 +1234,10 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="rounded-[1.5rem] max-w-md" dir="rtl">
+      <DialogContent
+        className="w-[calc(100vw-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[1.5rem] p-4 sm:p-6"
+        dir="rtl"
+      >
         <DialogHeader>
           <DialogTitle className="font-black text-xl flex items-center gap-2">
             <GitBranch className="h-5 w-5 text-primary" />
@@ -1252,7 +1255,7 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
               maxLength={100}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="font-bold text-sm">المدينة <span className="text-destructive">*</span></Label>
               <Select value={form.cityId} onValueChange={(v) => setForm((f) => ({ ...f, cityId: v }))}>
