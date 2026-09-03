@@ -737,16 +737,13 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
   const branchName = body.data.name.trim();
   if (!branchName) { res.status(400).json({ error: "اسم الفرع مطلوب" }); return; }
   if (branchName.length > 100) { res.status(400).json({ error: "اسم الفرع لا يتجاوز 100 حرف" }); return; }
-  if (!body.data.commercialRegImageUrl?.trim()) {
-    res.status(400).json({ error: "صورة السجل التجاري مطلوبة" }); return;
-  }
   if (body.data.commercialRegImageUrl && body.data.commercialRegImageUrl.length > 1000) {
     res.status(400).json({ error: "رابط صورة السجل التجاري طويل جداً" }); return;
   }
   if (body.data.shopLicenseImageUrl && body.data.shopLicenseImageUrl.length > 1000) {
     res.status(400).json({ error: "رابط صورة رخصة المحل طويل جداً" }); return;
   }
-  if (!isManagedPrivateObjectPath(body.data.commercialRegImageUrl)) {
+  if (body.data.commercialRegImageUrl && !isManagedPrivateObjectPath(body.data.commercialRegImageUrl)) {
     res.status(400).json({ error: "يجب رفع صورة السجل التجاري عبر المنصة" }); return;
   }
   if (body.data.shopLicenseImageUrl && !isManagedPrivateObjectPath(body.data.shopLicenseImageUrl)) {

@@ -4166,7 +4166,7 @@ components:
           format: email
           maxLength: 254
           nullable: true
-      required: [name, cityId, phone, commercialRegNumber, commercialRegImageUrl, venueType]
+      required: [name, cityId, phone, venueType]
     UploadUrlRequest:
       type: object
       required: [name, size, contentType]

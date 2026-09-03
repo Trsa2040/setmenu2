@@ -1163,25 +1163,21 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
     cityId: "",
     kind: "restaurant" as "restaurant" | "cafe",
     phone: "",
-    commercialRegNumber: "",
     venueType: "standalone" as "standalone" | "hotel",
   });
-  const [crFileUrl, setCrFileUrl] = useState("");
   const [shopLicenseUrl, setShopLicenseUrl] = useState("");
   const { data: cities } = useListCities();
   const createBranch = useCreateOwnerBranch();
   const { toast } = useToast();
 
   const resetForm = () => {
-    setForm({ name: "", cityId: "", kind: "restaurant", phone: "", commercialRegNumber: "", venueType: "standalone" });
-    setCrFileUrl("");
+    setForm({ name: "", cityId: "", kind: "restaurant", phone: "", venueType: "standalone" });
     setShopLicenseUrl("");
   };
 
   const handleSubmit = () => {
     const trimmedName  = form.name.trim();
     const trimmedPhone = form.phone.trim().replace(/\s/g, "");
-    const trimmedCR    = form.commercialRegNumber.trim();
 
     if (!trimmedName || !form.cityId) {
       toast({ variant: "destructive", title: "خطأ", description: "اسم الفرع والمدينة مطلوبان" });
@@ -1195,14 +1191,6 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
       toast({ variant: "destructive", title: "رقم هاتف غير صالح", description: "أدخل رقماً سعودياً صحيحاً (مثال: 05XXXXXXXX أو +9665XXXXXXXX)" });
       return;
     }
-    if (!trimmedCR || trimmedCR.length !== 10) {
-      toast({ variant: "destructive", title: "رقم السجل التجاري غير صالح", description: "يجب أن يكون رقم السجل التجاري 10 أرقام" });
-      return;
-    }
-    if (!crFileUrl) {
-      toast({ variant: "destructive", title: "خطأ", description: "يرجى رفع صورة السجل التجاري للفرع" });
-      return;
-    }
     if (createBranch.isPending) return;
     createBranch.mutate(
       {
@@ -1211,8 +1199,6 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
           cityId: parseInt(form.cityId),
           kind: form.kind,
           phone: trimmedPhone,
-          commercialRegImageUrl: crFileUrl,
-          commercialRegNumber: trimmedCR,
           venueType: form.venueType,
           ...(shopLicenseUrl ? { shopLicenseImageUrl: shopLicenseUrl } : {}),
         },
@@ -1302,30 +1288,6 @@ function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onS
               dir="ltr"
               maxLength={15}
             />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm">رقم السجل التجاري <span className="text-destructive">*</span></Label>
-            <Input
-              placeholder="10XXXXXXXX"
-              value={form.commercialRegNumber}
-              onChange={(e) => setForm((f) => ({ ...f, commercialRegNumber: e.target.value.replace(/\D/g, "").slice(0, 10) }))}
-              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
-              dir="ltr"
-              inputMode="numeric"
-              maxLength={10}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm flex items-center gap-1.5">
-              صورة السجل التجاري <span className="text-destructive">*</span>
-            </Label>
-            <ImageUploadButton
-              onUploaded={setCrFileUrl}
-              existingUrl={crFileUrl}
-              onRemove={() => setCrFileUrl("")}
-              required
-            />
-            <p className="text-[11px] text-muted-foreground/70 leading-4">إلزامي لتوثيق الفرع والتحقق من تبعيته قانونياً</p>
           </div>
           <div className="space-y-1.5">
             <Label className="font-bold text-sm flex items-center gap-1.5">
