@@ -5035,7 +5035,7 @@ export const UpdateAdminAgreementResponse = zod.object({
 });
 
 /**
- * @summary Delete a commercial agreement (super admin only)
+ * @summary Delete a commercial agreement or an unlinked registration acceptance (super admin only)
  */
 
 export const DeleteAdminAgreementParams = zod.object({

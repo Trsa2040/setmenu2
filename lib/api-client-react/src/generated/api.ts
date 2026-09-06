@@ -11136,7 +11136,7 @@ export const useUpdateAdminAgreement = <
 };
 
 /**
- * @summary Delete a commercial agreement (super admin only)
+ * @summary Delete a commercial agreement or an unlinked registration acceptance (super admin only)
  */
 export const getDeleteAdminAgreementUrl = (agreementId: number) => {
   return `/api/admin/agreements/${agreementId}`;
@@ -11197,7 +11197,7 @@ export type DeleteAdminAgreementMutationResult = NonNullable<
 export type DeleteAdminAgreementMutationError = ErrorType<void>;
 
 /**
- * @summary Delete a commercial agreement (super admin only)
+ * @summary Delete a commercial agreement or an unlinked registration acceptance (super admin only)
  */
 export const useDeleteAdminAgreement = <
   TError = ErrorType<void>,

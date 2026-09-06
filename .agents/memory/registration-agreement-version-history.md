@@ -9,8 +9,8 @@ Registration-agreement versions are immutable identifiers for their exact text. 
 
 **How to apply:** Before changing the active agreement or creating a registration acceptance, backfill the immutable registry from every historical registration acceptance and validate the current mapping inside the same transaction. If historic snapshots or the registry disagree for a version, fail closed and require an explicit data resolution.
 
-Registration acceptance records are historical evidence and must not be exposed to the same deletion lifecycle as commercial agreements.
+Registration acceptance records linked to an owner are historical evidence and must not be exposed to the same deletion lifecycle as commercial agreements. Unlinked, incomplete registration attempts may be deleted administratively.
 
-**Why:** Deleting a registration acceptance would remove the retained proof of which terms an owner accepted and when, while commercial agreements are operational records that administrators may legitimately remove.
+**Why:** Deleting a linked registration acceptance would remove proof of which terms an owner accepted and when. An unlinked attempt proves no completed account relationship and otherwise leaves permanent administrative clutter.
 
-**How to apply:** Permit printing for both record types. Restrict permanent deletion to commercial agreements, and enforce the restriction in the API rather than relying only on hidden frontend controls.
+**How to apply:** Permit printing for both record types. Permit permanent deletion for commercial agreements and unlinked registration attempts only; enforce protection of linked acceptances in the API, not just the frontend.

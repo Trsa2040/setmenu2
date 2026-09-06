@@ -453,11 +453,14 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
   const isSavingAgreement = createAgreement.isPending || updateAgreement.isPending;
 
   const removeAgreement = (agreement: Agreement) => {
-    if (agreement.agreementType === "registration_acceptance") {
-      toast({ variant: "destructive", title: "لا يمكن حذف موافقة التسجيل لأنها إثبات تاريخي" });
+    const isLinkedRegistrationAcceptance =
+      agreement.agreementType === "registration_acceptance" && agreement.ownerAccountId !== null;
+    if (isLinkedRegistrationAcceptance) {
+      toast({ variant: "destructive", title: "لا يمكن حذف موافقة تسجيل مرتبطة بحساب مالك لأنها إثبات تاريخي" });
       return;
     }
-    const confirmed = window.confirm(`هل تريد حذف الاتفاقية «${agreement.agreementNumber}» نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.`);
+    const recordLabel = agreement.agreementType === "registration_acceptance" ? "موافقة التسجيل غير المكتملة" : "الاتفاقية";
+    const confirmed = window.confirm(`هل تريد حذف ${recordLabel} «${agreement.agreementNumber}» نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.`);
     if (!confirmed) return;
 
     deleteAgreement.mutate({ agreementId: agreement.id }, {
@@ -599,6 +602,7 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
                 <tbody className="divide-y">
                   {visibleAgreements.map((agreement) => {
                     const isRegistration = agreement.agreementType === "registration_acceptance";
+                    const canDelete = !isRegistration || agreement.ownerAccountId === null;
                     return (
                     <tr key={agreement.id} className="hover:bg-muted/30">
                       <td className="px-4 py-3 font-black">{agreement.agreementNumber}</td>
@@ -621,7 +625,7 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
                         <div className="flex items-center gap-1.5">
                           <button type="button" onClick={() => printAgreement(agreement)} className="inline-flex h-8 items-center gap-1 rounded-lg border px-3 text-xs font-bold hover:bg-muted"><Printer className="h-3.5 w-3.5" />طباعة</button>
                           <button type="button" onClick={() => openEditAgreement(agreement)} className="inline-flex h-8 items-center gap-1 rounded-lg border px-3 text-xs font-bold hover:bg-muted"><Pencil className="h-3.5 w-3.5" />تعديل</button>
-                          {!isRegistration && (
+                          {canDelete && (
                             <button type="button" onClick={() => removeAgreement(agreement)} disabled={deleteAgreement.isPending} className="inline-flex h-8 items-center gap-1 rounded-lg border border-destructive/30 px-3 text-xs font-bold text-destructive hover:bg-destructive/5 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" />حذف</button>
                           )}
                         </div>

@@ -3039,7 +3039,7 @@ paths:
     delete:
       operationId: deleteAdminAgreement
       tags: [admin]
-      summary: Delete a commercial agreement (super admin only)
+      summary: Delete a commercial agreement or an unlinked registration acceptance (super admin only)
       parameters:
         - name: agreementId
           in: path
@@ -3051,7 +3051,7 @@ paths:
         "404":
           description: Agreement not found
         "409":
-          description: Registration acceptance records cannot be deleted
+          description: Linked registration acceptance records cannot be deleted
   /admin/staff:
     get:
       operationId: listAdminStaff

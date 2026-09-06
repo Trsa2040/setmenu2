@@ -3202,7 +3202,7 @@ router.delete("/admin/agreements/:agreementId", requireAdmin(["super_admin"]), a
       .for("update");
 
     if (!existing) return { outcome: "not_found" as const };
-    if (existing.agreementType === "registration_acceptance") {
+    if (existing.agreementType === "registration_acceptance" && existing.ownerAccountId !== null) {
       return { outcome: "protected" as const };
     }
 
@@ -3215,7 +3215,7 @@ router.delete("/admin/agreements/:agreementId", requireAdmin(["super_admin"]), a
     return;
   }
   if (deleted.outcome === "protected") {
-    res.status(409).json({ error: "لا يمكن حذف سجل قبول شروط التسجيل لأنه إثبات تاريخي" });
+    res.status(409).json({ error: "لا يمكن حذف موافقة تسجيل مرتبطة بحساب مالك لأنها إثبات تاريخي" });
     return;
   }
 
