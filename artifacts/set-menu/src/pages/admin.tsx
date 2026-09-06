@@ -119,6 +119,15 @@ import {
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, LabelList } from "recharts";
 import { ImageUploadButton } from "@/components/image-upload";
 
+function normalizeArabicSearch(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[ـ._\-–—·•/\\]+/g, " ")
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function RestaurantInvoicesTab({ restaurantId, restaurantName, adminRole }: { restaurantId: number; restaurantName: string; adminRole?: string }) {
   const canManageSub = ["super_admin", "finance_manager"].includes(adminRole || "");
   const { data: subInvoices, isLoading: subLoading } = useListSubscriptionInvoices({ restaurantId });
@@ -2967,7 +2976,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
       {/* ── SHARED TABLE: Restaurants and Cafes ── */}
       {(tab === "restaurants" || tab === "cafes") && (() => {
-        const q = restaurantSearch.trim().toLowerCase();
+        const q = normalizeArabicSearch(restaurantSearch);
         const byKind = overview.restaurants.filter((r) => tab === "restaurants" ? r.kind !== "cafe" : r.kind === "cafe");
         const byStatus = restaurantStatusFilter === "all" ? byKind : byKind.filter((r) => r.approvalStatus === restaurantStatusFilter);
         const bySubStatus = restaurantSubStatusFilter === "all" ? byStatus : byStatus.filter((r) => r.subscriptionStatus === restaurantSubStatusFilter);
@@ -3002,15 +3011,15 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         const byAdminNotes = hasAdminNotesFilter ? byUnread.filter((r) => !!(r as { adminNotes?: string | null }).adminNotes?.trim()) : byUnread;
         const bySearch = q
           ? byAdminNotes.filter((r) =>
-              r.name.toLowerCase().includes(q) ||
-              (r.cityNameAr ?? "").toLowerCase().includes(q) ||
-              (r.email ?? "").toLowerCase().includes(q) ||
-              (r.phone ?? "").toLowerCase().includes(q) ||
-              (r.cuisineType ?? "").toLowerCase().includes(q) ||
-              (r.ownerName ?? "").toLowerCase().includes(q) ||
-              (r.ownerEmail ?? "").toLowerCase().includes(q) ||
-              (r.ownerPhone ?? "").toLowerCase().includes(q) ||
-              ((r as { commercialRegNumber?: string | null }).commercialRegNumber ?? "").toLowerCase().includes(q)
+              normalizeArabicSearch(r.name).includes(q) ||
+              normalizeArabicSearch(r.cityNameAr ?? "").includes(q) ||
+              normalizeArabicSearch(r.email ?? "").includes(q) ||
+              normalizeArabicSearch(r.phone ?? "").includes(q) ||
+              normalizeArabicSearch(r.cuisineType ?? "").includes(q) ||
+              normalizeArabicSearch(r.ownerName ?? "").includes(q) ||
+              normalizeArabicSearch(r.ownerEmail ?? "").includes(q) ||
+              normalizeArabicSearch(r.ownerPhone ?? "").includes(q) ||
+              normalizeArabicSearch((r as { commercialRegNumber?: string | null }).commercialRegNumber ?? "").includes(q)
             )
           : byAdminNotes;
         const SUB_SORT_ORDER: Record<string, number> = { active: 0, expired: 1, inactive: 2 };
@@ -4143,6 +4152,39 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               )}
             </div>
           </CardHeader>
+
+          {subInvoiceFilter === "all" && !subInvoiceSearch.trim() && !subInvoiceRestaurantId && (() => {
+            const invoicedRestaurantIds = new Set((subscriptionInvoices ?? []).map((invoice) => invoice.restaurantId));
+            const activeWithoutInvoice = overview.restaurants.filter(
+              (restaurant) => restaurant.subscriptionStatus === "active" && !invoicedRestaurantIds.has(restaurant.id),
+            );
+            if (subscriptionInvoicesLoading || activeWithoutInvoice.length === 0) return null;
+            return (
+              <div className="border-b border-amber-200 bg-amber-50/70 px-6 py-4">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-black text-amber-900">اشتراكات نشطة بلا سجل فاتورة</p>
+                    <p className="mt-1 text-xs leading-5 text-amber-800">
+                      حالة الاشتراك محفوظة، لكن سجل الفاتورة غير موجود. افتح المنشأة وفعّل الاشتراك مجددًا لاستكمال السجل المالي.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {activeWithoutInvoice.map((restaurant) => (
+                        <button
+                          key={restaurant.id}
+                          type="button"
+                          onClick={() => { setAdminDetailId(restaurant.id); setTab("restaurants"); }}
+                          className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-black text-amber-900 hover:bg-amber-100"
+                        >
+                          {restaurant.name} — عرض الملف
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {showSubscriptionInvoiceForm && (
             <div className="p-6 border-b bg-muted/10 grid grid-cols-1 md:grid-cols-4 gap-3">

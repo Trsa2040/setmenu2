@@ -205,6 +205,7 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
   const { toast } = useToast();
   const [companyForm, setCompanyForm] = useState<CompanyForm>(emptyCompanyForm);
   const [statusFilter, setStatusFilter] = useState<AgreementStatus | "all">("all");
+  const [agreementKindFilter, setAgreementKindFilter] = useState<"all" | "commercial" | "registration">("all");
   const [search, setSearch] = useState("");
   const [showAgreementForm, setShowAgreementForm] = useState(false);
   const [editingAgreement, setEditingAgreement] = useState<Agreement | null>(null);
@@ -217,6 +218,15 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
     ...(search.trim() ? { search: search.trim() } : {}),
   }), [search, statusFilter]);
   const agreementsQuery = useListAdminAgreements(agreementParams);
+  const visibleAgreements = useMemo(
+    () => (agreementsQuery.data ?? []).filter((agreement) => {
+      const isRegistration = agreement.agreementType === "registration_acceptance";
+      if (agreementKindFilter === "registration") return isRegistration;
+      if (agreementKindFilter === "commercial") return !isRegistration;
+      return true;
+    }),
+    [agreementKindFilter, agreementsQuery.data],
+  );
   const createAgreement = useCreateAdminAgreement();
   const updateAgreement = useUpdateAdminAgreement();
 
@@ -442,11 +452,16 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
             <span className="inline-flex items-center gap-2"><Plus className="h-4 w-4" />إضافة اتفاقية</span>
           </button>
         </div>
-        <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_190px]">
+        <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_190px_210px]">
           <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث برقم الاتفاقية أو اسم الطرف..." className="h-10 rounded-xl border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary" />
           <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as AgreementStatus | "all")} className="h-10 rounded-xl border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary">
             <option value="all">كل الحالات</option>
             {(Object.keys(statusLabels) as AgreementStatus[]).map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
+          </select>
+          <select value={agreementKindFilter} onChange={(event) => setAgreementKindFilter(event.target.value as typeof agreementKindFilter)} className="h-10 rounded-xl border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary">
+            <option value="all">كل أنواع السجلات</option>
+            <option value="commercial">اتفاقيات المنشآت</option>
+            <option value="registration">موافقات التسجيل</option>
           </select>
         </div>
         {agreementsQuery.isLoading ? (
@@ -455,7 +470,7 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
           <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-center text-sm text-destructive">
             تعذّر تحميل الاتفاقيات. <button type="button" onClick={() => void agreementsQuery.refetch()} className="font-black underline">إعادة المحاولة</button>
           </div>
-        ) : agreementsQuery.data?.length === 0 ? (
+        ) : visibleAgreements.length === 0 ? (
           <div className="rounded-2xl border border-dashed p-10 text-center">
             <FileSignature className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
             <p className="font-bold">لا توجد اتفاقيات مطابقة</p>
@@ -478,14 +493,20 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
                   </tr>
                 </thead>
                 <tbody className="divide-y">
-                  {agreementsQuery.data?.map((agreement) => (
+                  {visibleAgreements.map((agreement) => {
+                    const isRegistration = agreement.agreementType === "registration_acceptance";
+                    return (
                     <tr key={agreement.id} className="hover:bg-muted/30">
                       <td className="px-4 py-3 font-black">{agreement.agreementNumber}</td>
                       <td className="px-4 py-3">
-                        <p className="font-bold">{agreement.restaurantName || agreement.partyName}</p>
-                        <p className="text-xs text-muted-foreground">{agreement.partyName}</p>
+                        <p className="font-bold">{agreement.restaurantName || agreement.ownerName || agreement.partyName}</p>
+                        <p className={`text-xs ${isRegistration && !agreement.ownerAccountId ? "font-bold text-amber-700" : "text-muted-foreground"}`}>
+                          {isRegistration
+                            ? agreement.ownerAccountId ? "موافقة تسجيل مرتبطة بحساب مالك" : "تسجيل غير مكتمل — لا يوجد حساب مالك مرتبط"
+                            : agreement.partyName}
+                        </p>
                       </td>
-                      <td className="px-4 py-3">{agreement.agreementType}</td>
+                      <td className="px-4 py-3">{isRegistration ? "موافقة شروط التسجيل" : agreement.agreementType}</td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">{agreement.startDate} {agreement.endDate ? `— ${agreement.endDate}` : "— مفتوحة"}</td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">{agreement.acceptedAt ? <span>الإصدار {agreement.acceptedTermsVersion ?? "—"}<br />{new Date(agreement.acceptedAt).toLocaleDateString("ar-SA")}</span> : "—"}</td>
                       <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-black ${statusClasses[agreement.status]}`}>{statusLabels[agreement.status]}</span></td>
@@ -494,7 +515,8 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
                       </td>
                       <td className="px-4 py-3"><button type="button" onClick={() => openEditAgreement(agreement)} className="inline-flex h-8 items-center gap-1 rounded-lg border px-3 text-xs font-bold hover:bg-muted"><Pencil className="h-3.5 w-3.5" />تعديل</button></td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

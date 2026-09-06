@@ -1772,21 +1772,6 @@ router.patch("/admin/restaurants/:restaurantId/subscription", requireAdmin(["sup
     ? `تهانينا! تم تفعيل اشتراك منشأتك "${subRestaurant.name}" حتى تاريخ ${effectiveEndsAt}.`
     : `تم إيقاف اشتراك منشأتك "${subRestaurant.name}" بواسطة الإدارة بتاريخ ${todayStr}.`;
 
-  await Promise.all([
-    logAudit(req, effectiveStatus === "active" ? "subscription_activate" : "subscription_deactivate", {
-      targetType: "restaurant",
-      targetId: params.data.restaurantId,
-      targetName: subRestaurant?.name,
-      details: `${actionLabel} — من: ${prevEndsAt} → إلى: ${effectiveEndsAt}`,
-    }),
-    // Production message tables may predate the optional updated_at column.
-    // Insert only columns shared by the current and legacy schemas.
-    db.execute(sql`
-      INSERT INTO set_menu_branch_messages (restaurant_id, subject, body, is_read)
-      VALUES (${params.data.restaurantId}, ${notifySubject}, ${notifyBody}, false)
-    `),
-  ]);
-
   // When deactivating, cancel any outstanding pending invoices for this restaurant
   if (effectiveStatus !== "active") {
     await db.update(subscriptionInvoicesTable)
@@ -1846,6 +1831,29 @@ router.patch("/admin/restaurants/:restaurantId/subscription", requireAdmin(["sup
       invoicesToCreate.map((inv) => ({ restaurantId: params.data.restaurantId, ...inv }))
     );
   }
+
+  // Audit and owner notification are secondary effects. They must run only
+  // after the subscription and invoice are saved, and must not turn a
+  // successful financial update into a false failure response.
+  const secondaryResults = await Promise.allSettled([
+    logAudit(req, effectiveStatus === "active" ? "subscription_activate" : "subscription_deactivate", {
+      targetType: "restaurant",
+      targetId: params.data.restaurantId,
+      targetName: subRestaurant?.name,
+      details: `${actionLabel} — من: ${prevEndsAt} → إلى: ${effectiveEndsAt}`,
+    }),
+    // Production message tables may predate the optional updated_at column.
+    // Insert only columns shared by the current and legacy schemas.
+    db.execute(sql`
+      INSERT INTO set_menu_branch_messages (restaurant_id, subject, body, is_read)
+      VALUES (${params.data.restaurantId}, ${notifySubject}, ${notifyBody}, false)
+    `),
+  ]);
+  secondaryResults.forEach((result, index) => {
+    if (result.status === "rejected") {
+      console.error(index === 0 ? "Subscription audit log failed" : "Subscription owner notification failed", result.reason);
+    }
+  });
 
   const detail = await getRestaurantForAdmin(params.data.restaurantId);
   res.json(UpdateRestaurantSubscriptionResponse.parse(detail));
