@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Building2, ExternalLink, FileSignature, Pencil, Plus, Save, X } from "lucide-react";
+import { Building2, ExternalLink, FileSignature, Pencil, Plus, Printer, Save, Trash2, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
   getGetAdminCompanySettingsQueryKey,
@@ -10,6 +10,7 @@ import {
   type CreateAdminAgreementRequest,
   type UpdateAdminAgreementRequest,
   useCreateAdminAgreement,
+  useDeleteAdminAgreement,
   useGetAdminCompanySettings,
   useListAdminAgreements,
   useUpdateAdminAgreement,
@@ -152,6 +153,91 @@ function agreementToForm(agreement: Agreement): AgreementForm {
   };
 }
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function printAgreement(agreement: Agreement): void {
+  const printWindow = window.open("", "_blank", "width=900,height=1000");
+  if (!printWindow) return;
+  printWindow.opener = null;
+
+  const isRegistration = agreement.agreementType === "registration_acceptance";
+  const rows = [
+    ["رقم الاتفاقية", agreement.agreementNumber],
+    ["نوع السجل", isRegistration ? "موافقة شروط التسجيل" : agreement.agreementType],
+    ["الحالة", statusLabels[agreement.status]],
+    ["المنشأة", agreement.restaurantName],
+    ["المالك", agreement.ownerName],
+    ["الطرف الآخر", agreement.partyName],
+    ["السجل التجاري للطرف", agreement.partyCommercialRegNumber],
+    ["الرقم الضريبي للطرف", agreement.partyVatNumber],
+    ["اسم الممثل", agreement.representativeName],
+    ["صفة الممثل", agreement.representativeTitle],
+    ["بريد الممثل", agreement.representativeEmail],
+    ["هاتف الممثل", agreement.representativePhone],
+    ["تاريخ البداية", agreement.startDate],
+    ["تاريخ النهاية", agreement.endDate],
+    ["الخطة / الباقة", agreement.subscriptionPlan],
+    ["المبلغ (ر.س)", agreement.amountSar],
+    ["تاريخ التوقيع", agreement.signedAt ? new Date(agreement.signedAt).toLocaleString("ar-SA") : null],
+    ["اسم الموقّع", agreement.signedByName],
+    ["صفة الموقّع", agreement.signedByTitle],
+    ["تاريخ قبول التسجيل", agreement.acceptedAt ? new Date(agreement.acceptedAt).toLocaleString("ar-SA") : null],
+    ["إصدار الشروط المقبول", agreement.acceptedTermsVersion],
+  ].filter(([, value]) => value !== null && value !== undefined && value !== "");
+
+  const sections = [
+    ["شروط الفوترة", agreement.billingTerms],
+    ["شروط التجديد", agreement.renewalTerms],
+    ["شروط الإلغاء", agreement.cancellationTerms],
+    ["الالتزامات", agreement.obligations],
+    ["ملاحظات", agreement.notes],
+    ["نص شروط التسجيل المقبول", agreement.acceptedTermsText],
+  ].filter(([, value]) => value);
+
+  printWindow.document.write(`<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>${escapeHtml(agreement.agreementNumber)}</title>
+  <style>
+    @page { size: A4; margin: 16mm; }
+    * { box-sizing: border-box; }
+    body { font-family: Tahoma, Arial, sans-serif; color: #172033; margin: 0; line-height: 1.7; }
+    header { border-bottom: 3px solid #6d28d9; padding-bottom: 16px; margin-bottom: 22px; }
+    h1 { font-size: 24px; margin: 0 0 4px; }
+    .number { color: #6d28d9; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 22px; }
+    th, td { border: 1px solid #d8deea; padding: 8px 10px; text-align: right; vertical-align: top; }
+    th { width: 32%; background: #f4f1ff; }
+    section { page-break-inside: avoid; margin: 18px 0; }
+    h2 { font-size: 16px; color: #5b21b6; margin: 0 0 6px; }
+    p { white-space: pre-wrap; margin: 0; }
+    footer { margin-top: 30px; border-top: 1px solid #d8deea; padding-top: 10px; color: #667085; font-size: 11px; }
+    @media print { button { display: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>${isRegistration ? "موافقة شروط التسجيل" : "اتفاقية"}</h1>
+    <div class="number">${escapeHtml(agreement.agreementNumber)}</div>
+  </header>
+  <table><tbody>${rows.map(([label, value]) => `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join("")}</tbody></table>
+  ${sections.map(([title, value]) => `<section><h2>${escapeHtml(title)}</h2><p>${escapeHtml(value)}</p></section>`).join("")}
+  ${agreement.documentUrl ? `<section><h2>مرجع المستند</h2><p>${escapeHtml(agreement.documentUrl)}</p></section>` : ""}
+  <footer>طُبع من لوحة إدارة Set Menu في ${escapeHtml(new Date().toLocaleString("ar-SA"))}</footer>
+  <script>window.addEventListener("load", () => { window.print(); });</script>
+</body>
+</html>`);
+  printWindow.document.close();
+}
+
 function InputField({
   label,
   value,
@@ -229,6 +315,7 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
   );
   const createAgreement = useCreateAdminAgreement();
   const updateAgreement = useUpdateAdminAgreement();
+  const deleteAgreement = useDeleteAdminAgreement();
 
   useEffect(() => {
     if (!companyQuery.data) return;
@@ -364,6 +451,23 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
   };
 
   const isSavingAgreement = createAgreement.isPending || updateAgreement.isPending;
+
+  const removeAgreement = (agreement: Agreement) => {
+    if (agreement.agreementType === "registration_acceptance") {
+      toast({ variant: "destructive", title: "لا يمكن حذف موافقة التسجيل لأنها إثبات تاريخي" });
+      return;
+    }
+    const confirmed = window.confirm(`هل تريد حذف الاتفاقية «${agreement.agreementNumber}» نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.`);
+    if (!confirmed) return;
+
+    deleteAgreement.mutate({ agreementId: agreement.id }, {
+      onSuccess: () => {
+        void invalidateAgreements();
+        toast({ title: "تم حذف الاتفاقية" });
+      },
+      onError: (error: unknown) => toast({ variant: "destructive", title: apiErrorMessage(error) }),
+    });
+  };
 
   return (
     <div className="space-y-8" dir="rtl">
@@ -513,7 +617,15 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
                       <td className="px-4 py-3">
                         {agreement.documentUrl ? <a href={agreement.documentUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="h-3.5 w-3.5" />فتح</a> : <span className="text-xs text-muted-foreground">—</span>}
                       </td>
-                      <td className="px-4 py-3"><button type="button" onClick={() => openEditAgreement(agreement)} className="inline-flex h-8 items-center gap-1 rounded-lg border px-3 text-xs font-bold hover:bg-muted"><Pencil className="h-3.5 w-3.5" />تعديل</button></td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-1.5">
+                          <button type="button" onClick={() => printAgreement(agreement)} className="inline-flex h-8 items-center gap-1 rounded-lg border px-3 text-xs font-bold hover:bg-muted"><Printer className="h-3.5 w-3.5" />طباعة</button>
+                          <button type="button" onClick={() => openEditAgreement(agreement)} className="inline-flex h-8 items-center gap-1 rounded-lg border px-3 text-xs font-bold hover:bg-muted"><Pencil className="h-3.5 w-3.5" />تعديل</button>
+                          {!isRegistration && (
+                            <button type="button" onClick={() => removeAgreement(agreement)} disabled={deleteAgreement.isPending} className="inline-flex h-8 items-center gap-1 rounded-lg border border-destructive/30 px-3 text-xs font-bold text-destructive hover:bg-destructive/5 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" />حذف</button>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                     );
                   })}

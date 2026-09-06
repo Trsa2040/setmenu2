@@ -6,6 +6,7 @@ id = "FYRSx5ArcYN5l1lU4iVeK"
 uri = "file://set-menu-project.tar.gz"
 type = "unspecified"
 title = "سيت منيو — المشروع الكامل"
+logical_id = "5507410d-9003-4f26-827a-419d1af9db12"
 
 [[outputs]]
 id = "cmwGom954K1p7PoBq6vYR"
@@ -13,3 +14,18 @@ uri = "file://outputs/set-menu-feasibility-study.docx"
 type = "word_document"
 title = "دراسة جدوى مشروع Set Menu"
 description = "دراسة جدوى عربية مفصلة تشمل السوق، المنافسين، نموذج الإيرادات، التسعير، التوقعات المالية، نقطة التعادل، الميزانية، خطة التسويق، التشغيل، المخاطر، وخارطة الطريق."
+logical_id = "ed49f815-4ac6-46a6-aacf-d3771879ef0e"
+
+[[outputs]]
+id = "7mgqb9RLSIMxWnzB7SAVO"
+uri = "file://reports/export/replit-agent-incident-report-ar.pdf"
+type = "pdf"
+title = "تقرير أخطاء Agent وتأثيرها على Set Menu"
+description = "تقرير فني مفصل للفترة من 20 يوليو إلى 6 سبتمبر 2026، جاهز للرفع إلى دعم Replit. لا يتضمن قيمة مالية غير متحقق منها."
+logical_id = "54b7df78-dd8e-4028-b6a9-f9fe181891ad"
+content_hash = "sha256:e7c322876952c71c981d0ea2da489a2477182fd1d1dc187e9f65eac9454a1d12"
+size = 94167
+mtime_ms = 1788692405872
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e995895-e689-4189-90e9-cbc602af665b/54b7df78-dd8e-4028-b6a9-f9fe181891ad/84d02797-faa7-414f-8950-c4fe4eb377e1"
+storage_version_token = "1788692431683101"
+content_type = "application/pdf"

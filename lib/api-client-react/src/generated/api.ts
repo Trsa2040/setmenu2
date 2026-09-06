@@ -11136,6 +11136,90 @@ export const useUpdateAdminAgreement = <
 };
 
 /**
+ * @summary Delete a commercial agreement (super admin only)
+ */
+export const getDeleteAdminAgreementUrl = (agreementId: number) => {
+  return `/api/admin/agreements/${agreementId}`;
+};
+
+export const deleteAdminAgreement = async (
+  agreementId: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteAdminAgreementUrl(agreementId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteAdminAgreementMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAdminAgreement>>,
+    TError,
+    { agreementId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteAdminAgreement>>,
+  TError,
+  { agreementId: number },
+  TContext
+> => {
+  const mutationKey = ["deleteAdminAgreement"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteAdminAgreement>>,
+    { agreementId: number }
+  > = (props) => {
+    const { agreementId } = props ?? {};
+
+    return deleteAdminAgreement(agreementId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteAdminAgreementMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteAdminAgreement>>
+>;
+
+export type DeleteAdminAgreementMutationError = ErrorType<void>;
+
+/**
+ * @summary Delete a commercial agreement (super admin only)
+ */
+export const useDeleteAdminAgreement = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAdminAgreement>>,
+    TError,
+    { agreementId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteAdminAgreement>>,
+  TError,
+  { agreementId: number },
+  TContext
+> => {
+  return useMutation(getDeleteAdminAgreementMutationOptions(options));
+};
+
+/**
  * @summary List all staff accounts (super_admin only)
  */
 export const getListAdminStaffUrl = (params?: ListAdminStaffParams) => {

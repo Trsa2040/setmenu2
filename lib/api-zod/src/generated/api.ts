@@ -5035,6 +5035,14 @@ export const UpdateAdminAgreementResponse = zod.object({
 });
 
 /**
+ * @summary Delete a commercial agreement (super admin only)
+ */
+
+export const DeleteAdminAgreementParams = zod.object({
+  agreementId: zod.coerce.number().min(1),
+});
+
+/**
  * @summary List all staff accounts (super_admin only)
  */
 export const listAdminStaffQueryLimitDefault = 100;

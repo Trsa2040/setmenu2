@@ -3036,6 +3036,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Agreement"
+    delete:
+      operationId: deleteAdminAgreement
+      tags: [admin]
+      summary: Delete a commercial agreement (super admin only)
+      parameters:
+        - name: agreementId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "204":
+          description: Agreement deleted
+        "404":
+          description: Agreement not found
+        "409":
+          description: Registration acceptance records cannot be deleted
   /admin/staff:
     get:
       operationId: listAdminStaff

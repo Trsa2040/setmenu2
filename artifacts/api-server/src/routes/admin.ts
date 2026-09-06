@@ -37,6 +37,7 @@ import {
   UpdateRestaurantSubscriptionResponse,
   UpdateAdminAgreementBody,
   UpdateAdminAgreementParams,
+  DeleteAdminAgreementParams,
   UpdateAdminCompanySettingsBody,
 } from "@workspace/api-zod";
 import { ensureSetMenuSeeded } from "../lib/setMenuSeed";
@@ -3176,6 +3177,60 @@ router.patch("/admin/agreements/:agreementId", requireAdmin(["super_admin"]), as
     details: `Updated fields: ${Object.keys(updates).filter((key) => key !== "updatedAt").join(", ")}`,
   });
   res.json(updated);
+});
+
+router.delete("/admin/agreements/:agreementId", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const agreementsRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_agreements_delete", agreementsRlIp), 20, 60_000)) {
+    res.status(429).json({ error: "طلبات كثيرة جداً" });
+    return;
+  }
+
+  const params = DeleteAdminAgreementParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "معرّف الاتفاقية غير صالح" });
+    return;
+  }
+
+  const agreementId = params.data.agreementId;
+  const deleted = await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(agreementsTable)
+      .where(eq(agreementsTable.id, agreementId))
+      .limit(1)
+      .for("update");
+
+    if (!existing) return { outcome: "not_found" as const };
+    if (existing.agreementType === "registration_acceptance") {
+      return { outcome: "protected" as const };
+    }
+
+    await tx.delete(agreementsTable).where(eq(agreementsTable.id, agreementId));
+    return { outcome: "deleted" as const, agreement: existing };
+  });
+
+  if (deleted.outcome === "not_found") {
+    res.status(404).json({ error: "الاتفاقية غير موجودة" });
+    return;
+  }
+  if (deleted.outcome === "protected") {
+    res.status(409).json({ error: "لا يمكن حذف سجل قبول شروط التسجيل لأنه إثبات تاريخي" });
+    return;
+  }
+
+  try {
+    await logAudit(req, "agreement_delete", {
+      targetType: "agreement",
+      targetId: agreementId,
+      targetName: deleted.agreement.agreementNumber,
+      details: `Deleted ${deleted.agreement.agreementType} agreement`,
+    });
+  } catch (error) {
+    req.log.error({ err: error, agreementId }, "Agreement deleted but audit logging failed");
+  }
+
+  res.status(204).send();
 });
 
 export default router;
