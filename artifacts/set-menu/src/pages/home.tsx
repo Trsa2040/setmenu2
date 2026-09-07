@@ -1,18 +1,18 @@
 import { useListCities, useListRestaurants, useListAds, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
-import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft, ChevronUp, Utensils, CookingPot, Soup, Fish, Sandwich, Beef, Hotel } from "lucide-react";
+import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft, ChevronUp } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
 
 const cuisineCategories = [
-  { value: "all", label: "الكل", icon: Utensils },
-  { value: "saudi", label: "سعودي", icon: CookingPot },
-  { value: "gulf", label: "خليجي", icon: Beef },
-  { value: "seafood", label: "أسماك", icon: Fish },
-  { value: "levant", label: "شامي", icon: Sandwich },
-  { value: "asian", label: "آسيوي", icon: Soup },
+  { value: "all", label: "الكل" },
+  { value: "saudi", label: "سعودي" },
+  { value: "gulf", label: "خليجي" },
+  { value: "seafood", label: "أسماك" },
+  { value: "levant", label: "شامي" },
+  { value: "asian", label: "آسيوي" },
 ] as const;
 
 const MEAL_LABELS: Record<string, string> = {
@@ -22,9 +22,9 @@ const MEAL_LABELS: Record<string, string> = {
 };
 
 const venueFilters = [
-  { value: "all", label: "الكل", icon: Utensils },
-  { value: "standalone", label: "مطعم", icon: Store },
-  { value: "hotel", label: "فندق", icon: Hotel },
+  { value: "all", label: "الكل" },
+  { value: "standalone", label: "مطعم" },
+  { value: "hotel", label: "فندق" },
 ] as const;
 
 const PAGE_SIZE = 30;
@@ -275,20 +275,18 @@ export default function Home() {
               <div className="flex gap-1.5 overflow-x-auto pb-1 md:grid md:grid-cols-6 md:overflow-visible md:pb-0" style={{ scrollbarWidth: "none" }}>
             {cuisineCategories.map((cat) => {
               const isActive = cuisine === cat.value;
-              const CuisineIcon = cat.icon;
               return (
                 <button
                   key={cat.value}
                   onClick={() => setCuisine(cat.value)}
                   aria-pressed={isActive}
                   className={cn(
-                    "min-h-16 w-20 shrink-0 rounded-xl flex flex-col items-center justify-center gap-1.5 px-2 text-xs font-bold transition-colors md:w-auto",
+                    "h-10 shrink-0 rounded-full border px-5 text-xs font-bold transition-colors",
                     isActive
-                      ? "bg-gray-900 text-white shadow-sm"
-                      : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                      ? "border-gray-900 bg-gray-900 text-white shadow-sm"
+                      : "border-gray-200 bg-white text-gray-600 hover:border-gray-400 hover:text-gray-900"
                   )}
                 >
-                  <CuisineIcon className="h-5 w-5" strokeWidth={1.8} />
                   <span className="whitespace-nowrap">{cat.label}</span>
                 </button>
               );
@@ -310,13 +308,12 @@ export default function Home() {
                       onClick={() => setMinRating(r)}
                       aria-pressed={isActive}
                       className={cn(
-                        "h-9 shrink-0 rounded-full px-4 text-xs font-bold flex items-center gap-2 transition-colors",
+                        "h-10 shrink-0 rounded-full border px-5 text-xs font-bold transition-colors",
                         isActive
-                          ? "bg-gray-900 text-white"
-                          : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                          ? "border-gray-900 bg-gray-900 text-white"
+                          : "border-gray-200 bg-white text-gray-600 hover:border-gray-400 hover:text-gray-900"
                       )}
                     >
-                      <Star className="h-4 w-4" />
                       <span>{label}</span>
                     </button>
                   );
@@ -331,20 +328,18 @@ export default function Home() {
               <div className="flex items-center gap-2 overflow-x-auto pb-1 md:overflow-visible md:pb-0" style={{ scrollbarWidth: "none" }}>
                 {venueFilters.map((f) => {
                   const isActive = venueFilter === f.value;
-                  const VenueIcon = f.icon;
                   return (
                     <button
                       key={f.value}
                       onClick={() => setVenueFilter(f.value)}
                       aria-pressed={isActive}
                       className={cn(
-                        "h-9 shrink-0 rounded-full px-4 text-xs font-bold flex items-center gap-2 transition-colors",
+                        "h-10 shrink-0 rounded-full border px-5 text-xs font-bold transition-colors",
                         isActive
-                          ? "bg-gray-900 text-white"
-                          : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                          ? "border-gray-900 bg-gray-900 text-white"
+                          : "border-gray-200 bg-white text-gray-600 hover:border-gray-400 hover:text-gray-900"
                       )}
                     >
-                      <VenueIcon className="h-4 w-4" />
                       <span>{f.label}</span>
                     </button>
                   );
