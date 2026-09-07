@@ -1,7 +1,7 @@
 import { useListCities, useListRestaurants, useListAds, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
-import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft, ChevronDown, ChevronUp } from "lucide-react";
+import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft, ChevronUp } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
@@ -246,9 +246,7 @@ export default function Home() {
                 className="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm flex items-center justify-between"
               >
                 <span>نوع المطبخ: {cuisineCategories.find((item) => item.value === cuisine)?.label}</span>
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-50 text-gray-400">
-                  <ChevronDown className={cn("h-3 w-3 transition-transform duration-200", filterOpen === "cuisine" && "rotate-180")} />
-                </span>
+                <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "cuisine" && "-rotate-90")} />
               </button>
               {filterOpen === "cuisine" && (
                 <div className="absolute top-full right-0 left-0 mt-2 max-h-64 overflow-y-auto rounded-2xl border border-gray-100 bg-white shadow-xl z-30">
@@ -272,9 +270,7 @@ export default function Home() {
                 className="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm flex items-center justify-between"
               >
                 <span>التقييم: {minRating === undefined ? "الكل" : `${minRating}+`}</span>
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-50 text-gray-400">
-                  <ChevronDown className={cn("h-3 w-3 transition-transform duration-200", filterOpen === "rating" && "rotate-180")} />
-                </span>
+                <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "rating" && "-rotate-90")} />
               </button>
               {filterOpen === "rating" && (
                 <div className="absolute top-full right-0 left-0 mt-2 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl z-30">
@@ -298,9 +294,7 @@ export default function Home() {
                 className="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm flex items-center justify-between"
               >
                 <span>نوع المنشأة: {venueFilters.find((item) => item.value === venueFilter)?.label}</span>
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-50 text-gray-400">
-                  <ChevronDown className={cn("h-3 w-3 transition-transform duration-200", filterOpen === "venue" && "rotate-180")} />
-                </span>
+                <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "venue" && "-rotate-90")} />
               </button>
               {filterOpen === "venue" && (
                 <div className="absolute top-full right-0 left-0 mt-2 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl z-30">
