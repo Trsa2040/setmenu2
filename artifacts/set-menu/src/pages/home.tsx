@@ -79,7 +79,7 @@ export default function Home() {
   const restaurants = allRestaurants;
   const { data: ads } = useListAds({ cityId, kind: "restaurant" });
   const { toggleFavorite, isFavorite } = useFavorites();
-  const { coords, loading: locating, request: requestLocation, clear: clearLocation } = useGeolocation();
+  const { coords, request: requestLocation } = useGeolocation();
 
   const sortedRestaurants = useMemo(() => {
     if (!restaurants) return restaurants;
@@ -199,19 +199,6 @@ export default function Home() {
               </div>
             )}
           </div>
-          <button
-            onClick={() => (coords ? clearLocation() : requestLocation())}
-            disabled={locating}
-            className={cn(
-              "h-10 px-4 rounded-xl text-sm font-bold transition-all border flex items-center gap-2",
-              coords ? "bg-primary text-white border-primary" : "bg-white text-gray-600 border-gray-200 hover:border-primary/40"
-            )}
-            data-testid="button-near-me"
-          >
-            <Navigation className={cn("h-4 w-4", locating && "animate-pulse")} />
-            {locating ? "جاري..." : coords ? "الأقرب لي" : "قريب مني"}
-            {coords && <X className="h-3 w-3 opacity-70" />}
-          </button>
         </div>
       </div>
       <div className="max-w-7xl mx-auto px-4 md:px-8 py-5 space-y-5">
@@ -250,22 +237,6 @@ export default function Home() {
         <div className="space-y-3">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-black text-lg">تصفية المطاعم</h2>
-            {/* Near Me — mobile only (desktop has it in header) */}
-            <button
-              onClick={() => (coords ? clearLocation() : requestLocation())}
-              disabled={locating}
-              className={cn(
-                "md:hidden flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-bold transition-all border",
-                coords
-                  ? "bg-primary text-white border-primary"
-                  : "bg-white text-gray-600 border-gray-200"
-              )}
-              data-testid="button-near-me"
-            >
-              <Navigation className={cn("h-3.5 w-3.5", locating && "animate-pulse")} />
-              {locating ? "جاري..." : coords ? "الأقرب لي" : "قريب مني"}
-              {coords && <X className="h-3 w-3 opacity-60" />}
-            </button>
           </div>
 
           <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
