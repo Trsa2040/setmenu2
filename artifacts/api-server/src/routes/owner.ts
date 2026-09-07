@@ -12,7 +12,7 @@ import {
   UpdateOwnBranchSubscriptionBody,
   UpdateOwnerProfileBody,
 } from "@workspace/api-zod";
-import { firstOfNextMonth } from "../lib/billingCron";
+import { DAILY_SUBSCRIPTION_PRICE_USD, firstOfNextMonth } from "../lib/billingCron";
 import { requireOwner } from "../middlewares/requireOwner";
 import { isLocked, recordFailure, reset } from "../lib/loginRateLimiter";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
@@ -1563,36 +1563,55 @@ router.patch("/owner/branches/:branchId/subscription", ownerSessionOnly, async (
       return;
     }
 
-    // Do NOT activate the subscription here — wait for admin approval.
-    // Just create a pending invoice so the admin sees the request.
-    const days = body.data.days && body.data.days > 0 ? Math.min(body.data.days, 31) : 30;
-    const endsPreview = new Date();
-    endsPreview.setDate(endsPreview.getDate() + days);
+    const days = body.data.days && body.data.days > 0 ? Math.min(body.data.days, 365) : 30;
+    const endsPreview = new Date(`${todayStr}T00:00:00.000Z`);
+    endsPreview.setUTCDate(endsPreview.getUTCDate() + days - 1);
     const endsPreviewStr = endsPreview.toISOString().slice(0, 10);
-    await db.insert(subscriptionInvoicesTable).values({
-      restaurantId: branchId,
-      amount: 0,
-      dueDate: firstOfNextMonth(),
-      notes: `تفعيل ذاتي — ${days} يوم | يبدأ: ${todayStr} | ينتهي: ${endsPreviewStr}`,
-      status: "pending",
+    await db.transaction(async (tx) => {
+      await tx.update(restaurantsTable)
+        .set({ subscriptionStatus: "active", subscriptionEndsAt: endsPreviewStr, updatedAt: new Date() })
+        .where(eq(restaurantsTable.id, branchId));
+      await tx.insert(subscriptionInvoicesTable).values({
+        restaurantId: branchId,
+        amount: days * DAILY_SUBSCRIPTION_PRICE_USD,
+        dueDate: todayStr,
+        notes: `اشتراك يومي بالدولار | السعر: ${DAILY_SUBSCRIPTION_PRICE_USD} USD | الأيام: ${days} | يبدأ: ${todayStr} | ينتهي: ${endsPreviewStr}`,
+        status: "pending",
+      });
     });
     await logAudit(req, "owner_subscription_extend_request", {
       targetType: "restaurant",
       targetId: branchId,
       targetName: branch.name,
-      details: `طلب تجديد اشتراك — ${days} يوم`,
+      details: `تفعيل اشتراك ذاتي — ${days} يوم — ${days * DAILY_SUBSCRIPTION_PRICE_USD} USD`,
     });
   } else if (body.data.action === "stop") {
-    // Owner explicitly stops — expire immediately and record it
-    await db.update(restaurantsTable)
-      .set({ subscriptionStatus: "expired" })
-      .where(eq(restaurantsTable.id, branchId));
-    await db.insert(subscriptionInvoicesTable).values({
-      restaurantId: branchId,
-      amount: 0,
-      dueDate: firstOfNextMonth(),
-      notes: `إيقاف اشتراك بطلب المالك | تاريخ الإيقاف: ${todayStr}`,
-      status: "cancelled",
+    await db.transaction(async (tx) => {
+      const [currentInvoice] = await tx.select()
+        .from(subscriptionInvoicesTable)
+        .where(and(
+          eq(subscriptionInvoicesTable.restaurantId, branchId),
+          sql`${subscriptionInvoicesTable.notes} LIKE '%اشتراك يومي بالدولار%'`,
+        ))
+        .orderBy(desc(subscriptionInvoicesTable.createdAt))
+        .limit(1);
+      if (currentInvoice) {
+        const startMatch = currentInvoice.notes.match(/يبدأ:\s*(\d{4}-\d{2}-\d{2})/);
+        const start = startMatch?.[1] ?? currentInvoice.createdAt.toISOString().slice(0, 10);
+        const elapsed = Math.floor((Date.parse(`${todayStr}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000) + 1;
+        const purchasedMatch = currentInvoice.notes.match(/الأيام:\s*(\d+)/);
+        const purchasedDays = Number(purchasedMatch?.[1] ?? elapsed);
+        const usedDays = Math.max(1, Math.min(elapsed, purchasedDays));
+        await tx.update(subscriptionInvoicesTable)
+          .set({
+            amount: usedDays * DAILY_SUBSCRIPTION_PRICE_USD,
+            notes: `${currentInvoice.notes} | إيقاف مبكر: ${todayStr} | الأيام المستخدمة: ${usedDays}`,
+          })
+          .where(eq(subscriptionInvoicesTable.id, currentInvoice.id));
+      }
+      await tx.update(restaurantsTable)
+        .set({ subscriptionStatus: "expired", subscriptionEndsAt: todayStr, updatedAt: new Date() })
+        .where(eq(restaurantsTable.id, branchId));
     });
     await logAudit(req, "owner_subscription_stop", {
       targetType: "restaurant",

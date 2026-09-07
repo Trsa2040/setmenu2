@@ -1,10 +1,10 @@
 import cron from "node-cron";
 import { eq, and, isNull, lt, sql } from "drizzle-orm";
-import { db, restaurantsTable, subscriptionInvoicesTable, branchMessagesTable } from "@workspace/db";
+import { db, restaurantsTable, branchMessagesTable } from "@workspace/db";
 import { logger } from "./logger";
 
-/** Monthly subscription price in SAR. Change this constant to adjust billing. */
-export const MONTHLY_SUBSCRIPTION_PRICE_SAR = 500;
+/** Authoritative subscription price per calendar day in USD. */
+export const DAILY_SUBSCRIPTION_PRICE_USD = 10;
 
 export function firstOfNextMonth(): string {
   // Use Riyadh local date (UTC+3) so invoice dueDate matches the business calendar
@@ -45,80 +45,21 @@ export async function expireOverdueSubscriptions(): Promise<void> {
   }
 }
 
-export async function generateMonthlyInvoices(): Promise<void> {
-  // First, expire any subscriptions whose end date has already passed
+export async function runDailySubscriptionMaintenance(): Promise<void> {
+  // Day-based invoices are created at activation time. The scheduled job
+  // only expires elapsed periods and must never create duplicate invoices.
   await expireOverdueSubscriptions();
-
-  const dueDate = firstOfNextMonth();
-  const monthLabel = new Date().toLocaleDateString("ar-SA", { year: "numeric", month: "long" });
-
-  // All still-active, non-deleted restaurants
-  const restaurants = await db
-    .select({
-      id: restaurantsTable.id,
-      name: restaurantsTable.name,
-      subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
-    })
-    .from(restaurantsTable)
-    .where(and(eq(restaurantsTable.subscriptionStatus, "active"), isNull(restaurantsTable.deletedAt)));
-
-  if (restaurants.length === 0) {
-    logger.info("billingCron: no active restaurants, skipping");
-    return;
-  }
-
-  // Idempotency: find which restaurants already have a pending invoice due this month
-  // to avoid creating duplicates on restart/retry
-  const { inArray } = await import("drizzle-orm");
-  const restaurantIds = restaurants.map((r) => r.id);
-  const existingInvoices = restaurantIds.length > 0
-    ? await db
-        .select({ restaurantId: subscriptionInvoicesTable.restaurantId })
-        .from(subscriptionInvoicesTable)
-        .where(and(
-          inArray(subscriptionInvoicesTable.restaurantId, restaurantIds),
-          eq(subscriptionInvoicesTable.dueDate, dueDate),
-        ))
-    : [];
-  const alreadyHasInvoice = new Set(existingInvoices.map((e) => e.restaurantId));
-
-  let created = 0;
-  for (const r of restaurants) {
-    if (alreadyHasInvoice.has(r.id)) continue; // skip — already issued this month
-
-    const notes = `فاتورة اشتراك شهرية — ${monthLabel} | ينتهي الاشتراك: ${r.subscriptionEndsAt}`;
-
-    // Create the invoice
-    await db.insert(subscriptionInvoicesTable).values({
-      restaurantId: r.id,
-      amount: MONTHLY_SUBSCRIPTION_PRICE_SAR,
-      dueDate,
-      notes,
-      status: "pending",
-    });
-
-    // Notify via in-app inbox
-    await db.insert(branchMessagesTable).values({
-      restaurantId: r.id,
-      subject: `فاتورة اشتراك ${monthLabel}`,
-      body: `مرحباً،\n\nتم إصدار فاتورة اشتراكك الشهرية لشهر ${monthLabel}.\nتاريخ الاستحقاق: ${dueDate}\n\nيرجى التواصل مع الإدارة لتسديد الفاتورة والإبقاء على اشتراكك نشطاً.\n\nشكراً — فريق سيت منيو`,
-      isRead: false,
-    });
-
-    created++;
-  }
-
-  logger.info({ created, dueDate }, "billingCron: monthly invoices generated");
+  logger.info("billingCron: daily subscription maintenance completed");
 }
 
 export function startBillingCron(): void {
-  // Runs at 08:00 on the 1st of every month
-  cron.schedule("0 8 1 * *", () => {
-    logger.info("billingCron: starting monthly invoice generation");
-    generateMonthlyInvoices().catch((err) =>
-      logger.error({ err }, "billingCron: failed to generate monthly invoices")
+  // Runs daily shortly after midnight in Riyadh.
+  cron.schedule("5 0 * * *", () => {
+    logger.info("billingCron: starting daily subscription maintenance");
+    runDailySubscriptionMaintenance().catch((err) =>
+      logger.error({ err }, "billingCron: daily subscription maintenance failed")
     );
   }, { timezone: "Asia/Riyadh" });
 
-  logger.info("billingCron: scheduled (1st of each month at 08:00 AST)");
+  logger.info("billingCron: scheduled daily at 00:05 AST");
 }

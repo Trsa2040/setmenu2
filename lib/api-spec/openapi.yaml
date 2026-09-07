@@ -4016,7 +4016,7 @@ components:
         days:
           type: integer
           minimum: 1
-          maximum: 31
+          maximum: 365
       required: [action]
     OwnerProfile:
       type: object

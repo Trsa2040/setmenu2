@@ -1683,7 +1683,7 @@ export const UpdateOwnBranchSubscriptionParams = zod.object({
   branchId: zod.coerce.number(),
 });
 
-export const updateOwnBranchSubscriptionBodyDaysMax = 31;
+export const updateOwnBranchSubscriptionBodyDaysMax = 365;
 
 export const UpdateOwnBranchSubscriptionBody = zod.object({
   action: zod.enum(["extend", "stop"]),

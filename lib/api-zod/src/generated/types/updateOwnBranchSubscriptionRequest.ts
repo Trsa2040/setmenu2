@@ -11,7 +11,7 @@ export interface UpdateOwnBranchSubscriptionRequest {
   action: UpdateOwnBranchSubscriptionRequestAction;
   /**
    * @minimum 1
-   * @maximum 31
+   * @maximum 365
    */
   days?: number;
 }

@@ -19,7 +19,7 @@ import {
   restaurantsTable,
   subscriptionInvoicesTable,
 } from "@workspace/db";
-import { firstOfNextMonth, MONTHLY_SUBSCRIPTION_PRICE_SAR } from "../lib/billingCron";
+import { DAILY_SUBSCRIPTION_PRICE_USD, firstOfNextMonth } from "../lib/billingCron";
 import { isLocked, recordFailure } from "../lib/loginRateLimiter";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import {
@@ -452,7 +452,7 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
     },
     totalMenuItems: Number(menuItemsCountRow?.cnt ?? 0),
     todayEvents: Number(todayEventsRow?.total ?? 0),
-    subscriptionPriceSar: MONTHLY_SUBSCRIPTION_PRICE_SAR,
+    subscriptionPriceSar: DAILY_SUBSCRIPTION_PRICE_USD,
     expiring7DaysCount: Number(expiring7DaysRow?.cnt ?? 0),
     churnedThisMonth: Number(churnedThisMonthRow?.cnt ?? 0),
     pendingSubscriptionRevenue: Number(pendingSubRevRow?.total ?? 0),
@@ -1799,7 +1799,7 @@ router.patch("/admin/restaurants/:restaurantId/subscription", requireAdmin(["sup
       const invoiceDueDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
       const monthLabel = d.toLocaleDateString("ar-SA", { year: "numeric", month: "long" });
       invoicesToCreate.push({
-        amount: MONTHLY_SUBSCRIPTION_PRICE_SAR,
+        amount: DAILY_SUBSCRIPTION_PRICE_USD * 30,
         dueDate: invoiceDueDate,
         notes: `${actionLabel} (شهر ${subscriptionMonths - m + 1}/${subscriptionMonths}) — ${monthLabel} | ينتهي: ${baseDate}`,
         status: "paid",
@@ -1819,7 +1819,7 @@ router.patch("/admin/restaurants/:restaurantId/subscription", requireAdmin(["sup
       .limit(1);
     if (!existingTodayAudit) {
       invoicesToCreate.push({
-        amount: MONTHLY_SUBSCRIPTION_PRICE_SAR,
+        amount: DAILY_SUBSCRIPTION_PRICE_USD * Math.max(1, Math.ceil((Date.parse(`${effectiveEndsAt}T00:00:00Z`) - Date.parse(`${todayStr}T00:00:00Z`)) / 86_400_000) + 1),
         dueDate: firstOfNextMonth(),
         notes: `${actionLabel} | تاريخ التعديل: ${todayStr} | ينتهي: ${effectiveEndsAt}`,
         status: newInvoiceStatus,

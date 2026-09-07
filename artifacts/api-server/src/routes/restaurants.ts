@@ -18,7 +18,7 @@ import {
   subscriptionInvoicesTable,
   visitorRestaurantRatingsTable,
 } from "@workspace/db";
-import { MONTHLY_SUBSCRIPTION_PRICE_SAR, firstOfNextMonth } from "../lib/billingCron";
+import { DAILY_SUBSCRIPTION_PRICE_USD, firstOfNextMonth } from "../lib/billingCron";
 import {
   CreateMealPackageBody,
   CreateRestaurantBody,
@@ -538,7 +538,7 @@ router.post("/restaurants", async (req, res): Promise<void> => {
     const dueDate = firstOfNextMonth();
     await tx.insert(subscriptionInvoicesTable).values({
       restaurantId: restaurant.id,
-      amount: MONTHLY_SUBSCRIPTION_PRICE_SAR,
+      amount: DAILY_SUBSCRIPTION_PRICE_USD * 30,
       dueDate,
       notes: `فاتورة تسجيل أولية — ${restaurant.name}`,
       status: "pending",

@@ -1039,7 +1039,12 @@ function MainAccountDashboard({
                         </p>
                       </div>
                       <div className="text-left shrink-0">
-                        <p className="font-black text-lg">{Number.isFinite(Number(inv.amount)) ? Number(inv.amount).toLocaleString("ar-SA", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) : "—"} <span className="text-xs font-bold">ر.س</span></p>
+                        <p className="font-black text-lg">
+                          {Number.isFinite(Number(inv.amount)) ? Number(inv.amount).toLocaleString("ar-SA", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) : "—"}{" "}
+                          <span className="text-xs font-bold">
+                            {inv.type === "subscription" && inv.notes?.includes("USD") ? "دولار" : "ر.س"}
+                          </span>
+                        </p>
                         <span className={cn(
                           "text-[10px] font-bold px-2 py-0.5 rounded-full block text-center mt-0.5",
                           inv.status === "paid" ? "bg-emerald-100 text-emerald-700"
@@ -1501,20 +1506,11 @@ export default function OwnerDashboard() {
   const { data: cities } = useListCities();
   const { toast } = useToast();
   const [cuisinePopoverOpen, setCuisinePopoverOpen] = useState(false);
-  const tomorrow = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 1); return d; })();
-  const endOfMonthDate = new Date(tomorrow.getFullYear(), tomorrow.getMonth() + 1, 0);
-  const daysUntilEndOfMonth = (() => {
-    const eom = new Date(tomorrow.getFullYear(), tomorrow.getMonth() + 1, 0); eom.setHours(0, 0, 0, 0);
-    return Math.max(1, Math.round((eom.getTime() - tomorrow.getTime()) / 86400000) + 1);
-  })();
-  const [subscriptionDays, setSubscriptionDays] = useState(() => {
-    const tom = new Date(); tom.setHours(0, 0, 0, 0); tom.setDate(tom.getDate() + 1);
-    const eom = new Date(tom.getFullYear(), tom.getMonth() + 1, 0); eom.setHours(0, 0, 0, 0);
-    return Math.max(1, Math.round((eom.getTime() - tom.getTime()) / 86400000) + 1);
-  });
+  const tomorrow = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })();
+  const [subscriptionDays, setSubscriptionDays] = useState(30);
   const [confirmPending, setConfirmPending] = useState(false);
   const [activationResult, setActivationResult] = useState<{ startsAt: string; endsAt: string; days: number } | null>(null);
-  const subscriptionDailyRate = Number(localStorage.getItem("subscriptionDailyRate") ?? "25") || 25;
+  const subscriptionDailyRate = 10;
 
   // All useState/useRef MUST be above any early returns (Rules of Hooks)
   const updateBranchProfile = useUpdateOwnerBranchProfile();
@@ -1800,12 +1796,12 @@ export default function OwnerDashboard() {
             <input
               type="number"
               min={1}
-              max={daysUntilEndOfMonth}
+              max={365}
               value={subscriptionDays}
-              onChange={(e) => setSubscriptionDays(Math.min(daysUntilEndOfMonth, Math.max(1, Number(e.target.value) || 1)))}
+              onChange={(e) => setSubscriptionDays(Math.min(365, Math.max(1, Number(e.target.value) || 1)))}
               disabled={isPendingApproval}
               className="h-9 w-12 rounded-xl border-2 border-border bg-white px-1 text-center text-xs font-black focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50"
-              title={`عدد الأيام (الحد الأقصى ${daysUntilEndOfMonth} يوم حتى نهاية الشهر)`}
+              title="عدد أيام الاشتراك (حتى 365 يومًا)"
             />
             <button
               onClick={() => { setConfirmPending(true); setActivationResult(null); }}
@@ -1813,7 +1809,7 @@ export default function OwnerDashboard() {
               title={isReallyActive ? "الاشتراك نشط بالفعل" : isPendingApproval ? "طلبك قيد المراجعة" : undefined}
               className="h-9 px-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
             >
-              <Bell className="h-3 w-3" /> طلب اشتراك
+              <Bell className="h-3 w-3" /> تفعيل الاشتراك
             </button>
             <button
               onClick={() => {
@@ -1844,8 +1840,8 @@ export default function OwnerDashboard() {
             <Bell className="h-5 w-5 text-amber-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-black text-amber-800 text-base">تأكيد إرسال طلب الاشتراك</p>
-            <p className="text-xs text-amber-700 mt-1 leading-relaxed">سيُرسَل طلبك للإدارة المركزية وسيُفعَّل الاشتراك بعد موافقتهم</p>
+            <p className="font-black text-amber-800 text-base">تأكيد تفعيل الاشتراك</p>
+            <p className="text-xs text-amber-700 mt-1 leading-relaxed">سيُفعّل الاشتراك تلقائيًا وتصدر فاتورة حسب عدد الأيام المختار</p>
             <div className="mt-3 space-y-1">
               <div className="flex items-center gap-2 text-sm text-amber-700">
                 <span className="font-bold">المدة المطلوبة:</span>
@@ -1857,12 +1853,12 @@ export default function OwnerDashboard() {
               </div>
               <div className="flex items-center gap-2 text-sm text-amber-700">
                 <span className="font-bold">إلى:</span>
-                <span>{new Date(tomorrow.getTime() + subscriptionDays * 86400000).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
+                <span>{new Date(tomorrow.getTime() + (subscriptionDays - 1) * 86400000).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
               </div>
               <div className="mt-2 pt-2 border-t border-amber-200 space-y-1">
                 <div className="flex items-center gap-2 text-sm text-amber-700">
                   <span className="font-bold">سعر اليوم:</span>
-                  <span>{subscriptionDailyRate} ر.س</span>
+                  <span>{subscriptionDailyRate} دولار</span>
                 </div>
                 {subscriptionDays > 1 && (
                   <div className="flex items-center gap-2 text-sm text-amber-700">
@@ -1872,11 +1868,11 @@ export default function OwnerDashboard() {
                 )}
                 <div className="flex items-center gap-2 text-base text-amber-800">
                   <span className="font-black">الإجمالي:</span>
-                  <span className="font-black text-lg">{subscriptionDailyRate * subscriptionDays} ر.س</span>
+                  <span className="font-black text-lg">{subscriptionDailyRate * subscriptionDays} دولار</span>
                 </div>
               </div>
               <p className="mt-2 text-xs text-amber-600 bg-amber-100 rounded-lg px-3 py-1.5 leading-relaxed">
-                ينتهي الاشتراك بنهاية الشهر الحالي ليتزامن مع دورة إصدار الفواتير
+                عند الإيقاف المبكر تُعدّل الفاتورة تلقائيًا حسب الأيام المستخدمة
               </p>
             </div>
             <div className="flex gap-2 mt-3">
@@ -1888,7 +1884,7 @@ export default function OwnerDashboard() {
                       onSuccess: () => {
                         void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
                         setConfirmPending(false);
-                        setActivationResult({ startsAt: new Date().toISOString(), endsAt: new Date(tomorrow.getTime() + subscriptionDays * 86400000).toISOString(), days: subscriptionDays });
+                        setActivationResult({ startsAt: new Date().toISOString(), endsAt: new Date(tomorrow.getTime() + (subscriptionDays - 1) * 86400000).toISOString(), days: subscriptionDays });
                       },
                       onError: (error) => { setConfirmPending(false); handleSubscriptionError(error); },
                     }
@@ -1899,7 +1895,7 @@ export default function OwnerDashboard() {
               >
                 {updateOwnSubscription.isPending
                   ? <><div className="w-3 h-3 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الإرسال…</>
-                  : <><Send className="h-3 w-3" /> إرسال الطلب</>}
+                  : <><Send className="h-3 w-3" /> تفعيل وإصدار الفاتورة</>}
               </button>
               <button
                 onClick={() => setConfirmPending(false)}
