@@ -1,7 +1,7 @@
 import { useListCities, useListRestaurants, useListAds, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
-import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft, ChevronUp, Utensils, CookingPot, Soup, Fish, Sandwich, Beef } from "lucide-react";
+import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft, ChevronUp, Utensils, CookingPot, Soup, Fish, Sandwich, Beef, Hotel } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
@@ -22,9 +22,9 @@ const MEAL_LABELS: Record<string, string> = {
 };
 
 const venueFilters = [
-  { value: "all", label: "الكل", emoji: "🍽️" },
-  { value: "standalone", label: "مطعم", emoji: "🏠" },
-  { value: "hotel", label: "فندق", emoji: "🏨" },
+  { value: "all", label: "الكل", icon: Utensils },
+  { value: "standalone", label: "مطعم", icon: Store },
+  { value: "hotel", label: "فندق", icon: Hotel },
 ] as const;
 
 const PAGE_SIZE = 30;
@@ -245,10 +245,10 @@ export default function Home() {
           </div>
         )}
 
-        {/* Cuisine Categories + Near Me */}
-        <div>
+        {/* Visitor filters */}
+        <div className="space-y-3">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-black text-lg">نوع المطبخ</h2>
+            <h2 className="font-black text-lg">تصفية المطاعم</h2>
             {/* Near Me — mobile only (desktop has it in header) */}
             <button
               onClick={() => (coords ? clearLocation() : requestLocation())}
@@ -267,7 +267,12 @@ export default function Home() {
             </button>
           </div>
 
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-sm">
+          <div className="max-h-[340px] overflow-y-auto overscroll-contain rounded-2xl border border-gray-200 bg-white p-2 shadow-sm divide-y divide-gray-100 md:max-h-none md:overflow-visible md:divide-y-0 md:space-y-3" style={{ scrollbarWidth: "thin" }}>
+            <section className="pb-2 md:pb-0">
+              <h3 className="sticky top-0 z-10 bg-white/95 py-2 text-xs font-black text-gray-500 backdrop-blur md:static md:bg-transparent md:py-0 md:mb-2">
+                نوع المطبخ
+              </h3>
+              <div className="grid grid-cols-1 gap-1 md:grid-cols-6 md:gap-1.5">
             {cuisineCategories.map((cat) => {
               const isActive = cuisine === cat.value;
               const CuisineIcon = cat.icon;
@@ -277,7 +282,7 @@ export default function Home() {
                   onClick={() => setCuisine(cat.value)}
                   aria-pressed={isActive}
                   className={cn(
-                    "min-h-16 rounded-xl flex flex-col items-center justify-center gap-1.5 px-2 text-xs font-bold transition-colors",
+                    "min-h-12 rounded-xl flex items-center gap-3 px-3 text-xs font-bold transition-colors md:min-h-16 md:flex-col md:justify-center md:gap-1.5 md:px-2",
                     isActive
                       ? "bg-gray-900 text-white shadow-sm"
                       : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
@@ -288,52 +293,65 @@ export default function Home() {
                 </button>
               );
             })}
+              </div>
+            </section>
+
+            <section className="py-2 md:py-0">
+              <h3 className="sticky top-0 z-10 bg-white/95 py-2 text-xs font-black text-gray-500 backdrop-blur md:static md:bg-transparent md:py-0 md:mb-2">
+                التقييم
+              </h3>
+              <div className="grid grid-cols-1 gap-1 md:flex md:items-center md:gap-2">
+                {[undefined, 3, 4, 4.5].map((r) => {
+                  const isActive = minRating === r;
+                  const label = r === undefined ? "الكل" : `${r}+`;
+                  return (
+                    <button
+                      key={String(r)}
+                      onClick={() => setMinRating(r)}
+                      aria-pressed={isActive}
+                      className={cn(
+                        "min-h-11 rounded-xl px-3 text-xs font-bold flex items-center gap-2 transition-colors md:min-h-8 md:rounded-full",
+                        isActive
+                          ? "bg-gray-900 text-white"
+                          : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                      )}
+                    >
+                      <Star className="h-4 w-4" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="pt-2 md:pt-0">
+              <h3 className="sticky top-0 z-10 bg-white/95 py-2 text-xs font-black text-gray-500 backdrop-blur md:static md:bg-transparent md:py-0 md:mb-2">
+                نوع المنشأة
+              </h3>
+              <div className="grid grid-cols-1 gap-1 md:flex md:items-center md:gap-2">
+                {venueFilters.map((f) => {
+                  const isActive = venueFilter === f.value;
+                  const VenueIcon = f.icon;
+                  return (
+                    <button
+                      key={f.value}
+                      onClick={() => setVenueFilter(f.value)}
+                      aria-pressed={isActive}
+                      className={cn(
+                        "min-h-11 rounded-xl px-3 text-xs font-bold flex items-center gap-2 transition-colors md:min-h-9 md:rounded-full",
+                        isActive
+                          ? "bg-gray-900 text-white"
+                          : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                      )}
+                    >
+                      <VenueIcon className="h-4 w-4" />
+                      <span>{f.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
           </div>
-        </div>
-
-        {/* Min rating filter */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-gray-400">التقييم:</span>
-          {[undefined, 3, 4, 4.5].map((r) => {
-            const isActive = minRating === r;
-            const label = r === undefined ? "الكل" : r === 4.5 ? "4.5+ ⭐" : `${r}+ ⭐`;
-            return (
-              <button
-                key={String(r)}
-                onClick={() => setMinRating(r)}
-                className={cn(
-                  "h-8 px-3 rounded-full text-xs font-bold border transition-all",
-                  isActive
-                    ? "bg-amber-500 text-white border-amber-500 shadow-sm"
-                    : "bg-white text-gray-600 border-gray-200 hover:border-amber-300 hover:text-amber-600"
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Venue type filter */}
-        <div className="flex items-center gap-2">
-          {venueFilters.map((f) => {
-            const isActive = venueFilter === f.value;
-            return (
-              <button
-                key={f.value}
-                onClick={() => setVenueFilter(f.value)}
-                className={cn(
-                  "flex items-center gap-1.5 h-9 px-4 rounded-full text-xs font-bold border transition-all",
-                  isActive
-                    ? "bg-primary text-white border-primary shadow-sm shadow-primary/30"
-                    : "bg-white text-gray-600 border-gray-200 hover:border-gray-300"
-                )}
-              >
-                <span>{f.emoji}</span>
-                <span>{f.label}</span>
-              </button>
-            );
-          })}
         </div>
 
         {/* Section title + Sort controls */}
