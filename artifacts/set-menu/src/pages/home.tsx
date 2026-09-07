@@ -1,18 +1,18 @@
 import { useListCities, useListRestaurants, useListAds, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
-import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft, ChevronUp } from "lucide-react";
+import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft, ChevronUp, Utensils, CookingPot, Soup, Fish, Sandwich, Beef } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
 
 const cuisineCategories = [
-  { value: "all", label: "الكل", emoji: "🍽️", bg: "bg-primary" },
-  { value: "saudi", label: "سعودي", emoji: "🫕", bg: "bg-amber-50" },
-  { value: "gulf", label: "خليجي", emoji: "🥘", bg: "bg-orange-50" },
-  { value: "seafood", label: "أسماك", emoji: "🦞", bg: "bg-blue-50" },
-  { value: "levant", label: "شامي", emoji: "🫔", bg: "bg-green-50" },
-  { value: "asian", label: "آسيوي", emoji: "🍜", bg: "bg-red-50" },
+  { value: "all", label: "الكل", icon: Utensils },
+  { value: "saudi", label: "سعودي", icon: CookingPot },
+  { value: "gulf", label: "خليجي", icon: Beef },
+  { value: "seafood", label: "أسماك", icon: Fish },
+  { value: "levant", label: "شامي", icon: Sandwich },
+  { value: "asian", label: "آسيوي", icon: Soup },
 ] as const;
 
 const MEAL_LABELS: Record<string, string> = {
@@ -267,27 +267,24 @@ export default function Home() {
             </button>
           </div>
 
-          <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: "none" }}>
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-sm">
             {cuisineCategories.map((cat) => {
               const isActive = cuisine === cat.value;
+              const CuisineIcon = cat.icon;
               return (
                 <button
                   key={cat.value}
                   onClick={() => setCuisine(cat.value)}
-                  className="flex flex-col items-center gap-1.5 shrink-0"
+                  aria-pressed={isActive}
+                  className={cn(
+                    "min-h-16 rounded-xl flex flex-col items-center justify-center gap-1.5 px-2 text-xs font-bold transition-colors",
+                    isActive
+                      ? "bg-gray-900 text-white shadow-sm"
+                      : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                  )}
                 >
-                  <div className={cn(
-                    "w-16 h-16 rounded-2xl flex items-center justify-center text-2xl transition-all shadow-sm",
-                    isActive ? "bg-primary shadow-primary/30 shadow-md scale-105" : `${cat.bg} hover:scale-105`
-                  )}>
-                    <span>{cat.emoji}</span>
-                  </div>
-                  <span className={cn(
-                    "text-xs font-bold whitespace-nowrap",
-                    isActive ? "text-primary" : "text-gray-500"
-                  )}>
-                    {cat.label}
-                  </span>
+                  <CuisineIcon className="h-5 w-5" strokeWidth={1.8} />
+                  <span className="whitespace-nowrap">{cat.label}</span>
                 </button>
               );
             })}
