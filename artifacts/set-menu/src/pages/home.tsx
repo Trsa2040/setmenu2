@@ -36,6 +36,7 @@ export default function Home() {
   const [cuisine, setCuisine] = useState<(typeof cuisineCategories)[number]["value"]>("all");
   const [venueFilter, setVenueFilter] = useState<(typeof venueFilters)[number]["value"]>("all");
   const [cityOpen, setCityOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState<"cuisine" | "rating" | "venue" | null>(null);
   const [sortBy, setSortBy] = useState<"default" | "rating" | "nearest">("default");
   const [minRating, setMinRating] = useState<number | undefined>(undefined);
   const [page, setPage] = useState(0);
@@ -267,85 +268,78 @@ export default function Home() {
             </button>
           </div>
 
-          <div className="rounded-2xl border border-gray-200 bg-white p-2 shadow-sm divide-y divide-gray-100 md:space-y-3 md:divide-y-0">
-            <section className="pb-2 md:pb-0">
-              <h3 className="py-2 text-xs font-black text-gray-500 md:py-0 md:mb-2">
-                نوع المطبخ
-              </h3>
-              <div className="flex gap-1.5 overflow-x-auto pb-1 md:grid md:grid-cols-6 md:overflow-visible md:pb-0" style={{ scrollbarWidth: "none" }}>
-            {cuisineCategories.map((cat) => {
-              const isActive = cuisine === cat.value;
-              return (
-                <button
-                  key={cat.value}
-                  onClick={() => setCuisine(cat.value)}
-                  aria-pressed={isActive}
-                  className={cn(
-                    "h-10 shrink-0 rounded-full border px-5 text-xs font-bold transition-colors",
-                    isActive
-                      ? "border-gray-900 bg-gray-900 text-white shadow-sm"
-                      : "border-gray-200 bg-white text-gray-600 hover:border-gray-400 hover:text-gray-900"
-                  )}
-                >
-                  <span className="whitespace-nowrap">{cat.label}</span>
-                </button>
-              );
-            })}
-              </div>
-            </section>
-
-            <section className="py-2 md:py-0">
-              <h3 className="py-2 text-xs font-black text-gray-500 md:py-0 md:mb-2">
-                التقييم
-              </h3>
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 md:overflow-visible md:pb-0" style={{ scrollbarWidth: "none" }}>
-                {[undefined, 3, 4, 4.5].map((r) => {
-                  const isActive = minRating === r;
-                  const label = r === undefined ? "الكل" : `${r}+`;
-                  return (
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+            <div className="relative">
+              <button
+                onClick={() => setFilterOpen(filterOpen === "cuisine" ? null : "cuisine")}
+                className="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm flex items-center justify-between"
+              >
+                <span>نوع المطبخ: {cuisineCategories.find((item) => item.value === cuisine)?.label}</span>
+                <ChevronLeft className={cn("h-4 w-4 text-gray-400 transition-transform", filterOpen === "cuisine" && "-rotate-90")} />
+              </button>
+              {filterOpen === "cuisine" && (
+                <div className="absolute top-full right-0 left-0 mt-2 max-h-64 overflow-y-auto rounded-2xl border border-gray-100 bg-white shadow-xl z-30">
+                  {cuisineCategories.map((cat) => (
                     <button
-                      key={String(r)}
-                      onClick={() => setMinRating(r)}
-                      aria-pressed={isActive}
-                      className={cn(
-                        "h-10 shrink-0 rounded-full border px-5 text-xs font-bold transition-colors",
-                        isActive
-                          ? "border-gray-900 bg-gray-900 text-white"
-                          : "border-gray-200 bg-white text-gray-600 hover:border-gray-400 hover:text-gray-900"
-                      )}
+                      key={cat.value}
+                      onClick={() => { setCuisine(cat.value); setFilterOpen(null); }}
+                      className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-gray-50 border-b border-gray-50 last:border-0"
                     >
-                      <span>{label}</span>
+                      <span>{cat.label}</span>
+                      {cuisine === cat.value && <Check className="h-4 w-4 text-primary" />}
                     </button>
-                  );
-                })}
-              </div>
-            </section>
+                  ))}
+                </div>
+              )}
+            </div>
 
-            <section className="pt-2 md:pt-0">
-              <h3 className="py-2 text-xs font-black text-gray-500 md:py-0 md:mb-2">
-                نوع المنشأة
-              </h3>
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 md:overflow-visible md:pb-0" style={{ scrollbarWidth: "none" }}>
-                {venueFilters.map((f) => {
-                  const isActive = venueFilter === f.value;
-                  return (
+            <div className="relative">
+              <button
+                onClick={() => setFilterOpen(filterOpen === "rating" ? null : "rating")}
+                className="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm flex items-center justify-between"
+              >
+                <span>التقييم: {minRating === undefined ? "الكل" : `${minRating}+`}</span>
+                <ChevronLeft className={cn("h-4 w-4 text-gray-400 transition-transform", filterOpen === "rating" && "-rotate-90")} />
+              </button>
+              {filterOpen === "rating" && (
+                <div className="absolute top-full right-0 left-0 mt-2 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl z-30">
+                  {[undefined, 3, 4, 4.5].map((rating) => (
                     <button
-                      key={f.value}
-                      onClick={() => setVenueFilter(f.value)}
-                      aria-pressed={isActive}
-                      className={cn(
-                        "h-10 shrink-0 rounded-full border px-5 text-xs font-bold transition-colors",
-                        isActive
-                          ? "border-gray-900 bg-gray-900 text-white"
-                          : "border-gray-200 bg-white text-gray-600 hover:border-gray-400 hover:text-gray-900"
-                      )}
+                      key={String(rating)}
+                      onClick={() => { setMinRating(rating); setFilterOpen(null); }}
+                      className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-gray-50 border-b border-gray-50 last:border-0"
                     >
-                      <span>{f.label}</span>
+                      <span>{rating === undefined ? "الكل" : `${rating}+`}</span>
+                      {minRating === rating && <Check className="h-4 w-4 text-primary" />}
                     </button>
-                  );
-                })}
-              </div>
-            </section>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="relative">
+              <button
+                onClick={() => setFilterOpen(filterOpen === "venue" ? null : "venue")}
+                className="h-11 w-full rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm flex items-center justify-between"
+              >
+                <span>نوع المنشأة: {venueFilters.find((item) => item.value === venueFilter)?.label}</span>
+                <ChevronLeft className={cn("h-4 w-4 text-gray-400 transition-transform", filterOpen === "venue" && "-rotate-90")} />
+              </button>
+              {filterOpen === "venue" && (
+                <div className="absolute top-full right-0 left-0 mt-2 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl z-30">
+                  {venueFilters.map((item) => (
+                    <button
+                      key={item.value}
+                      onClick={() => { setVenueFilter(item.value); setFilterOpen(null); }}
+                      className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-gray-50 border-b border-gray-50 last:border-0"
+                    >
+                      <span>{item.label}</span>
+                      {venueFilter === item.value && <Check className="h-4 w-4 text-primary" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
