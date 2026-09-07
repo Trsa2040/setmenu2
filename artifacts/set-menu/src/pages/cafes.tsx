@@ -32,6 +32,7 @@ export default function Cafes() {
   const [cuisine, setCuisine] = useState<(typeof cafeCategories)[number]["value"]>("all");
   const [venueFilter, setVenueFilter] = useState<(typeof cafeVenueFilters)[number]["value"]>("all");
   const [cityOpen, setCityOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState<"cuisine" | "rating" | "venue" | null>(null);
   const [sortBy, setSortBy] = useState<"default" | "rating" | "nearest">("default");
   const [minRating, setMinRating] = useState<number | undefined>(undefined);
   const [page, setPage] = useState(0);
@@ -74,7 +75,7 @@ export default function Cafes() {
 
   const { data: ads } = useListAds({ cityId, kind: "cafe" });
   const { toggleFavorite, isFavorite } = useFavorites();
-  const { coords, loading: locating, request: requestLocation, clear: clearLocation } = useGeolocation();
+  const { coords, request: requestLocation } = useGeolocation();
 
   const sortedCafes = useMemo(() => {
     if (!cafes) return cafes;
@@ -197,19 +198,6 @@ export default function Cafes() {
             )}
           </div>
 
-          <button
-            onClick={() => (coords ? clearLocation() : requestLocation())}
-            disabled={locating}
-            className={cn(
-              "h-10 px-4 rounded-xl text-sm font-bold transition-all border flex items-center gap-2",
-              coords ? "bg-amber-500 text-white border-amber-500" : "bg-white text-gray-600 border-gray-200 hover:border-amber-400/50"
-            )}
-            data-testid="button-near-me"
-          >
-            <Navigation className={cn("h-4 w-4", locating && "animate-pulse")} />
-            {locating ? "جاري..." : coords ? "الأقرب لي" : "قريب مني"}
-            {coords && <X className="h-3 w-3 opacity-70" />}
-          </button>
         </div>
       </div>
 
@@ -245,97 +233,85 @@ export default function Cafes() {
           </div>
         )}
 
-        {/* Cafe Categories + Near Me */}
-        <div>
+        {/* Cafe filters */}
+        <div className="space-y-3">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-black text-lg">نوع الكفيه</h2>
-            <button
-              onClick={() => (coords ? clearLocation() : requestLocation())}
-              disabled={locating}
-              className={cn(
-                "md:hidden flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-bold transition-all border",
-                coords
-                  ? "bg-amber-500 text-white border-amber-500"
-                  : "bg-white text-gray-600 border-gray-200"
+            <h2 className="font-black text-lg">تصفية الكفيهات</h2>
+          </div>
+
+          <div className="flex flex-col items-end gap-2 md:flex-row md:items-center">
+            <div className="relative">
+              <button
+                onClick={() => setFilterOpen(filterOpen === "cuisine" ? null : "cuisine")}
+                className="flex h-10 w-auto min-w-44 items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm"
+              >
+                <span>نوع الكفيه: {cafeCategories.find((item) => item.value === cuisine)?.label}</span>
+                <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "cuisine" && "-rotate-90")} />
+              </button>
+              {filterOpen === "cuisine" && (
+                <div className="absolute top-full right-0 mt-2 w-52 max-h-64 overflow-y-auto rounded-2xl border border-gray-100 bg-white shadow-xl z-30">
+                  {cafeCategories.map((item) => (
+                    <button
+                      key={item.value}
+                      onClick={() => { setCuisine(item.value); setFilterOpen(null); }}
+                      className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-amber-50 border-b border-gray-50 last:border-0"
+                    >
+                      <span>{item.label}</span>
+                      {cuisine === item.value && <Check className="h-4 w-4 text-amber-500" />}
+                    </button>
+                  ))}
+                </div>
               )}
-              data-testid="button-near-me"
-            >
-              <Navigation className={cn("h-3.5 w-3.5", locating && "animate-pulse")} />
-              {locating ? "جاري..." : coords ? "الأقرب لي" : "قريب مني"}
-              {coords && <X className="h-3 w-3 opacity-60" />}
-            </button>
-          </div>
+            </div>
 
-          <div className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: "none" }}>
-            {cafeCategories.map((cat) => {
-              const isActive = cuisine === cat.value;
-              return (
-                <button
-                  key={cat.value}
-                  onClick={() => setCuisine(cat.value)}
-                  className="flex flex-col items-center gap-1.5 shrink-0"
-                >
-                  <div className={cn(
-                    "w-16 h-16 rounded-2xl flex items-center justify-center text-2xl transition-all shadow-sm",
-                    isActive ? "bg-amber-500 shadow-amber-300/50 shadow-md scale-105" : `${cat.bg} hover:scale-105`
-                  )}>
-                    <span>{cat.emoji}</span>
-                  </div>
-                  <span className={cn(
-                    "text-xs font-bold whitespace-nowrap",
-                    isActive ? "text-amber-600" : "text-gray-500"
-                  )}>
-                    {cat.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Min rating filter */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-gray-400">التقييم:</span>
-          {([undefined, 3, 4, 4.5] as const).map((r) => {
-            const isActive = minRating === r;
-            const label = r === undefined ? "الكل" : r === 4.5 ? "4.5+ ⭐" : `${r}+ ⭐`;
-            return (
+            <div className="relative">
               <button
-                key={String(r)}
-                onClick={() => setMinRating(r === undefined ? undefined : r)}
-                className={cn(
-                  "h-8 px-3 rounded-full text-xs font-bold border transition-all",
-                  isActive
-                    ? "bg-amber-500 text-white border-amber-500 shadow-sm"
-                    : "bg-white text-gray-600 border-gray-200 hover:border-amber-300 hover:text-amber-600"
-                )}
+                onClick={() => setFilterOpen(filterOpen === "rating" ? null : "rating")}
+                className="flex h-10 w-auto min-w-36 items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm"
               >
-                {label}
+                <span>التقييم: {minRating === undefined ? "الكل" : `${minRating}+`}</span>
+                <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "rating" && "-rotate-90")} />
               </button>
-            );
-          })}
-        </div>
+              {filterOpen === "rating" && (
+                <div className="absolute top-full right-0 mt-2 w-40 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl z-30">
+                  {([undefined, 3, 4, 4.5] as const).map((rating) => (
+                    <button
+                      key={String(rating)}
+                      onClick={() => { setMinRating(rating); setFilterOpen(null); }}
+                      className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-amber-50 border-b border-gray-50 last:border-0"
+                    >
+                      <span>{rating === undefined ? "الكل" : `${rating}+`}</span>
+                      {minRating === rating && <Check className="h-4 w-4 text-amber-500" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
-        {/* Venue type filter */}
-        <div className="flex items-center gap-2">
-          {cafeVenueFilters.map((f) => {
-            const isActive = venueFilter === f.value;
-            return (
+            <div className="relative">
               <button
-                key={f.value}
-                onClick={() => setVenueFilter(f.value)}
-                className={cn(
-                  "flex items-center gap-1.5 h-9 px-4 rounded-full text-xs font-bold border transition-all",
-                  isActive
-                    ? "bg-amber-500 text-white border-amber-500 shadow-sm shadow-amber-300/40"
-                    : "bg-white text-gray-600 border-gray-200 hover:border-gray-300"
-                )}
+                onClick={() => setFilterOpen(filterOpen === "venue" ? null : "venue")}
+                className="flex h-10 w-auto min-w-44 items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm"
               >
-                <span>{f.emoji}</span>
-                <span>{f.label}</span>
+                <span>نوع المنشأة: {cafeVenueFilters.find((item) => item.value === venueFilter)?.label}</span>
+                <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "venue" && "-rotate-90")} />
               </button>
-            );
-          })}
+              {filterOpen === "venue" && (
+                <div className="absolute top-full right-0 mt-2 w-48 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl z-30">
+                  {cafeVenueFilters.map((item) => (
+                    <button
+                      key={item.value}
+                      onClick={() => { setVenueFilter(item.value); setFilterOpen(null); }}
+                      className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-amber-50 border-b border-gray-50 last:border-0"
+                    >
+                      <span>{item.label}</span>
+                      {venueFilter === item.value && <Check className="h-4 w-4 text-amber-500" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Section title + Sort controls */}
