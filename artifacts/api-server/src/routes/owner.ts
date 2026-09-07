@@ -1743,36 +1743,46 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
     return;
   }
 
-  const [ad] = await db
-    .insert(adsTable)
-    .values({
-      restaurantId: branch.id,
-      cityId: branch.cityId,
-      kind: branch.kind,
-      imageUrl: body.data.imageUrl,
-      title: trimTitle,
-      description: trimDesc,
-      startDate: body.data.startDate.toISOString(),
-      endDate: body.data.endDate.toISOString(),
-      price: 0,
-      status: "paused",
-    })
-    .returning();
+  const ad = await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(adsTable)
+      .values({
+        restaurantId: branch.id,
+        cityId: branch.cityId,
+        kind: branch.kind,
+        imageUrl: body.data.imageUrl,
+        title: trimTitle,
+        description: trimDesc,
+        startDate: body.data.startDate.toISOString(),
+        endDate: body.data.endDate.toISOString(),
+        price: 0,
+        status: "paused",
+      })
+      .returning();
 
-  await Promise.all([
-    logAudit(req, "owner_create_ad", {
+    const notificationSubject = `طلب إعلان جديد — ${branch.name}`;
+    const notificationBody = `قدّم المنشأة «${branch.name}» طلب نشر إعلان جديد بعنوان: ${trimTitle}.\n\nيرجى مراجعة الإعلانات المعلّقة لاتخاذ الإجراء المناسب.`;
+
+    // Production may still use the legacy message table without updated_at.
+    // Keep the ad and its admin notification atomic, using only shared columns.
+    await tx.execute(sql`
+      INSERT INTO set_menu_owner_to_admin_messages (restaurant_id, subject, body, is_read)
+      VALUES (${branch.id}, ${notificationSubject}, ${notificationBody}, false)
+    `);
+
+    return created;
+  });
+
+  try {
+    await logAudit(req, "owner_create_ad", {
       targetType: "restaurant",
       targetId: branch.id,
       targetName: branch.name,
       details: `طلب إعلان جديد: ${trimTitle}`,
-    }),
-    // Insert an ownerToAdminMessagesTable record so admin sees the ad request
-    db.insert(ownerToAdminMessagesTable).values({
-      restaurantId: branch.id,
-      subject: `طلب إعلان جديد — ${branch.name}`,
-      body: `قدّم المنشأة «${branch.name}» طلب نشر إعلان جديد بعنوان: ${trimTitle}.\n\nيرجى مراجعة الإعلانات المعلّقة لاتخاذ الإجراء المناسب.`,
-    }),
-  ]);
+    });
+  } catch (error) {
+    req.log.error({ err: error, adId: ad.id, restaurantId: branch.id }, "Ad created but audit logging failed");
+  }
 
   res.status(201).json(UpdateAdResponse.parse(ad));
 });
