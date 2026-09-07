@@ -267,12 +267,12 @@ export default function Home() {
             </button>
           </div>
 
-          <div className="max-h-[340px] overflow-y-auto overscroll-contain rounded-2xl border border-gray-200 bg-white p-2 shadow-sm divide-y divide-gray-100 md:max-h-none md:overflow-visible md:divide-y-0 md:space-y-3" style={{ scrollbarWidth: "thin" }}>
+          <div className="rounded-2xl border border-gray-200 bg-white p-2 shadow-sm divide-y divide-gray-100 md:space-y-3 md:divide-y-0">
             <section className="pb-2 md:pb-0">
-              <h3 className="sticky top-0 z-10 bg-white/95 py-2 text-xs font-black text-gray-500 backdrop-blur md:static md:bg-transparent md:py-0 md:mb-2">
+              <h3 className="py-2 text-xs font-black text-gray-500 md:py-0 md:mb-2">
                 نوع المطبخ
               </h3>
-              <div className="grid grid-cols-1 gap-1 md:grid-cols-6 md:gap-1.5">
+              <div className="flex gap-1.5 overflow-x-auto pb-1 md:grid md:grid-cols-6 md:overflow-visible md:pb-0" style={{ scrollbarWidth: "none" }}>
             {cuisineCategories.map((cat) => {
               const isActive = cuisine === cat.value;
               const CuisineIcon = cat.icon;
@@ -282,7 +282,7 @@ export default function Home() {
                   onClick={() => setCuisine(cat.value)}
                   aria-pressed={isActive}
                   className={cn(
-                    "min-h-12 rounded-xl flex items-center gap-3 px-3 text-xs font-bold transition-colors md:min-h-16 md:flex-col md:justify-center md:gap-1.5 md:px-2",
+                    "min-h-16 w-20 shrink-0 rounded-xl flex flex-col items-center justify-center gap-1.5 px-2 text-xs font-bold transition-colors md:w-auto",
                     isActive
                       ? "bg-gray-900 text-white shadow-sm"
                       : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
@@ -297,10 +297,10 @@ export default function Home() {
             </section>
 
             <section className="py-2 md:py-0">
-              <h3 className="sticky top-0 z-10 bg-white/95 py-2 text-xs font-black text-gray-500 backdrop-blur md:static md:bg-transparent md:py-0 md:mb-2">
+              <h3 className="py-2 text-xs font-black text-gray-500 md:py-0 md:mb-2">
                 التقييم
               </h3>
-              <div className="grid grid-cols-1 gap-1 md:flex md:items-center md:gap-2">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 md:overflow-visible md:pb-0" style={{ scrollbarWidth: "none" }}>
                 {[undefined, 3, 4, 4.5].map((r) => {
                   const isActive = minRating === r;
                   const label = r === undefined ? "الكل" : `${r}+`;
@@ -310,7 +310,7 @@ export default function Home() {
                       onClick={() => setMinRating(r)}
                       aria-pressed={isActive}
                       className={cn(
-                        "min-h-11 rounded-xl px-3 text-xs font-bold flex items-center gap-2 transition-colors md:min-h-8 md:rounded-full",
+                        "h-9 shrink-0 rounded-full px-4 text-xs font-bold flex items-center gap-2 transition-colors",
                         isActive
                           ? "bg-gray-900 text-white"
                           : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
@@ -325,10 +325,10 @@ export default function Home() {
             </section>
 
             <section className="pt-2 md:pt-0">
-              <h3 className="sticky top-0 z-10 bg-white/95 py-2 text-xs font-black text-gray-500 backdrop-blur md:static md:bg-transparent md:py-0 md:mb-2">
+              <h3 className="py-2 text-xs font-black text-gray-500 md:py-0 md:mb-2">
                 نوع المنشأة
               </h3>
-              <div className="grid grid-cols-1 gap-1 md:flex md:items-center md:gap-2">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 md:overflow-visible md:pb-0" style={{ scrollbarWidth: "none" }}>
                 {venueFilters.map((f) => {
                   const isActive = venueFilter === f.value;
                   const VenueIcon = f.icon;
@@ -338,7 +338,7 @@ export default function Home() {
                       onClick={() => setVenueFilter(f.value)}
                       aria-pressed={isActive}
                       className={cn(
-                        "min-h-11 rounded-xl px-3 text-xs font-bold flex items-center gap-2 transition-colors md:min-h-9 md:rounded-full",
+                        "h-9 shrink-0 rounded-full px-4 text-xs font-bold flex items-center gap-2 transition-colors",
                         isActive
                           ? "bg-gray-900 text-white"
                           : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"
