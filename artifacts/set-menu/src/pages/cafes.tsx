@@ -243,7 +243,7 @@ export default function Cafes() {
             <div className="relative min-w-0">
               <button
                 onClick={() => setFilterOpen(filterOpen === "cuisine" ? null : "cuisine")}
-                className="flex h-10 w-full min-w-0 items-center justify-between gap-1 rounded-xl border border-amber-300 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-amber-400 md:px-4 md:text-sm"
+                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[10px] font-bold text-gray-600 shadow-sm transition-colors hover:border-gray-300 md:px-3 md:text-xs"
               >
                 <span className="whitespace-nowrap">الكفيه: {cafeCategories.find((item) => item.value === cuisine)?.label}</span>
                 <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "cuisine" && "-rotate-90")} />
@@ -267,7 +267,7 @@ export default function Cafes() {
             <div className="relative min-w-0">
               <button
                 onClick={() => setFilterOpen(filterOpen === "rating" ? null : "rating")}
-                className="flex h-10 w-full min-w-0 items-center justify-between gap-1 rounded-xl border border-amber-300 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-amber-400 md:px-4 md:text-sm"
+                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[10px] font-bold text-gray-600 shadow-sm transition-colors hover:border-gray-300 md:px-3 md:text-xs"
               >
                 <span className="whitespace-nowrap">التقييم: {minRating === undefined ? "الكل" : `${minRating}+`}</span>
                 <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "rating" && "-rotate-90")} />
@@ -291,7 +291,7 @@ export default function Cafes() {
             <div className="relative min-w-0">
               <button
                 onClick={() => setFilterOpen(filterOpen === "venue" ? null : "venue")}
-                className="flex h-10 w-full min-w-0 items-center justify-between gap-1 rounded-xl border border-amber-300 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-amber-400 md:px-4 md:text-sm"
+                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[10px] font-bold text-gray-600 shadow-sm transition-colors hover:border-gray-300 md:px-3 md:text-xs"
               >
                 <span className="whitespace-nowrap">المنشأة: {cafeVenueFilters.find((item) => item.value === venueFilter)?.label}</span>
                 <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "venue" && "-rotate-90")} />
