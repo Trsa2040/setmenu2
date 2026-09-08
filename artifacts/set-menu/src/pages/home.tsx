@@ -239,13 +239,13 @@ export default function Home() {
             <h2 className="font-black text-lg">تصفية المطاعم</h2>
           </div>
 
-          <div className="flex flex-col items-end gap-2.5 md:flex-row md:items-center md:gap-2">
-            <div className="relative">
+          <div className="grid grid-cols-3 gap-2">
+            <div className="relative min-w-0">
               <button
                 onClick={() => setFilterOpen(filterOpen === "cuisine" ? null : "cuisine")}
-                className="flex h-10 w-44 items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300"
+                className="flex h-10 w-full min-w-0 items-center justify-between gap-1 rounded-xl border border-amber-300 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-amber-400 md:px-4 md:text-sm"
               >
-                <span>نوع المطبخ: {cuisineCategories.find((item) => item.value === cuisine)?.label}</span>
+                <span className="whitespace-nowrap">المطبخ: {cuisineCategories.find((item) => item.value === cuisine)?.label}</span>
                 <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "cuisine" && "-rotate-90")} />
               </button>
               {filterOpen === "cuisine" && (
@@ -264,12 +264,12 @@ export default function Home() {
               )}
             </div>
 
-            <div className="relative">
+            <div className="relative min-w-0">
               <button
                 onClick={() => setFilterOpen(filterOpen === "rating" ? null : "rating")}
-                className="flex h-10 w-44 items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300"
+                className="flex h-10 w-full min-w-0 items-center justify-between gap-1 rounded-xl border border-amber-300 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-amber-400 md:px-4 md:text-sm"
               >
-                <span>التقييم: {minRating === undefined ? "الكل" : `${minRating}+`}</span>
+                <span className="whitespace-nowrap">التقييم: {minRating === undefined ? "الكل" : `${minRating}+`}</span>
                 <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "rating" && "-rotate-90")} />
               </button>
               {filterOpen === "rating" && (
@@ -288,12 +288,12 @@ export default function Home() {
               )}
             </div>
 
-            <div className="relative">
+            <div className="relative min-w-0">
               <button
                 onClick={() => setFilterOpen(filterOpen === "venue" ? null : "venue")}
-                className="flex h-10 w-44 items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300"
+                className="flex h-10 w-full min-w-0 items-center justify-between gap-1 rounded-xl border border-amber-300 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-amber-400 md:px-4 md:text-sm"
               >
-                <span>نوع المنشأة: {venueFilters.find((item) => item.value === venueFilter)?.label}</span>
+                <span className="whitespace-nowrap">المنشأة: {venueFilters.find((item) => item.value === venueFilter)?.label}</span>
                 <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "venue" && "-rotate-90")} />
               </button>
               {filterOpen === "venue" && (
