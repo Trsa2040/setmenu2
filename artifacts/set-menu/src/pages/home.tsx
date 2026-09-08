@@ -315,9 +315,9 @@ export default function Home() {
         </div>
 
         {/* Section title + Sort controls */}
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <h2 className="font-black text-lg">المطاعم</h2>
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="shrink-0 font-black text-lg">المطاعم</h2>
+          <div className="flex min-w-0 items-center gap-2">
             <span className="text-sm text-gray-400 font-medium">{sortedRestaurants?.length ?? 0} مطعم</span>
             <div className="flex items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[11px] font-bold shadow-sm">
               {([
