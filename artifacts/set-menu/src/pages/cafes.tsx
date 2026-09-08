@@ -316,10 +316,7 @@ export default function Cafes() {
 
         {/* Section title + Sort controls */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex shrink-0 items-baseline gap-1.5">
-            <h2 className="font-black text-lg">الكفيهات</h2>
-            <span className="text-xs font-medium text-gray-400">{sortedCafes?.length ?? 0}</span>
-          </div>
+          <h2 className="shrink-0 font-black text-lg">الكفيهات</h2>
           <div className="flex min-w-0 items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[11px] font-bold shadow-sm">
               {([
                 { value: "default", label: "افتراضي" },
