@@ -316,10 +316,11 @@ export default function Home() {
 
         {/* Section title + Sort controls */}
         <div className="flex items-center justify-between gap-2">
-          <h2 className="shrink-0 font-black text-lg">المطاعم</h2>
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="text-sm text-gray-400 font-medium">{sortedRestaurants?.length ?? 0} مطعم</span>
-            <div className="flex items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[11px] font-bold shadow-sm">
+          <div className="flex shrink-0 items-baseline gap-1.5">
+            <h2 className="font-black text-lg">المطاعم</h2>
+            <span className="text-xs font-medium text-gray-400">{sortedRestaurants?.length ?? 0}</span>
+          </div>
+          <div className="flex min-w-0 items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[11px] font-bold shadow-sm">
               {([
                 { value: "default", label: "افتراضي" },
                 { value: "rating", label: "الأعلى تقييماً" },
@@ -344,7 +345,6 @@ export default function Home() {
                   {"needsGeo" in opt && opt.needsGeo && !coords && <Navigation className="h-2.5 w-2.5" />}
                 </button>
               ))}
-            </div>
           </div>
         </div>
 

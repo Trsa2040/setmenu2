@@ -315,11 +315,12 @@ export default function Cafes() {
         </div>
 
         {/* Section title + Sort controls */}
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <h2 className="font-black text-lg">الكفيهات</h2>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-gray-400 font-medium">{sortedCafes?.length ?? 0} كفيه</span>
-            <div className="flex items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[11px] font-bold shadow-sm">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex shrink-0 items-baseline gap-1.5">
+            <h2 className="font-black text-lg">الكفيهات</h2>
+            <span className="text-xs font-medium text-gray-400">{sortedCafes?.length ?? 0}</span>
+          </div>
+          <div className="flex min-w-0 items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[11px] font-bold shadow-sm">
               {([
                 { value: "default", label: "افتراضي" },
                 { value: "rating", label: "الأعلى تقييماً" },
@@ -342,7 +343,6 @@ export default function Cafes() {
                   {"needsGeo" in opt && opt.needsGeo && !coords && <Navigation className="h-2.5 w-2.5" />}
                 </button>
               ))}
-            </div>
           </div>
         </div>
 
