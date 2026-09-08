@@ -214,8 +214,7 @@ export default function Home() {
                 <Link
                   key={ad.id}
                   href={`/restaurant/${ad.restaurantId}`}
-                  className="snap-start shrink-0 w-[calc(100%-2rem)] rounded-[1.25rem] overflow-hidden shadow-sm block cursor-pointer"
-                  style={{ aspectRatio: "406/136" }}
+                  className="block aspect-[16/7] w-full shrink-0 snap-start cursor-pointer overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-md md:aspect-[406/136] md:w-[calc(100%-2rem)] md:rounded-[1.25rem]"
                 >
                   {ad.imageUrl ? (
                     <img src={ad.imageUrl} alt={ad.title} loading="lazy" className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-300" />
