@@ -239,17 +239,17 @@ export default function Home() {
             <h2 className="font-black text-lg">تصفية المطاعم</h2>
           </div>
 
-          <div className="flex flex-col items-end gap-2 md:flex-row md:items-center">
+          <div className="flex flex-col items-end gap-2.5 md:flex-row md:items-center md:gap-2">
             <div className="relative">
               <button
                 onClick={() => setFilterOpen(filterOpen === "cuisine" ? null : "cuisine")}
-                className="flex h-10 w-auto min-w-44 items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm"
+                className="flex h-10 w-44 items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300"
               >
                 <span>نوع المطبخ: {cuisineCategories.find((item) => item.value === cuisine)?.label}</span>
                 <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "cuisine" && "-rotate-90")} />
               </button>
               {filterOpen === "cuisine" && (
-                <div className="absolute top-full right-0 mt-2 w-52 max-h-64 overflow-y-auto rounded-2xl border border-gray-100 bg-white shadow-xl z-30">
+                <div className="absolute top-full right-0 mt-2 w-44 max-h-64 overflow-y-auto rounded-xl border border-gray-100 bg-white shadow-xl z-30">
                   {cuisineCategories.map((cat) => (
                     <button
                       key={cat.value}
@@ -267,13 +267,13 @@ export default function Home() {
             <div className="relative">
               <button
                 onClick={() => setFilterOpen(filterOpen === "rating" ? null : "rating")}
-                className="flex h-10 w-auto min-w-36 items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm"
+                className="flex h-10 w-44 items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300"
               >
                 <span>التقييم: {minRating === undefined ? "الكل" : `${minRating}+`}</span>
                 <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "rating" && "-rotate-90")} />
               </button>
               {filterOpen === "rating" && (
-                <div className="absolute top-full right-0 mt-2 w-40 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl z-30">
+                <div className="absolute top-full right-0 mt-2 w-44 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-xl z-30">
                   {[undefined, 3, 4, 4.5].map((rating) => (
                     <button
                       key={String(rating)}
@@ -291,13 +291,13 @@ export default function Home() {
             <div className="relative">
               <button
                 onClick={() => setFilterOpen(filterOpen === "venue" ? null : "venue")}
-                className="flex h-10 w-auto min-w-44 items-center justify-between gap-4 rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm"
+                className="flex h-10 w-44 items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300"
               >
                 <span>نوع المنشأة: {venueFilters.find((item) => item.value === venueFilter)?.label}</span>
                 <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "venue" && "-rotate-90")} />
               </button>
               {filterOpen === "venue" && (
-                <div className="absolute top-full right-0 mt-2 w-48 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl z-30">
+                <div className="absolute top-full right-0 mt-2 w-44 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-xl z-30">
                   {venueFilters.map((item) => (
                     <button
                       key={item.value}
