@@ -107,12 +107,12 @@ export default function Cafes() {
               onClick={() => setCityOpen(!cityOpen)}
               className="flex items-center gap-1 font-black text-base text-foreground"
             >
-              <MapPin className="h-4 w-4 text-primary" />
+              <MapPin className="h-4 w-4 text-gray-400" />
               {selectedCity ? selectedCity.nameAr : "كل المدن"}
               <ChevronLeft className={cn("h-4 w-4 text-gray-400 transition-transform", cityOpen && "-rotate-90")} />
             </button>
           </div>
-          <div className="w-10 h-10 rounded-full bg-amber-500 text-white flex items-center justify-center text-xs font-black shadow-sm">
+          <div className="w-10 h-10 rounded-full border border-gray-200 bg-transparent text-gray-500 flex items-center justify-center text-xs font-black">
             ☕
           </div>
         </div>
@@ -330,7 +330,7 @@ export default function Cafes() {
                   }}
                   className={cn(
                     "h-7 px-3 rounded-full transition-all whitespace-nowrap flex items-center gap-1",
-                    sortBy === opt.value ? "bg-amber-500 text-white shadow-sm" : "text-gray-500 hover:text-gray-700",
+                    sortBy === opt.value ? "text-amber-600" : "text-gray-500 hover:text-gray-700",
                     "needsGeo" in opt && opt.needsGeo && !coords && "opacity-60"
                   )}
                   title={"needsGeo" in opt && opt.needsGeo && !coords ? "يتطلب تفعيل الموقع" : undefined}

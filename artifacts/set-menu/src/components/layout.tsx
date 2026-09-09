@@ -50,8 +50,8 @@ export function VisitorLayout({ children }: LayoutProps) {
                   href={item.href}
                   className={cn(
                     "text-sm font-bold px-4 py-2 rounded-xl transition-all flex items-center gap-2",
-                    active
-                      ? "bg-primary/10 text-primary"
+                     active
+                       ? "text-primary"
                       : "text-muted-foreground hover:text-foreground hover:bg-gray-100"
                   )}
                 >
@@ -90,7 +90,7 @@ export function VisitorLayout({ children }: LayoutProps) {
               >
                 <div className={cn(
                   "w-11 h-7 flex items-center justify-center rounded-full transition-all relative",
-                  active ? "bg-primary/15" : ""
+                   ""
                 )}>
                   <Icon
                     className={cn("h-5 w-5 transition-colors", active ? "text-primary" : "text-gray-400")}
