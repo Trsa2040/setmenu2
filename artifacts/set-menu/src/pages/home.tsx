@@ -1,7 +1,7 @@
 import { useListCities, useListRestaurants, useListAds, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
-import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft, ChevronUp } from "lucide-react";
+import { Heart, Store, MapPin, Check, Navigation, X, Search, ChevronLeft, ChevronUp } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
@@ -423,7 +423,6 @@ export default function Home() {
                           <h3 className="font-black text-base leading-tight line-clamp-1">{restaurant.name}</h3>
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <div className="flex items-center gap-1">
-                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
                               <span className="text-xs font-bold text-gray-700">{parseFloat(restaurant.rating).toFixed(1)}</span>
                               {restaurant.ratingCount > 0 && (
                                 <span className="text-xs text-gray-400">({restaurant.ratingCount})</span>
