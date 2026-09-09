@@ -36,9 +36,8 @@ export default function Home() {
   const [cuisine, setCuisine] = useState<(typeof cuisineCategories)[number]["value"]>("all");
   const [venueFilter, setVenueFilter] = useState<(typeof venueFilters)[number]["value"]>("all");
   const [cityOpen, setCityOpen] = useState(false);
-  const [filterOpen, setFilterOpen] = useState<"cuisine" | "rating" | "venue" | null>(null);
+  const [filterOpen, setFilterOpen] = useState<"cuisine" | "venue" | null>(null);
   const [sortBy, setSortBy] = useState<"default" | "rating" | "nearest">("default");
-  const [minRating, setMinRating] = useState<number | undefined>(undefined);
   const [page, setPage] = useState(0);
 
   useEffect(() => {
@@ -50,7 +49,7 @@ export default function Home() {
   useEffect(() => {
     setPage(0);
     setAllRestaurants([]);
-  }, [cityId, debouncedSearch, cuisine, venueFilter, sortBy, minRating]);
+  }, [cityId, debouncedSearch, cuisine, venueFilter, sortBy]);
 
   const { data: cities } = useListCities();
 
@@ -59,7 +58,6 @@ export default function Home() {
   if (debouncedSearch) params.search = debouncedSearch;
   if (cuisine !== "all") params.cuisineType = cuisine;
   if (venueFilter !== "all") params.venueType = venueFilter as "standalone" | "hotel";
-  if (minRating !== undefined) params.minRating = minRating;
 
   const [allRestaurants, setAllRestaurants] = useState<NonNullable<ListRestaurantsQueryResult>>([]);
   const { data: pageData, isLoading, isFetching, isError, refetch } = useListRestaurants(params);
@@ -257,30 +255,6 @@ export default function Home() {
                     >
                       <span>{cat.label}</span>
                       {cuisine === cat.value && <Check className="h-4 w-4 text-primary" />}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="relative min-w-0">
-              <button
-                onClick={() => setFilterOpen(filterOpen === "rating" ? null : "rating")}
-                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300 md:px-3 min-[390px]:text-xs md:text-xs"
-              >
-                <span className="whitespace-nowrap">التقييم: {minRating === undefined ? "الكل" : `${minRating}+`}</span>
-                <ChevronLeft className={cn("h-3 w-3 text-gray-500 transition-transform duration-200", filterOpen === "rating" && "-rotate-90")} />
-              </button>
-              {filterOpen === "rating" && (
-                <div className="absolute top-full right-0 mt-2 w-44 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-xl z-30">
-                  {[undefined, 3, 4, 4.5].map((rating) => (
-                    <button
-                      key={String(rating)}
-                      onClick={() => { setMinRating(rating); setFilterOpen(null); }}
-                      className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-gray-50 border-b border-gray-50 last:border-0"
-                    >
-                      <span>{rating === undefined ? "الكل" : `${rating}+`}</span>
-                      {minRating === rating && <Check className="h-4 w-4 text-primary" />}
                     </button>
                   ))}
                 </div>
