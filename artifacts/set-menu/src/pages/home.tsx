@@ -106,14 +106,14 @@ export default function Home() {
       <div className="md:hidden sticky top-0 z-40 bg-white px-4 pt-4 pb-3 shadow-sm">
         <div className="flex items-center justify-between mb-3">
           <div>
-            <p className="text-xs text-gray-400 font-medium">موقعك الحالي</p>
+            <p className="text-xs text-gray-500 font-medium">موقعك الحالي</p>
             <button
               onClick={() => setCityOpen(!cityOpen)}
               className="flex items-center gap-1 font-black text-base text-foreground"
             >
               <MapPin className="h-4 w-4 text-gray-400" />
               {selectedCity ? selectedCity.nameAr : "كل المدن"}
-              <ChevronLeft className={cn("h-4 w-4 text-gray-400 transition-transform", cityOpen && "-rotate-90")} />
+              <ChevronLeft className={cn("h-4 w-4 text-gray-500 transition-transform", cityOpen && "-rotate-90")} />
             </button>
           </div>
           <div className="w-10 h-10 rounded-full border border-gray-200 bg-transparent text-gray-500 flex items-center justify-center text-xs font-black">
@@ -137,18 +137,18 @@ export default function Home() {
         )}
 
         <div className="relative">
-          <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+           <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
           <input
             type="text"
             placeholder="ابحث عن مطعم..."
-            className="w-full h-11 rounded-2xl bg-gray-100 border-0 pr-10 pl-4 text-sm font-medium placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/30"
+             className="w-full h-11 rounded-2xl bg-gray-100 border-0 pr-10 pl-4 text-sm font-medium placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/30"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             data-testid="input-search"
           />
           {search && (
             <button onClick={() => setSearch("")} className="absolute left-3 top-1/2 -translate-y-1/2">
-              <X className="h-4 w-4 text-gray-400" />
+               <X className="h-4 w-4 text-gray-500" />
             </button>
           )}
         </div>
@@ -157,11 +157,11 @@ export default function Home() {
       <div className="hidden md:block bg-white border-b border-gray-100 px-8 py-5">
         <div className="max-w-7xl mx-auto flex items-center gap-4">
           <div className="relative flex-1 max-w-xl">
-            <Search className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+             <Search className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
             <input
               type="text"
               placeholder="ابحث عن مطعم..."
-              className="w-full h-12 rounded-2xl bg-gray-100 border-0 pr-11 pl-4 text-sm font-medium placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/30"
+               className="w-full h-12 rounded-2xl bg-gray-100 border-0 pr-11 pl-4 text-sm font-medium placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/30"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               data-testid="input-search"
@@ -242,10 +242,10 @@ export default function Home() {
             <div className="relative min-w-0">
               <button
                 onClick={() => setFilterOpen(filterOpen === "cuisine" ? null : "cuisine")}
-                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[10px] font-bold text-gray-600 shadow-sm transition-colors hover:border-gray-300 md:px-3 md:text-xs"
+                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300 md:px-3 md:text-xs"
               >
                 <span className="whitespace-nowrap">المطبخ: {cuisineCategories.find((item) => item.value === cuisine)?.label}</span>
-                <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "cuisine" && "-rotate-90")} />
+                <ChevronLeft className={cn("h-3 w-3 text-gray-500 transition-transform duration-200", filterOpen === "cuisine" && "-rotate-90")} />
               </button>
               {filterOpen === "cuisine" && (
                 <div className="absolute top-full right-0 mt-2 w-44 max-h-64 overflow-y-auto rounded-xl border border-gray-100 bg-white shadow-xl z-30">
@@ -266,10 +266,10 @@ export default function Home() {
             <div className="relative min-w-0">
               <button
                 onClick={() => setFilterOpen(filterOpen === "rating" ? null : "rating")}
-                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[10px] font-bold text-gray-600 shadow-sm transition-colors hover:border-gray-300 md:px-3 md:text-xs"
+                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300 md:px-3 md:text-xs"
               >
                 <span className="whitespace-nowrap">التقييم: {minRating === undefined ? "الكل" : `${minRating}+`}</span>
-                <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "rating" && "-rotate-90")} />
+                <ChevronLeft className={cn("h-3 w-3 text-gray-500 transition-transform duration-200", filterOpen === "rating" && "-rotate-90")} />
               </button>
               {filterOpen === "rating" && (
                 <div className="absolute top-full right-0 mt-2 w-44 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-xl z-30">
@@ -290,10 +290,10 @@ export default function Home() {
             <div className="relative min-w-0">
               <button
                 onClick={() => setFilterOpen(filterOpen === "venue" ? null : "venue")}
-                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[10px] font-bold text-gray-600 shadow-sm transition-colors hover:border-gray-300 md:px-3 md:text-xs"
+                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300 md:px-3 md:text-xs"
               >
                 <span className="whitespace-nowrap">المنشأة: {venueFilters.find((item) => item.value === venueFilter)?.label}</span>
-                <ChevronLeft className={cn("h-3 w-3 text-gray-300 transition-transform duration-200", filterOpen === "venue" && "-rotate-90")} />
+                <ChevronLeft className={cn("h-3 w-3 text-gray-500 transition-transform duration-200", filterOpen === "venue" && "-rotate-90")} />
               </button>
               {filterOpen === "venue" && (
                 <div className="absolute top-full right-0 mt-2 w-44 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-xl z-30">
@@ -316,7 +316,7 @@ export default function Home() {
         {/* Section title + Sort controls */}
         <div className="flex items-center justify-between gap-2">
           <h2 className="shrink-0 font-black text-lg">المطاعم</h2>
-          <div className="flex min-w-0 items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[10px] font-bold shadow-sm md:text-[11px]">
+          <div className="flex min-w-0 items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[11px] font-bold shadow-sm">
               {([
                 { value: "default", label: "افتراضي" },
                 { value: "rating", label: "الأعلى تقييماً" },
@@ -331,8 +331,8 @@ export default function Home() {
                     setSortBy(opt.value);
                   }}
                   className={cn(
-                    "h-7 px-2 rounded-full transition-all whitespace-nowrap flex items-center gap-1 text-[10px] md:px-3 md:text-[11px]",
-                    sortBy === opt.value ? "text-primary" : "text-gray-500 hover:text-gray-700",
+                    "h-7 px-2 rounded-full transition-all whitespace-nowrap flex items-center gap-1 text-[11px] md:px-3",
+                    sortBy === opt.value ? "font-black text-primary" : "text-gray-600 hover:text-gray-800",
                     "needsGeo" in opt && opt.needsGeo && !coords && "opacity-60"
                   )}
                   title={"needsGeo" in opt && opt.needsGeo && !coords ? "يتطلب تفعيل الموقع" : undefined}
@@ -381,13 +381,13 @@ export default function Home() {
               <div className="text-5xl">🍽️</div>
               {search ? (
                 <>
-                  <p className="text-gray-500 font-bold text-lg">لا نتائج لـ «{search}»</p>
-                  <p className="text-gray-400 text-sm">جرب كلمة بحث مختلفة أو غيّر الفلتر</p>
+                   <p className="text-gray-700 font-bold text-lg">لا نتائج لـ «{search}»</p>
+                   <p className="text-gray-600 text-sm">جرب كلمة بحث مختلفة أو غيّر الفلتر</p>
                 </>
               ) : (
                 <>
-                  <p className="text-gray-500 font-bold text-lg">لا توجد نتائج</p>
-                  <p className="text-gray-400 text-sm">جرب تغيير الفلتر أو المدينة</p>
+                   <p className="text-gray-700 font-bold text-lg">لا توجد نتائج</p>
+                   <p className="text-gray-600 text-sm">جرب تغيير الفلتر أو المدينة</p>
                 </>
               )}
               <button

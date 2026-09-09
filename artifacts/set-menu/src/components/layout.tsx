@@ -93,7 +93,7 @@ export function VisitorLayout({ children }: LayoutProps) {
                    ""
                 )}>
                   <Icon
-                    className={cn("h-5 w-5 transition-colors", active ? "text-primary" : "text-gray-500")}
+                    className={cn("h-5 w-5 transition-colors", active ? "text-primary" : "text-gray-600")}
                     strokeWidth={active ? 2.5 : 2}
                   />
                   {isFav && favCount > 0 && (
@@ -102,7 +102,7 @@ export function VisitorLayout({ children }: LayoutProps) {
                     </span>
                   )}
                 </div>
-                <span className={cn("text-[10px] transition-colors", active ? "font-black text-primary" : "font-bold text-gray-500")}>
+                <span className={cn("text-[10px] transition-colors", active ? "font-black text-primary" : "font-bold text-gray-600")}>
                   {item.label}
                 </span>
               </Link>
