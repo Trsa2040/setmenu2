@@ -102,7 +102,7 @@ export function VisitorLayout({ children }: LayoutProps) {
                     </span>
                   )}
                 </div>
-                <span className={cn("text-[10px] transition-colors", active ? "font-black text-primary" : "font-bold text-gray-600")}>
+                <span className={cn("text-[10px] min-[390px]:text-[11px] transition-colors", active ? "font-black text-primary" : "font-bold text-gray-600")}>
                   {item.label}
                 </span>
               </Link>

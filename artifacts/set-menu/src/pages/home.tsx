@@ -106,7 +106,7 @@ export default function Home() {
       <div className="md:hidden sticky top-0 z-40 bg-white px-4 pt-4 pb-3 shadow-sm">
         <div className="flex items-center justify-between mb-3">
           <div>
-            <p className="text-xs text-gray-500 font-medium">موقعك الحالي</p>
+            <p className="text-xs min-[390px]:text-sm text-gray-500 font-medium">موقعك الحالي</p>
             <button
               onClick={() => setCityOpen(!cityOpen)}
               className="flex items-center gap-1 font-black text-base text-foreground"
@@ -242,7 +242,7 @@ export default function Home() {
             <div className="relative min-w-0">
               <button
                 onClick={() => setFilterOpen(filterOpen === "cuisine" ? null : "cuisine")}
-                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300 md:px-3 md:text-xs"
+                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300 md:px-3 min-[390px]:text-xs md:text-xs"
               >
                 <span className="whitespace-nowrap">المطبخ: {cuisineCategories.find((item) => item.value === cuisine)?.label}</span>
                 <ChevronLeft className={cn("h-3 w-3 text-gray-500 transition-transform duration-200", filterOpen === "cuisine" && "-rotate-90")} />
@@ -266,7 +266,7 @@ export default function Home() {
             <div className="relative min-w-0">
               <button
                 onClick={() => setFilterOpen(filterOpen === "rating" ? null : "rating")}
-                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300 md:px-3 md:text-xs"
+                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300 md:px-3 min-[390px]:text-xs md:text-xs"
               >
                 <span className="whitespace-nowrap">التقييم: {minRating === undefined ? "الكل" : `${minRating}+`}</span>
                 <ChevronLeft className={cn("h-3 w-3 text-gray-500 transition-transform duration-200", filterOpen === "rating" && "-rotate-90")} />
@@ -290,7 +290,7 @@ export default function Home() {
             <div className="relative min-w-0">
               <button
                 onClick={() => setFilterOpen(filterOpen === "venue" ? null : "venue")}
-                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300 md:px-3 md:text-xs"
+                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300 md:px-3 min-[390px]:text-xs md:text-xs"
               >
                 <span className="whitespace-nowrap">المنشأة: {venueFilters.find((item) => item.value === venueFilter)?.label}</span>
                 <ChevronLeft className={cn("h-3 w-3 text-gray-500 transition-transform duration-200", filterOpen === "venue" && "-rotate-90")} />
@@ -316,7 +316,7 @@ export default function Home() {
         {/* Section title + Sort controls */}
         <div className="flex items-center justify-between gap-2">
           <h2 className="shrink-0 font-black text-lg">المطاعم</h2>
-          <div className="flex min-w-0 items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[11px] font-bold shadow-sm">
+          <div className="flex min-w-0 items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[11px] font-bold shadow-sm min-[390px]:text-xs">
               {([
                 { value: "default", label: "افتراضي" },
                 { value: "rating", label: "الأعلى تقييماً" },
@@ -331,7 +331,7 @@ export default function Home() {
                     setSortBy(opt.value);
                   }}
                   className={cn(
-                    "h-7 px-2 rounded-full transition-all whitespace-nowrap flex items-center gap-1 text-[11px] md:px-3",
+                    "h-7 px-2 rounded-full transition-all whitespace-nowrap flex items-center gap-1 text-[11px] md:px-3 min-[390px]:text-xs",
                     sortBy === opt.value ? "font-black text-primary" : "text-gray-600 hover:text-gray-800",
                     "needsGeo" in opt && opt.needsGeo && !coords && "opacity-60"
                   )}
