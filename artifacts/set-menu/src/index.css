@@ -124,8 +124,14 @@
     @apply border-border;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   body {
     @apply font-sans antialiased bg-background text-foreground;
     direction: rtl; /* Enforce RTL globally */
+    text-rendering: optimizeLegibility;
   }
 }
