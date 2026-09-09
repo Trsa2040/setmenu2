@@ -316,7 +316,7 @@ export default function Home() {
         {/* Section title + Sort controls */}
         <div className="flex items-center justify-between gap-2">
           <h2 className="shrink-0 font-black text-lg">المطاعم</h2>
-          <div className="flex min-w-0 items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[11px] font-bold shadow-sm">
+          <div className="flex min-w-0 items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[10px] font-bold shadow-sm md:text-[11px]">
               {([
                 { value: "default", label: "افتراضي" },
                 { value: "rating", label: "الأعلى تقييماً" },
@@ -331,7 +331,7 @@ export default function Home() {
                     setSortBy(opt.value);
                   }}
                   className={cn(
-                    "h-7 px-3 rounded-full transition-all whitespace-nowrap flex items-center gap-1",
+                    "h-7 px-2 rounded-full transition-all whitespace-nowrap flex items-center gap-1 text-[10px] md:px-3 md:text-[11px]",
                     sortBy === opt.value ? "text-primary" : "text-gray-500 hover:text-gray-700",
                     "needsGeo" in opt && opt.needsGeo && !coords && "opacity-60"
                   )}
