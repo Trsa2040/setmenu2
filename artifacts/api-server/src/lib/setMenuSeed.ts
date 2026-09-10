@@ -1,4 +1,4 @@
-import { count, eq } from "drizzle-orm";
+import { count, eq, isNull } from "drizzle-orm";
 import {
   citiesTable,
   countriesTable,
@@ -18,12 +18,6 @@ const svg = (label: string, hue: number) =>
   `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 700"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop offset="0%" stop-color="hsl(${hue},70%,78%)"/><stop offset="100%" stop-color="hsl(${hue + 42},68%,38%)"/></linearGradient></defs><rect width="900" height="700" rx="70" fill="url(#g)"/><circle cx="700" cy="110" r="130" fill="rgba(255,255,255,.22)"/><circle cx="180" cy="560" r="170" fill="rgba(0,0,0,.12)"/><rect x="185" y="155" width="530" height="390" rx="54" fill="rgba(255,255,255,.28)"/><text x="450" y="365" text-anchor="middle" font-size="58" font-family="Arial" font-weight="700" fill="#fff">${label}</text></svg>`)}`;
 
 export async function ensureSetMenuSeeded(): Promise<void> {
-  const [{ value }] = await db.select({ value: count() }).from(citiesTable);
-
-  if (value > 0) {
-    return;
-  }
-
   const [saudiArabia] = await db
     .insert(countriesTable)
     .values({
@@ -40,6 +34,19 @@ export async function ensureSetMenuSeeded(): Promise<void> {
       set: { nameAr: "السعودية", nameEn: "Saudi Arabia" },
     })
     .returning({ id: countriesTable.id });
+
+  // Preserve legacy city IDs and all dependent records during the staged
+  // production migration. Only cities without a country are assigned.
+  await db
+    .update(citiesTable)
+    .set({ countryId: saudiArabia.id })
+    .where(isNull(citiesTable.countryId));
+
+  const [{ value }] = await db.select({ value: count() }).from(citiesTable);
+
+  if (value > 0) {
+    return;
+  }
 
   const [riyadh, makkah, jeddah] = await db
     .insert(citiesTable)
