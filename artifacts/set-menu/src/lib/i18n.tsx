@@ -123,7 +123,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const setLanguage = useCallback((nextLanguage: AppLanguage) => {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLanguage);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("lang")) {
+      url.searchParams.set("lang", nextLanguage);
+      window.history.replaceState(null, "", url);
+    }
     setLanguageState(nextLanguage);
+    window.location.reload();
   }, []);
 
   const toggleLanguage = useCallback(() => {

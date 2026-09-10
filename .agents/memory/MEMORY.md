@@ -28,3 +28,4 @@
 - [Secure sessions behind Replit proxy](secure-session-proxy.md) — production secure cookies require trusting exactly the first proxy hop or login state is immediately lost.
 - [Resend connector delivery](resend-connector-delivery.md) — an added Resend connection can still fail when its key or sender-domain authorization is invalid.
 - [Legacy message table compatibility](legacy-message-table-compatibility.md) — production message tables may lack updated_at; writes must target shared columns explicitly.
+- [Language switching stability](language-switching-stability.md) — persist the locale and reload when switching; live DOM restoration races with React and can block returning to Arabic.
