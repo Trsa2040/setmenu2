@@ -1,0 +1,207 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { Languages } from "lucide-react";
+import translations from "./translations.json";
+import { cn } from "@/lib/utils";
+
+export type AppLanguage = "ar" | "en";
+
+type LanguageContextValue = {
+  language: AppLanguage;
+  direction: "rtl" | "ltr";
+  setLanguage: (language: AppLanguage) => void;
+  toggleLanguage: () => void;
+  t: (arabicText: string) => string;
+};
+
+const LANGUAGE_STORAGE_KEY = "set-menu-language";
+const manualTranslations: Record<string, string> = {
+  "فتح التطبيق": "Open app",
+  "لوحة المنشأة": "Establishment dashboard",
+  "المطبخ": "Cuisine",
+  "المطبخ:": "Cuisine:",
+  "الكفيه": "Cafe",
+  "الكفيه:": "Cafe:",
+  "المنشأة:": "Venue:",
+  "تصفية الكفيهات": "Filter cafes",
+  "الكفيهات": "Cafes",
+  "ليس لديك حساب؟": "Don't have an account?",
+  "سجّل منشأتك": "Register your establishment",
+  "← العودة للتطبيق": "← Back to app",
+};
+const translationMap = new Map(
+  [
+    ...translations.map(({ ar, en }) => [ar.trim(), en.trim()] as const),
+    ...Object.entries(manualTranslations),
+  ],
+);
+const originalText = new WeakMap<Text, string>();
+
+const LanguageContext = createContext<LanguageContextValue | null>(null);
+
+function translateValue(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return value;
+  const translated = translationMap.get(trimmed);
+  if (!translated) return value;
+  const start = value.match(/^\s*/)?.[0] ?? "";
+  const end = value.match(/\s*$/)?.[0] ?? "";
+  return `${start}${translated}${end}`;
+}
+
+function shouldSkipNode(node: Text) {
+  const parent = node.parentElement;
+  if (!parent) return true;
+  if (parent.closest("[data-no-translate]")) return true;
+  return ["SCRIPT", "STYLE", "CODE", "PRE"].includes(parent.tagName);
+}
+
+function translateTree(root: Node, language: AppLanguage) {
+  const textNodes: Text[] = [];
+  if (root.nodeType === Node.TEXT_NODE) {
+    textNodes.push(root as Text);
+  } else {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) textNodes.push(walker.currentNode as Text);
+  }
+
+  for (const node of textNodes) {
+    if (shouldSkipNode(node)) continue;
+    if (language === "en") {
+      if (!originalText.has(node)) originalText.set(node, node.nodeValue ?? "");
+      const translated = translateValue(node.nodeValue ?? "");
+      if (translated !== node.nodeValue) node.nodeValue = translated;
+    } else {
+      const original = originalText.get(node);
+      if (original !== undefined && node.nodeValue !== original) node.nodeValue = original;
+    }
+  }
+
+  const elements: Element[] = [];
+  if (root instanceof Element) elements.push(root);
+  if (root instanceof Element || root instanceof Document || root instanceof DocumentFragment) {
+    elements.push(...Array.from(root.querySelectorAll("[placeholder], [title], [aria-label]")));
+  }
+
+  for (const element of elements) {
+    if (element.closest("[data-no-translate]")) continue;
+    for (const attribute of ["placeholder", "title", "aria-label"] as const) {
+      const value = element.getAttribute(attribute);
+      if (!value) continue;
+      const originalAttribute = `data-i18n-${attribute}`;
+      if (language === "en") {
+        if (!element.hasAttribute(originalAttribute)) {
+          element.setAttribute(originalAttribute, value);
+        }
+        const translated = translateValue(value);
+        if (translated !== value) element.setAttribute(attribute, translated);
+      } else {
+        const original = element.getAttribute(originalAttribute);
+        if (original !== null) {
+          element.setAttribute(attribute, original);
+          element.removeAttribute(originalAttribute);
+        }
+      }
+    }
+  }
+}
+
+export function LanguageProvider({ children }: { children: ReactNode }) {
+  const [language, setLanguageState] = useState<AppLanguage>(() => {
+    const requested = new URLSearchParams(window.location.search).get("lang");
+    if (requested === "ar" || requested === "en") return requested;
+    const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    return saved === "en" ? "en" : "ar";
+  });
+
+  const setLanguage = useCallback((nextLanguage: AppLanguage) => {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLanguage);
+    setLanguageState(nextLanguage);
+  }, []);
+
+  const toggleLanguage = useCallback(() => {
+    setLanguage(language === "ar" ? "en" : "ar");
+  }, [language, setLanguage]);
+
+  const t = useCallback(
+    (arabicText: string) =>
+      language === "en" ? translationMap.get(arabicText.trim()) ?? arabicText : arabicText,
+    [language],
+  );
+
+  useEffect(() => {
+    const direction = language === "ar" ? "rtl" : "ltr";
+    document.documentElement.lang = language;
+    document.documentElement.dir = direction;
+    document.documentElement.dataset.language = language;
+    translateTree(document.body, language);
+
+    const observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        if (mutation.type === "characterData") {
+          translateTree(mutation.target, language);
+        } else {
+          mutation.addedNodes.forEach((node) => translateTree(node, language));
+        }
+      }
+    });
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    return () => observer.disconnect();
+  }, [language]);
+
+  const value = useMemo<LanguageContextValue>(
+    () => ({
+      language,
+      direction: language === "ar" ? "rtl" : "ltr",
+      setLanguage,
+      toggleLanguage,
+      t,
+    }),
+    [language, setLanguage, toggleLanguage, t],
+  );
+
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+}
+
+export function useLanguage() {
+  const context = useContext(LanguageContext);
+  if (!context) throw new Error("useLanguage must be used inside LanguageProvider");
+  return context;
+}
+
+export function LanguageToggle({
+  compact = false,
+  className,
+}: {
+  compact?: boolean;
+  className?: string;
+}) {
+  const { language, toggleLanguage } = useLanguage();
+  const label = language === "ar" ? "EN" : "عربي";
+  const accessibleLabel =
+    language === "ar" ? "Switch language to English" : "تغيير اللغة إلى العربية";
+
+  return (
+    <button
+      type="button"
+      onClick={toggleLanguage}
+      data-no-translate
+      aria-label={accessibleLabel}
+      className={cn(
+        "inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white font-extrabold text-zinc-900 shadow-sm transition hover:border-primary/50 hover:text-primary",
+        compact ? "h-8 min-w-11 px-2 text-xs" : "h-9 min-w-20 px-3 text-sm",
+        className,
+      )}
+    >
+      <Languages className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
+      {label}
+    </button>
+  );
+}

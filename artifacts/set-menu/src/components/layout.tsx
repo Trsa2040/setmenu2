@@ -2,6 +2,7 @@ import { Link, useLocation } from "wouter";
 import { Heart, UtensilsCrossed, Coffee, LifeBuoy, LayoutDashboard } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFavorites } from "@/hooks/use-favorites";
+import { LanguageToggle, useLanguage } from "@/lib/i18n";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -14,20 +15,28 @@ interface LayoutProps {
 export function VisitorLayout({ children }: LayoutProps) {
   const [location] = useLocation();
   const { favorites } = useFavorites();
+  const { language, direction, t } = useLanguage();
   const favCount = favorites.length;
 
   const navItems = [
-    { href: "/", icon: UtensilsCrossed, label: "مطاعم" },
-    { href: "/cafes", icon: Coffee, label: "كفيهات" },
-    { href: "/favorites", icon: Heart, label: "المفضلة" },
-    { href: "/contact", icon: LifeBuoy, label: "اتصل بنا" },
+    { href: "/", icon: UtensilsCrossed, label: t("مطاعم") },
+    { href: "/cafes", icon: Coffee, label: t("كفيهات") },
+    { href: "/favorites", icon: Heart, label: t("المفضلة") },
+    { href: "/contact", icon: LifeBuoy, label: t("اتصل بنا") },
   ];
 
   const isActive = (href: string) =>
     href === "/" ? location === "/" : location.startsWith(href);
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#f8f8f8] text-foreground font-sans" dir="rtl">
+    <div className="relative min-h-[100dvh] flex flex-col bg-[#f8f8f8] text-foreground font-sans" dir={direction}>
+      <LanguageToggle
+        compact
+        className={cn(
+          "fixed top-4 z-[70] md:hidden",
+          language === "ar" ? "left-[4.25rem]" : "right-[4.25rem]",
+        )}
+      />
 
       {/* Desktop header */}
       <header className="hidden md:flex sticky top-0 z-50 w-full bg-white border-b border-gray-100 shadow-sm">
@@ -36,7 +45,7 @@ export function VisitorLayout({ children }: LayoutProps) {
             <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center text-sm font-black shadow-sm group-hover:scale-105 transition-transform">
               SM
             </div>
-            <span className="font-black text-xl tracking-tight">سيت منيو</span>
+            <span className="font-black text-xl tracking-tight">{t("سيت منيو")}</span>
           </Link>
 
           <nav aria-label="التنقل الرئيسي" className="flex items-center gap-1">
@@ -67,7 +76,7 @@ export function VisitorLayout({ children }: LayoutProps) {
             })}
           </nav>
 
-          <span className="w-28" aria-hidden="true" />
+          <LanguageToggle />
         </div>
       </header>
 
@@ -120,10 +129,11 @@ export function VisitorLayout({ children }: LayoutProps) {
 ───────────────────────────────────────────── */
 export function DashboardLayout({ children }: LayoutProps) {
   const [location] = useLocation();
+  const { direction, t } = useLanguage();
   const isAdmin = location.startsWith("/admin");
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#f5f5f7] text-foreground font-sans" dir="rtl">
+    <div className="min-h-[100dvh] flex flex-col bg-[#f5f5f7] text-foreground font-sans" dir={direction}>
 
       {/* Top bar */}
       <header className="sticky top-0 z-50 w-full bg-white border-b border-gray-100 shadow-sm">
@@ -135,29 +145,30 @@ export function DashboardLayout({ children }: LayoutProps) {
               SM
             </div>
             <div className="flex flex-col leading-tight">
-              <span className="font-black text-base tracking-tight">سيت منيو</span>
+              <span className="font-black text-base tracking-tight">{t("سيت منيو")}</span>
               <span className="text-[10px] font-semibold text-muted-foreground leading-none">
-                {isAdmin ? "لوحة الإدارة الكبرى" : "لوحة تحكم المنشأة"}
+                {isAdmin ? t("لوحة الإدارة الكبرى") : t("لوحة تحكم المنشأة")}
               </span>
             </div>
           </Link>
 
           {/* Actions */}
           <div className="flex items-center gap-3">
+            <LanguageToggle />
             {isAdmin && (
               <Link
                 href="/vendor"
                 className="hidden md:inline-flex text-xs font-bold text-muted-foreground border border-border bg-background hover:bg-gray-50 items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all"
               >
                 <LayoutDashboard className="h-3.5 w-3.5" />
-                لوحة المنشأة
+                {t("لوحة المنشأة")}
               </Link>
             )}
             <Link
               href="/"
               className="text-sm font-bold text-primary border border-primary/30 bg-primary/5 hover:bg-primary/10 inline-flex items-center gap-2 px-4 py-2 rounded-xl transition-all"
             >
-              فتح التطبيق
+              {t("فتح التطبيق")}
             </Link>
           </div>
         </div>

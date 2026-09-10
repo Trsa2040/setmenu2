@@ -12,6 +12,7 @@ import RestaurantDetail from "@/pages/restaurant-detail";
 import Favorites from "@/pages/favorites";
 import Contact from "@/pages/contact";
 import { VisitorAuthProvider } from "@/components/visitor-auth";
+import { LanguageProvider, useLanguage } from "@/lib/i18n";
 
 const OwnerDashboard = lazy(() => import("@/pages/owner"));
 const AdminDashboard = lazy(() => import("@/pages/admin"));
@@ -22,7 +23,8 @@ const VerifyEmailPage = lazy(() => import("@/pages/verify-email"));
 const queryClient = new QueryClient();
 
 function PortalLoading() {
-  return <div className="flex min-h-[40vh] items-center justify-center text-sm font-medium text-muted-foreground">جارٍ التحميل...</div>;
+  const { t } = useLanguage();
+  return <div className="flex min-h-[40vh] items-center justify-center text-sm font-medium text-muted-foreground">{t("جارٍ التحميل...")}</div>;
 }
 
 function ProtectedOwnerRoute() {
@@ -132,14 +134,16 @@ function Router() {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
-        </WouterRouter>
-        <Toaster />
-      </TooltipProvider>
-    </QueryClientProvider>
+    <LanguageProvider>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <Router />
+          </WouterRouter>
+          <Toaster />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </LanguageProvider>
   );
 }
 

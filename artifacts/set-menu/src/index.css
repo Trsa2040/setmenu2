@@ -85,6 +85,19 @@
   --chart-5: 27 87% 67%;
 }
 
+html[data-language="en"] {
+  --app-font-sans: 'Inter', 'Tajawal', sans-serif;
+}
+
+html[data-language="en"] body,
+html[data-language="en"] [dir="rtl"] {
+  direction: ltr;
+}
+
+html[data-language="en"] .text-right {
+  text-align: left;
+}
+
 .dark {
   --background: 20 14% 4%;
   --foreground: 40 33% 98%;

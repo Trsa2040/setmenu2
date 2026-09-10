@@ -7,10 +7,12 @@ import { useToast } from "@/hooks/use-toast";
 import { Loader2, Eye, EyeOff, Store } from "lucide-react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n";
 
 const inputCls = "w-full h-11 rounded-xl border bg-background px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30";
 
 export default function LoginPage() {
+  const { t } = useLanguage();
   const { login, user, loading } = useAuth();
   const [, navigate] = useLocation();
   const { toast } = useToast();
@@ -28,7 +30,7 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
-      toast({ title: "يرجى إدخال البريد الإلكتروني وكلمة المرور", variant: "destructive" });
+      toast({ title: t("يرجى إدخال البريد الإلكتروني وكلمة المرور"), variant: "destructive" });
       return;
     }
     setSubmitting(true);
@@ -54,19 +56,19 @@ export default function LoginPage() {
           <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto">
             <Store className="h-7 w-7 text-primary" />
           </div>
-          <h1 className="text-2xl font-black">لوحة تحكم المنشأة</h1>
-          <p className="text-sm text-muted-foreground">سجّل دخولك لإدارة منشأتك على سيت منيو</p>
+          <h1 className="text-2xl font-black">{t("لوحة تحكم المنشأة")}</h1>
+          <p className="text-sm text-muted-foreground">{t("سجّل دخولك لإدارة منشأتك على سيت منيو")}</p>
         </div>
 
         {/* Form Card */}
         <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
           <CardHeader className="pb-2 pt-6 px-6">
-            <CardTitle className="text-base font-black">تسجيل الدخول</CardTitle>
+            <CardTitle className="text-base font-black">{t("تسجيل الدخول")}</CardTitle>
           </CardHeader>
           <CardContent className="px-6 pb-6">
             <form onSubmit={(e) => { void handleSubmit(e); }} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-muted-foreground">البريد الإلكتروني</label>
+                <label className="text-xs font-bold text-muted-foreground">{t("البريد الإلكتروني")}</label>
                 <input
                   className={inputCls}
                   type="email"
@@ -80,7 +82,7 @@ export default function LoginPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-muted-foreground">كلمة المرور</label>
+                <label className="text-xs font-bold text-muted-foreground">{t("كلمة المرور")}</label>
                 <div className="relative">
                   <input
                     className={cn(inputCls, "pl-10")}
@@ -109,9 +111,9 @@ export default function LoginPage() {
                 className="w-full h-11 rounded-xl font-bold text-base shadow-lg shadow-primary/25 mt-2"
               >
                 {submitting ? (
-                  <><Loader2 className="h-4 w-4 animate-spin ml-2" />جاري الدخول...</>
+                  <><Loader2 className="h-4 w-4 animate-spin ml-2" />{t("جاري الدخول...")}</>
                 ) : (
-                  "دخول"
+                  t("دخول")
                 )}
               </Button>
             </form>
@@ -120,15 +122,15 @@ export default function LoginPage() {
 
         {/* Register link */}
         <p className="text-center text-sm text-muted-foreground">
-          ليس لديك حساب؟{" "}
+          {t("ليس لديك حساب؟")}{" "}
           <Link href="/vendor/register" className="text-primary font-bold hover:underline">
-            سجّل منشأتك
+            {t("سجّل منشأتك")}
           </Link>
         </p>
 
         <div className="text-center">
           <Link href="/" className="text-xs text-muted-foreground hover:text-foreground">
-            ← العودة للتطبيق
+            {t("← العودة للتطبيق")}
           </Link>
         </div>
       </div>

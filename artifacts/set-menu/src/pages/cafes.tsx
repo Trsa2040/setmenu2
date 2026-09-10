@@ -5,6 +5,7 @@ import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft, 
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n";
 
 const cafeCategories = [
   { value: "all", label: "الكل", emoji: "☕", bg: "bg-primary" },
@@ -26,6 +27,7 @@ const cafeVenueFilters = [
 const CAFE_PAGE_SIZE = 30;
 
 export default function Cafes() {
+  const { language, direction, t } = useLanguage();
   const [cityId, setCityId] = useState<number | undefined>(undefined);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -92,21 +94,28 @@ export default function Cafes() {
   }, [coords, cafes, sortBy]);
 
   const selectedCity = cities?.find((c) => c.id === cityId);
+  const cityOptions = [
+    { id: undefined, nameAr: "كل المدن", nameEn: "All cities" },
+    ...[...(cities ?? [])].sort((a, b) => a.nameAr.localeCompare(b.nameAr, "ar")),
+  ];
+  const selectedCityLabel = selectedCity
+    ? language === "en" ? selectedCity.nameEn : selectedCity.nameAr
+    : t("كل المدن");
 
   return (
-    <div className="min-h-screen bg-[#f8f8f8]" dir="rtl">
+    <div className="min-h-screen bg-[#f8f8f8]" dir={direction}>
 
       {/* Mobile Top Bar */}
       <div className="md:hidden sticky top-0 z-40 bg-white px-4 pt-4 pb-3 shadow-sm">
         <div className="flex items-center justify-between mb-3">
           <div>
-            <p className="text-xs min-[390px]:text-sm text-gray-500 font-medium">موقعك الحالي</p>
+            <p className="text-xs min-[390px]:text-sm text-gray-500 font-medium">{t("موقعك الحالي")}</p>
             <button
               onClick={() => setCityOpen(!cityOpen)}
               className="flex items-center gap-1 font-black text-base text-foreground"
             >
               <MapPin className="h-4 w-4 text-gray-400" />
-              {selectedCity ? selectedCity.nameAr : "كل المدن"}
+              {selectedCityLabel}
               <ChevronLeft className={cn("h-4 w-4 text-gray-500 transition-transform", cityOpen && "-rotate-90")} />
             </button>
           </div>
@@ -117,13 +126,13 @@ export default function Cafes() {
 
         {cityOpen && (
           <div className="absolute top-full right-4 left-4 bg-white rounded-2xl shadow-xl border border-gray-100 z-50 overflow-hidden">
-            {[{ id: undefined, nameAr: "كل المدن" }, ...[...(cities ?? [])].sort((a, b) => a.nameAr.localeCompare(b.nameAr, "ar"))].map((city) => (
+            {cityOptions.map((city) => (
               <button
                 key={city.id ?? "all"}
                 onClick={() => { setCityId(city.id as number | undefined); setCityOpen(false); }}
                 className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-0"
               >
-                <span className="font-bold text-sm">{city.nameAr}</span>
+                <span className="font-bold text-sm">{language === "en" ? city.nameEn : city.nameAr}</span>
                 {cityId === city.id && <Check className="h-4 w-4 text-primary" />}
               </button>
             ))}
@@ -134,7 +143,7 @@ export default function Cafes() {
            <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
           <input
             type="text"
-            placeholder="ابحث عن كفيه..."
+            placeholder={t("ابحث عن كفيه...")}
              className="w-full h-11 rounded-2xl bg-gray-100 border-0 pr-10 pl-4 text-sm font-medium placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -154,7 +163,7 @@ export default function Cafes() {
              <Search className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
             <input
               type="text"
-              placeholder="ابحث عن كفيه..."
+              placeholder={t("ابحث عن كفيه...")}
                className="w-full h-12 rounded-2xl bg-gray-100 border-0 pr-11 pl-4 text-sm font-medium placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -173,21 +182,21 @@ export default function Cafes() {
               )}
             >
               <MapPin className="h-4 w-4" />
-              {selectedCity ? selectedCity.nameAr : "كل المدن"}
+              {selectedCityLabel}
               <ChevronLeft className={cn("h-4 w-4 opacity-60 transition-transform", cityOpen && "-rotate-90")} />
             </button>
             {cityOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setCityOpen(false)} />
                 <div className="absolute top-full mt-2 right-0 bg-white rounded-2xl shadow-xl border border-gray-100 z-50 min-w-[160px] overflow-hidden">
-                  {[{ id: undefined, nameAr: "كل المدن" }, ...[...(cities ?? [])].sort((a, b) => a.nameAr.localeCompare(b.nameAr, "ar"))].map((city) => (
+                  {cityOptions.map((city) => (
                     <button
                       key={city.id ?? "all"}
                       onClick={() => { setCityId(city.id as number | undefined); setCityOpen(false); }}
                       className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-amber-50 transition-colors border-b border-gray-50 last:border-0 text-sm font-bold"
                       data-testid={city.id ? `menu-item-city-${city.id}` : undefined}
                     >
-                      <span>{city.nameAr}</span>
+                      <span>{language === "en" ? city.nameEn : city.nameAr}</span>
                       {cityId === city.id && <Check className="h-4 w-4 text-amber-500 mr-2" />}
                     </button>
                   ))}
@@ -233,16 +242,16 @@ export default function Cafes() {
         {/* Cafe filters */}
         <div className="space-y-3">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-black text-lg">تصفية الكفيهات</h2>
+            <h2 className="font-black text-lg">{t("تصفية الكفيهات")}</h2>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <div className="relative min-w-0">
               <button
                 onClick={() => setFilterOpen(filterOpen === "cuisine" ? null : "cuisine")}
                 className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300 md:px-3 min-[390px]:text-xs md:text-xs"
               >
-                <span className="whitespace-nowrap">الكفيه: {cafeCategories.find((item) => item.value === cuisine)?.label}</span>
+                <span className="whitespace-nowrap">{t("الكفيه")}: {t(cafeCategories.find((item) => item.value === cuisine)?.label ?? "")}</span>
                 <ChevronLeft className={cn("h-3 w-3 text-gray-500 transition-transform duration-200", filterOpen === "cuisine" && "-rotate-90")} />
               </button>
               {filterOpen === "cuisine" && (
@@ -253,7 +262,7 @@ export default function Cafes() {
                       onClick={() => { setCuisine(item.value); setFilterOpen(null); }}
                       className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-amber-50 border-b border-gray-50 last:border-0"
                     >
-                      <span>{item.label}</span>
+                      <span>{t(item.label)}</span>
                       {cuisine === item.value && <Check className="h-4 w-4 text-amber-500" />}
                     </button>
                   ))}
@@ -266,7 +275,7 @@ export default function Cafes() {
                 onClick={() => setFilterOpen(filterOpen === "venue" ? null : "venue")}
                 className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300 md:px-3 min-[390px]:text-xs md:text-xs"
               >
-                <span className="whitespace-nowrap">المنشأة: {cafeVenueFilters.find((item) => item.value === venueFilter)?.label}</span>
+                <span className="whitespace-nowrap">{t("المنشأة")}: {t(cafeVenueFilters.find((item) => item.value === venueFilter)?.label ?? "")}</span>
                 <ChevronLeft className={cn("h-3 w-3 text-gray-500 transition-transform duration-200", filterOpen === "venue" && "-rotate-90")} />
               </button>
               {filterOpen === "venue" && (
@@ -277,7 +286,7 @@ export default function Cafes() {
                       onClick={() => { setVenueFilter(item.value); setFilterOpen(null); }}
                       className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-amber-50 border-b border-gray-50 last:border-0"
                     >
-                      <span>{item.label}</span>
+                      <span>{t(item.label)}</span>
                       {venueFilter === item.value && <Check className="h-4 w-4 text-amber-500" />}
                     </button>
                   ))}
@@ -289,7 +298,7 @@ export default function Cafes() {
 
         {/* Section title + Sort controls */}
         <div className="flex items-center justify-between gap-2">
-          <h2 className="shrink-0 font-black text-lg">الكفيهات</h2>
+          <h2 className="shrink-0 font-black text-lg">{t("الكفيهات")}</h2>
           <div className="flex min-w-0 items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[11px] font-bold shadow-sm min-[390px]:text-xs">
               {([
                 { value: "default", label: "افتراضي" },
@@ -309,7 +318,7 @@ export default function Cafes() {
                   )}
                   title={"needsGeo" in opt && opt.needsGeo && !coords ? "يتطلب تفعيل الموقع" : undefined}
                 >
-                  {opt.label}
+                  {t(opt.label)}
                   {"needsGeo" in opt && opt.needsGeo && !coords && <Navigation className="h-2.5 w-2.5" />}
                 </button>
               ))}
