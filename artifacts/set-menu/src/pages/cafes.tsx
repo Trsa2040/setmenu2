@@ -6,6 +6,7 @@ import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
+import { useCurrency } from "@/lib/currency-context";
 
 const cafeCategories = [
   { value: "all", label: "الكل", emoji: "☕", bg: "bg-primary" },
@@ -28,6 +29,7 @@ const CAFE_PAGE_SIZE = 30;
 
 export default function Cafes() {
   const { language, direction, t } = useLanguage();
+  const { formatPrice } = useCurrency();
   const [cityId, setCityId] = useState<number | undefined>(undefined);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -461,7 +463,7 @@ export default function Cafes() {
                               <div className="flex items-end justify-between gap-2">
                                 <p className="font-black text-white text-base leading-snug drop-shadow-md line-clamp-1">{CAFE_MEAL_LABELS[mealType]}</p>
                                 {pkg ? (
-                                  <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{Number.isFinite(Number(pkg.price)) ? Number(pkg.price).toLocaleString("ar-SA") : "—"} ر.س</span>
+                                  <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{formatPrice(Number(pkg.price))}</span>
                                 ) : (
                                   <span className="text-white/50 text-xs font-bold whitespace-nowrap shrink-0">غير متاح</span>
                                 )}

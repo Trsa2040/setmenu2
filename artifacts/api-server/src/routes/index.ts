@@ -11,6 +11,7 @@ import adminAuthRouter from "./adminAuth";
 import staffRouter from "./staff";
 import ownerAccountsRouter from "./ownerAccounts";
 import visitorRouter from "./visitor";
+import currencyRouter from "./currency";
 
 const router: IRouter = Router();
 
@@ -21,6 +22,7 @@ router.use(healthRouter);
 router.use(citiesRouter);
 router.use(restaurantsRouter);
 router.use(visitorRouter);
+router.use(currencyRouter);
 router.use(adsRouter);
 router.use(storageRouter);
 router.use(adminRouter);

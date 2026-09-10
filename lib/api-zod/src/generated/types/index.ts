@@ -194,6 +194,8 @@ export * from "./uploadUrlRequest";
 export * from "./uploadUrlResponse";
 export * from "./uploadValidatedImage201";
 export * from "./uploadValidatedImage201Metadata";
+export * from "./visitorCurrencyCountry";
+export * from "./visitorCurrencyOptionsResponse";
 export * from "./visitorFavoriteResponse";
 export * from "./visitorFavoritesResponse";
 export * from "./visitorOtpRequest";

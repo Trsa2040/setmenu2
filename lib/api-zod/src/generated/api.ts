@@ -108,6 +108,49 @@ export const ListCitiesResponseItem = zod.object({
 export const ListCitiesResponse = zod.array(ListCitiesResponseItem);
 
 /**
+ * @summary List visitor currencies and detect the connection country
+ */
+export const getVisitorCurrencyOptionsResponseDetectedCountryCodeMin = 2;
+export const getVisitorCurrencyOptionsResponseDetectedCountryCodeMax = 2;
+
+export const getVisitorCurrencyOptionsResponseCountriesItemIsoCodeMin = 2;
+export const getVisitorCurrencyOptionsResponseCountriesItemIsoCodeMax = 2;
+
+export const getVisitorCurrencyOptionsResponseCountriesItemCurrencyCodeMin = 3;
+export const getVisitorCurrencyOptionsResponseCountriesItemCurrencyCodeMax = 3;
+
+export const getVisitorCurrencyOptionsResponseCountriesItemRateFromUsdExclusiveMin = 0;
+
+export const GetVisitorCurrencyOptionsResponse = zod.object({
+  detectedCountryCode: zod
+    .string()
+    .min(getVisitorCurrencyOptionsResponseDetectedCountryCodeMin)
+    .max(getVisitorCurrencyOptionsResponseDetectedCountryCodeMax),
+  countries: zod.array(
+    zod.object({
+      id: zod.number(),
+      isoCode: zod
+        .string()
+        .min(getVisitorCurrencyOptionsResponseCountriesItemIsoCodeMin)
+        .max(getVisitorCurrencyOptionsResponseCountriesItemIsoCodeMax),
+      nameAr: zod.string(),
+      nameEn: zod.string(),
+      currencyCode: zod
+        .string()
+        .min(getVisitorCurrencyOptionsResponseCountriesItemCurrencyCodeMin)
+        .max(getVisitorCurrencyOptionsResponseCountriesItemCurrencyCodeMax),
+      currencySymbol: zod.string(),
+      flagEmoji: zod.string(),
+      rateFromUsd: zod
+        .number()
+        .gt(
+          getVisitorCurrencyOptionsResponseCountriesItemRateFromUsdExclusiveMin,
+        ),
+    }),
+  ),
+});
+
+/**
  * @summary Create a city
  */
 export const CreateCityBody = zod.object({

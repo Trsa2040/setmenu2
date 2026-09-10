@@ -22,6 +22,35 @@ export interface City {
   restaurantCount: number;
 }
 
+export interface VisitorCurrencyCountry {
+  id: number;
+  /**
+   * @minLength 2
+   * @maxLength 2
+   */
+  isoCode: string;
+  nameAr: string;
+  nameEn: string;
+  /**
+   * @minLength 3
+   * @maxLength 3
+   */
+  currencyCode: string;
+  currencySymbol: string;
+  flagEmoji: string;
+  /** @exclusiveMinimum 0 */
+  rateFromUsd: number;
+}
+
+export interface VisitorCurrencyOptionsResponse {
+  /**
+   * @minLength 2
+   * @maxLength 2
+   */
+  detectedCountryCode: string;
+  countries: VisitorCurrencyCountry[];
+}
+
 export interface CreateCityRequest {
   nameAr: string;
   nameEn: string;

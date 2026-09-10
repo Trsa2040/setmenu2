@@ -5,11 +5,13 @@ import { Heart, Store, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
+import { useCurrency } from "@/lib/currency-context";
 
 export default function Favorites() {
   const { favorites, toggleFavorite, clearFavorites } = useFavorites();
   const { data: restaurants, isLoading, isError } = useListRestaurants();
   const { toast } = useToast();
+  const { formatPrice } = useCurrency();
 
   const favoriteRestaurants = restaurants?.filter((r) => favorites.includes(r.id)) || [];
 
@@ -133,7 +135,7 @@ export default function Favorites() {
                       {minPrice !== null && (
                         <div className="absolute bottom-3 left-3 bg-white/95 rounded-xl px-2.5 py-1 shadow-sm">
                           <span className="text-xs text-gray-500">يبدأ من</span>
-                          <span className="font-black text-primary text-sm"> {minPrice} ر</span>
+                          <span className="font-black text-primary text-sm">{formatPrice(minPrice)}</span>
                         </div>
                       )}
 

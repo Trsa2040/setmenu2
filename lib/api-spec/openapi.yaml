@@ -143,6 +143,18 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/City"
+  /visitor/currency-options:
+    get:
+      operationId: getVisitorCurrencyOptions
+      tags: [visitor]
+      summary: List visitor currencies and detect the connection country
+      responses:
+        "200":
+          description: Currency options
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisitorCurrencyOptionsResponse"
     post:
       operationId: createCity
       tags: [admin]
@@ -3292,6 +3304,30 @@ components:
           type: integer
           description: Number of active restaurants in this city
       required: [id, nameAr, nameEn, isActive, restaurantCount]
+    VisitorCurrencyCountry:
+      type: object
+      properties:
+        id: { type: integer }
+        isoCode: { type: string, minLength: 2, maxLength: 2 }
+        nameAr: { type: string }
+        nameEn: { type: string }
+        currencyCode: { type: string, minLength: 3, maxLength: 3 }
+        currencySymbol: { type: string }
+        flagEmoji: { type: string }
+        rateFromUsd: { type: number, exclusiveMinimum: 0 }
+      required: [id, isoCode, nameAr, nameEn, currencyCode, currencySymbol, flagEmoji, rateFromUsd]
+    VisitorCurrencyOptionsResponse:
+      type: object
+      properties:
+        detectedCountryCode:
+          type: string
+          minLength: 2
+          maxLength: 2
+        countries:
+          type: array
+          items:
+            $ref: "#/components/schemas/VisitorCurrencyCountry"
+      required: [detectedCountryCode, countries]
     CreateCityRequest:
       type: object
       properties:

@@ -13,6 +13,7 @@ import Favorites from "@/pages/favorites";
 import Contact from "@/pages/contact";
 import { VisitorAuthProvider } from "@/components/visitor-auth";
 import { LanguageProvider, useLanguage } from "@/lib/i18n";
+import { CurrencyProvider } from "@/lib/currency";
 
 const OwnerDashboard = lazy(() => import("@/pages/owner"));
 const AdminDashboard = lazy(() => import("@/pages/admin"));
@@ -108,18 +109,20 @@ function LegacyPortalRedirects() {
 
 function VisitorApp() {
   return (
-    <VisitorAuthProvider>
-      <VisitorLayout>
-        <Switch>
-          <Route path="/" component={Home} />
-          <Route path="/cafes" component={Cafes} />
-          <Route path="/restaurant/:id" component={RestaurantDetail} />
-          <Route path="/favorites" component={Favorites} />
-          <Route path="/contact" component={Contact} />
-          <Route component={NotFound} />
-        </Switch>
-      </VisitorLayout>
-    </VisitorAuthProvider>
+    <CurrencyProvider>
+      <VisitorAuthProvider>
+        <VisitorLayout>
+          <Switch>
+            <Route path="/" component={Home} />
+            <Route path="/cafes" component={Cafes} />
+            <Route path="/restaurant/:id" component={RestaurantDetail} />
+            <Route path="/favorites" component={Favorites} />
+            <Route path="/contact" component={Contact} />
+            <Route component={NotFound} />
+          </Switch>
+        </VisitorLayout>
+      </VisitorAuthProvider>
+    </CurrencyProvider>
   );
 }
 

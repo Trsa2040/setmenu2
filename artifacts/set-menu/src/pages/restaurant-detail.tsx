@@ -7,6 +7,7 @@ import { useFavorites } from "@/hooks/use-favorites";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { useVisitorAuth } from "@/components/visitor-auth";
+import { useCurrency } from "@/lib/currency-context";
 
 const MEAL_META: Record<string, { label: string; icon: typeof Sun; bg: string; badge: string }> = {
   breakfast: { label: "فطور", icon: Sun, bg: "bg-amber-50", badge: "bg-amber-100 text-amber-700" },
@@ -66,6 +67,7 @@ export default function RestaurantDetail() {
   const { requireVerification } = useVisitorAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { formatPrice } = useCurrency();
   const [ratingOpen, setRatingOpen] = useState(false);
   const [hoverStar, setHoverStar] = useState(0);
   const [hasRated, setHasRated] = useState(() => !!sessionStorage.getItem(`rated-${restaurantId}`));
@@ -380,7 +382,7 @@ export default function RestaurantDetail() {
                     {items.map((item) => (
                       <li key={item.id} className="flex items-center justify-between py-3 gap-3">
                         <span className="font-bold text-sm text-gray-800">{item.name}</span>
-                        <span className="font-black text-primary text-sm whitespace-nowrap shrink-0">{Number.isFinite(Number(item.price)) ? Number(item.price).toLocaleString("ar-SA") : "—"} ر.س</span>
+                        <span className="font-black text-primary text-sm whitespace-nowrap shrink-0">{formatPrice(Number(item.price))}</span>
                       </li>
                     ))}
                   </ul>
@@ -670,6 +672,7 @@ function HeroCover({
 function PackageCard({ pkg }: {
   pkg: { id: number; title: string; imageUrl: string; price: number; shortDescription: string };
 }) {
+  const { formatPrice } = useCurrency();
   return (
     <div
       className="snap-start shrink-0 relative rounded-[1.5rem] overflow-hidden shadow-lg"
@@ -691,7 +694,7 @@ function PackageCard({ pkg }: {
       <div className="absolute bottom-0 left-0 right-0 px-4 pb-2" dir="rtl">
         <div className="flex items-end justify-between gap-2">
           <h4 className="font-black text-white text-base leading-snug drop-shadow-md">{pkg.title}</h4>
-          <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{Number.isFinite(pkg.price) ? pkg.price.toLocaleString("ar-SA") : "—"} ر.س</span>
+          <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{formatPrice(pkg.price)}</span>
         </div>
         {pkg.shortDescription ? (
           <p className="text-white/80 text-[11px] leading-relaxed mt-0.5 line-clamp-2 drop-shadow">

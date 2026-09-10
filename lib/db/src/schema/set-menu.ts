@@ -24,6 +24,24 @@ export const ownerAccountsTable = pgTable("set_menu_owner_accounts", {
   index("idx_owner_accounts_email_verification_token").on(t.emailVerificationTokenHash),
 ]);
 
+export const countriesTable = pgTable("set_menu_countries", {
+  id: serial("id").primaryKey(),
+  isoCode: text("iso_code").notNull().unique(),
+  nameAr: text("name_ar").notNull(),
+  nameEn: text("name_en").notNull(),
+  currencyCode: text("currency_code").notNull(),
+  currencySymbol: text("currency_symbol").notNull(),
+  flagEmoji: text("flag_emoji").notNull(),
+  fallbackRateFromUsd: text("fallback_rate_from_usd").notNull().default("1"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+}, (t) => [
+  index("idx_countries_iso_code").on(t.isoCode),
+  index("idx_countries_currency_code").on(t.currencyCode),
+  index("idx_countries_is_active").on(t.isActive),
+]);
+
 export const citiesTable = pgTable("set_menu_cities", {
   id: serial("id").primaryKey(),
   nameAr: text("name_ar").notNull(),

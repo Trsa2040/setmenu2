@@ -29,4 +29,4 @@
 - [Resend connector delivery](resend-connector-delivery.md) — an added Resend connection can still fail when its key or sender-domain authorization is invalid.
 - [Legacy message table compatibility](legacy-message-table-compatibility.md) — production message tables may lack updated_at; writes must target shared columns explicitly.
 - [Language switching stability](language-switching-stability.md) — persist the locale and reload when switching; live DOM restoration races with React and can block returning to Arabic.
-- [Admin currency semantics](admin-currency-semantics.md) — administration uses USD; legacy numeric amounts are already treated as dollars and must not be divided by an exchange rate.
+- [Currency semantics](admin-currency-semantics.md) — stored prices and administration use USD; visitors see GeoIP/localStorage-selected converted display values without changing stored amounts.

@@ -3,6 +3,7 @@ import { Heart, UtensilsCrossed, Coffee, LifeBuoy, LayoutDashboard } from "lucid
 import { cn } from "@/lib/utils";
 import { useFavorites } from "@/hooks/use-favorites";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
+import { CurrencySwitcher } from "@/lib/currency";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -34,7 +35,14 @@ export function VisitorLayout({ children }: LayoutProps) {
         compact
         className={cn(
           "fixed top-4 z-[70] md:hidden",
-          language === "ar" ? "left-[4.25rem]" : "right-[4.25rem]",
+          language === "ar" ? "left-20" : "right-20",
+        )}
+      />
+      <CurrencySwitcher
+        compact
+        className={cn(
+          "fixed top-4 z-[70] md:hidden",
+          language === "ar" ? "left-2" : "right-2",
         )}
       />
 
@@ -76,7 +84,10 @@ export function VisitorLayout({ children }: LayoutProps) {
             })}
           </nav>
 
-          <LanguageToggle />
+          <div className="flex items-center gap-2">
+            <CurrencySwitcher />
+            <LanguageToggle />
+          </div>
         </div>
       </header>
 
