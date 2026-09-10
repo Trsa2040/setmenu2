@@ -201,12 +201,12 @@ export function LanguageToggle({
       data-no-translate
       aria-label={accessibleLabel}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white font-extrabold text-zinc-900 shadow-sm transition hover:border-primary/50 hover:text-primary",
-        compact ? "h-8 min-w-11 px-2 text-xs" : "h-9 min-w-20 px-3 text-sm",
+        "inline-flex items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white font-extrabold text-zinc-900 shadow-sm transition hover:border-primary/50 hover:text-primary",
+        compact ? "h-8 min-w-12 px-2 text-[11px]" : "h-9 min-w-16 px-2.5 text-xs",
         className,
       )}
     >
-      <Languages className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
+      <Languages className="h-3.5 w-3.5" />
       {label}
     </button>
   );

@@ -35,7 +35,7 @@ export function VisitorLayout({ children }: LayoutProps) {
         compact
         className={cn(
           "fixed top-4 z-[70] md:hidden",
-          language === "ar" ? "left-20" : "right-20",
+          language === "ar" ? "left-16" : "right-16",
         )}
       />
       <CurrencySwitcher
