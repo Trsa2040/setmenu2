@@ -1,7 +1,7 @@
 import { Router, type Request } from "express";
-import { and, eq, gt, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import bcrypt from "bcrypt";
-import { db, ownerAccountsTable, restaurantsTable } from "@workspace/db";
+import { agreementsTable, db, ownerAccountsTable, restaurantsTable } from "@workspace/db";
 import { isLocked, ownerLoginKey, recordFailure, reset } from "../lib/loginRateLimiter";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import {
@@ -46,6 +46,19 @@ async function getBranches(ownerAccountId: number) {
     })
     .from(restaurantsTable)
     .where(and(eq(restaurantsTable.ownerAccountId, ownerAccountId), isNull(restaurantsTable.deletedAt)));
+}
+
+async function getRegistrationApprovalStatus(ownerAccountId: number): Promise<string | null> {
+  const [agreement] = await db
+    .select({ status: agreementsTable.status })
+    .from(agreementsTable)
+    .where(and(
+      eq(agreementsTable.ownerAccountId, ownerAccountId),
+      eq(agreementsTable.agreementType, "registration_acceptance"),
+    ))
+    .orderBy(desc(agreementsTable.id))
+    .limit(1);
+  return agreement?.status ?? null;
 }
 
 /** Shared helper — regenerate session, assign data, save, then call done(). */
@@ -108,6 +121,21 @@ router.post("/auth/login", async (req, res): Promise<void> => {
       res.status(403).json({
         error: "يجب تأكيد بريدك الإلكتروني قبل تسجيل الدخول. يمكنك طلب رابط تحقق جديد.",
         code: "EMAIL_NOT_VERIFIED",
+      });
+      return;
+    }
+    const registrationStatus = await getRegistrationApprovalStatus(ownerAccount.id);
+    if (registrationStatus && registrationStatus !== "active" && registrationStatus !== "cancelled") {
+      res.status(403).json({
+        error: "تم تأكيد بريدك الإلكتروني. طلب التسجيل بانتظار موافقة الإدارة، وسيصلك القرار عبر البريد الإلكتروني.",
+        code: "OWNER_PENDING_APPROVAL",
+      });
+      return;
+    }
+    if (registrationStatus === "cancelled") {
+      res.status(403).json({
+        error: "لم تتم الموافقة على طلب التسجيل. راجع بريدك الإلكتروني أو تواصل مع فريق الدعم.",
+        code: "OWNER_REGISTRATION_REJECTED",
       });
       return;
     }
@@ -238,7 +266,7 @@ router.post("/auth/verify-email", async (req, res): Promise<void> => {
       ))
       .limit(1);
     if (alreadyVerified) {
-      res.json({ verified: true, message: "تم تأكيد بريدك الإلكتروني بنجاح. يمكنك تسجيل الدخول الآن." });
+      res.json({ verified: true, message: "تم تأكيد بريدك الإلكتروني بنجاح. طلبك الآن بانتظار موافقة الإدارة، وسيصلك القرار عبر البريد الإلكتروني." });
       return;
     }
     res.status(400).json({ error: "رابط التحقق غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا." });
@@ -251,7 +279,7 @@ router.post("/auth/verify-email", async (req, res): Promise<void> => {
     targetName: owner.email,
     details: "تم تأكيد البريد الإلكتروني عبر رابط التحقق",
   });
-  res.json({ verified: true, message: "تم تأكيد بريدك الإلكتروني بنجاح. يمكنك تسجيل الدخول الآن." });
+  res.json({ verified: true, message: "تم تأكيد بريدك الإلكتروني بنجاح. طلبك الآن بانتظار موافقة الإدارة، وسيصلك القرار عبر البريد الإلكتروني." });
 });
 
 router.post("/auth/resend-email-verification", async (req, res): Promise<void> => {
@@ -287,7 +315,11 @@ router.post("/auth/resend-email-verification", async (req, res): Promise<void> =
     return;
   }
   if (!owner.requiresEmailVerification || owner.emailVerifiedAt) {
-    res.json({ verified: true, message: "هذا البريد الإلكتروني مؤكد بالفعل. يمكنك تسجيل الدخول." });
+    const registrationStatus = await getRegistrationApprovalStatus(owner.id);
+    const message = registrationStatus && registrationStatus !== "active"
+      ? "هذا البريد الإلكتروني مؤكد بالفعل. طلب التسجيل بانتظار موافقة الإدارة، وسيصلك القرار عبر البريد الإلكتروني."
+      : "هذا البريد الإلكتروني مؤكد بالفعل. يمكنك تسجيل الدخول.";
+    res.json({ verified: true, message });
     return;
   }
 
@@ -327,7 +359,13 @@ router.get("/auth/me", async (req, res): Promise<void> => {
     .where(eq(ownerAccountsTable.id, req.session.ownerAccountId))
     .limit(1);
 
-  if (!owner || !owner.isActive || (owner.requiresEmailVerification && !owner.emailVerifiedAt)) {
+  const registrationStatus = owner ? await getRegistrationApprovalStatus(owner.id) : null;
+  if (
+    !owner
+    || !owner.isActive
+    || (owner.requiresEmailVerification && !owner.emailVerifiedAt)
+    || (registrationStatus !== null && registrationStatus !== "active")
+  ) {
     req.session.destroy(() => {
       res.clearCookie("connect.sid");
     });

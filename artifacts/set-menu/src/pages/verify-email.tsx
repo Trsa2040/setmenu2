@@ -39,7 +39,7 @@ export default function VerifyEmailPage() {
         }
         setState("verified");
         setMessage(data.message ?? "تم تأكيد بريدك الإلكتروني بنجاح.");
-        window.history.replaceState({}, "", "/vendor/verify-email");
+        window.history.replaceState({}, "", `${import.meta.env.BASE_URL}vendor/verify-email`);
       } catch {
         setState("invalid");
         setMessage("تعذر الاتصال بالخادم. حاول فتح الرابط مرة أخرى.");
@@ -99,7 +99,7 @@ export default function VerifyEmailPage() {
           {state === "verified" ? (
             <>
               <p className="text-center text-sm leading-6 text-muted-foreground">{message}</p>
-              <Button className="w-full h-11 rounded-xl font-bold" onClick={() => navigate("/vendor/login")}>الانتقال إلى تسجيل الدخول</Button>
+               <Button className="w-full h-11 rounded-xl font-bold" onClick={() => navigate("/")}>العودة إلى الصفحة الرئيسية</Button>
             </>
           ) : (
             <>

@@ -108,6 +108,24 @@ const statusLabels: Record<AgreementStatus, string> = {
   cancelled: "ملغاة",
 };
 
+function statusLabel(agreement: Pick<Agreement, "agreementType" | "status">): string {
+  if (agreement.agreementType === "registration_acceptance") {
+    if (agreement.status === "pending_signature") return "بانتظار موافقة الإدارة";
+    if (agreement.status === "active") return "تمت الموافقة";
+    if (agreement.status === "cancelled") return "مرفوض";
+  }
+  return statusLabels[agreement.status];
+}
+
+function statusOptionLabel(status: AgreementStatus, isRegistration: boolean): string {
+  if (isRegistration) {
+    if (status === "pending_signature") return "بانتظار موافقة الإدارة";
+    if (status === "active") return "موافقة";
+    if (status === "cancelled") return "رفض";
+  }
+  return statusLabels[status];
+}
+
 const statusClasses: Record<AgreementStatus, string> = {
   draft: "bg-slate-100 text-slate-700",
   pending_signature: "bg-amber-100 text-amber-800",
@@ -171,7 +189,7 @@ function printAgreement(agreement: Agreement): void {
   const rows = [
     ["رقم الاتفاقية", agreement.agreementNumber],
     ["نوع السجل", isRegistration ? "موافقة شروط التسجيل" : agreement.agreementType],
-    ["الحالة", statusLabels[agreement.status]],
+    ["الحالة", statusLabel(agreement)],
     ["المنشأة", agreement.restaurantName],
     ["المالك", agreement.ownerName],
     ["الطرف الآخر", agreement.partyName],
@@ -617,7 +635,7 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
                       <td className="px-4 py-3">{isRegistration ? "موافقة شروط التسجيل" : agreement.agreementType}</td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">{agreement.startDate} {agreement.endDate ? `— ${agreement.endDate}` : "— مفتوحة"}</td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">{agreement.acceptedAt ? <span>الإصدار {agreement.acceptedTermsVersion ?? "—"}<br />{new Date(agreement.acceptedAt).toLocaleDateString("ar-SA")}</span> : "—"}</td>
-                      <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-black ${statusClasses[agreement.status]}`}>{statusLabels[agreement.status]}</span></td>
+                      <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-black ${statusClasses[agreement.status]}`}>{statusLabel(agreement)}</span></td>
                       <td className="px-4 py-3">
                         {agreement.documentUrl ? <a href={agreement.documentUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="h-3.5 w-3.5" />فتح</a> : <span className="text-xs text-muted-foreground">—</span>}
                       </td>
@@ -689,7 +707,11 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
                     <label className="space-y-1.5 block">
                       <span className="text-xs font-bold text-muted-foreground">الحالة</span>
                       <select value={agreementForm.status} onChange={(event) => updateAgreementForm("status", event.target.value)} className="h-10 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary">
-                        {(Object.keys(statusLabels) as AgreementStatus[]).map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
+                        {(Object.keys(statusLabels) as AgreementStatus[]).map((status) => (
+                          <option key={status} value={status}>
+                            {statusOptionLabel(status, editingAgreement?.agreementType === "registration_acceptance")}
+                          </option>
+                        ))}
                       </select>
                     </label>
                   </div>

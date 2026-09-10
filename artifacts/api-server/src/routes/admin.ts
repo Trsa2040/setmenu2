@@ -50,6 +50,7 @@ import {
   backfillRegistrationAgreementHistory,
   RegistrationAgreementHistoryConflictError,
 } from "../lib/registrationAgreementHistory";
+import { sendOwnerRegistrationDecisionEmail } from "../lib/ownerRegistrationDecisionEmail";
 
 function lastOfCurrentMonth(): string {
   const d = new Date();
@@ -3170,11 +3171,46 @@ router.patch("/admin/agreements/:agreementId", requireAdmin(["super_admin"]), as
 
   await db.update(agreementsTable).set(updates).where(eq(agreementsTable.id, agreementId));
   const updated = await getAgreementForAdmin(agreementId);
-  await logAudit(req, "agreement_update", {
-    targetType: "agreement",
-    targetId: agreementId,
-    targetName: updated?.agreementNumber ?? existing.agreementNumber,
-    details: `Updated fields: ${Object.keys(updates).filter((key) => key !== "updatedAt").join(", ")}`,
+  const secondaryTasks: Promise<unknown>[] = [
+    logAudit(req, "agreement_update", {
+      targetType: "agreement",
+      targetId: agreementId,
+      targetName: updated?.agreementNumber ?? existing.agreementNumber,
+      details: `Updated fields: ${Object.keys(updates).filter((key) => key !== "updatedAt").join(", ")}`,
+    }),
+  ];
+  const decisionStatus = updates.status === "active"
+    ? "approved"
+    : updates.status === "cancelled"
+      ? "rejected"
+      : null;
+  if (
+    existing.agreementType === "registration_acceptance"
+    && existing.ownerAccountId
+    && updates.status !== existing.status
+    && decisionStatus
+  ) {
+    const [owner] = await db
+      .select({ email: ownerAccountsTable.email, name: ownerAccountsTable.name })
+      .from(ownerAccountsTable)
+      .where(eq(ownerAccountsTable.id, existing.ownerAccountId))
+      .limit(1);
+    if (owner) {
+      secondaryTasks.push(sendOwnerRegistrationDecisionEmail({
+        email: owner.email,
+        ownerName: owner.name,
+        decision: decisionStatus,
+      }));
+    }
+  }
+  const secondaryResults = await Promise.allSettled(secondaryTasks);
+  secondaryResults.forEach((result, index) => {
+    if (result.status === "rejected") {
+      req.log.error(
+        { err: result.reason, agreementId },
+        index === 0 ? "Agreement audit log failed" : "Registration decision email failed",
+      );
+    }
   });
   res.json(updated);
 });
