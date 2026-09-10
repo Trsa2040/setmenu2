@@ -1,5 +1,5 @@
 import { Router, type Request } from "express";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { db, ownerAccountsTable, restaurantsTable } from "@workspace/db";
 import { isLocked, ownerLoginKey, recordFailure, reset } from "../lib/loginRateLimiter";
@@ -210,22 +210,37 @@ router.post("/auth/verify-email", async (req, res): Promise<void> => {
   }
 
   const tokenHash = hashEmailVerificationToken(body.data.token);
+  const now = new Date();
   const [owner] = await db
     .update(ownerAccountsTable)
     .set({
-      emailVerifiedAt: new Date(),
-      emailVerificationTokenHash: null,
-      emailVerificationExpiresAt: null,
+      emailVerifiedAt: now,
     })
     .where(and(
       eq(ownerAccountsTable.emailVerificationTokenHash, tokenHash),
-      gt(ownerAccountsTable.emailVerificationExpiresAt, new Date()),
+      gt(ownerAccountsTable.emailVerificationExpiresAt, now),
       eq(ownerAccountsTable.requiresEmailVerification, true),
       isNull(ownerAccountsTable.emailVerifiedAt),
     ))
     .returning();
 
   if (!owner) {
+    // Email security scanners and users can open the same link more than once.
+    // Keep the token hash until expiry and make a valid replay idempotent.
+    const [alreadyVerified] = await db
+      .select({ id: ownerAccountsTable.id })
+      .from(ownerAccountsTable)
+      .where(and(
+        eq(ownerAccountsTable.emailVerificationTokenHash, tokenHash),
+        gt(ownerAccountsTable.emailVerificationExpiresAt, now),
+        eq(ownerAccountsTable.requiresEmailVerification, true),
+        isNotNull(ownerAccountsTable.emailVerifiedAt),
+      ))
+      .limit(1);
+    if (alreadyVerified) {
+      res.json({ verified: true, message: "تم تأكيد بريدك الإلكتروني بنجاح. يمكنك تسجيل الدخول الآن." });
+      return;
+    }
     res.status(400).json({ error: "رابط التحقق غير صالح أو انتهت صلاحيته. اطلب رابطًا جديدًا." });
     return;
   }
