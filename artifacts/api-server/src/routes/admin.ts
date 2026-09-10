@@ -453,7 +453,7 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
     },
     totalMenuItems: Number(menuItemsCountRow?.cnt ?? 0),
     todayEvents: Number(todayEventsRow?.total ?? 0),
-    subscriptionPriceSar: DAILY_SUBSCRIPTION_PRICE_USD,
+    subscriptionPriceUsd: DAILY_SUBSCRIPTION_PRICE_USD,
     expiring7DaysCount: Number(expiring7DaysRow?.cnt ?? 0),
     churnedThisMonth: Number(churnedThisMonthRow?.cnt ?? 0),
     pendingSubscriptionRevenue: Number(pendingSubRevRow?.total ?? 0),
@@ -1390,8 +1390,8 @@ router.patch("/admin/restaurants/:restaurantId/approval", requireAdmin(["super_a
 
     if (existing.length === 0) {
       const todayStr = new Date().toISOString().slice(0, 10);
-      const monthlyRateSAR = parseFloat(process.env.SUBSCRIPTION_MONTHLY_RATE_SAR ?? "0");
-      const invoiceAmount = Number.isFinite(monthlyRateSAR) && monthlyRateSAR > 0 ? monthlyRateSAR : 0;
+      const monthlyRateUSD = parseFloat(process.env.SUBSCRIPTION_MONTHLY_RATE_USD ?? process.env.SUBSCRIPTION_MONTHLY_RATE_SAR ?? "0");
+      const invoiceAmount = Number.isFinite(monthlyRateUSD) && monthlyRateUSD > 0 ? monthlyRateUSD : 0;
       await db.insert(subscriptionInvoicesTable).values({
         restaurantId,
         amount: invoiceAmount,
@@ -2419,12 +2419,12 @@ router.post("/admin/subscription-invoices", requireAdmin(["super_admin", "financ
     .values({ restaurantId: rId, amount: amt, dueDate: dueDateStr, notes: notesStr, status: invoiceStatus, ...(paidAtValue ? { paidAt: paidAtValue } : {}) })
     .returning();
   await Promise.all([
-    logAudit(req, "create_subscription_invoice", { targetType: "invoice", targetId: created.id, targetName: restaurant.name, details: `إنشاء فاتورة اشتراك يدوياً — ${amt} ر.س — تاريخ الاستحقاق ${dueDateStr}` }),
+    logAudit(req, "create_subscription_invoice", { targetType: "invoice", targetId: created.id, targetName: restaurant.name, details: `إنشاء فاتورة اشتراك يدوياً — $${amt} USD — تاريخ الاستحقاق ${dueDateStr}` }),
     invoiceStatus === "pending"
       ? db.insert(branchMessagesTable).values({
           restaurantId: rId,
           subject: "فاتورة اشتراك جديدة 📄",
-          body: `مرحباً،\n\nتم إصدار فاتورة اشتراك جديدة لمنشأتك «${restaurant.name}».\n\nالمبلغ: ${amt} ر.س\nتاريخ الاستحقاق: ${dueDateStr}\n\nيرجى سداد المبلغ في الموعد المحدد. شكراً لثقتك بنا.`,
+          body: `مرحباً،\n\nتم إصدار فاتورة اشتراك جديدة لمنشأتك «${restaurant.name}».\n\nالمبلغ: $${amt} USD\nتاريخ الاستحقاق: ${dueDateStr}\n\nيرجى سداد المبلغ في الموعد المحدد. شكراً لثقتك بنا.`,
           isRead: false,
         })
       : Promise.resolve(),
@@ -2518,7 +2518,7 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
       ? db.insert(branchMessagesTable).values({
           restaurantId: inv.restaurantId,
           subject: "تم استلام دفعة الاشتراك ✅",
-          body: `مرحباً،\n\nتم تسجيل سداد فاتورة الاشتراك لمنشأتك «${restaurant.name}» بنجاح.\n\nالمبلغ: ${updated.amount} ر.س\nتاريخ السداد: ${paidAtValue?.slice(0, 10) ?? new Date().toISOString().slice(0, 10)}\n\nشكراً لثقتك بنا.`,
+          body: `مرحباً،\n\nتم تسجيل سداد فاتورة الاشتراك لمنشأتك «${restaurant.name}» بنجاح.\n\nالمبلغ: $${updated.amount} USD\nتاريخ السداد: ${paidAtValue?.slice(0, 10) ?? new Date().toISOString().slice(0, 10)}\n\nشكراً لثقتك بنا.`,
           isRead: false,
         })
       : Promise.resolve(),
@@ -3207,8 +3207,8 @@ router.patch("/admin/agreements/:agreementId", requireAdmin(["super_admin"]), as
 
     if (decisionStatus === "approved") {
       const dueDate = firstOfNextMonth();
-      const monthlyRateSAR = parseFloat(process.env.SUBSCRIPTION_MONTHLY_RATE_SAR ?? "0");
-      const invoiceAmount = Number.isFinite(monthlyRateSAR) && monthlyRateSAR > 0 ? monthlyRateSAR : 0;
+      const monthlyRateUSD = parseFloat(process.env.SUBSCRIPTION_MONTHLY_RATE_USD ?? process.env.SUBSCRIPTION_MONTHLY_RATE_SAR ?? "0");
+      const invoiceAmount = Number.isFinite(monthlyRateUSD) && monthlyRateUSD > 0 ? monthlyRateUSD : 0;
       for (const restaurantId of restaurantIds) {
         const [existingInvoice] = await tx
           .select({ id: subscriptionInvoicesTable.id })

@@ -151,7 +151,7 @@ function RestaurantInvoicesTab({ restaurantId, restaurantName, adminRole }: { re
                       {inv.paidAt && <span className="text-muted-foreground">دفع: {fmt(inv.paidAt)}</span>}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-black text-sm">{inv.amount} ر.س</span>
+                      <span className="font-black text-sm">${inv.amount}</span>
                       <span className={`px-2 py-0.5 rounded-full border font-bold ${SUB_STATUS_COLOR[inv.status] ?? ""}`}>{SUB_STATUS[inv.status] ?? inv.status}</span>
                     </div>
                   </div>
@@ -174,7 +174,7 @@ function RestaurantInvoicesTab({ restaurantId, restaurantName, adminRole }: { re
                         <span className="text-muted-foreground">استحقاق: {fmt(inv.dueDate)}</span>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-black text-sm">{inv.amount} ر.س</span>
+                        <span className="font-black text-sm">${inv.amount}</span>
                         <span className={`px-2 py-0.5 rounded-full border font-bold ${SUB_STATUS_COLOR[inv.status] ?? ""}`}>{SUB_STATUS[inv.status] ?? inv.status}</span>
                       </div>
                     </div>
@@ -217,7 +217,7 @@ function buildInvoiceHTML(invoice: InvoicePDFData): string {
   const statusClr =
     invoice.status === "paid" ? "#059669" : invoice.status === "cancelled" ? "#6b7280" : "#d97706";
   const desc = invoice.notes || (invoice.type === "AD" ? "فاتورة إعلان" : "اشتراك في منصة سيت منيو");
-  const amountStr = invoice.amount > 0 ? `${invoice.amount} ريال` : "—";
+  const amountStr = invoice.amount > 0 ? `$${invoice.amount}` : "—";
   const dates = [
     { label: "تاريخ الإصدار", val: fmt(invoice.createdAt) },
     { label: "تاريخ الاستحقاق", val: fmt(invoice.dueDate) },
@@ -387,7 +387,7 @@ function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: 
               <tbody>
                 <tr className="border-b">
                   <td className="py-4 leading-relaxed text-sm max-w-xs">{invoice.notes || "اشتراك في منصة سيت منيو"}</td>
-                  <td className="py-4 text-left font-black whitespace-nowrap">{invoice.amount > 0 ? `${invoice.amount} ريال` : "—"}</td>
+                  <td className="py-4 text-left font-black whitespace-nowrap">{invoice.amount > 0 ? `$${invoice.amount}` : "—"}</td>
                 </tr>
               </tbody>
             </table>
@@ -397,7 +397,7 @@ function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: 
               <div className="bg-primary/5 rounded-xl px-6 py-4 min-w-52">
                 <div className="flex justify-between items-center gap-8">
                   <span className="font-bold text-sm">الإجمالي</span>
-                  <span className="text-xl font-black text-primary">{invoice.amount > 0 ? `${invoice.amount} ريال` : "—"}</span>
+                  <span className="text-xl font-black text-primary">{invoice.amount > 0 ? `$${invoice.amount}` : "—"}</span>
                 </div>
               </div>
             </div>
@@ -1534,7 +1534,7 @@ function AdminRestaurantDetailPanel({
                         <DollarSign className="h-4 w-4" />
                       </div>
                       <p className="text-xl font-black text-teal-700">{Number((r as { totalPaidRevenue?: number }).totalPaidRevenue).toLocaleString("ar-SA")}</p>
-                      <p className="text-xs text-muted-foreground">إيرادات مدفوعة (ر.س)</p>
+                      <p className="text-xs text-muted-foreground">إيرادات مدفوعة (USD)</p>
                     </div>
                   )}
                 </div>
@@ -2138,7 +2138,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {
         onSuccess: () => {
           invalidateAll();
-          toast({ title: `✅ تم تسجيل دفع الفاتورة — ${adPayConfirm.amount.toLocaleString("ar-SA")} ريال` });
+          toast({ title: `✅ تم تسجيل دفع الفاتورة — $${adPayConfirm.amount.toLocaleString("en-US")}` });
           setAdPayConfirm(null);
         },
         onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر تسجيل الدفع" }),
@@ -2250,7 +2250,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {
         onSuccess: () => {
           invalidateAll();
-          toast({ title: `✅ تم تفعيل الاشتراك — ${days} يوم | ${amount.toLocaleString("ar-SA")} ريال` });
+          toast({ title: `✅ تم تفعيل الاشتراك — ${days} يوم | $${amount.toLocaleString("en-US")}` });
           setSubPayConfirm(null);
         },
         onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر تفعيل الاشتراك" }),
@@ -2287,7 +2287,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {
         onSuccess: () => {
           invalidateAll();
-          toast({ title: "تم إصدار فاتورة الاشتراك", description: `المبلغ: ${Number(amount).toLocaleString("ar-SA")} ر.س` });
+          toast({ title: "تم إصدار فاتورة الاشتراك", description: `المبلغ: $${Number(amount).toLocaleString("en-US")}` });
           setShowSubscriptionInvoiceForm(false);
           setSubscriptionInvoiceForm({ restaurantId: "", amount: "", dueDate: "", notes: "" });
         },
@@ -2619,7 +2619,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           { label: "إجمالي الزيارات", value: (overview as { totalVisitClicks?: number }).totalVisitClicks ?? 0, icon: Eye, action: "interactions", color: "bg-violet-100 text-violet-600", numColor: "text-violet-600", format: "number" },
           { label: "نقرات التفاعل", value: overview.totalCallClicks + overview.totalLocationClicks + (overview.totalShareClicks ?? 0), icon: Activity, action: "interactions", color: "bg-blue-100 text-blue-600", numColor: "text-blue-600", format: "number" },
           { label: "تفاعلات اليوم", value: (overview as { todayEvents?: number }).todayEvents ?? 0, icon: TrendingUp, action: "interactions", color: "bg-cyan-100 text-cyan-600", numColor: "text-cyan-600", format: "number" },
-          { label: "سعر الاشتراك/شهر", value: (overview as { subscriptionPriceSar?: number }).subscriptionPriceSar ?? 0, icon: DollarSign, action: "subscription-invoices", color: "bg-indigo-100 text-indigo-600", numColor: "text-indigo-600", format: "currency" },
+          { label: "سعر الاشتراك/شهر", value: overview.subscriptionPriceUsd ?? 0, icon: DollarSign, action: "subscription-invoices", color: "bg-indigo-100 text-indigo-600", numColor: "text-indigo-600", format: "currency" },
           { label: "طلبات معلقة", value: overview.pendingApprovals, icon: Calendar, action: "pending-approvals", color: "bg-amber-100 text-amber-600", numColor: "text-amber-600", format: "number" },
           { label: "تحتاج مراجعة", value: overview.pendingReApprovals ?? 0, icon: AlertTriangle, action: "needs-review", color: "bg-orange-100 text-orange-600", numColor: "text-orange-600", format: "number" },
           { label: "إجمالي الكفيهات", value: (overview.restaurants ?? []).filter((r) => r.kind === "cafe").length, icon: Store, action: "cafes", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "number" },
@@ -2634,13 +2634,13 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           { label: "فواتير اشتراك متأخرة", value: (overview as { overdueSubscriptionInvoicesCount?: number }).overdueSubscriptionInvoicesCount ?? 0, icon: AlertTriangle, action: "subscription-invoices-overdue", color: "bg-red-100 text-red-600", numColor: "text-red-700", format: "number" },
           { label: "فواتير إعلانات معلقة", value: (overview as { pendingAdInvoices?: number }).pendingAdInvoices ?? 0, icon: Megaphone, action: "ad-invoices-pending", color: "bg-rose-50 text-rose-700", numColor: "text-rose-700", format: "number" },
           { label: "فواتير إعلانات متأخرة", value: (overview as { overdueAdInvoicesCount?: number }).overdueAdInvoicesCount ?? 0, icon: AlertTriangle, action: "ad-invoices-overdue", color: "bg-red-50 text-red-700", numColor: "text-red-700", format: "number" },
-          { label: "الإيرادات الشهرية المتوقعة", value: Math.round(overview.activeSubscriptions * ((overview as { subscriptionPriceSar?: number }).subscriptionPriceSar ?? 0)), icon: DollarSign, action: "subscription-invoices", color: "bg-teal-50 text-teal-700", numColor: "text-teal-700", format: "currency" },
+          { label: "الإيرادات الشهرية المتوقعة", value: Math.round(overview.activeSubscriptions * (overview.subscriptionPriceUsd ?? 0)), icon: DollarSign, action: "subscription-invoices", color: "bg-teal-50 text-teal-700", numColor: "text-teal-700", format: "currency" },
           { label: "اشتراكات مُلغاة هذا الشهر", value: (overview as { churnedThisMonth?: number }).churnedThisMonth ?? 0, icon: TrendingUp, action: "expired-this-month", color: "bg-orange-100 text-orange-700", numColor: "text-orange-700", format: "number" },
           { label: "إيرادات اشتراك معلقة", value: (overview as { pendingSubscriptionRevenue?: number }).pendingSubscriptionRevenue ?? 0, icon: DollarSign, action: "subscription-invoices-pending", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "currency" },
         ] as const).map((kpi) => {
           const Icon = kpi.icon;
           const displayValue = kpi.format === "currency"
-            ? `${Number(kpi.value).toLocaleString("ar-SA")} ر.س`
+            ? `$${Number(kpi.value).toLocaleString("en-US")}`
             : kpi.format === "percent"
             ? `${Number(kpi.value).toLocaleString("ar-SA")}%`
             : Number(kpi.value).toLocaleString("ar-SA");
@@ -2780,7 +2780,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     contentStyle={{ borderRadius: "0.75rem", fontSize: "0.75rem", border: "1px solid var(--border)", background: "var(--background)" }}
                     formatter={(v: number, name: string) => {
                       const labels: Record<string, string> = { subscriptionRevenue: "اشتراكات", adRevenue: "إعلانات", revenue: "إجمالي" };
-                      return [`${v.toLocaleString("ar-SA")} ر.س`, labels[name] ?? name];
+                      return [`$${v.toLocaleString("en-US")}`, labels[name] ?? name];
                     }}
                   />
                   <Bar dataKey="subscriptionRevenue" name="subscriptionRevenue" stackId="rev" fill="hsl(142 76% 36%)" radius={[0, 0, 0, 0]} maxBarSize={28} />
@@ -2902,7 +2902,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="font-black text-sm text-foreground shrink-0">{req.restaurantName}</span>
                     <span className="text-xs text-amber-700 truncate">{req.notes || `${days} يوم`}</span>
-                    <span className="text-xs text-muted-foreground shrink-0">{amount} ريال</span>
+                    <span className="text-xs text-muted-foreground shrink-0">${amount}</span>
                   </div>
                   <div className="flex gap-2 shrink-0">
                     <button
@@ -3494,7 +3494,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                                     const amount = days * Number(subscriptionDailyRate || 25);
                                     updateSubscriptionInvoice.mutate(
                                       { invoiceId: req.id, data: { status: "paid", amount } },
-                                      { onSuccess: () => { invalidateAll(); toast({ title: `تمت الموافقة — ${days} يوم | المبلغ: ${amount} ريال` }); } }
+                                      { onSuccess: () => { invalidateAll(); toast({ title: `تمت الموافقة — ${days} يوم | المبلغ: $${amount}` }); } }
                                     );
                                   }}
                                   disabled={updateSubscriptionInvoice.isPending}
@@ -3563,7 +3563,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         const v = defaultAdPriceInput.trim();
                         setDefaultAdPrice(v);
                         localStorage.setItem("adDefaultPrice", v);
-                        toast({ title: `تم حفظ السعر الافتراضي: ${v} ريال` });
+                        toast({ title: `تم حفظ السعر الافتراضي: $${v}` });
                       }}
                       className="h-6 px-2 bg-amber-500 text-white rounded-lg text-[10px] font-black hover:bg-amber-600 transition-colors"
                     >
@@ -3670,7 +3670,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-muted-foreground">تكلفة الإعلان (ريال) *</label>
+                    <label className="text-xs font-bold text-muted-foreground">تكلفة الإعلان (USD) *</label>
                     <input
                       type="number"
                       min="1"
@@ -3871,7 +3871,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       return (
                         <TableRow className="bg-muted/10 font-black border-t-2">
                           <TableCell colSpan={6} className="text-right text-xs text-muted-foreground py-2">{filtered.length} إعلان</TableCell>
-                          <TableCell className="font-black text-primary py-2">{totalRevenue.toLocaleString("ar-SA")} ر.س</TableCell>
+                          <TableCell className="font-black text-primary py-2">${totalRevenue.toLocaleString("en-US")}</TableCell>
                           <TableCell colSpan={2} />
                         </TableRow>
                       );
@@ -3961,7 +3961,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         </div>
                       </TableCell>
                       <TableCell className="text-muted-foreground max-w-[140px] truncate">{inv.adTitle}</TableCell>
-                      <TableCell className="font-black whitespace-nowrap">{Number.isFinite(Number(inv.amount)) ? Number(inv.amount).toLocaleString("ar-SA") : "—"} ريال</TableCell>
+                      <TableCell className="font-black whitespace-nowrap">{Number.isFinite(Number(inv.amount)) ? `$${Number(inv.amount).toLocaleString("en-US")}` : "—"}</TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                         {(() => { const d = new Date(inv.dueDate); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })()}
                       </TableCell>
@@ -4048,7 +4048,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     return (
                       <TableRow className={`${adRowColor} font-bold`}>
                         <TableCell colSpan={2} className={`text-right font-black text-sm py-3 ${adTextColor}`}>{adTotalLabel} ({filtered.length})</TableCell>
-                        <TableCell className={`font-black whitespace-nowrap ${adTextColor}`}>{adFilteredTotal.toLocaleString("ar-SA")} ريال</TableCell>
+                        <TableCell className={`font-black whitespace-nowrap ${adTextColor}`}>${adFilteredTotal.toLocaleString("en-US")}</TableCell>
                         <TableCell colSpan={6} />
                       </TableRow>
                     );
@@ -4081,13 +4081,13 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   onChange={(e) => setSubscriptionDailyRateInput(e.target.value)}
                   className="w-16 bg-transparent text-sm font-black text-emerald-800 outline-none text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
-                <span className="text-xs text-emerald-600">ر.س</span>
+                <span className="text-xs text-emerald-600">USD</span>
                 <button
                   onClick={() => {
                     const v = subscriptionDailyRateInput.trim();
                     setSubscriptionDailyRate(v);
                     localStorage.setItem("subscriptionDailyRate", v);
-                    toast({ title: `تم حفظ سعر اليوم: ${v} ر.س` });
+                    toast({ title: `تم حفظ سعر اليوم: $${v}` });
                   }}
                   className="h-6 px-2 bg-emerald-500 text-white rounded-lg text-[10px] font-black hover:bg-emerald-600 transition-colors"
                 >
@@ -4192,7 +4192,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 <label className="text-xs font-bold text-muted-foreground mb-1 block">المنشأة</label>
                 <Select
                   value={subscriptionInvoiceForm.restaurantId}
-                  onValueChange={(v) => setSubscriptionInvoiceForm((f) => ({ ...f, restaurantId: v, amount: f.amount || String(overview?.subscriptionPriceSar ?? 500) }))}
+                  onValueChange={(v) => setSubscriptionInvoiceForm((f) => ({ ...f, restaurantId: v, amount: f.amount || String(overview?.subscriptionPriceUsd ?? 500) }))}
                 >
                   <SelectTrigger className="rounded-xl h-10">
                     <SelectValue placeholder="اختر المنشأة" />
@@ -4205,7 +4205,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 </Select>
               </div>
               <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">المبلغ (ريال)</label>
+                <label className="text-xs font-bold text-muted-foreground mb-1 block">المبلغ (USD)</label>
                 <input
                   type="number"
                   min="1"
@@ -4213,7 +4213,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   value={subscriptionInvoiceForm.amount}
                   onChange={(e) => setSubscriptionInvoiceForm((f) => ({ ...f, amount: e.target.value }))}
                   className="w-full h-10 px-3 rounded-xl border bg-white text-sm"
-                  placeholder={String(overview?.subscriptionPriceSar ?? 500)}
+                  placeholder={String(overview?.subscriptionPriceUsd ?? 500)}
                 />
               </div>
               <div>
@@ -4286,7 +4286,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         </div>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{inv.cityNameAr ?? "—"}</TableCell>
-                      <TableCell className="font-black whitespace-nowrap">{Number.isFinite(Number(inv.amount)) ? Number(inv.amount).toLocaleString("ar-SA") : "—"} ريال</TableCell>
+                      <TableCell className="font-black whitespace-nowrap">{Number.isFinite(Number(inv.amount)) ? `$${Number(inv.amount).toLocaleString("en-US")}` : "—"}</TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                         {(() => { const d = new Date(inv.dueDate); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })()}
                       </TableCell>
@@ -4385,7 +4385,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     return (
                       <TableRow className={`${rowColor} font-bold`}>
                         <TableCell colSpan={2} className={`text-right font-black text-sm py-3 ${textColor}`}>{totalLabel} ({filtered.length})</TableCell>
-                        <TableCell className={`font-black whitespace-nowrap ${textColor}`}>{filteredTotal.toLocaleString("ar-SA")} ريال</TableCell>
+                        <TableCell className={`font-black whitespace-nowrap ${textColor}`}>${filteredTotal.toLocaleString("en-US")}</TableCell>
                         <TableCell colSpan={6} />
                       </TableRow>
                     );
@@ -4967,7 +4967,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               </div>
               <div className="flex items-center justify-between text-sm border-t border-blue-200 pt-2 mt-2">
                 <span className="text-muted-foreground font-bold">المبلغ</span>
-                <span className="font-black text-blue-800 text-base">{adPayConfirm.amount.toLocaleString("ar-SA")} ريال</span>
+                <span className="font-black text-blue-800 text-base">${adPayConfirm.amount.toLocaleString("en-US")}</span>
               </div>
             </div>
             <div className="flex gap-3">
@@ -5015,7 +5015,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               </div>
               <div className="flex items-center justify-between text-sm border-t border-emerald-200 pt-2 mt-2">
                 <span className="text-muted-foreground font-bold">المبلغ المحتسب</span>
-                <span className="font-black text-emerald-800 text-base">{subPayConfirm.amount.toLocaleString("ar-SA")} ريال</span>
+                <span className="font-black text-emerald-800 text-base">${subPayConfirm.amount.toLocaleString("en-US")}</span>
               </div>
             </div>
             <div className="flex gap-3">
@@ -5166,7 +5166,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   </div>
                 </div>
                 <div className="rounded-xl bg-muted/40 p-3">
-                  <div className="text-xs text-muted-foreground mb-1">التكلفة (ريال)</div>
+                  <div className="text-xs text-muted-foreground mb-1">التكلفة (USD)</div>
                   <div className="flex items-center gap-1">
                     <input
                       type="number"
@@ -5176,7 +5176,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       className="w-full bg-transparent font-black text-primary text-base outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       placeholder="0"
                     />
-                    <span className="text-xs text-muted-foreground shrink-0">ر</span>
+                    <span className="text-xs text-muted-foreground shrink-0">$</span>
                   </div>
                 </div>
               </div>
@@ -5216,7 +5216,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
             </div>
             <p className="text-sm text-muted-foreground">{invoiceDialog.title}</p>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-muted-foreground">المبلغ (ريال)</label>
+              <label className="text-xs font-bold text-muted-foreground">المبلغ (USD)</label>
               <div className="flex items-center gap-2 border-2 rounded-xl px-4 h-12 focus-within:border-primary transition-colors">
                 <input
                   type="number"
@@ -5228,11 +5228,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   placeholder="0"
                   autoFocus
                 />
-                <span className="text-sm text-muted-foreground">ريال</span>
+                <span className="text-sm text-muted-foreground">USD</span>
               </div>
               {defaultAdPrice && (
                 <p className="text-xs text-amber-600 font-medium">
-                  السعر الافتراضي: {defaultAdPrice} ريال
+                  السعر الافتراضي: ${defaultAdPrice}
                   {invoiceDialog.amount !== defaultAdPrice && (
                     <button onClick={() => setInvoiceDialog((d) => d ? { ...d, amount: defaultAdPrice } : d)} className="mr-2 underline">إعادة تعيين</button>
                   )}

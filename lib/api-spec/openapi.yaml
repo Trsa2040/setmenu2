@@ -3644,7 +3644,7 @@ components:
         amount:
           type: integer
           minimum: 1
-          description: Invoice amount in SAR (must be positive)
+          description: Invoice amount in USD (must be positive)
         dueDate:
           type: string
           format: date
@@ -4805,7 +4805,7 @@ components:
         totalPaidRevenue:
           type: integer
           default: 0
-          description: Total SAR collected from paid subscription invoices for this restaurant
+          description: Total USD collected from paid subscription invoices for this restaurant
         siblingRestaurantsCount:
           type: integer
           default: 0
@@ -5042,15 +5042,15 @@ components:
         pendingSubscriptionRevenue:
           type: integer
           default: 0
-          description: Sum of all pending (unpaid) subscription invoice amounts in SAR
+          description: Sum of all pending (unpaid) subscription invoice amounts in USD
         todayEvents:
           type: integer
           default: 0
           description: Sum of all analytics event types recorded today across all restaurants
-        subscriptionPriceSar:
+        subscriptionPriceUsd:
           type: number
           default: 500
-          description: Current monthly subscription price in SAR
+          description: Current monthly subscription price in USD
         signupTrend:
           type: array
           items:
@@ -5102,7 +5102,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AdminRestaurantStatus"
-      required: [totalRestaurants, totalOwnerAccounts, activeOwnerAccounts, inactiveOwnerAccounts, totalCities, activeSubscriptions, expiringThisMonth, pendingApprovals, totalVisitClicks, totalCallClicks, totalLocationClicks, totalActiveAds, pendingSubscriptionRequests, pendingAdInvoices, overdueSubscriptionInvoicesCount, overdueAdInvoicesCount, newRestaurantsThisMonth, newOwnersThisMonth, totalRevenueThisMonth, unreadMessages, totalRevenue, revenueBreakdown, signupTrend, restaurantsByCity, restaurants, totalShareClicks, todayEvents, subscriptionPriceSar, topRestaurantsByVisits, recentlyRegistered]
+      required: [totalRestaurants, totalOwnerAccounts, activeOwnerAccounts, inactiveOwnerAccounts, totalCities, activeSubscriptions, expiringThisMonth, pendingApprovals, totalVisitClicks, totalCallClicks, totalLocationClicks, totalActiveAds, pendingSubscriptionRequests, pendingAdInvoices, overdueSubscriptionInvoicesCount, overdueAdInvoicesCount, newRestaurantsThisMonth, newOwnersThisMonth, totalRevenueThisMonth, unreadMessages, totalRevenue, revenueBreakdown, signupTrend, restaurantsByCity, restaurants, totalShareClicks, todayEvents, subscriptionPriceUsd, topRestaurantsByVisits, recentlyRegistered]
     BranchMessage:
       type: object
       properties:

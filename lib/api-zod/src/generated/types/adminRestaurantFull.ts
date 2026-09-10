@@ -43,7 +43,7 @@ export interface AdminRestaurantFull {
   requiresReApproval: boolean;
   /** First venue image URL */
   coverImageUrl?: string | null;
-  /** Total SAR collected from paid subscription invoices for this restaurant */
+  /** Total USD collected from paid subscription invoices for this restaurant */
   totalPaidRevenue?: number;
   /** Number of restaurants owned by the same owner (includes this one) */
   siblingRestaurantsCount?: number;

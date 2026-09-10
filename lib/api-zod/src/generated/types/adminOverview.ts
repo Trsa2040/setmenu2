@@ -59,12 +59,12 @@ export interface AdminOverview {
   expiring7DaysCount?: number;
   /** Subscriptions that expired (status=expired, endDate this month) during the current calendar month */
   churnedThisMonth?: number;
-  /** Sum of all pending (unpaid) subscription invoice amounts in SAR */
+  /** Sum of all pending (unpaid) subscription invoice amounts in USD */
   pendingSubscriptionRevenue?: number;
   /** Sum of all analytics event types recorded today across all restaurants */
   todayEvents: number;
-  /** Current monthly subscription price in SAR */
-  subscriptionPriceSar: number;
+  /** Current monthly subscription price in USD */
+  subscriptionPriceUsd: number;
   signupTrend: AdminOverviewSignupTrendItem[];
   /** Active/approved restaurant count grouped by city, sorted descending */
   restaurantsByCity: AdminOverviewRestaurantsByCityItem[];

@@ -202,7 +202,7 @@ function printAgreement(agreement: Agreement): void {
     ["تاريخ البداية", agreement.startDate],
     ["تاريخ النهاية", agreement.endDate],
     ["الخطة / الباقة", agreement.subscriptionPlan],
-    ["المبلغ (ر.س)", agreement.amountSar],
+    ["المبلغ (USD)", agreement.amountSar],
     ["تاريخ التوقيع", agreement.signedAt ? new Date(agreement.signedAt).toLocaleString("ar-SA") : null],
     ["اسم الموقّع", agreement.signedByName],
     ["صفة الموقّع", agreement.signedByTitle],
@@ -734,7 +734,7 @@ export function CompanySettingsAndAgreementsTab({ restaurants }: { restaurants: 
                     <InputField label="تاريخ البداية" value={agreementForm.startDate} onChange={(value) => updateAgreementForm("startDate", value)} type="date" required dir="ltr" />
                     <InputField label="تاريخ النهاية" value={agreementForm.endDate} onChange={(value) => updateAgreementForm("endDate", value)} type="date" dir="ltr" />
                     <InputField label="الخطة / الباقة" value={agreementForm.subscriptionPlan} onChange={(value) => updateAgreementForm("subscriptionPlan", value)} />
-                    <InputField label="المبلغ (ر.س)" value={agreementForm.amountSar} onChange={(value) => updateAgreementForm("amountSar", value)} type="number" dir="ltr" />
+                    <InputField label="المبلغ (USD)" value={agreementForm.amountSar} onChange={(value) => updateAgreementForm("amountSar", value)} type="number" dir="ltr" />
                   </div>
                 </div>
                 <div>

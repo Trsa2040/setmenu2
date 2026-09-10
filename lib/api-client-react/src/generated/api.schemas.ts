@@ -257,7 +257,7 @@ export const CreateSubscriptionInvoiceRequestStatus = {
 export interface CreateSubscriptionInvoiceRequest {
   restaurantId: number;
   /**
-   * Invoice amount in SAR (must be positive)
+   * Invoice amount in USD (must be positive)
    * @minimum 1
    */
   amount: number;
@@ -1023,7 +1023,7 @@ export interface AdminRestaurantFull {
   requiresReApproval: boolean;
   /** First venue image URL */
   coverImageUrl?: string | null;
-  /** Total SAR collected from paid subscription invoices for this restaurant */
+  /** Total USD collected from paid subscription invoices for this restaurant */
   totalPaidRevenue?: number;
   /** Number of restaurants owned by the same owner (includes this one) */
   siblingRestaurantsCount?: number;
@@ -1153,12 +1153,12 @@ export interface AdminOverview {
   expiring7DaysCount?: number;
   /** Subscriptions that expired (status=expired, endDate this month) during the current calendar month */
   churnedThisMonth?: number;
-  /** Sum of all pending (unpaid) subscription invoice amounts in SAR */
+  /** Sum of all pending (unpaid) subscription invoice amounts in USD */
   pendingSubscriptionRevenue?: number;
   /** Sum of all analytics event types recorded today across all restaurants */
   todayEvents: number;
-  /** Current monthly subscription price in SAR */
-  subscriptionPriceSar: number;
+  /** Current monthly subscription price in USD */
+  subscriptionPriceUsd: number;
   signupTrend: AdminOverviewSignupTrendItem[];
   /** Active/approved restaurant count grouped by city, sorted descending */
   restaurantsByCity: AdminOverviewRestaurantsByCityItem[];

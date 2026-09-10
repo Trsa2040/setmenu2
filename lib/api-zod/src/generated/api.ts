@@ -2323,7 +2323,7 @@ export const CreateSubscriptionInvoiceBody = zod.object({
   amount: zod
     .number()
     .min(1)
-    .describe("Invoice amount in SAR (must be positive)"),
+    .describe("Invoice amount in USD (must be positive)"),
   dueDate: zod.coerce.date(),
   notes: zod.string().optional(),
   status: zod
@@ -2684,7 +2684,7 @@ export const getAdminOverviewResponseExpiring7DaysCountDefault = 0;
 export const getAdminOverviewResponseChurnedThisMonthDefault = 0;
 export const getAdminOverviewResponsePendingSubscriptionRevenueDefault = 0;
 export const getAdminOverviewResponseTodayEventsDefault = 0;
-export const getAdminOverviewResponseSubscriptionPriceSarDefault = 500;
+export const getAdminOverviewResponseSubscriptionPriceUsdDefault = 500;
 export const getAdminOverviewResponseSignupTrendItemOwnersDefault = 0;
 export const getAdminOverviewResponseRestaurantsItemRequiresReApprovalDefault = false;
 
@@ -2800,7 +2800,7 @@ export const GetAdminOverviewResponse = zod.object({
     .number()
     .default(getAdminOverviewResponsePendingSubscriptionRevenueDefault)
     .describe(
-      "Sum of all pending (unpaid) subscription invoice amounts in SAR",
+      "Sum of all pending (unpaid) subscription invoice amounts in USD",
     ),
   todayEvents: zod
     .number()
@@ -2808,10 +2808,10 @@ export const GetAdminOverviewResponse = zod.object({
     .describe(
       "Sum of all analytics event types recorded today across all restaurants",
     ),
-  subscriptionPriceSar: zod
+  subscriptionPriceUsd: zod
     .number()
-    .default(getAdminOverviewResponseSubscriptionPriceSarDefault)
-    .describe("Current monthly subscription price in SAR"),
+    .default(getAdminOverviewResponseSubscriptionPriceUsdDefault)
+    .describe("Current monthly subscription price in USD"),
   signupTrend: zod.array(
     zod.object({
       day: zod.string(),
@@ -3218,7 +3218,7 @@ export const AdminUpdateRestaurantProfileResponse = zod.object({
     .number()
     .default(adminUpdateRestaurantProfileResponseTotalPaidRevenueDefault)
     .describe(
-      "Total SAR collected from paid subscription invoices for this restaurant",
+      "Total USD collected from paid subscription invoices for this restaurant",
     ),
   siblingRestaurantsCount: zod
     .number()
@@ -3458,7 +3458,7 @@ export const GetAdminRestaurantFullResponse = zod.object({
     .number()
     .default(getAdminRestaurantFullResponseTotalPaidRevenueDefault)
     .describe(
-      "Total SAR collected from paid subscription invoices for this restaurant",
+      "Total USD collected from paid subscription invoices for this restaurant",
     ),
   siblingRestaurantsCount: zod
     .number()

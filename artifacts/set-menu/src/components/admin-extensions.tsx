@@ -1056,7 +1056,7 @@ function OwnerDetailDialog({
                 { label: "رقم السجل التجاري", value: owner.commercialRegNumber ?? "—" },
                 { label: "الرقم الضريبي", value: owner.vatNumber ?? "—" },
                 { label: "تاريخ التسجيل", value: new Date(owner.createdAt).toLocaleDateString("ar-SA") },
-                { label: "إجمالي الإيرادات المدفوعة", value: (owner as { totalRevenuePaid?: number }).totalRevenuePaid != null ? `${Number((owner as { totalRevenuePaid?: number }).totalRevenuePaid).toLocaleString("ar-SA")} ر.س` : "—" },
+                { label: "إجمالي الإيرادات المدفوعة", value: (owner as { totalRevenuePaid?: number }).totalRevenuePaid != null ? `$${Number((owner as { totalRevenuePaid?: number }).totalRevenuePaid).toLocaleString("en-US")}` : "—" },
               ].map((item) => (
                 <div key={item.label} className="rounded-xl bg-muted/40 p-3">
                   <div className="text-xs text-muted-foreground mb-0.5">{item.label}</div>
@@ -1127,7 +1127,7 @@ function OwnerDetailDialog({
                           <p className="text-xs text-muted-foreground">استحقاق: {new Date(inv.dueDate).toLocaleDateString("ar-SA")}</p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-black text-sm">{inv.amount} ر.س</span>
+                          <span className="font-black text-sm">${inv.amount}</span>
                           <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${statusColors[inv.status] ?? ""}`}>{statusLabel[inv.status] ?? inv.status}</span>
                         </div>
                       </div>
@@ -1396,7 +1396,7 @@ export function OwnerAccountsTab({
                   </TableCell>
                   <TableCell className="text-sm whitespace-nowrap font-bold text-teal-700">
                     {(owner as { totalRevenuePaid?: number }).totalRevenuePaid != null
-                      ? `${Number((owner as { totalRevenuePaid?: number }).totalRevenuePaid).toLocaleString("ar-SA")} ر.س`
+                      ? `$${Number((owner as { totalRevenuePaid?: number }).totalRevenuePaid).toLocaleString("en-US")}`
                       : "—"}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground whitespace-nowrap">

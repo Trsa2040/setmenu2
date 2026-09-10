@@ -10,7 +10,7 @@ import type { CreateSubscriptionInvoiceRequestStatus } from "./createSubscriptio
 export interface CreateSubscriptionInvoiceRequest {
   restaurantId: number;
   /**
-   * Invoice amount in SAR (must be positive)
+   * Invoice amount in USD (must be positive)
    * @minimum 1
    */
   amount: number;
