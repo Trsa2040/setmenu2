@@ -1,5 +1,5 @@
 - [Admin auth system](admin-auth-system.md) — admin_accounts table, requireAdmin middleware, audit log helper, useGetAdminMe requires queryKey in options.
-- [Set Menu registration flow](set-menu-registration.md) — complete multi-section registration form lives at /management/register; API route saves email/passwordHash/commercialRegImageUrl, inserts venue images + meal packages.
+- [Set Menu registration flow](set-menu-registration.md) — vendor registration atomically creates the owner, first establishment, analytics, default meal packages, and pending registration agreement.
 - [Admin table JSX fragments](admin-jsx-pattern.md) — when mapping rows with an optional sub-row (e.g. commercial reg preview row), use React.Fragment with explicit key instead of <> to avoid JSX closing-tag mismatch errors.
 - [Drizzle date serialization](drizzle-date-fix.md) — Drizzle returns Date objects for timestamp columns; always .toISOString() before passing to Zod string schemas to avoid runtime ZodError "received date, expected string".
 - [Set Menu routing structure](set-menu-routing.md) — visitor app at / /cafes /restaurant/:id /favorites (VisitorLayout); vendor at /vendor/*; admin at /admin; legacy /management/* redirects.

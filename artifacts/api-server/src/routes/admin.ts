@@ -3169,7 +3169,67 @@ router.patch("/admin/agreements/:agreementId", requireAdmin(["super_admin"]), as
   if (nextEndDate && String(nextEndDate) < String(nextStartDate)) { res.status(400).json({ error: "تاريخ النهاية لا يمكن أن يسبق تاريخ البداية" }); return; }
   if (Object.keys(updates).length === 1) { res.status(400).json({ error: "لم يتم توفير أي بيانات للتحديث" }); return; }
 
-  await db.update(agreementsTable).set(updates).where(eq(agreementsTable.id, agreementId));
+  const decisionStatus = updates.status === "active"
+    ? "approved"
+    : updates.status === "cancelled"
+      ? "rejected"
+      : null;
+  await db.transaction(async (tx) => {
+    await tx.update(agreementsTable).set(updates).where(eq(agreementsTable.id, agreementId));
+
+    if (
+      existing.agreementType !== "registration_acceptance"
+      || !existing.ownerAccountId
+      || !decisionStatus
+    ) return;
+
+    const initialRestaurants = await tx
+      .select({ id: restaurantsTable.id })
+      .from(restaurantsTable)
+      .where(and(
+        eq(restaurantsTable.ownerAccountId, existing.ownerAccountId),
+        isNull(restaurantsTable.deletedAt),
+        inArray(restaurantsTable.approvalStatus, ["draft", "pending"]),
+      ));
+    if (initialRestaurants.length === 0) return;
+
+    const restaurantIds = initialRestaurants.map((restaurant) => restaurant.id);
+    await tx
+      .update(restaurantsTable)
+      .set({
+        approvalStatus: decisionStatus,
+        subscriptionStatus: decisionStatus === "approved" ? "active" : "expired",
+        subscriptionEndsAt: lastOfCurrentMonth(),
+        rejectionReason: decisionStatus === "rejected" ? "لم تتم الموافقة على طلب التسجيل" : null,
+        updatedAt: new Date(),
+      })
+      .where(inArray(restaurantsTable.id, restaurantIds));
+
+    if (decisionStatus === "approved") {
+      const dueDate = firstOfNextMonth();
+      const monthlyRateSAR = parseFloat(process.env.SUBSCRIPTION_MONTHLY_RATE_SAR ?? "0");
+      const invoiceAmount = Number.isFinite(monthlyRateSAR) && monthlyRateSAR > 0 ? monthlyRateSAR : 0;
+      for (const restaurantId of restaurantIds) {
+        const [existingInvoice] = await tx
+          .select({ id: subscriptionInvoicesTable.id })
+          .from(subscriptionInvoicesTable)
+          .where(and(
+            eq(subscriptionInvoicesTable.restaurantId, restaurantId),
+            eq(subscriptionInvoicesTable.dueDate, dueDate),
+          ))
+          .limit(1);
+        if (!existingInvoice) {
+          await tx.insert(subscriptionInvoicesTable).values({
+            restaurantId,
+            amount: invoiceAmount,
+            dueDate,
+            status: "pending",
+            notes: `فاتورة تلقائية عند اعتماد طلب التسجيل | تاريخ الاعتماد: ${new Date().toISOString().slice(0, 10)}`,
+          });
+        }
+      }
+    }
+  });
   const updated = await getAgreementForAdmin(agreementId);
   const secondaryTasks: Promise<unknown>[] = [
     logAudit(req, "agreement_update", {
@@ -3179,11 +3239,6 @@ router.patch("/admin/agreements/:agreementId", requireAdmin(["super_admin"]), as
       details: `Updated fields: ${Object.keys(updates).filter((key) => key !== "updatedAt").join(", ")}`,
     }),
   ];
-  const decisionStatus = updates.status === "active"
-    ? "approved"
-    : updates.status === "cancelled"
-      ? "rejected"
-      : null;
   if (
     existing.agreementType === "registration_acceptance"
     && existing.ownerAccountId

@@ -1,4 +1,4 @@
-import { useGetOwnerRegistrationAgreement, useRegisterOwnerAccount } from "@workspace/api-client-react";
+import { useGetOwnerRegistrationAgreement, useListCities, useRegisterOwnerAccount } from "@workspace/api-client-react";
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import {
   Building2, ChevronLeft, Eye, EyeOff, Loader2, ShieldCheck,
-  FileText, Phone, Mail, Lock, Hash, Receipt,
+  FileText, Phone, Mail, Lock, Hash, Receipt, MapPin, Image,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ImageUploadButton } from "@/components/image-upload";
@@ -44,6 +44,7 @@ export default function RegisterPage() {
   const { toast } = useToast();
   const registerMutation = useRegisterOwnerAccount();
   const agreementQuery = useGetOwnerRegistrationAgreement();
+  const { data: cities = [], isLoading: citiesLoading } = useListCities();
   const { user } = useAuth();
   const [, navigate] = useLocation();
 
@@ -57,11 +58,16 @@ export default function RegisterPage() {
   const [confirmBlurred, setConfirmBlurred] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [crFileUrl, setCrFileUrl] = useState("");
+  const [logoUrl, setLogoUrl] = useState("");
   const [isUploadingCr, setIsUploadingCr] = useState(false);
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [form, setForm] = useState({
     companyName: "",
+    establishmentName: "",
+    cityId: "",
+    kind: "restaurant" as "restaurant" | "cafe" | "both",
     email: "",
     phone: "",
     password: "",
@@ -83,10 +89,14 @@ export default function RegisterPage() {
     const trimmedEmail = form.email.trim().toLowerCase();
     const trimmedPhone = form.phone.trim().replace(/\s/g, "");
     const trimmedName  = form.companyName.trim();
+    const trimmedEstablishmentName = form.establishmentName.trim();
     const registrationAgreement = agreementQuery.data;
 
     const errs: Record<string, string> = {};
     if (!trimmedName)      errs.companyName = "اسم الشركة مطلوب";
+    if (!trimmedEstablishmentName) errs.establishmentName = "اسم المنشأة مطلوب";
+    if (!form.cityId) errs.cityId = "اختر المدينة";
+    if (!logoUrl) errs.logoUrl = "يرجى رفع شعار المنشأة";
     if (!trimmedEmail)     errs.email = "البريد الإلكتروني مطلوب";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) errs.email = "البريد الإلكتروني غير صالح";
     if (!trimmedPhone)     errs.phone = "رقم الهاتف مطلوب";
@@ -110,6 +120,10 @@ export default function RegisterPage() {
       {
         data: {
           companyName: trimmedName,
+          establishmentName: trimmedEstablishmentName,
+          cityId: Number(form.cityId),
+          kind: form.kind,
+          logoUrl,
           email: trimmedEmail,
           phone: trimmedPhone,
           password: form.password,
@@ -306,7 +320,85 @@ export default function RegisterPage() {
         </CardContent>
         </Card>
 
-        {/* ── 2. البيانات التجارية والتوثيق ── */}
+        {/* ── 2. بيانات المنشأة الأولى ── */}
+        <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
+          <CardHeader className="border-b px-6 py-4 bg-muted/30">
+            <CardTitle className="font-black text-base flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-primary" />
+              بيانات المنشأة الأولى
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Field label="اسم المنشأة" required filled={!!form.establishmentName} icon={Building2}>
+                <input
+                  className={cn(inputCls, fieldErrors.establishmentName && "border-red-400")}
+                  placeholder="مثال: مطعم الأفق"
+                  value={form.establishmentName}
+                  onChange={(event) => {
+                    set("establishmentName")(event);
+                    if (fieldErrors.establishmentName) setFieldErrors((current) => ({ ...current, establishmentName: "" }));
+                  }}
+                  maxLength={100}
+                />
+                {fieldErrors.establishmentName && <p className="text-xs text-red-500 mt-1">{fieldErrors.establishmentName}</p>}
+              </Field>
+
+              <Field label="المدينة" required filled={!!form.cityId} icon={MapPin}>
+                <select
+                  className={cn(inputCls, fieldErrors.cityId && "border-red-400")}
+                  value={form.cityId}
+                  onChange={(event) => {
+                    setForm((current) => ({ ...current, cityId: event.target.value }));
+                    if (fieldErrors.cityId) setFieldErrors((current) => ({ ...current, cityId: "" }));
+                  }}
+                  disabled={citiesLoading}
+                >
+                  <option value="">{citiesLoading ? "جارٍ تحميل المدن..." : "اختر المدينة"}</option>
+                  {cities.map((city) => <option key={city.id} value={city.id}>{city.nameAr}</option>)}
+                </select>
+                {fieldErrors.cityId && <p className="text-xs text-red-500 mt-1">{fieldErrors.cityId}</p>}
+              </Field>
+
+              <Field label="نوع المنشأة" required filled icon={Building2}>
+                <select
+                  className={inputCls}
+                  value={form.kind}
+                  onChange={(event) => setForm((current) => ({
+                    ...current,
+                    kind: event.target.value as "restaurant" | "cafe" | "both",
+                  }))}
+                >
+                  <option value="restaurant">مطعم</option>
+                  <option value="cafe">مقهى</option>
+                  <option value="both">مطعم ومقهى</option>
+                </select>
+              </Field>
+
+              <Field label="شعار المنشأة" required filled={!!logoUrl} icon={Image}>
+                <ImageUploadButton
+                  onUploaded={(url) => {
+                    setLogoUrl(url);
+                    setIsUploadingLogo(false);
+                    if (fieldErrors.logoUrl) setFieldErrors((current) => ({ ...current, logoUrl: "" }));
+                  }}
+                  existingUrl={logoUrl}
+                  onRemove={() => setLogoUrl("")}
+                  onUploadStart={() => setIsUploadingLogo(true)}
+                  label="ارفع شعار المنشأة"
+                  required
+                  aspectRatio={1}
+                  maxWidth={800}
+                  maxHeight={800}
+                  fit="contain"
+                />
+                {fieldErrors.logoUrl && <p className="text-xs text-red-500 mt-1">{fieldErrors.logoUrl}</p>}
+              </Field>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* ── 3. البيانات التجارية والتوثيق ── */}
         <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
         <CardHeader className="border-b px-6 py-4 bg-muted/30">
           <CardTitle className="font-black text-base flex items-center gap-2">
@@ -383,7 +475,7 @@ export default function RegisterPage() {
         </CardContent>
         </Card>
 
-        {/* ── 3. اتفاقية التسجيل ── */}
+        {/* ── 4. اتفاقية التسجيل ── */}
         <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
         <CardHeader className="border-b px-6 py-4 bg-muted/30">
           <CardTitle className="font-black text-base flex items-center gap-2">
@@ -426,11 +518,11 @@ export default function RegisterPage() {
         </CardContent>
         </Card>
 
-        {/* ── 4. Submit ── */}
+        {/* ── 5. Submit ── */}
         <div className="space-y-3">
           <Button
             type="submit"
-            disabled={registerMutation.isPending || !termsAccepted || !passwordIsStrong || isUploadingCr || agreementQuery.isLoading || agreementQuery.isError || !agreementQuery.data}
+            disabled={registerMutation.isPending || !termsAccepted || !passwordIsStrong || isUploadingCr || isUploadingLogo || citiesLoading || agreementQuery.isLoading || agreementQuery.isError || !agreementQuery.data}
             className="w-full h-12 rounded-2xl font-bold text-base shadow-lg shadow-primary/25 gap-2"
           >
             {registerMutation.isPending ? (
@@ -441,7 +533,7 @@ export default function RegisterPage() {
           </Button>
 
           <div className="rounded-xl bg-blue-50 border border-blue-200 p-4 text-sm text-blue-700 text-center leading-6">
-            بعد إنشاء الحساب سنرسل رابط تأكيد إلى بريدك الإلكتروني. فعّل البريد أولًا، ثم سجّل الدخول لإدارة منشأتك.
+            بعد إنشاء الحساب والمنشأة سنرسل رابط تأكيد إلى بريدك الإلكتروني. بعد تأكيد البريد انتظر موافقة الإدارة، وسيصلك القرار عبر البريد.
           </div>
 
           <div className="text-center">

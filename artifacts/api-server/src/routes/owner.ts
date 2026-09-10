@@ -95,6 +95,19 @@ router.post("/owner/register", async (req, res): Promise<void> => {
   if (trimCompany.length > 100) {
     res.status(400).json({ error: "اسم الشركة لا يتجاوز 100 حرف" }); return;
   }
+  const trimEstablishmentName = body.data.establishmentName.trim();
+  if (!trimEstablishmentName) {
+    res.status(400).json({ error: "اسم المنشأة مطلوب" }); return;
+  }
+  if (trimEstablishmentName.length > 100) {
+    res.status(400).json({ error: "اسم المنشأة لا يتجاوز 100 حرف" }); return;
+  }
+  if (!["restaurant", "cafe", "both"].includes(body.data.kind)) {
+    res.status(400).json({ error: "نوع المنشأة غير صالح" }); return;
+  }
+  if (!isManagedPrivateObjectPath(body.data.logoUrl)) {
+    res.status(400).json({ error: "يجب رفع شعار المنشأة عبر المنصة" }); return;
+  }
   const trimPhone = body.data.phone.trim();
   if (!/^(05\d{8}|\+9665\d{8})$/.test(trimPhone)) {
     res.status(400).json({ error: "رقم الجوال يجب أن يكون بالصيغة السعودية (05XXXXXXXX أو +9665XXXXXXXX)" }); return;
@@ -134,6 +147,38 @@ router.post("/owner/register", async (req, res): Promise<void> => {
     res.status(409).json({ error: "رقم السجل التجاري مسجّل مسبقاً لحساب آخر" });
     return;
   }
+  const [existingRestaurantByCR] = await db
+    .select({ id: restaurantsTable.id })
+    .from(restaurantsTable)
+    .where(eq(restaurantsTable.commercialRegNumber, trimCR))
+    .limit(1);
+  if (existingRestaurantByCR) {
+    recordFailure(rlKey);
+    res.status(409).json({ error: "رقم السجل التجاري مسجّل مسبقاً لمنشأة أخرى" });
+    return;
+  }
+  const [existingRestaurantByName] = await db
+    .select({ id: restaurantsTable.id })
+    .from(restaurantsTable)
+    .where(and(
+      isNull(restaurantsTable.deletedAt),
+      sql`LOWER(TRIM(${restaurantsTable.name})) = LOWER(${trimEstablishmentName})`,
+    ))
+    .limit(1);
+  if (existingRestaurantByName) {
+    recordFailure(rlKey);
+    res.status(409).json({ error: "اسم المنشأة مستخدم مسبقاً" });
+    return;
+  }
+  const [registrationCity] = await db
+    .select({ id: citiesTable.id, isActive: citiesTable.isActive })
+    .from(citiesTable)
+    .where(eq(citiesTable.id, body.data.cityId))
+    .limit(1);
+  if (!registrationCity || !registrationCity.isActive) {
+    res.status(400).json({ error: "المدينة المحددة غير متاحة" });
+    return;
+  }
 
   // Password strength: min 8, must contain at least one digit and one special char
   if (body.data.password.length < 8) {
@@ -170,7 +215,15 @@ router.post("/owner/register", async (req, res): Promise<void> => {
   const acceptedUserAgent = (req.get("user-agent") ?? "").slice(0, 500) || null;
   const agreementStartDate = acceptedAt.toISOString().slice(0, 10);
 
-  let registration: { owner: typeof ownerAccountsTable.$inferSelect; agreement: typeof agreementsTable.$inferSelect };
+  const initialSubscriptionEndsAt = (() => {
+    const date = new Date();
+    return new Date(date.getFullYear(), date.getMonth() + 1, 0).toISOString().slice(0, 10);
+  })();
+  let registration: {
+    owner: typeof ownerAccountsTable.$inferSelect;
+    agreement: typeof agreementsTable.$inferSelect;
+    restaurant: typeof restaurantsTable.$inferSelect;
+  };
   try {
     registration = await db.transaction(async (tx) => {
       const [registrationAgreement] = await tx
@@ -223,7 +276,42 @@ router.post("/owner/register", async (req, res): Promise<void> => {
         acceptedUserAgent,
       }).returning();
 
-      return { owner: createdOwner, agreement: createdAgreement };
+      const [createdRestaurant] = await tx
+        .insert(restaurantsTable)
+        .values({
+          ownerAccountId: createdOwner.id,
+          cityId: body.data.cityId,
+          kind: body.data.kind,
+          name: trimEstablishmentName,
+          logoUrl: body.data.logoUrl,
+          summary: "",
+          phone: trimPhone,
+          googleMapsUrl: "",
+          email: null,
+          passwordHash: null,
+          commercialRegName: trimCompany,
+          commercialRegNumber: trimCR,
+          commercialRegImageUrl: body.data.commercialRegFileUrl,
+          approvalStatus: "pending",
+          subscriptionStatus: "expired",
+          subscriptionEndsAt: initialSubscriptionEndsAt,
+        })
+        .returning();
+
+      await tx.insert(restaurantAnalyticsTable).values({ restaurantId: createdRestaurant.id });
+      const slots = MEAL_TYPES_BY_KIND[body.data.kind] ?? MEAL_TYPES_BY_KIND.restaurant;
+      await tx.insert(mealPackagesTable).values(
+        slots.map((mealType) => ({
+          restaurantId: createdRestaurant.id,
+          mealType,
+          title: MEAL_LABELS[mealType] ?? mealType,
+          imageUrl: "",
+          price: 0,
+          shortDescription: "",
+        })),
+      );
+
+      return { owner: createdOwner, agreement: createdAgreement, restaurant: createdRestaurant };
     });
   } catch (error) {
     if (error instanceof RegistrationAgreementChangedError || error instanceof RegistrationAgreementHistoryConflictError) {

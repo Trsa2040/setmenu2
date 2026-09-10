@@ -11,13 +11,14 @@
  */
 
 import { describe, it, expect, afterAll, beforeAll } from "vitest";
-import { db, ownerAccountsTable } from "@workspace/db";
+import { citiesTable, db, ownerAccountsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
 const BASE = process.env.API_BASE_URL ?? "http://localhost:8080";
 const OWNER_EMAIL = process.env.TEST_OWNER_EMAIL ?? "owner-security-test@setmenu.app";
 const OWNER_PASS = process.env.TEST_OWNER_PASS ?? "Owner@Test2026";
 const TEMP_PASS = "TempOwner@9!";
+let registrationCityId = 0;
 
 /* ── helpers ─────────────────────────────────────────────────────────── */
 
@@ -66,6 +67,9 @@ async function restoreOriginalPassword(): Promise<void> {
 
 /* ── Register a dedicated test owner once, before all tests ──────────── */
 beforeAll(async () => {
+  const [city] = await db.select({ id: citiesTable.id }).from(citiesTable).where(eq(citiesTable.isActive, true)).limit(1);
+  if (!city) throw new Error("beforeAll: no city available for owner registration tests");
+  registrationCityId = city.id;
   // Recover cleanly from a prior interrupted run that left the temporary password in place.
   await restoreOriginalPassword();
   const agreementResponse = await fetch(`${BASE}/api/owner/registration-agreement`);
@@ -79,6 +83,10 @@ beforeAll(async () => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       companyName: "Security Test Co",
+      establishmentName: "Security Test Establishment",
+      cityId: registrationCityId,
+      kind: "restaurant",
+      logoUrl: "/api/storage/objects/uploads/00000000-0000-4000-8000-000000000003",
       email: OWNER_EMAIL,
       password: OWNER_PASS,
       phone: "0500000000",
@@ -102,6 +110,10 @@ describe("Registration agreement enforcement", () => {
     const suffix = String(Date.now()).slice(-8);
     return {
       companyName: "Agreement Validation Test",
+      establishmentName: `Agreement Establishment ${suffix}`,
+      cityId: registrationCityId,
+      kind: "restaurant" as const,
+      logoUrl: "/api/storage/objects/uploads/00000000-0000-4000-8000-000000000004",
       email: `agreement-validation-${suffix}@test.invalid`,
       password: OWNER_PASS,
       phone: "0500000000",

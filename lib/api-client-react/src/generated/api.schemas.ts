@@ -516,11 +516,33 @@ export interface UpdateOwnerProfileRequest {
   commercialRegFileUrl?: string;
 }
 
+export type RegisterOwnerAccountRequestKind =
+  (typeof RegisterOwnerAccountRequestKind)[keyof typeof RegisterOwnerAccountRequestKind];
+
+export const RegisterOwnerAccountRequestKind = {
+  restaurant: "restaurant",
+  cafe: "cafe",
+  both: "both",
+} as const;
+
 export interface RegisterOwnerAccountRequest {
   email: string;
   phone: string;
   password: string;
   companyName: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  establishmentName: string;
+  /** @minimum 1 */
+  cityId: number;
+  kind: RegisterOwnerAccountRequestKind;
+  /**
+   * @minLength 1
+   * @maxLength 1000
+   */
+  logoUrl: string;
   commercialRegNumber: string;
   vatNumber?: string;
   commercialRegFileUrl: string;

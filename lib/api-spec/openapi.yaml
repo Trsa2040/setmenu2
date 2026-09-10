@@ -4075,6 +4075,20 @@ components:
           type: string
         companyName:
           type: string
+        establishmentName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        cityId:
+          type: integer
+          minimum: 1
+        kind:
+          type: string
+          enum: [restaurant, cafe, both]
+        logoUrl:
+          type: string
+          minLength: 1
+          maxLength: 1000
         commercialRegNumber:
           type: string
         vatNumber:
@@ -4090,7 +4104,7 @@ components:
           type: boolean
           const: true
           description: Must be true to complete registration.
-      required: [email, phone, password, companyName, commercialRegNumber, commercialRegFileUrl, agreementVersion, agreementAccepted]
+      required: [email, phone, password, companyName, establishmentName, cityId, kind, logoUrl, commercialRegNumber, commercialRegFileUrl, agreementVersion, agreementAccepted]
     RegistrationAgreement:
       type: object
       properties:

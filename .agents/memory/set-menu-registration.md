@@ -1,24 +1,14 @@
 ---
 name: Set Menu registration flow
-description: How the restaurant/cafe registration form and API are structured.
+description: How new owner registration stays coupled to the first establishment and its approval.
 ---
 
-The registration form is at `/management/register` (file: `artifacts/set-menu/src/pages/register.tsx`).
+New owner registration collects both account details and the first establishment's name, city, kind, and logo.
 
-## Key design decisions
+Account creation, agreement acceptance, first-establishment creation, analytics initialization, and default meal-package creation are one database transaction. The establishment stays pending and inactive until the registration agreement is approved.
 
-- Single-page scrollable form (not multi-step wizard) with 6 sections: kind selector, venue data, contact/auth, visual identity, packages, terms + submit.
-- Kind selector controls which meal types appear: restaurant → breakfast/lunch/dinner; cafe → breakfast/evening.
-- Image uploads use `useUpload` from `@workspace/object-storage-web`. Each upload calls `uploadFile(file)` which returns `{ objectPath }`. The display URL is `/api/storage/objects${objectPath.replace(/^\/objects/, "")}`.
-- Packages are keyed by meal type; at submit they are mapped to the `packages` array with `{ mealType, title, imageUrls, price, shortDescription }`.
+Approving or rejecting the registration agreement updates the pending first establishment in the same transaction. Approval activates it and creates the initial subscription invoice; rejection keeps it hidden.
 
-**Why:** Form needs imageUrls (plural) per package for gallery, but DB stores only one `imageUrl` on `mealPackagesTable`; extra images go into `restaurantImagesTable` with imageType = `${mealType}_gallery`.
+**Why:** Creating only an owner account and agreement left approved owners with no establishment or logo to display.
 
-## API route behaviour (POST /api/restaurants)
-1. Saves email, passwordHash (plain text for now — no auth system yet), commercialRegImageUrl.
-2. Inserts venue images into `restaurantImagesTable` with `imageType = "venue"`.
-3. Creates one row in `mealPackagesTable` per package (first imageUrl as `imageUrl`).
-4. Extra package images → `restaurantImagesTable` with `imageType = "${mealType}_gallery"`.
-
-## Success screen
-Shows Arabic message "تم استلام طلبك المكتمل وهو قيد المراجعة" after successful POST.
+**How to apply:** Keep new-owner registration and registration-agreement decisions coupled to the first establishment; never create or approve one without the other.
