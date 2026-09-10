@@ -129,6 +129,76 @@ paths:
                   ok:
                     type: boolean
                 required: [ok]
+  /countries:
+    get:
+      operationId: listCountries
+      tags: [countries]
+      summary: List countries
+      responses:
+        "200":
+          description: Countries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Country"
+    post:
+      operationId: createCountry
+      tags: [admin]
+      summary: Create a country (super_admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCountryRequest"
+      responses:
+        "201":
+          description: Created country
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Country"
+  /countries/{countryId}:
+    patch:
+      operationId: updateCountry
+      tags: [admin]
+      summary: Update a country (super_admin only)
+      parameters:
+        - in: path
+          name: countryId
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCountryRequest"
+      responses:
+        "200":
+          description: Updated country
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Country"
+    delete:
+      operationId: deleteCountry
+      tags: [admin]
+      summary: Delete a country (super_admin only)
+      parameters:
+        - in: path
+          name: countryId
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
   /cities:
     get:
       operationId: listCities
@@ -264,6 +334,10 @@ paths:
       tags: [restaurants]
       summary: List public restaurants
       parameters:
+        - in: query
+          name: countryId
+          schema:
+            type: integer
         - in: query
           name: cityId
           schema:
@@ -3294,6 +3368,14 @@ components:
       properties:
         id:
           type: integer
+        countryId:
+          type: integer
+        countryNameAr:
+          type: string
+        countryNameEn:
+          type: string
+        countryFlagEmoji:
+          type: string
         nameAr:
           type: string
         nameEn:
@@ -3303,7 +3385,42 @@ components:
         restaurantCount:
           type: integer
           description: Number of active restaurants in this city
-      required: [id, nameAr, nameEn, isActive, restaurantCount]
+      required: [id, countryId, countryNameAr, countryNameEn, countryFlagEmoji, nameAr, nameEn, isActive, restaurantCount]
+    Country:
+      type: object
+      properties:
+        id: { type: integer }
+        isoCode: { type: string, minLength: 2, maxLength: 2 }
+        nameAr: { type: string }
+        nameEn: { type: string }
+        currencyCode: { type: string, minLength: 3, maxLength: 3 }
+        currencySymbol: { type: string }
+        flagEmoji: { type: string }
+        fallbackRateFromUsd: { type: number, exclusiveMinimum: 0 }
+        isActive: { type: boolean }
+        cityCount: { type: integer }
+      required: [id, isoCode, nameAr, nameEn, currencyCode, currencySymbol, flagEmoji, fallbackRateFromUsd, isActive, cityCount]
+    CreateCountryRequest:
+      type: object
+      properties:
+        isoCode: { type: string, minLength: 2, maxLength: 2 }
+        nameAr: { type: string, minLength: 1, maxLength: 100 }
+        nameEn: { type: string, minLength: 1, maxLength: 100 }
+        currencyCode: { type: string, minLength: 3, maxLength: 3 }
+        currencySymbol: { type: string, minLength: 1, maxLength: 10 }
+        flagEmoji: { type: string, minLength: 1, maxLength: 10 }
+        fallbackRateFromUsd: { type: number, exclusiveMinimum: 0 }
+      required: [isoCode, nameAr, nameEn, currencyCode, currencySymbol, flagEmoji, fallbackRateFromUsd]
+    UpdateCountryRequest:
+      type: object
+      properties:
+        nameAr: { type: string, minLength: 1, maxLength: 100 }
+        nameEn: { type: string, minLength: 1, maxLength: 100 }
+        currencyCode: { type: string, minLength: 3, maxLength: 3 }
+        currencySymbol: { type: string, minLength: 1, maxLength: 10 }
+        flagEmoji: { type: string, minLength: 1, maxLength: 10 }
+        fallbackRateFromUsd: { type: number, exclusiveMinimum: 0 }
+        isActive: { type: boolean }
     VisitorCurrencyCountry:
       type: object
       properties:
@@ -3331,14 +3448,18 @@ components:
     CreateCityRequest:
       type: object
       properties:
+        countryId:
+          type: integer
         nameAr:
           type: string
         nameEn:
           type: string
-      required: [nameAr, nameEn]
+      required: [countryId, nameAr, nameEn]
     UpdateCityRequest:
       type: object
       properties:
+        countryId:
+          type: integer
         nameAr:
           type: string
         nameEn:

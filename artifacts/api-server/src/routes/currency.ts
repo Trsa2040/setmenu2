@@ -1,7 +1,14 @@
 import { Router, type IRouter, type Request } from "express";
-import { asc, eq } from "drizzle-orm";
-import { countriesTable, db } from "@workspace/db";
-import { GetVisitorCurrencyOptionsResponse } from "@workspace/api-zod";
+import { asc, count, eq } from "drizzle-orm";
+import { citiesTable, countriesTable, db } from "@workspace/db";
+import {
+  CreateCountryBody,
+  GetVisitorCurrencyOptionsResponse,
+  ListCountriesResponse,
+  UpdateCountryBody,
+} from "@workspace/api-zod";
+import { requireAdmin } from "../middlewares/requireAdmin";
+import { logAudit } from "../lib/adminAuditLog";
 
 const router: IRouter = Router();
 
@@ -23,7 +30,7 @@ let seeded = false;
 let ratesCache: { expiresAt: number; rates: Record<string, number> } | null = null;
 const geoCache = new Map<string, { expiresAt: number; countryCode: string }>();
 
-async function ensureCountriesSeeded(): Promise<void> {
+export async function ensureCountriesSeeded(): Promise<void> {
   if (seeded) return;
   for (const country of DEFAULT_COUNTRIES) {
     await db
@@ -42,6 +49,89 @@ async function ensureCountriesSeeded(): Promise<void> {
   }
   seeded = true;
 }
+
+router.get("/countries", async (_req, res): Promise<void> => {
+  await ensureCountriesSeeded();
+  const rows = await db
+    .select({
+      id: countriesTable.id,
+      isoCode: countriesTable.isoCode,
+      nameAr: countriesTable.nameAr,
+      nameEn: countriesTable.nameEn,
+      currencyCode: countriesTable.currencyCode,
+      currencySymbol: countriesTable.currencySymbol,
+      flagEmoji: countriesTable.flagEmoji,
+      fallbackRateFromUsd: countriesTable.fallbackRateFromUsd,
+      isActive: countriesTable.isActive,
+      cityCount: count(citiesTable.id),
+    })
+    .from(countriesTable)
+    .leftJoin(citiesTable, eq(citiesTable.countryId, countriesTable.id))
+    .groupBy(countriesTable.id)
+    .orderBy(asc(countriesTable.id));
+  res.json(ListCountriesResponse.parse(rows.map((row) => ({
+    ...row,
+    fallbackRateFromUsd: Number(row.fallbackRateFromUsd),
+    cityCount: Number(row.cityCount),
+  }))));
+});
+
+router.post("/countries", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const parsed = CreateCountryBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+  const data = parsed.data;
+  const isoCode = data.isoCode.trim().toUpperCase();
+  const currencyCode = data.currencyCode.trim().toUpperCase();
+  const [existing] = await db.select({ id: countriesTable.id }).from(countriesTable).where(eq(countriesTable.isoCode, isoCode)).limit(1);
+  if (existing) { res.status(409).json({ error: "الدولة مسجلة بالفعل" }); return; }
+  const [country] = await db.insert(countriesTable).values({
+    isoCode,
+    nameAr: data.nameAr.trim(),
+    nameEn: data.nameEn.trim(),
+    currencyCode,
+    currencySymbol: data.currencySymbol.trim(),
+    flagEmoji: data.flagEmoji.trim(),
+    fallbackRateFromUsd: String(data.fallbackRateFromUsd),
+  }).returning();
+  await logAudit(req, "create_country", { targetType: "country", targetId: country.id, targetName: country.nameAr });
+  res.status(201).json({ ...country, fallbackRateFromUsd: Number(country.fallbackRateFromUsd), cityCount: 0 });
+});
+
+router.patch("/countries/:countryId", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const countryId = Number(req.params.countryId);
+  if (!Number.isInteger(countryId)) { res.status(400).json({ error: "معرّف الدولة غير صالح" }); return; }
+  const parsed = UpdateCountryBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+  const data = parsed.data;
+  const updates: Partial<typeof countriesTable.$inferInsert> = {};
+  if (data.nameAr !== undefined) updates.nameAr = data.nameAr.trim();
+  if (data.nameEn !== undefined) updates.nameEn = data.nameEn.trim();
+  if (data.currencyCode !== undefined) updates.currencyCode = data.currencyCode.trim().toUpperCase();
+  if (data.currencySymbol !== undefined) updates.currencySymbol = data.currencySymbol.trim();
+  if (data.flagEmoji !== undefined) updates.flagEmoji = data.flagEmoji.trim();
+  if (data.fallbackRateFromUsd !== undefined) updates.fallbackRateFromUsd = String(data.fallbackRateFromUsd);
+  if (data.isActive !== undefined) updates.isActive = data.isActive;
+  if (!Object.keys(updates).length) { res.status(400).json({ error: "لا توجد بيانات للتحديث" }); return; }
+  const [country] = await db.update(countriesTable).set(updates).where(eq(countriesTable.id, countryId)).returning();
+  if (!country) { res.status(404).json({ error: "الدولة غير موجودة" }); return; }
+  const [{ cityCount }] = await db.select({ cityCount: count(citiesTable.id) }).from(citiesTable).where(eq(citiesTable.countryId, countryId));
+  seeded = false;
+  await logAudit(req, "update_country", { targetType: "country", targetId: countryId, targetName: country.nameAr });
+  res.json({ ...country, fallbackRateFromUsd: Number(country.fallbackRateFromUsd), cityCount: Number(cityCount) });
+});
+
+router.delete("/countries/:countryId", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const countryId = Number(req.params.countryId);
+  if (!Number.isInteger(countryId)) { res.status(400).json({ error: "معرّف الدولة غير صالح" }); return; }
+  const [country] = await db.select().from(countriesTable).where(eq(countriesTable.id, countryId)).limit(1);
+  if (!country) { res.status(404).json({ error: "الدولة غير موجودة" }); return; }
+  const [{ cityCount }] = await db.select({ cityCount: count(citiesTable.id) }).from(citiesTable).where(eq(citiesTable.countryId, countryId));
+  if (Number(cityCount) > 0) { res.status(409).json({ error: "لا يمكن حذف دولة مرتبطة بمدن؛ عطّلها بدلًا من ذلك" }); return; }
+  await db.delete(countriesTable).where(eq(countriesTable.id, countryId));
+  seeded = false;
+  await logAudit(req, "delete_country", { targetType: "country", targetId: countryId, targetName: country.nameAr });
+  res.json({ ok: true });
+});
 
 function normalizedIp(req: Request): string {
   return String(req.ip ?? req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");

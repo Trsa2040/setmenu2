@@ -2804,6 +2804,8 @@ router.post("/admin/cities", requireAdmin(["super_admin"]), async (req, res): Pr
   if (!allowRequest(ipKey("admin_cities_post", citiesPostRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const nameAr = typeof req.body.nameAr === "string" ? req.body.nameAr.trim() : "";
   const nameEn = typeof req.body.nameEn === "string" ? req.body.nameEn.trim() : "";
+  const countryId = Number(req.body.countryId);
+  if (!Number.isInteger(countryId) || countryId <= 0) { res.status(400).json({ error: "countryId مطلوب" }); return; }
   if (!nameAr || nameAr.length > 100) { res.status(400).json({ error: "nameAr مطلوب ولا يتجاوز 100 حرف" }); return; }
   if (!nameEn || nameEn.length > 100) { res.status(400).json({ error: "nameEn مطلوب ولا يتجاوز 100 حرف" }); return; }
   // Check for duplicate city name
@@ -2811,7 +2813,7 @@ router.post("/admin/cities", requireAdmin(["super_admin"]), async (req, res): Pr
     .where(sql`LOWER(${citiesTable.nameAr}) = LOWER(${nameAr}) OR LOWER(${citiesTable.nameEn}) = LOWER(${nameEn})`)
     .limit(1);
   if (existingCity) { res.status(409).json({ error: "مدينة بهذا الاسم موجودة مسبقاً" }); return; }
-  const [city] = await db.insert(citiesTable).values({ nameAr, nameEn }).returning();
+  const [city] = await db.insert(citiesTable).values({ countryId, nameAr, nameEn }).returning();
   await logAudit(req, "create_city", { targetType: "city", targetId: city.id, targetName: nameAr, details: `إضافة مدينة: ${nameAr} / ${nameEn}` });
   res.status(201).json({ ...city, restaurantCount: 0 });
 });
@@ -2822,6 +2824,11 @@ router.patch("/admin/cities/:cityId", requireAdmin(["super_admin"]), async (req,
   const cityId = parseInt(String(req.params.cityId), 10);
   if (!Number.isInteger(cityId) || cityId <= 0) { res.status(400).json({ error: "معرّف المدينة غير صالح" }); return; }
   const updates: Record<string, unknown> = {};
+  if (req.body.countryId !== undefined) {
+    const countryId = Number(req.body.countryId);
+    if (!Number.isInteger(countryId) || countryId <= 0) { res.status(400).json({ error: "countryId غير صالح" }); return; }
+    updates.countryId = countryId;
+  }
   if (typeof req.body.nameAr === "string") {
     const v = req.body.nameAr.trim();
     if (!v || v.length > 100) { res.status(400).json({ error: "nameAr لا يتجاوز 100 حرف" }); return; }

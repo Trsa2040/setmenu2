@@ -7,6 +7,7 @@
  */
 
 export interface CreateCityRequest {
+  countryId: number;
   nameAr: string;
   nameEn: string;
 }

@@ -7,6 +7,7 @@
  */
 
 export interface UpdateCityRequest {
+  countryId?: number;
   nameAr?: string;
   nameEn?: string;
   isActive?: boolean;

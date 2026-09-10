@@ -10,8 +10,9 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ShieldCheck, Lock, UserPlus, FileText, CheckCircle, XCircle, Trash2, Edit, KeyRound, X, Users, Store, Eye, RefreshCw, Ban, MessageSquare, Send, Pencil, Save, MapPin, Plus, DollarSign, Download } from "lucide-react";
+import { ShieldCheck, Lock, UserPlus, FileText, CheckCircle, XCircle, Trash2, Edit, KeyRound, X, Users, Store, Eye, RefreshCw, Ban, MessageSquare, Send, Pencil, Save, MapPin, Plus, DollarSign, Download, Globe2 } from "lucide-react";
 import { ACTION_LABELS, ROLE_LABELS, apiErrorMsg, syncApiErrorMsg, checkPasswordStrength } from "./admin-constants";
+import { cn } from "@/lib/utils";
 import {
   useAdminLogin,
   useListAdminStaff,
@@ -36,6 +37,10 @@ import {
   useUpdateCity,
   useDeleteCity,
   getListCitiesQueryKey,
+  useListCountries,
+  useCreateCountry,
+  useUpdateCountry,
+  getListCountriesQueryKey,
   type AdminRole,
   type AdminAccount,
 } from "@workspace/api-client-react";
@@ -1484,30 +1489,64 @@ export function CitiesTab() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { data: cities = [], isLoading, isError, refetch: refetchCities } = useListCities();
+  const { data: countries = [], isLoading: countriesLoading } = useListCountries();
+  const createCountryMut = useCreateCountry();
+  const updateCountryMut = useUpdateCountry();
   const createCityMut = useCreateCity();
   const updateCityMut = useUpdateCity();
   const deleteCityMut = useDeleteCity();
 
-  const [form, setForm] = useState({ nameAr: "", nameEn: "" });
+  const [countryForm, setCountryForm] = useState({
+    isoCode: "", nameAr: "", nameEn: "", currencyCode: "", currencySymbol: "", flagEmoji: "", fallbackRateFromUsd: "1",
+  });
+  const [form, setForm] = useState({ countryId: "", nameAr: "", nameEn: "" });
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [editForm, setEditForm] = useState({ nameAr: "", nameEn: "", isActive: true });
+  const [editForm, setEditForm] = useState({ countryId: "", nameAr: "", nameEn: "", isActive: true });
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: getListCitiesQueryKey() });
+  const invalidateCountries = () => queryClient.invalidateQueries({ queryKey: getListCountriesQueryKey() });
 
-  const handleCreate = () => {
-    const nameAr = form.nameAr.trim();
-    const nameEn = form.nameEn.trim();
-    if (!nameAr || !nameEn) { toast({ variant: "destructive", title: "الاسمان مطلوبان" }); return; }
-    createCityMut.mutate({ data: { nameAr, nameEn } }, {
-      onSuccess: () => { setForm({ nameAr: "", nameEn: "" }); invalidate(); toast({ title: "تمت إضافة المدينة" }); },
+  const handleCreateCountry = () => {
+    const rate = Number(countryForm.fallbackRateFromUsd);
+    if (!countryForm.isoCode.trim() || !countryForm.nameAr.trim() || !countryForm.nameEn.trim() || !countryForm.currencyCode.trim() || !countryForm.currencySymbol.trim() || !countryForm.flagEmoji.trim() || !Number.isFinite(rate) || rate <= 0) {
+      toast({ variant: "destructive", title: "أكمل جميع بيانات الدولة بشكل صحيح" });
+      return;
+    }
+    createCountryMut.mutate({
+      data: {
+        isoCode: countryForm.isoCode.trim().toUpperCase(),
+        nameAr: countryForm.nameAr.trim(),
+        nameEn: countryForm.nameEn.trim(),
+        currencyCode: countryForm.currencyCode.trim().toUpperCase(),
+        currencySymbol: countryForm.currencySymbol.trim(),
+        flagEmoji: countryForm.flagEmoji.trim(),
+        fallbackRateFromUsd: rate,
+      },
+    }, {
+      onSuccess: () => {
+        setCountryForm({ isoCode: "", nameAr: "", nameEn: "", currencyCode: "", currencySymbol: "", flagEmoji: "", fallbackRateFromUsd: "1" });
+        invalidateCountries();
+        toast({ title: "تمت إضافة الدولة" });
+      },
       onError: (e: unknown) => toast({ variant: "destructive", title: syncApiErrorMsg(e) }),
     });
   };
 
-  const startEdit = (c: { id: number; nameAr: string; nameEn: string; isActive: boolean }) => {
+  const handleCreate = () => {
+    const nameAr = form.nameAr.trim();
+    const nameEn = form.nameEn.trim();
+    const countryId = Number(form.countryId);
+    if (!countryId || !nameAr || !nameEn) { toast({ variant: "destructive", title: "الدولة والاسمان مطلوبة" }); return; }
+    createCityMut.mutate({ data: { countryId, nameAr, nameEn } }, {
+      onSuccess: () => { setForm({ countryId: "", nameAr: "", nameEn: "" }); invalidate(); toast({ title: "تمت إضافة المدينة" }); },
+      onError: (e: unknown) => toast({ variant: "destructive", title: syncApiErrorMsg(e) }),
+    });
+  };
+
+  const startEdit = (c: { id: number; countryId: number; nameAr: string; nameEn: string; isActive: boolean }) => {
     setEditingId(c.id);
-    setEditForm({ nameAr: c.nameAr, nameEn: c.nameEn, isActive: c.isActive });
+    setEditForm({ countryId: String(c.countryId), nameAr: c.nameAr, nameEn: c.nameEn, isActive: c.isActive });
   };
 
   const handleUpdate = () => {
@@ -1515,7 +1554,7 @@ export function CitiesTab() {
     const nameAr = editForm.nameAr.trim();
     const nameEn = editForm.nameEn.trim();
     if (!nameAr || !nameEn) { toast({ variant: "destructive", title: "الاسمان مطلوبان" }); return; }
-    updateCityMut.mutate({ cityId: editingId, data: { nameAr, nameEn, isActive: editForm.isActive } }, {
+    updateCityMut.mutate({ cityId: editingId, data: { countryId: Number(editForm.countryId), nameAr, nameEn, isActive: editForm.isActive } }, {
       onSuccess: () => { setEditingId(null); invalidate(); toast({ title: "تم تحديث المدينة" }); },
       onError: (e: unknown) => toast({ variant: "destructive", title: syncApiErrorMsg(e) }),
     });
@@ -1536,10 +1575,48 @@ export function CitiesTab() {
         <h2 className="text-lg font-black">إدارة المدن</h2>
       </div>
 
+      <div className="border rounded-2xl p-4 bg-muted/20 space-y-4">
+        <div className="flex items-center gap-2">
+          <Globe2 className="h-5 w-5 text-primary" />
+          <p className="text-sm font-black">الدول</p>
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-7 gap-2">
+          <input value={countryForm.flagEmoji} onChange={(e) => setCountryForm({ ...countryForm, flagEmoji: e.target.value })} placeholder="العلم 🇸🇦" maxLength={10} className="h-10 px-3 rounded-xl border bg-background text-sm" />
+          <input value={countryForm.isoCode} onChange={(e) => setCountryForm({ ...countryForm, isoCode: e.target.value })} placeholder="ISO: SA" maxLength={2} dir="ltr" className="h-10 px-3 rounded-xl border bg-background text-sm" />
+          <input value={countryForm.nameAr} onChange={(e) => setCountryForm({ ...countryForm, nameAr: e.target.value })} placeholder="اسم الدولة" maxLength={100} className="h-10 px-3 rounded-xl border bg-background text-sm" />
+          <input value={countryForm.nameEn} onChange={(e) => setCountryForm({ ...countryForm, nameEn: e.target.value })} placeholder="Country name" maxLength={100} dir="ltr" className="h-10 px-3 rounded-xl border bg-background text-sm" />
+          <input value={countryForm.currencyCode} onChange={(e) => setCountryForm({ ...countryForm, currencyCode: e.target.value })} placeholder="SAR" maxLength={3} dir="ltr" className="h-10 px-3 rounded-xl border bg-background text-sm" />
+          <input value={countryForm.currencySymbol} onChange={(e) => setCountryForm({ ...countryForm, currencySymbol: e.target.value })} placeholder="ر.س" maxLength={10} className="h-10 px-3 rounded-xl border bg-background text-sm" />
+          <input value={countryForm.fallbackRateFromUsd} onChange={(e) => setCountryForm({ ...countryForm, fallbackRateFromUsd: e.target.value })} placeholder="سعر الدولار" type="number" min="0.0001" step="0.0001" dir="ltr" className="h-10 px-3 rounded-xl border bg-background text-sm" />
+        </div>
+        <button onClick={handleCreateCountry} disabled={createCountryMut.isPending} className="h-9 px-5 bg-primary text-primary-foreground rounded-xl text-sm font-black flex items-center gap-2 disabled:opacity-60">
+          <Plus className="h-4 w-4" /> إضافة دولة
+        </button>
+        <div className="flex flex-wrap gap-2">
+          {countriesLoading ? <span className="text-sm text-muted-foreground">جاري تحميل الدول...</span> : countries.map((country) => (
+            <div key={country.id} className="flex items-center gap-2 rounded-xl border bg-background px-3 py-2">
+              <span>{country.flagEmoji}</span>
+              <span className="text-sm font-bold">{country.nameAr}</span>
+              <span className="text-[11px] text-muted-foreground" dir="ltr">{country.isoCode} · {country.currencyCode}</span>
+              <button
+                onClick={() => updateCountryMut.mutate({ countryId: country.id, data: { isActive: !country.isActive } }, { onSuccess: invalidateCountries })}
+                className={cn("text-[11px] font-bold px-2 py-1 rounded-lg", country.isActive ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-600")}
+              >
+                {country.isActive ? "نشطة" : "معطلة"}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Add city form */}
       <div className="border rounded-2xl p-4 bg-muted/20 space-y-3">
         <p className="text-sm font-bold text-muted-foreground">إضافة مدينة جديدة</p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <select value={form.countryId} onChange={(e) => setForm({ ...form, countryId: e.target.value })} className="h-10 px-4 rounded-xl border bg-background text-sm">
+            <option value="">اختر الدولة</option>
+            {countries.filter((country) => country.isActive).map((country) => <option key={country.id} value={country.id}>{country.flagEmoji} {country.nameAr}</option>)}
+          </select>
           <input
             value={form.nameAr} onChange={(e) => setForm({ ...form, nameAr: e.target.value })}
             placeholder="الاسم بالعربية" maxLength={100}
@@ -1579,13 +1656,14 @@ export function CitiesTab() {
               <TableRow>
                 <TableHead className="text-right font-bold">الاسم بالعربية</TableHead>
                 <TableHead className="text-right font-bold">English Name</TableHead>
+                <TableHead className="text-right font-bold">الدولة</TableHead>
                 <TableHead className="text-right font-bold">الحالة</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
               {cities.length === 0 && (
-                <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-6">لا توجد مدن مسجلة</TableCell></TableRow>
+                <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground py-6">لا توجد مدن مسجلة</TableCell></TableRow>
               )}
               {cities.map((c) =>
                 editingId === c.id ? (
@@ -1593,6 +1671,11 @@ export function CitiesTab() {
                     <TableCell>
                       <input value={editForm.nameAr} onChange={(e) => setEditForm({ ...editForm, nameAr: e.target.value })}
                         maxLength={100} className="w-full h-8 px-3 rounded-lg border text-sm outline-none focus:ring-2 focus:ring-primary" dir="rtl" />
+                    </TableCell>
+                    <TableCell>
+                      <select value={editForm.countryId} onChange={(e) => setEditForm({ ...editForm, countryId: e.target.value })} className="w-full h-8 px-2 rounded-lg border text-xs">
+                        {countries.map((country) => <option key={country.id} value={country.id}>{country.flagEmoji} {country.nameAr}</option>)}
+                      </select>
                     </TableCell>
                     <TableCell>
                       <input value={editForm.nameEn} onChange={(e) => setEditForm({ ...editForm, nameEn: e.target.value })}
@@ -1624,6 +1707,7 @@ export function CitiesTab() {
                   <TableRow key={c.id}>
                     <TableCell className="font-medium">{c.nameAr}</TableCell>
                     <TableCell className="text-muted-foreground">{c.nameEn}</TableCell>
+                    <TableCell className="font-medium">{c.countryFlagEmoji} {c.countryNameAr}</TableCell>
                     <TableCell>
                       <Badge variant={c.isActive ? "default" : "secondary"} className="text-xs">
                         {c.isActive ? "نشطة" : "معطلة"}

@@ -42,6 +42,7 @@ import type {
   City,
   ClearRestaurantReapproval200,
   CompanySettings,
+  Country,
   CreateAdInvoiceRequest,
   CreateAdRequest,
   CreateAdminAgreementRequest,
@@ -49,6 +50,7 @@ import type {
   CreateAdminStaffRequest,
   CreateBranchRequest,
   CreateCityRequest,
+  CreateCountryRequest,
   CreateMealPackageRequest,
   CreateOwnerAdRequest,
   CreateRestaurantRequest,
@@ -130,6 +132,7 @@ import type {
   UpdateAdminStaffRequest,
   UpdateApprovalRequest,
   UpdateCityRequest,
+  UpdateCountryRequest,
   UpdateMealPackageRequest,
   UpdateOwnBranchSubscriptionRequest,
   UpdateOwnerAdBody,
@@ -586,6 +589,338 @@ export const useDeleteAdminCity = <
   TContext
 > => {
   return useMutation(getDeleteAdminCityMutationOptions(options));
+};
+
+/**
+ * @summary List countries
+ */
+export const getListCountriesUrl = () => {
+  return `/api/countries`;
+};
+
+export const listCountries = async (
+  options?: RequestInit,
+): Promise<Country[]> => {
+  return customFetch<Country[]>(getListCountriesUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListCountriesQueryKey = () => {
+  return [`/api/countries`] as const;
+};
+
+export const getListCountriesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listCountries>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listCountries>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListCountriesQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listCountries>>> = ({
+    signal,
+  }) => listCountries({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listCountries>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListCountriesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listCountries>>
+>;
+export type ListCountriesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List countries
+ */
+
+export function useListCountries<
+  TData = Awaited<ReturnType<typeof listCountries>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listCountries>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListCountriesQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a country (super_admin only)
+ */
+export const getCreateCountryUrl = () => {
+  return `/api/countries`;
+};
+
+export const createCountry = async (
+  createCountryRequest: CreateCountryRequest,
+  options?: RequestInit,
+): Promise<Country> => {
+  return customFetch<Country>(getCreateCountryUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createCountryRequest),
+  });
+};
+
+export const getCreateCountryMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createCountry>>,
+    TError,
+    { data: BodyType<CreateCountryRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createCountry>>,
+  TError,
+  { data: BodyType<CreateCountryRequest> },
+  TContext
+> => {
+  const mutationKey = ["createCountry"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createCountry>>,
+    { data: BodyType<CreateCountryRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createCountry(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateCountryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createCountry>>
+>;
+export type CreateCountryMutationBody = BodyType<CreateCountryRequest>;
+export type CreateCountryMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a country (super_admin only)
+ */
+export const useCreateCountry = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createCountry>>,
+    TError,
+    { data: BodyType<CreateCountryRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createCountry>>,
+  TError,
+  { data: BodyType<CreateCountryRequest> },
+  TContext
+> => {
+  return useMutation(getCreateCountryMutationOptions(options));
+};
+
+/**
+ * @summary Update a country (super_admin only)
+ */
+export const getUpdateCountryUrl = (countryId: number) => {
+  return `/api/countries/${countryId}`;
+};
+
+export const updateCountry = async (
+  countryId: number,
+  updateCountryRequest: UpdateCountryRequest,
+  options?: RequestInit,
+): Promise<Country> => {
+  return customFetch<Country>(getUpdateCountryUrl(countryId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateCountryRequest),
+  });
+};
+
+export const getUpdateCountryMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateCountry>>,
+    TError,
+    { countryId: number; data: BodyType<UpdateCountryRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateCountry>>,
+  TError,
+  { countryId: number; data: BodyType<UpdateCountryRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateCountry"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateCountry>>,
+    { countryId: number; data: BodyType<UpdateCountryRequest> }
+  > = (props) => {
+    const { countryId, data } = props ?? {};
+
+    return updateCountry(countryId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateCountryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateCountry>>
+>;
+export type UpdateCountryMutationBody = BodyType<UpdateCountryRequest>;
+export type UpdateCountryMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update a country (super_admin only)
+ */
+export const useUpdateCountry = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateCountry>>,
+    TError,
+    { countryId: number; data: BodyType<UpdateCountryRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateCountry>>,
+  TError,
+  { countryId: number; data: BodyType<UpdateCountryRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateCountryMutationOptions(options));
+};
+
+/**
+ * @summary Delete a country (super_admin only)
+ */
+export const getDeleteCountryUrl = (countryId: number) => {
+  return `/api/countries/${countryId}`;
+};
+
+export const deleteCountry = async (
+  countryId: number,
+  options?: RequestInit,
+): Promise<OkResponse> => {
+  return customFetch<OkResponse>(getDeleteCountryUrl(countryId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteCountryMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteCountry>>,
+    TError,
+    { countryId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteCountry>>,
+  TError,
+  { countryId: number },
+  TContext
+> => {
+  const mutationKey = ["deleteCountry"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteCountry>>,
+    { countryId: number }
+  > = (props) => {
+    const { countryId } = props ?? {};
+
+    return deleteCountry(countryId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteCountryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteCountry>>
+>;
+
+export type DeleteCountryMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete a country (super_admin only)
+ */
+export const useDeleteCountry = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteCountry>>,
+    TError,
+    { countryId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteCountry>>,
+  TError,
+  { countryId: number },
+  TContext
+> => {
+  return useMutation(getDeleteCountryMutationOptions(options));
 };
 
 /**

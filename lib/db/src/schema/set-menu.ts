@@ -44,6 +44,7 @@ export const countriesTable = pgTable("set_menu_countries", {
 
 export const citiesTable = pgTable("set_menu_cities", {
   id: serial("id").primaryKey(),
+  countryId: integer("country_id").notNull().references(() => countriesTable.id),
   nameAr: text("name_ar").notNull(),
   nameEn: text("name_en").notNull(),
   isActive: boolean("is_active").notNull().default(true),
@@ -52,6 +53,7 @@ export const citiesTable = pgTable("set_menu_cities", {
 }, (t) => [
   index("idx_cities_name_ar").on(t.nameAr),
   index("idx_cities_name_en").on(t.nameEn),
+  index("idx_cities_country_id").on(t.countryId),
   index("idx_cities_is_active").on(t.isActive),
 ]);
 

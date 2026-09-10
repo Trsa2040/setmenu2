@@ -1,6 +1,7 @@
 import { count, eq } from "drizzle-orm";
 import {
   citiesTable,
+  countriesTable,
   db,
   mealPackagesTable,
   menuItemsTable,
@@ -23,12 +24,29 @@ export async function ensureSetMenuSeeded(): Promise<void> {
     return;
   }
 
+  const [saudiArabia] = await db
+    .insert(countriesTable)
+    .values({
+      isoCode: "SA",
+      nameAr: "السعودية",
+      nameEn: "Saudi Arabia",
+      currencyCode: "SAR",
+      currencySymbol: "ر.س",
+      flagEmoji: "🇸🇦",
+      fallbackRateFromUsd: "3.75",
+    })
+    .onConflictDoUpdate({
+      target: countriesTable.isoCode,
+      set: { nameAr: "السعودية", nameEn: "Saudi Arabia" },
+    })
+    .returning({ id: countriesTable.id });
+
   const [riyadh, makkah, jeddah] = await db
     .insert(citiesTable)
     .values([
-      { nameAr: "الرياض", nameEn: "Riyadh", isActive: true },
-      { nameAr: "مكة", nameEn: "Makkah", isActive: true },
-      { nameAr: "جدة", nameEn: "Jeddah", isActive: true },
+      { countryId: saudiArabia.id, nameAr: "الرياض", nameEn: "Riyadh", isActive: true },
+      { countryId: saudiArabia.id, nameAr: "مكة", nameEn: "Makkah", isActive: true },
+      { countryId: saudiArabia.id, nameAr: "جدة", nameEn: "Jeddah", isActive: true },
     ])
     .returning();
 

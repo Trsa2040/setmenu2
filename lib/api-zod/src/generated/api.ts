@@ -42,6 +42,10 @@ export const ListAdminCitiesQueryParams = zod.object({
 
 export const ListAdminCitiesResponseItem = zod.object({
   id: zod.number(),
+  countryId: zod.number(),
+  countryNameAr: zod.string(),
+  countryNameEn: zod.string(),
+  countryFlagEmoji: zod.string(),
   nameAr: zod.string(),
   nameEn: zod.string(),
   isActive: zod.boolean(),
@@ -55,6 +59,7 @@ export const ListAdminCitiesResponse = zod.array(ListAdminCitiesResponseItem);
  * @summary Create a city (super_admin only)
  */
 export const CreateAdminCityBody = zod.object({
+  countryId: zod.number(),
   nameAr: zod.string(),
   nameEn: zod.string(),
 });
@@ -67,6 +72,7 @@ export const UpdateAdminCityParams = zod.object({
 });
 
 export const UpdateAdminCityBody = zod.object({
+  countryId: zod.number().optional(),
   nameAr: zod.string().optional(),
   nameEn: zod.string().optional(),
   isActive: zod.boolean().optional(),
@@ -74,6 +80,10 @@ export const UpdateAdminCityBody = zod.object({
 
 export const UpdateAdminCityResponse = zod.object({
   id: zod.number(),
+  countryId: zod.number(),
+  countryNameAr: zod.string(),
+  countryNameEn: zod.string(),
+  countryFlagEmoji: zod.string(),
   nameAr: zod.string(),
   nameEn: zod.string(),
   isActive: zod.boolean(),
@@ -94,10 +104,165 @@ export const DeleteAdminCityResponse = zod.object({
 });
 
 /**
+ * @summary List countries
+ */
+export const listCountriesResponseIsoCodeMin = 2;
+export const listCountriesResponseIsoCodeMax = 2;
+
+export const listCountriesResponseCurrencyCodeMin = 3;
+export const listCountriesResponseCurrencyCodeMax = 3;
+
+export const listCountriesResponseFallbackRateFromUsdExclusiveMin = 0;
+
+export const ListCountriesResponseItem = zod.object({
+  id: zod.number(),
+  isoCode: zod
+    .string()
+    .min(listCountriesResponseIsoCodeMin)
+    .max(listCountriesResponseIsoCodeMax),
+  nameAr: zod.string(),
+  nameEn: zod.string(),
+  currencyCode: zod
+    .string()
+    .min(listCountriesResponseCurrencyCodeMin)
+    .max(listCountriesResponseCurrencyCodeMax),
+  currencySymbol: zod.string(),
+  flagEmoji: zod.string(),
+  fallbackRateFromUsd: zod
+    .number()
+    .gt(listCountriesResponseFallbackRateFromUsdExclusiveMin),
+  isActive: zod.boolean(),
+  cityCount: zod.number(),
+});
+export const ListCountriesResponse = zod.array(ListCountriesResponseItem);
+
+/**
+ * @summary Create a country (super_admin only)
+ */
+export const createCountryBodyIsoCodeMin = 2;
+export const createCountryBodyIsoCodeMax = 2;
+
+export const createCountryBodyNameArMax = 100;
+
+export const createCountryBodyNameEnMax = 100;
+
+export const createCountryBodyCurrencyCodeMin = 3;
+export const createCountryBodyCurrencyCodeMax = 3;
+
+export const createCountryBodyCurrencySymbolMax = 10;
+
+export const createCountryBodyFlagEmojiMax = 10;
+
+export const createCountryBodyFallbackRateFromUsdExclusiveMin = 0;
+
+export const CreateCountryBody = zod.object({
+  isoCode: zod
+    .string()
+    .min(createCountryBodyIsoCodeMin)
+    .max(createCountryBodyIsoCodeMax),
+  nameAr: zod.string().min(1).max(createCountryBodyNameArMax),
+  nameEn: zod.string().min(1).max(createCountryBodyNameEnMax),
+  currencyCode: zod
+    .string()
+    .min(createCountryBodyCurrencyCodeMin)
+    .max(createCountryBodyCurrencyCodeMax),
+  currencySymbol: zod.string().min(1).max(createCountryBodyCurrencySymbolMax),
+  flagEmoji: zod.string().min(1).max(createCountryBodyFlagEmojiMax),
+  fallbackRateFromUsd: zod
+    .number()
+    .gt(createCountryBodyFallbackRateFromUsdExclusiveMin),
+});
+
+/**
+ * @summary Update a country (super_admin only)
+ */
+export const UpdateCountryParams = zod.object({
+  countryId: zod.coerce.number(),
+});
+
+export const updateCountryBodyNameArMax = 100;
+
+export const updateCountryBodyNameEnMax = 100;
+
+export const updateCountryBodyCurrencyCodeMin = 3;
+export const updateCountryBodyCurrencyCodeMax = 3;
+
+export const updateCountryBodyCurrencySymbolMax = 10;
+
+export const updateCountryBodyFlagEmojiMax = 10;
+
+export const updateCountryBodyFallbackRateFromUsdExclusiveMin = 0;
+
+export const UpdateCountryBody = zod.object({
+  nameAr: zod.string().min(1).max(updateCountryBodyNameArMax).optional(),
+  nameEn: zod.string().min(1).max(updateCountryBodyNameEnMax).optional(),
+  currencyCode: zod
+    .string()
+    .min(updateCountryBodyCurrencyCodeMin)
+    .max(updateCountryBodyCurrencyCodeMax)
+    .optional(),
+  currencySymbol: zod
+    .string()
+    .min(1)
+    .max(updateCountryBodyCurrencySymbolMax)
+    .optional(),
+  flagEmoji: zod.string().min(1).max(updateCountryBodyFlagEmojiMax).optional(),
+  fallbackRateFromUsd: zod
+    .number()
+    .gt(updateCountryBodyFallbackRateFromUsdExclusiveMin)
+    .optional(),
+  isActive: zod.boolean().optional(),
+});
+
+export const updateCountryResponseIsoCodeMin = 2;
+export const updateCountryResponseIsoCodeMax = 2;
+
+export const updateCountryResponseCurrencyCodeMin = 3;
+export const updateCountryResponseCurrencyCodeMax = 3;
+
+export const updateCountryResponseFallbackRateFromUsdExclusiveMin = 0;
+
+export const UpdateCountryResponse = zod.object({
+  id: zod.number(),
+  isoCode: zod
+    .string()
+    .min(updateCountryResponseIsoCodeMin)
+    .max(updateCountryResponseIsoCodeMax),
+  nameAr: zod.string(),
+  nameEn: zod.string(),
+  currencyCode: zod
+    .string()
+    .min(updateCountryResponseCurrencyCodeMin)
+    .max(updateCountryResponseCurrencyCodeMax),
+  currencySymbol: zod.string(),
+  flagEmoji: zod.string(),
+  fallbackRateFromUsd: zod
+    .number()
+    .gt(updateCountryResponseFallbackRateFromUsdExclusiveMin),
+  isActive: zod.boolean(),
+  cityCount: zod.number(),
+});
+
+/**
+ * @summary Delete a country (super_admin only)
+ */
+export const DeleteCountryParams = zod.object({
+  countryId: zod.coerce.number(),
+});
+
+export const DeleteCountryResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
  * @summary List active cities
  */
 export const ListCitiesResponseItem = zod.object({
   id: zod.number(),
+  countryId: zod.number(),
+  countryNameAr: zod.string(),
+  countryNameEn: zod.string(),
+  countryFlagEmoji: zod.string(),
   nameAr: zod.string(),
   nameEn: zod.string(),
   isActive: zod.boolean(),
@@ -154,6 +319,7 @@ export const GetVisitorCurrencyOptionsResponse = zod.object({
  * @summary Create a city
  */
 export const CreateCityBody = zod.object({
+  countryId: zod.number(),
   nameAr: zod.string(),
   nameEn: zod.string(),
 });
@@ -166,6 +332,7 @@ export const UpdateCityParams = zod.object({
 });
 
 export const UpdateCityBody = zod.object({
+  countryId: zod.number().optional(),
   nameAr: zod.string().optional(),
   nameEn: zod.string().optional(),
   isActive: zod.boolean().optional(),
@@ -173,6 +340,10 @@ export const UpdateCityBody = zod.object({
 
 export const UpdateCityResponse = zod.object({
   id: zod.number(),
+  countryId: zod.number(),
+  countryNameAr: zod.string(),
+  countryNameEn: zod.string(),
+  countryFlagEmoji: zod.string(),
   nameAr: zod.string(),
   nameEn: zod.string(),
   isActive: zod.boolean(),
@@ -262,6 +433,7 @@ export const listRestaurantsQueryMinRatingMax = 5;
 export const listRestaurantsQueryMaxRatingMax = 5;
 
 export const ListRestaurantsQueryParams = zod.object({
+  countryId: zod.coerce.number().optional(),
   cityId: zod.coerce.number().optional(),
   search: zod.coerce.string().optional(),
   kind: zod.enum(["restaurant", "cafe"]).optional(),

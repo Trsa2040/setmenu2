@@ -11,6 +11,7 @@ import type { MealType } from "./mealType";
 import type { RestaurantKind } from "./restaurantKind";
 
 export type ListRestaurantsParams = {
+  countryId?: number;
   cityId?: number;
   search?: string;
   kind?: RestaurantKind;

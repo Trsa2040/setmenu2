@@ -239,6 +239,9 @@ router.get("/restaurants", async (req, res): Promise<void> => {
   // Allow restaurants without an owner (ownerAccountId IS NULL) — they are admin-created and always visible
   // Only show restaurants in active cities
   const filters = [eq(restaurantsTable.approvalStatus, "approved"), eq(restaurantsTable.subscriptionStatus, "active"), isNull(restaurantsTable.deletedAt), sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.isActive} = true)`, sql`${restaurantsTable.subscriptionEndsAt}::date >= CURRENT_DATE`, sql`(${restaurantsTable.cityId} IS NULL OR EXISTS (SELECT 1 FROM set_menu_cities c WHERE c.id = ${restaurantsTable.cityId} AND c.is_active = true))`];
+  if (parsed.data.countryId !== undefined) {
+    filters.push(sql`EXISTS (SELECT 1 FROM set_menu_cities c WHERE c.id = ${restaurantsTable.cityId} AND c.country_id = ${parsed.data.countryId})`);
+  }
   if (parsed.data.cityId !== undefined) {
     filters.push(eq(restaurantsTable.cityId, parsed.data.cityId));
   }

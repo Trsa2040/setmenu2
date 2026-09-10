@@ -1,7 +1,7 @@
-import { useListCities, useListRestaurants, useListAds, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
+import { useListCities, useListCountries, useListRestaurants, useListAds, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
-import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft, ChevronUp } from "lucide-react";
+import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft, ChevronUp, Globe2 } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
@@ -34,12 +34,14 @@ const PAGE_SIZE = 30;
 export default function Home() {
   const { language, direction, t } = useLanguage();
   const { formatPrice } = useCurrency();
+  const [countryId, setCountryId] = useState<number | undefined>(undefined);
   const [cityId, setCityId] = useState<number | undefined>(undefined);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [cuisine, setCuisine] = useState<(typeof cuisineCategories)[number]["value"]>("all");
   const [venueFilter, setVenueFilter] = useState<(typeof venueFilters)[number]["value"]>("all");
   const [cityOpen, setCityOpen] = useState(false);
+  const [countryOpen, setCountryOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState<"cuisine" | "venue" | null>(null);
   const [sortBy, setSortBy] = useState<"default" | "rating" | "nearest">("default");
   const [page, setPage] = useState(0);
@@ -53,11 +55,13 @@ export default function Home() {
   useEffect(() => {
     setPage(0);
     setAllRestaurants([]);
-  }, [cityId, debouncedSearch, cuisine, venueFilter, sortBy]);
+  }, [countryId, cityId, debouncedSearch, cuisine, venueFilter, sortBy]);
 
+  const { data: countries } = useListCountries();
   const { data: cities } = useListCities();
 
   const params: ListRestaurantsParams = { kind: "restaurant", limit: PAGE_SIZE, offset: page * PAGE_SIZE };
+  if (countryId) params.countryId = countryId;
   if (cityId) params.cityId = cityId;
   if (debouncedSearch) params.search = debouncedSearch;
   if (cuisine !== "all") params.cuisineType = cuisine;
@@ -101,10 +105,18 @@ export default function Home() {
   }, [coords, restaurants, sortBy]);
 
   const selectedCity = cities?.find((c) => c.id === cityId);
+  const selectedCountry = countries?.find((country) => country.id === countryId);
+  const countryOptions = [
+    { id: undefined, nameAr: "كل الدول", nameEn: "All countries", flagEmoji: "🌍" },
+    ...(countries ?? []).filter((country) => country.isActive),
+  ];
   const cityOptions = [
     { id: undefined, nameAr: "كل المدن", nameEn: "All cities" },
-    ...[...(cities ?? [])].sort((a, b) => a.nameAr.localeCompare(b.nameAr, "ar")),
+    ...[...(cities ?? [])].filter((city) => !countryId || city.countryId === countryId).sort((a, b) => a.nameAr.localeCompare(b.nameAr, "ar")),
   ];
+  const selectedCountryLabel = selectedCountry
+    ? `${selectedCountry.flagEmoji} ${language === "en" ? selectedCountry.nameEn : selectedCountry.nameAr}`
+    : language === "en" ? "All countries" : "كل الدول";
   const selectedCityLabel = selectedCity
     ? language === "en" ? selectedCity.nameEn : selectedCity.nameAr
     : t("كل المدن");
@@ -116,30 +128,33 @@ export default function Home() {
         <div className="flex items-center justify-between mb-3">
           <div>
             <p className="text-xs min-[390px]:text-sm text-gray-500 font-medium">{t("موقعك الحالي")}</p>
-            <button
-              onClick={() => setCityOpen(!cityOpen)}
-              className="flex items-center gap-1 font-black text-base text-foreground"
-            >
-              <MapPin className="h-4 w-4 text-gray-400" />
-              {selectedCityLabel}
-              <ChevronLeft className={cn("h-4 w-4 text-gray-500 transition-transform", cityOpen && "-rotate-90")} />
-            </button>
+            <div className="flex items-center gap-3">
+              <button onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className="flex items-center gap-1 font-black text-sm text-foreground">
+                <Globe2 className="h-4 w-4 text-gray-400" /> {selectedCountryLabel}
+              </button>
+              <button onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }} className="flex items-center gap-1 font-black text-sm text-foreground">
+                <MapPin className="h-4 w-4 text-gray-400" /> {selectedCityLabel}
+              </button>
+            </div>
           </div>
           <div className="w-10 h-10 rounded-full border border-gray-200 bg-transparent text-gray-500 flex items-center justify-center text-xs font-black">
             SM
           </div>
         </div>
 
-        {cityOpen && (
+        {(countryOpen || cityOpen) && (
           <div className="absolute top-full right-4 left-4 bg-white rounded-2xl shadow-xl border border-gray-100 z-50 overflow-hidden">
-            {cityOptions.map((city) => (
+            {(countryOpen ? countryOptions : cityOptions).map((item) => (
               <button
-                key={city.id ?? "all"}
-                onClick={() => { setCityId(city.id as number | undefined); setCityOpen(false); }}
+                key={item.id ?? "all"}
+                onClick={() => {
+                  if (countryOpen) { setCountryId(item.id); setCityId(undefined); setCountryOpen(false); }
+                  else { setCityId(item.id); setCityOpen(false); }
+                }}
                 className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-0"
               >
-                <span className="font-bold text-sm">{language === "en" ? city.nameEn : city.nameAr}</span>
-                {cityId === city.id && <Check className="h-4 w-4 text-primary" />}
+                <span className="font-bold text-sm">{"flagEmoji" in item ? `${item.flagEmoji} ` : ""}{language === "en" ? item.nameEn : item.nameAr}</span>
+                {(countryOpen ? countryId : cityId) === item.id && <Check className="h-4 w-4 text-primary" />}
               </button>
             ))}
           </div>
@@ -178,7 +193,25 @@ export default function Home() {
           </div>
           <div className="relative">
             <button
-              onClick={() => setCityOpen(!cityOpen)}
+              onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }}
+              className={cn("h-10 px-4 rounded-xl text-sm font-bold transition-all border flex items-center gap-2", countryId ? "bg-primary text-white border-primary" : "bg-white text-gray-600 border-gray-200")}
+            >
+              <Globe2 className="h-4 w-4" /> {selectedCountryLabel} <ChevronLeft className={cn("h-4 w-4 transition-transform", countryOpen && "-rotate-90")} />
+            </button>
+            {countryOpen && (
+              <div className="absolute top-full right-0 mt-2 w-52 bg-white rounded-2xl shadow-xl border z-50 overflow-hidden">
+                {countryOptions.map((country) => (
+                  <button key={country.id ?? "all"} onClick={() => { setCountryId(country.id); setCityId(undefined); setCountryOpen(false); }} className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 text-sm font-bold">
+                    <span>{country.flagEmoji} {language === "en" ? country.nameEn : country.nameAr}</span>
+                    {countryId === country.id && <Check className="h-4 w-4 text-primary" />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="relative">
+            <button
+              onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }}
               className={cn(
                 "h-10 px-4 rounded-xl text-sm font-bold transition-all border flex items-center gap-2",
                 cityId !== undefined

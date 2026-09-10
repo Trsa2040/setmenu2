@@ -15,11 +15,103 @@ export interface HealthStatus {
 
 export interface City {
   id: number;
+  countryId: number;
+  countryNameAr: string;
+  countryNameEn: string;
+  countryFlagEmoji: string;
   nameAr: string;
   nameEn: string;
   isActive: boolean;
   /** Number of active restaurants in this city */
   restaurantCount: number;
+}
+
+export interface Country {
+  id: number;
+  /**
+   * @minLength 2
+   * @maxLength 2
+   */
+  isoCode: string;
+  nameAr: string;
+  nameEn: string;
+  /**
+   * @minLength 3
+   * @maxLength 3
+   */
+  currencyCode: string;
+  currencySymbol: string;
+  flagEmoji: string;
+  /** @exclusiveMinimum 0 */
+  fallbackRateFromUsd: number;
+  isActive: boolean;
+  cityCount: number;
+}
+
+export interface CreateCountryRequest {
+  /**
+   * @minLength 2
+   * @maxLength 2
+   */
+  isoCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  nameAr: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  nameEn: string;
+  /**
+   * @minLength 3
+   * @maxLength 3
+   */
+  currencyCode: string;
+  /**
+   * @minLength 1
+   * @maxLength 10
+   */
+  currencySymbol: string;
+  /**
+   * @minLength 1
+   * @maxLength 10
+   */
+  flagEmoji: string;
+  /** @exclusiveMinimum 0 */
+  fallbackRateFromUsd: number;
+}
+
+export interface UpdateCountryRequest {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  nameAr?: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  nameEn?: string;
+  /**
+   * @minLength 3
+   * @maxLength 3
+   */
+  currencyCode?: string;
+  /**
+   * @minLength 1
+   * @maxLength 10
+   */
+  currencySymbol?: string;
+  /**
+   * @minLength 1
+   * @maxLength 10
+   */
+  flagEmoji?: string;
+  /** @exclusiveMinimum 0 */
+  fallbackRateFromUsd?: number;
+  isActive?: boolean;
 }
 
 export interface VisitorCurrencyCountry {
@@ -52,11 +144,13 @@ export interface VisitorCurrencyOptionsResponse {
 }
 
 export interface CreateCityRequest {
+  countryId: number;
   nameAr: string;
   nameEn: string;
 }
 
 export interface UpdateCityRequest {
+  countryId?: number;
   nameAr?: string;
   nameEn?: string;
   isActive?: boolean;
@@ -1686,6 +1780,7 @@ export type ListRestaurantCities200Item = {
 };
 
 export type ListRestaurantsParams = {
+  countryId?: number;
   cityId?: number;
   search?: string;
   kind?: RestaurantKind;

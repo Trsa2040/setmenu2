@@ -8,6 +8,10 @@
 
 export interface City {
   id: number;
+  countryId: number;
+  countryNameAr: string;
+  countryNameEn: string;
+  countryFlagEmoji: string;
   nameAr: string;
   nameEn: string;
   isActive: boolean;
