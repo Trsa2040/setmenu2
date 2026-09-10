@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { AlertTriangle, CheckCircle2, Loader2, Lock, MailCheck, RotateCw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Eye, EyeOff, Loader2, Lock, MailCheck, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -15,6 +15,7 @@ export default function VerifyEmailPage() {
   const [params] = useState(() => new URLSearchParams(window.location.search));
   const [email, setEmail] = useState(() => params.get("email") ?? "");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [state, setState] = useState<ConfirmationState>(params.get("token") ? "checking" : "idle");
   const [message, setMessage] = useState("");
@@ -121,8 +122,8 @@ export default function VerifyEmailPage() {
                   <div className="relative">
                     <Lock className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <input
-                      className={`${inputCls} pr-10`}
-                      type="password"
+                      className={`${inputCls} px-10`}
+                      type={showPassword ? "text" : "password"}
                       placeholder="كلمة المرور"
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
@@ -130,6 +131,14 @@ export default function VerifyEmailPage() {
                       maxLength={128}
                       dir="ltr"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((current) => !current)}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
                   </div>
                   <Button type="submit" variant="outline" className="w-full h-11 rounded-xl font-bold" disabled={isResending}>
                     {isResending ? <><Loader2 className="ml-2 h-4 w-4 animate-spin" /> جارٍ الإرسال...</> : <><RotateCw className="ml-2 h-4 w-4" /> إرسال رابط جديد</>}

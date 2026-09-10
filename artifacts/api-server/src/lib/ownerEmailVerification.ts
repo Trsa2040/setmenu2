@@ -26,7 +26,7 @@ function getSender(): string {
   throw new EmailVerificationDeliveryError();
 }
 
-function getPublicBaseUrl(): URL {
+function getConfiguredProductionBaseUrl(): URL {
   const configuredBaseUrl = process.env["SET_MENU_PUBLIC_URL"]?.trim();
   if (!configuredBaseUrl) throw new EmailVerificationDeliveryError();
   try {
@@ -45,9 +45,21 @@ function getPublicBaseUrl(): URL {
   throw new EmailVerificationDeliveryError();
 }
 
+function getEmailVerificationBaseUrl(): URL {
+  if (process.env["NODE_ENV"] !== "production") {
+    const devDomain = process.env["REPLIT_DEV_DOMAIN"]?.trim();
+    if (devDomain && /^[a-z0-9.-]+$/i.test(devDomain)) {
+      const developmentBaseUrl = new URL(`https://${devDomain}`);
+      developmentBaseUrl.pathname = "/set-menu/";
+      return developmentBaseUrl;
+    }
+  }
+  return getConfiguredProductionBaseUrl();
+}
+
 export function validateEmailVerificationConfiguration(): void {
   getSender();
-  getPublicBaseUrl();
+  getEmailVerificationBaseUrl();
 }
 
 export function hashEmailVerificationToken(token: string): string {
@@ -63,9 +75,10 @@ function createEmailVerificationToken() {
   };
 }
 
-function getVerificationUrl(token: string): string {
-  const url = new URL("/vendor/verify-email", getPublicBaseUrl());
+export function getVerificationUrl(token: string, email: string): string {
+  const url = new URL("vendor/verify-email", getEmailVerificationBaseUrl());
   url.searchParams.set("token", token);
+  url.searchParams.set("email", email);
   return url.toString();
 }
 
@@ -166,7 +179,7 @@ export async function issueAndSendOwnerEmailVerification(
   // Validate the sender and canonical target before replacing a valid token.
   const sender = getSender();
   const { token, tokenHash, expiresAt } = createEmailVerificationToken();
-  const verificationUrl = getVerificationUrl(token);
+  const verificationUrl = getVerificationUrl(token, owner.email);
   await reserveEmailVerificationToken(owner.id, tokenHash, expiresAt, options.isResend === true);
   await sendVerificationEmail(owner.email, verificationUrl, sender);
 }
