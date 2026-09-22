@@ -107,19 +107,19 @@ export default function Home() {
   const selectedCity = cities?.find((c) => c.id === cityId);
   const selectedCountry = countries?.find((country) => country.id === countryId);
   const countryOptions = [
-    { id: undefined, nameAr: "كل الدول", nameEn: "All countries", flagEmoji: "🌍" },
+    { id: undefined, nameAr: "دول", nameEn: "Countries", flagEmoji: "🌍" },
     ...(countries ?? []).filter((country) => country.isActive),
   ];
   const cityOptions = [
-    { id: undefined, nameAr: "كل المدن", nameEn: "All cities" },
+    { id: undefined, nameAr: "مدن", nameEn: "Cities" },
     ...[...(cities ?? [])].filter((city) => !countryId || city.countryId === countryId).sort((a, b) => a.nameAr.localeCompare(b.nameAr, "ar")),
   ];
   const selectedCountryLabel = selectedCountry
     ? `${selectedCountry.flagEmoji} ${language === "en" ? selectedCountry.nameEn : selectedCountry.nameAr}`
-    : language === "en" ? "All countries" : "كل الدول";
+    : language === "en" ? "Countries" : "دول";
   const selectedCityLabel = selectedCity
     ? language === "en" ? selectedCity.nameEn : selectedCity.nameAr
-    : t("كل المدن");
+    : language === "en" ? "Cities" : "مدن";
 
   return (
     <div className="min-h-screen bg-[#f8f8f8]" dir={direction}>
