@@ -25,6 +25,9 @@ const LANGUAGE_STORAGE_KEY = "set-menu-language";
 const manualTranslations: Record<string, string> = {
   "فتح التطبيق": "Open app",
   "لوحة المنشأة": "Establishment dashboard",
+  "الإدارة الكبرى": "Main administration",
+  "إدارة المنشأة": "Establishment management",
+  "الصفحة الرئيسية": "Home page",
   "المطبخ": "Cuisine",
   "المطبخ:": "Cuisine:",
   "الكفيه": "Cafe",
