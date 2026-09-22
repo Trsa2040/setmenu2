@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Heart, UtensilsCrossed, Coffee, LifeBuoy, LayoutDashboard } from "lucide-react";
+import { Heart, UtensilsCrossed, Coffee, LifeBuoy, LayoutDashboard, Building2, ChevronDown, Home } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFavorites } from "@/hooks/use-favorites";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
@@ -49,12 +49,41 @@ export function VisitorLayout({ children }: LayoutProps) {
       {/* Desktop header */}
       <header className="hidden md:flex sticky top-0 z-50 w-full bg-white border-b border-gray-100 shadow-sm">
         <div className="container flex h-16 items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center text-sm font-black shadow-sm group-hover:scale-105 transition-transform">
-              SM
+          <details className="relative group">
+            <summary
+              className="list-none appearance-none cursor-pointer flex items-center gap-2.5 rounded-xl [&::-webkit-details-marker]:hidden [&::marker]:hidden"
+              aria-label={t("روابط الإدارة")}
+            >
+              <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center text-sm font-black shadow-sm group-hover:scale-105 transition-transform">
+                SM
+              </div>
+              <span className="font-black text-xl tracking-tight">{t("سيت منيو")}</span>
+              <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="absolute start-0 top-full z-[90] mt-2 w-56 rounded-2xl border border-gray-100 bg-white p-2 shadow-xl">
+              <Link
+                href="/"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-foreground hover:bg-gray-50"
+              >
+                <Home className="h-4 w-4 text-muted-foreground" />
+                {t("الصفحة الرئيسية")}
+              </Link>
+              <Link
+                href="/admin"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-foreground hover:bg-gray-50"
+              >
+                <LayoutDashboard className="h-4 w-4 text-muted-foreground" />
+                {t("الإدارة الكبرى")}
+              </Link>
+              <Link
+                href="/vendor"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-foreground hover:bg-gray-50"
+              >
+                <Building2 className="h-4 w-4 text-muted-foreground" />
+                {t("إدارة المنشأة")}
+              </Link>
             </div>
-            <span className="font-black text-xl tracking-tight">{t("سيت منيو")}</span>
-          </Link>
+          </details>
 
           <nav aria-label="التنقل الرئيسي" className="flex items-center gap-1">
             {navItems.map((item) => {

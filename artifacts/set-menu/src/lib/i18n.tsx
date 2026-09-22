@@ -28,6 +28,7 @@ const manualTranslations: Record<string, string> = {
   "الإدارة الكبرى": "Main administration",
   "إدارة المنشأة": "Establishment management",
   "الصفحة الرئيسية": "Home page",
+  "روابط الإدارة": "Administration links",
   "المطبخ": "Cuisine",
   "المطبخ:": "Cuisine:",
   "الكفيه": "Cafe",
