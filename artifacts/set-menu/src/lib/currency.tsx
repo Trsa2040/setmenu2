@@ -84,7 +84,7 @@ export function CurrencySwitcher({ compact = false, className }: { compact?: boo
       <summary
         className={cn(
           "list-none appearance-none cursor-pointer bg-white border border-gray-200 shadow-sm hover:bg-gray-50 transition-colors flex items-center justify-center rounded-lg [&::-webkit-details-marker]:hidden [&::marker]:hidden",
-          compact ? "h-8 min-w-12 px-2 gap-1" : "h-9 px-2.5 gap-1.5",
+          compact ? "h-8 w-16 px-1.5 gap-1 shrink-0" : "h-9 w-20 px-2 gap-1.5 shrink-0",
         )}
         aria-label={language === "ar" ? "تغيير العملة" : "Change currency"}
       >

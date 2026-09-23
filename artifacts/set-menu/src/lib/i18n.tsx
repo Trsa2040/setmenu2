@@ -206,7 +206,7 @@ export function LanguageToggle({
       aria-label={accessibleLabel}
       className={cn(
         "inline-flex items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white font-extrabold text-zinc-900 shadow-sm transition hover:border-primary/50 hover:text-primary",
-        compact ? "h-8 min-w-12 px-2 text-[11px]" : "h-9 min-w-16 px-2.5 text-xs",
+        compact ? "h-8 w-16 px-1.5 text-[11px] shrink-0" : "h-9 w-20 px-2.5 text-xs shrink-0",
         className,
       )}
     >
