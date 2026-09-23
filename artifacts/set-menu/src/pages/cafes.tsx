@@ -118,7 +118,7 @@ export default function Cafes() {
     <div className="min-h-screen bg-[#f8f8f8]" dir={direction}>
 
       {/* Mobile Top Bar */}
-      <div className="md:hidden sticky top-0 z-40 bg-white px-4 pt-4 pb-3 shadow-sm">
+      <div className="relative md:hidden sticky top-0 z-40 bg-white px-4 pt-4 pb-3 shadow-sm">
         <div className="flex items-center justify-between mb-3">
           <div className="pt-5">
             <div className="flex items-center gap-3">
@@ -129,6 +129,22 @@ export default function Cafes() {
           <div className="w-10 h-10 rounded-full border border-gray-200 bg-transparent text-gray-500 flex items-center justify-center text-xs font-black">
             ☕
           </div>
+        </div>
+
+        <div className="absolute left-1/2 top-7 z-10 w-24 -translate-x-1/2">
+          <Search className="absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500" />
+          <input
+            type="text"
+            placeholder={language === "en" ? "Search" : "بحث"}
+            className="h-8 w-full rounded-xl bg-gray-100 border-0 pr-7 pl-2 text-xs font-medium placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button onClick={() => setSearch("")} className="absolute left-2 top-1/2 -translate-y-1/2">
+              <X className="h-3.5 w-3.5 text-gray-500" />
+            </button>
+          )}
         </div>
 
         {(countryOpen || cityOpen) && (
@@ -146,21 +162,6 @@ export default function Cafes() {
           </div>
         )}
 
-        <div className="relative">
-           <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
-          <input
-            type="text"
-            placeholder={t("ابحث عن كفيه...")}
-             className="w-full h-11 rounded-2xl bg-gray-100 border-0 pr-10 pl-4 text-sm font-medium placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button onClick={() => setSearch("")} className="absolute left-3 top-1/2 -translate-y-1/2">
-               <X className="h-4 w-4 text-gray-500" />
-            </button>
-          )}
-        </div>
       </div>
 
       {/* Desktop header */}
