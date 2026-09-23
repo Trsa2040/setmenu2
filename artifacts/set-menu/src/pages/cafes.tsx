@@ -7,7 +7,6 @@ import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
 import { useCurrency } from "@/lib/currency-context";
-import { useScrollCollapse } from "@/hooks/use-scroll-collapse";
 
 const cafeCategories = [
   { value: "all", label: "الكل", emoji: "☕", bg: "bg-primary" },
@@ -42,7 +41,6 @@ export default function Cafes() {
   const [filterOpen, setFilterOpen] = useState<"cuisine" | "venue" | null>(null);
   const [sortBy, setSortBy] = useState<"default" | "rating" | "nearest">("default");
   const [page, setPage] = useState(0);
-  const mobileHeaderCollapsed = useScrollCollapse();
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -120,9 +118,9 @@ export default function Cafes() {
     <div className="min-h-screen bg-[#f8f8f8]" dir={direction}>
 
       {/* Mobile Top Bar */}
-      <div className={cn("md:hidden sticky top-0 z-40 bg-white px-4 pt-4 shadow-sm transition-[padding] duration-200", mobileHeaderCollapsed ? "pb-2" : "pb-3")}>
+      <div className="md:hidden sticky top-0 z-40 bg-white px-4 pt-4 pb-3 shadow-sm">
         <div className="flex items-center justify-between mb-3">
-          <div className={cn("transition-[padding] duration-200", mobileHeaderCollapsed ? "pt-0" : "pt-5")}>
+          <div className="pt-5">
             <div className="flex items-center gap-3">
               <button onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className="flex items-center gap-1 font-black text-sm">{selectedCountryLabel}</button>
               <button onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }} className="flex items-center gap-1 font-black text-sm">{selectedCityLabel}</button>
