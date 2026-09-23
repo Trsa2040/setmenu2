@@ -131,12 +131,12 @@ export default function Cafes() {
           </div>
         </div>
 
-        <div className="absolute left-1/2 top-7 z-10 w-28 -translate-x-1/2">
-          <Search className="absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500" />
+        <div className="absolute left-1/2 top-7 z-10 w-40 -translate-x-1/2">
+          <Search className="absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500" />
           <input
             type="text"
             placeholder={language === "en" ? "Search" : "بحث"}
-            className="h-9 w-full rounded-xl bg-gray-100 border-0 pr-7 pl-2 text-xs font-medium placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+            className="h-8 w-full rounded-2xl border border-gray-200 bg-white pr-8 pl-2 text-xs font-medium shadow-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
