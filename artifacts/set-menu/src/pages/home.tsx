@@ -138,7 +138,7 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="absolute left-1/2 top-7 z-10 w-40 -translate-x-1/2">
+        <div className="absolute left-1/2 top-7 z-10 w-32 -translate-x-1/2">
           <Search className="absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500" />
           <input
             type="text"
