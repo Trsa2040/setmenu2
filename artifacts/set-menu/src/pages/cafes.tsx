@@ -180,7 +180,7 @@ export default function Cafes() {
 
           {/* City dropdown */}
           <div className="relative">
-            <button onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className={cn("h-10 px-4 rounded-xl text-sm font-bold border flex items-center gap-2", countryId ? "bg-amber-500 text-white border-amber-500" : "bg-white text-gray-600 border-gray-200")}>
+             <button onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className={cn("h-10 px-3 text-sm font-bold transition-all flex items-center gap-2 hover:text-amber-500", countryId ? "text-amber-500" : "text-gray-600")}>
               {selectedCountryLabel}<ChevronLeft className={cn("h-4 w-4 transition-transform", countryOpen && "-rotate-90")} />
             </button>
             {countryOpen && (
@@ -193,10 +193,10 @@ export default function Cafes() {
             <button
               onClick={() => { setCityOpen((v) => !v); setCountryOpen(false); }}
               className={cn(
-                "h-10 px-4 rounded-xl text-sm font-bold transition-all border flex items-center gap-2",
+                 "h-10 px-3 text-sm font-bold transition-all flex items-center gap-2 hover:text-amber-500",
                 cityId
-                  ? "bg-amber-500 text-white border-amber-500"
-                  : "bg-white text-gray-600 border-gray-200 hover:border-amber-400/50"
+                   ? "text-amber-500"
+                   : "text-gray-600"
               )}
             >
               {selectedCityLabel}

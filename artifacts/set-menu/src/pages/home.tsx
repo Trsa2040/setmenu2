@@ -194,7 +194,7 @@ export default function Home() {
           <div className="relative">
             <button
               onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }}
-              className={cn("h-10 px-4 rounded-xl text-sm font-bold transition-all border flex items-center gap-2", countryId ? "bg-primary text-white border-primary" : "bg-white text-gray-600 border-gray-200")}
+               className={cn("h-10 px-3 text-sm font-bold transition-all flex items-center gap-2 hover:text-primary", countryId ? "text-primary" : "text-gray-600")}
             >
               {selectedCountryLabel} <ChevronLeft className={cn("h-4 w-4 transition-transform", countryOpen && "-rotate-90")} />
             </button>
@@ -213,10 +213,10 @@ export default function Home() {
             <button
               onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }}
               className={cn(
-                "h-10 px-4 rounded-xl text-sm font-bold transition-all border flex items-center gap-2",
+                 "h-10 px-3 text-sm font-bold transition-all flex items-center gap-2 hover:text-primary",
                 cityId !== undefined
-                  ? "bg-primary text-white border-primary"
-                  : "bg-white text-gray-600 border-gray-200 hover:border-primary/40"
+                   ? "text-primary"
+                   : "text-gray-600"
               )}
               data-testid="button-city-select"
             >

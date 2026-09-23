@@ -9,6 +9,7 @@ import {
 } from "react";
 import translations from "./translations.json";
 import { cn } from "@/lib/utils";
+import { Languages } from "lucide-react";
 
 export type AppLanguage = "ar" | "en";
 
@@ -204,11 +205,12 @@ export function LanguageToggle({
       data-no-translate
       aria-label={accessibleLabel}
       className={cn(
-        "inline-flex items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white font-extrabold text-zinc-900 shadow-sm transition hover:border-primary/50 hover:text-primary",
-        compact ? "h-8 w-16 px-1.5 text-[11px] shrink-0" : "h-9 w-20 px-2.5 text-xs shrink-0",
+        "inline-flex items-center justify-center gap-1 rounded-lg border-0 bg-transparent font-extrabold text-zinc-900 shadow-none transition hover:text-primary",
+        compact ? "h-8 px-1.5 text-[11px] shrink-0" : "h-9 px-2.5 text-xs shrink-0",
         className,
       )}
     >
+      <Languages className="h-3.5 w-3.5" />
       {label}
     </button>
   );
