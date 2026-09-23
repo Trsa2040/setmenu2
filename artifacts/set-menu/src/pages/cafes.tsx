@@ -126,9 +126,6 @@ export default function Cafes() {
               <button onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }} className="flex items-center gap-1 font-black text-sm">{selectedCityLabel}</button>
             </div>
           </div>
-          <div className="w-10 h-10 rounded-full border border-gray-200 bg-transparent text-gray-500 flex items-center justify-center text-xs font-black">
-            ☕
-          </div>
         </div>
 
         <div className="absolute left-1/2 top-7 z-10 w-40 -translate-x-1/2">
