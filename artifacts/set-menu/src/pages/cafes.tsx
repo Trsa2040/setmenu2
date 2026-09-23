@@ -121,7 +121,6 @@ export default function Cafes() {
       <div className="md:hidden sticky top-0 z-40 bg-white px-4 pt-4 pb-3 shadow-sm">
         <div className="flex items-center justify-between mb-3">
           <div>
-            <p className="text-xs min-[390px]:text-sm text-gray-500 font-medium">{t("موقعك الحالي")}</p>
             <div className="flex items-center gap-3">
               <button onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className="flex items-center gap-1 font-black text-sm">{selectedCountryLabel}</button>
               <button onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }} className="flex items-center gap-1 font-black text-sm">{selectedCityLabel}</button>
