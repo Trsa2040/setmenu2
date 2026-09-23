@@ -1,7 +1,7 @@
 import { useListCities, useListCountries, useListRestaurants, useListAds, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
-import { Heart, Star, Store, MapPin, Check, Navigation, X, Search, ChevronLeft, ChevronUp, Globe2 } from "lucide-react";
+import { Heart, Star, Store, Check, Navigation, X, Search, ChevronLeft, ChevronUp } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
@@ -115,7 +115,7 @@ export default function Home() {
     ...[...(cities ?? [])].filter((city) => !countryId || city.countryId === countryId).sort((a, b) => a.nameAr.localeCompare(b.nameAr, "ar")),
   ];
   const selectedCountryLabel = selectedCountry
-    ? `${selectedCountry.flagEmoji} ${language === "en" ? selectedCountry.nameEn : selectedCountry.nameAr}`
+    ? language === "en" ? selectedCountry.nameEn : selectedCountry.nameAr
     : language === "en" ? "Countries" : "دول";
   const selectedCityLabel = selectedCity
     ? language === "en" ? selectedCity.nameEn : selectedCity.nameAr
@@ -130,10 +130,10 @@ export default function Home() {
             <p className="text-xs min-[390px]:text-sm text-gray-500 font-medium">{t("موقعك الحالي")}</p>
             <div className="flex items-center gap-3">
               <button onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className="flex items-center gap-1 font-black text-sm text-foreground">
-                <Globe2 className="h-4 w-4 text-gray-400" /> {selectedCountryLabel}
+                {selectedCountryLabel}
               </button>
               <button onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }} className="flex items-center gap-1 font-black text-sm text-foreground">
-                <MapPin className="h-4 w-4 text-gray-400" /> {selectedCityLabel}
+                {selectedCityLabel}
               </button>
             </div>
           </div>
@@ -196,7 +196,7 @@ export default function Home() {
               onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }}
               className={cn("h-10 px-4 rounded-xl text-sm font-bold transition-all border flex items-center gap-2", countryId ? "bg-primary text-white border-primary" : "bg-white text-gray-600 border-gray-200")}
             >
-              <Globe2 className="h-4 w-4" /> {selectedCountryLabel} <ChevronLeft className={cn("h-4 w-4 transition-transform", countryOpen && "-rotate-90")} />
+              {selectedCountryLabel} <ChevronLeft className={cn("h-4 w-4 transition-transform", countryOpen && "-rotate-90")} />
             </button>
             {countryOpen && (
               <div className="absolute top-full right-0 mt-2 w-52 bg-white rounded-2xl shadow-xl border z-50 overflow-hidden">
@@ -220,7 +220,6 @@ export default function Home() {
               )}
               data-testid="button-city-select"
             >
-              <MapPin className="h-4 w-4" />
               {selectedCityLabel}
               <ChevronLeft className={cn("h-4 w-4 transition-transform", cityOpen && "-rotate-90")} />
             </button>
