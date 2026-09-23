@@ -34,14 +34,14 @@ export function VisitorLayout({ children }: LayoutProps) {
       <LanguageToggle
         compact
         className={cn(
-          "fixed top-4 z-[70] md:hidden",
+          "fixed top-7 z-[70] md:hidden",
           language === "ar" ? "left-16" : "right-16",
         )}
       />
       <CurrencySwitcher
         compact
         className={cn(
-          "fixed top-4 z-[70] md:hidden",
+          "fixed top-7 z-[70] md:hidden",
           language === "ar" ? "left-2" : "right-2",
         )}
       />

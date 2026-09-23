@@ -84,11 +84,11 @@ export function CurrencySwitcher({ compact = false, className }: { compact?: boo
       <summary
         className={cn(
           "list-none appearance-none cursor-pointer bg-transparent border-0 shadow-none hover:text-primary transition-colors flex items-center justify-center rounded-lg [&::-webkit-details-marker]:hidden [&::marker]:hidden",
-          compact ? "h-8 px-1.5 gap-1 shrink-0" : "h-9 px-2 gap-1.5 shrink-0",
+          compact ? "h-8 px-1.5 gap-1 text-sm font-black shrink-0" : "h-9 px-2 gap-1.5 text-sm font-black shrink-0",
         )}
         aria-label={language === "ar" ? "تغيير العملة" : "Change currency"}
       >
-        <span className="text-[11px] font-black" dir="ltr">{country.currencyCode}</span>
+        <span dir="ltr">{country.currencyCode}</span>
         {!compact && <ChevronDown className="h-3 w-3 text-muted-foreground transition-transform group-open:rotate-180" />}
       </summary>
       <div
