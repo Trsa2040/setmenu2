@@ -137,9 +137,6 @@ export default function Home() {
               </button>
             </div>
           </div>
-          <div className="w-10 h-10 rounded-full border border-gray-200 bg-transparent text-gray-500 flex items-center justify-center text-xs font-black">
-            SM
-          </div>
         </div>
 
         {(countryOpen || cityOpen) && (
