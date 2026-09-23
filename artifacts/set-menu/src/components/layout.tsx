@@ -2,6 +2,7 @@ import { Link, useLocation } from "wouter";
 import { Heart, UtensilsCrossed, Coffee, LifeBuoy, LayoutDashboard, Building2, ChevronDown, Home } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFavorites } from "@/hooks/use-favorites";
+import { useScrollCollapse } from "@/hooks/use-scroll-collapse";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
 import { CurrencySwitcher } from "@/lib/currency";
 
@@ -18,6 +19,7 @@ export function VisitorLayout({ children }: LayoutProps) {
   const { favorites } = useFavorites();
   const { language, direction, t } = useLanguage();
   const favCount = favorites.length;
+  const mobileHeaderCollapsed = useScrollCollapse();
 
   const navItems = [
     { href: "/", icon: UtensilsCrossed, label: t("مطاعم") },
@@ -34,14 +36,16 @@ export function VisitorLayout({ children }: LayoutProps) {
       <LanguageToggle
         compact
         className={cn(
-          "fixed top-7 z-[70] md:hidden",
+          "fixed top-7 z-[70] md:hidden transition-all duration-200",
+          mobileHeaderCollapsed ? "pointer-events-none -translate-y-2 opacity-0" : "translate-y-0 opacity-100",
           language === "ar" ? "left-16" : "right-16",
         )}
       />
       <CurrencySwitcher
         compact
         className={cn(
-          "fixed top-7 z-[70] md:hidden",
+          "fixed top-7 z-[70] md:hidden transition-all duration-200",
+          mobileHeaderCollapsed ? "pointer-events-none -translate-y-2 opacity-0" : "translate-y-0 opacity-100",
           language === "ar" ? "left-2" : "right-2",
         )}
       />
