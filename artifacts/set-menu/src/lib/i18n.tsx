@@ -7,7 +7,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Languages } from "lucide-react";
 import translations from "./translations.json";
 import { cn } from "@/lib/utils";
 
@@ -210,7 +209,6 @@ export function LanguageToggle({
         className,
       )}
     >
-      <Languages className="h-3.5 w-3.5" />
       {label}
     </button>
   );

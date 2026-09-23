@@ -88,7 +88,6 @@ export function CurrencySwitcher({ compact = false, className }: { compact?: boo
         )}
         aria-label={language === "ar" ? "تغيير العملة" : "Change currency"}
       >
-        <span className="text-sm leading-none">{country.flagEmoji}</span>
         <span className="text-[11px] font-black" dir="ltr">{country.currencyCode}</span>
         {!compact && <ChevronDown className="h-3 w-3 text-muted-foreground transition-transform group-open:rotate-180" />}
       </summary>
