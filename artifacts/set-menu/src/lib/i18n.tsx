@@ -9,7 +9,6 @@ import {
 } from "react";
 import translations from "./translations.json";
 import { cn } from "@/lib/utils";
-import { Languages } from "lucide-react";
 
 export type AppLanguage = "ar" | "en";
 
@@ -210,7 +209,6 @@ export function LanguageToggle({
         className,
       )}
     >
-      <Languages className="h-3.5 w-3.5" />
       {label}
     </button>
   );
