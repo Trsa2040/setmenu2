@@ -126,7 +126,7 @@ export default function Home() {
       {/* Mobile Top Bar */}
       <div className="md:hidden sticky top-0 z-40 bg-white px-4 pt-4 pb-3 shadow-sm">
         <div className="flex items-center justify-between mb-3">
-          <div>
+          <div className="pt-5">
             <div className="flex items-center gap-3">
               <button onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className="flex items-center gap-1 font-black text-sm text-foreground">
                 {selectedCountryLabel}
