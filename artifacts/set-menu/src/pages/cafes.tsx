@@ -118,9 +118,9 @@ export default function Cafes() {
     <div className="min-h-screen bg-[#f8f8f8]" dir={direction}>
 
       {/* Mobile Top Bar */}
-      <div className="relative md:hidden sticky top-0 z-40 mx-6 rounded-2xl bg-white px-4 pt-4 pb-3 shadow-sm">
-        <div className="flex items-center justify-between mb-3">
-          <div className="pt-5">
+      <div className="relative md:hidden sticky top-0 z-40 mx-3 rounded-2xl bg-white px-4 pt-2 pb-2 shadow-sm">
+        <div className="flex items-center justify-between mb-2">
+          <div className="pt-4">
             <div className="flex items-center gap-3">
               <button onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className="flex items-center gap-1 font-black text-sm">{selectedCountryLabel}</button>
               <button onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }} className="flex items-center gap-1 font-black text-sm">{selectedCityLabel}</button>
@@ -128,7 +128,7 @@ export default function Cafes() {
           </div>
         </div>
 
-        <div className="absolute left-1/2 top-7 z-10 w-32 -translate-x-1/2">
+        <div className="absolute left-1/2 top-5 z-10 w-32 -translate-x-1/2">
           <Search className="absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500" />
           <input
             type="text"
