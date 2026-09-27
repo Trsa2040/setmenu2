@@ -42,7 +42,7 @@ export function VisitorLayout({ children }: LayoutProps) {
         compact
         className={cn(
           "fixed top-7 z-[70] md:hidden",
-          language === "ar" ? "left-3" : "right-3",
+          language === "ar" ? "left-6" : "right-6",
         )}
       />
 

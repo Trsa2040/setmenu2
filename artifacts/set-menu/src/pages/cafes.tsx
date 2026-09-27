@@ -118,7 +118,7 @@ export default function Cafes() {
     <div className="min-h-screen bg-[#f8f8f8]" dir={direction}>
 
       {/* Mobile Top Bar */}
-      <div className="relative md:hidden sticky top-0 z-40 mx-3 rounded-2xl bg-white px-4 pt-4 pb-3 shadow-sm">
+      <div className="relative md:hidden sticky top-0 z-40 mx-6 rounded-2xl bg-white px-4 pt-4 pb-3 shadow-sm">
         <div className="flex items-center justify-between mb-3">
           <div className="pt-5">
             <div className="flex items-center gap-3">
