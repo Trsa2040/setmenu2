@@ -67,7 +67,7 @@ export default function RegisterPage() {
     companyName: "",
     establishmentName: "",
     cityId: "",
-    kind: "restaurant" as "restaurant" | "cafe" | "both",
+    kind: "restaurant" as "restaurant" | "cafe",
     email: "",
     phone: "",
     password: "",
@@ -366,12 +366,11 @@ export default function RegisterPage() {
                   value={form.kind}
                   onChange={(event) => setForm((current) => ({
                     ...current,
-                    kind: event.target.value as "restaurant" | "cafe" | "both",
+                    kind: event.target.value as "restaurant" | "cafe",
                   }))}
                 >
                   <option value="restaurant">مطعم</option>
                   <option value="cafe">مقهى</option>
-                  <option value="both">مطعم ومقهى</option>
                 </select>
               </Field>
 
@@ -462,6 +461,7 @@ export default function RegisterPage() {
             <Field label="صورة السجل التجاري" required filled={!!crFileUrl} icon={FileText} col2
               hint="صورة JPEG أو PNG أو WebP — للتحقق من قِبل الإدارة المركزية">
               <ImageUploadButton
+                purpose="commercial_register"
                 onUploaded={(url) => { setCrFileUrl(url); setIsUploadingCr(false); if (fieldErrors.crFile) setFieldErrors((p) => ({ ...p, crFile: "" })); }}
                 existingUrl={crFileUrl}
                 onRemove={() => setCrFileUrl("")}

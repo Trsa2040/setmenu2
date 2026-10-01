@@ -4,6 +4,7 @@ import { Upload, X, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { processImageForUpload } from "@/lib/image-process";
+import type { ImageUploadPurpose } from "@/hooks/use-secure-image-upload";
 
 export function ImageUploadButton({
   onUploaded,
@@ -17,6 +18,7 @@ export function ImageUploadButton({
   maxWidth = 1200,
   maxHeight = 1200,
   fit = "cover",
+  purpose = "logo",
 }: {
   onUploaded: (url: string) => void;
   existingUrl?: string;
@@ -29,6 +31,7 @@ export function ImageUploadButton({
   maxWidth?: number;
   maxHeight?: number;
   fit?: "cover" | "contain";
+  purpose?: ImageUploadPurpose;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -44,14 +47,14 @@ export function ImageUploadButton({
       try {
         onUploadStart?.();
         const processed = await processImageForUpload(file, { maxWidth, maxHeight, aspectRatio });
-        const res = await uploadFile(processed);
+        const res = await uploadFile(processed, purpose);
         if (res) onUploaded(`/api/storage/objects${res.objectPath.replace(/^\/objects/, "")}`);
         else toast({ title: "فشل رفع الصورة، حاول مرة أخرى", variant: "destructive" });
       } catch {
         toast({ title: "فشل معالجة الصورة", variant: "destructive" });
       }
     },
-    [uploadFile, onUploaded, onUploadStart, toast, maxWidth, maxHeight, aspectRatio]
+    [uploadFile, onUploaded, onUploadStart, toast, maxWidth, maxHeight, aspectRatio, purpose]
   );
 
   const handleDrop = useCallback(

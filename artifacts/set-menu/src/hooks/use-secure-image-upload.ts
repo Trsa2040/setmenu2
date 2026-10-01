@@ -14,24 +14,39 @@ interface Options {
   onError?: (error: Error) => void;
 }
 
+export type ImageUploadPurpose = "logo" | "commercial_register";
+
+export function createImageUploadRequest(
+  file: File,
+  purpose: ImageUploadPurpose = "logo",
+): RequestInit {
+  return {
+    method: "POST",
+    headers: {
+      "Content-Type": file.type,
+      "X-Upload-Purpose": purpose,
+    },
+    body: file,
+  };
+}
+
 export function useSecureImageUpload(options: Options = {}) {
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [progress, setProgress] = useState(0);
 
-  const uploadFile = useCallback(async (file: File): Promise<UploadResponse | null> => {
+  const uploadFile = useCallback(async (
+    file: File,
+    purpose: ImageUploadPurpose = "logo",
+  ): Promise<UploadResponse | null> => {
     setIsUploading(true);
     setError(null);
     setProgress(10);
     try {
-      const response = await fetch("/api/storage/uploads/image", {
-        method: "POST",
-        headers: {
-          "Content-Type": file.type,
-          "X-File-Name": file.name,
-        },
-        body: file,
-      });
+      const response = await fetch(
+        "/api/storage/uploads/image",
+        createImageUploadRequest(file, purpose),
+      );
       if (!response.ok) {
         const body = await response.json().catch(() => ({})) as { error?: string };
         throw new Error(body.error ?? "فشل رفع الصورة");

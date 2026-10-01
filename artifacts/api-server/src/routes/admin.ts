@@ -128,6 +128,33 @@ const router: IRouter = Router();
 // Protect all admin routes — must be logged in as admin
 router.use(requireAdmin());
 
+// Legacy owners (requiresEmailVerification=false) and admin-created restaurants
+// (no owner account) remain eligible. New registration owners must verify first.
+const reviewEmailEligibility = sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.requiresEmailVerification} = false OR ${ownerAccountsTable.emailVerifiedAt} IS NOT NULL)`;
+// Registration agreements can be linked to an owner directly or only through a restaurant.
+const registrationAgreementEmailEligibility = sql`(
+  ${agreementsTable.agreementType} <> 'registration_acceptance'
+  OR ${agreementsTable.status} <> 'pending_signature'
+  OR (
+    NOT EXISTS (
+      SELECT 1
+      FROM set_menu_owner_accounts direct_owner
+      WHERE direct_owner.id = ${agreementsTable.ownerAccountId}
+        AND direct_owner.requires_email_verification = true
+        AND direct_owner.email_verified_at IS NULL
+    )
+    AND NOT EXISTS (
+      SELECT 1
+      FROM set_menu_restaurants linked_restaurant
+      INNER JOIN set_menu_owner_accounts restaurant_owner
+        ON restaurant_owner.id = linked_restaurant.owner_account_id
+      WHERE linked_restaurant.id = ${agreementsTable.restaurantId}
+        AND restaurant_owner.requires_email_verification = true
+        AND restaurant_owner.email_verified_at IS NULL
+    )
+  )
+)`;
+
 router.get("/admin/overview", async (req, res): Promise<void> => {
   const ovIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   if (!allowRequest(ipKey("admin_overview", ovIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
@@ -149,6 +176,12 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
   if (escapedName) overviewConditions.push(sql`${restaurantsTable.name} ilike ${"%" + escapedName + "%"} ESCAPE '\\'`);
   // Exclude branches of deactivated owners (owner isActive filter applied on leftJoin result)
   overviewConditions.push(sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.isActive} = true)`);
+  // Pending/draft registration requests stay out of the review list until any
+  // owner who requires email verification has completed it.
+  overviewConditions.push(or(
+    sql`${restaurantsTable.approvalStatus} NOT IN ('pending', 'draft')`,
+    reviewEmailEligibility,
+  )!);
   const [rows, [{ dbTotal }]] = await Promise.all([
     db
       .select({
@@ -337,9 +370,13 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
     db.select({ cnt: count() }).from(ownerAccountsTable).where(eq(ownerAccountsTable.isActive, false as unknown as boolean)),
     db.select({ cnt: count() }).from(citiesTable),
     // Count pending approvals (pending + draft) from DB directly to avoid the 2000-row cap
-    db.select({ cnt: count() }).from(restaurantsTable).where(and(isNull(restaurantsTable.deletedAt), sql`${restaurantsTable.approvalStatus} IN ('pending', 'draft')`)),
+    db.select({ cnt: count() }).from(restaurantsTable)
+      .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
+      .where(and(isNull(restaurantsTable.deletedAt), sql`${restaurantsTable.approvalStatus} IN ('pending', 'draft')`, reviewEmailEligibility)),
     // Count restaurants that need re-approval review: approved+requiresReApproval OR draft+requiresReApproval
-    db.select({ cnt: count() }).from(restaurantsTable).where(and(isNull(restaurantsTable.deletedAt), eq(restaurantsTable.requiresReApproval, true), sql`${restaurantsTable.approvalStatus} IN ('approved', 'draft')`)),
+    db.select({ cnt: count() }).from(restaurantsTable)
+      .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
+      .where(and(isNull(restaurantsTable.deletedAt), eq(restaurantsTable.requiresReApproval, true), sql`${restaurantsTable.approvalStatus} IN ('approved', 'draft')`, reviewEmailEligibility)),
     // Active subscriptions: approved + status=active AND endDate >= today (DB count — avoids 2000-row cap)
     db.select({ cnt: count() }).from(restaurantsTable).where(and(
       isNull(restaurantsTable.deletedAt),
@@ -575,7 +612,11 @@ router.get("/admin/restaurants", requireAdmin(), async (req, res): Promise<void>
   const rawExpireDays        = req.query.subscriptionExpiringSoon ? parseInt(String(req.query.subscriptionExpiringSoon), 10) : null;
   const filterExpireDays     = rawExpireDays !== null && Number.isFinite(rawExpireDays) && rawExpireDays > 0 ? rawExpireDays : null;
 
-  const conditions = [isNull(restaurantsTable.deletedAt), sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.isActive} = true)`];
+  const conditions = [
+    isNull(restaurantsTable.deletedAt),
+    sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.isActive} = true)`,
+    or(sql`${restaurantsTable.approvalStatus} NOT IN ('pending', 'draft')`, reviewEmailEligibility)!,
+  ];
   if (filterApproval) conditions.push(eq(restaurantsTable.approvalStatus, filterApproval as "draft" | "pending" | "approved" | "rejected" | "hidden"));
   if (filterSub) conditions.push(eq(restaurantsTable.subscriptionStatus, filterSub as "active" | "expired" | "inactive"));
   if (filterKind) conditions.push(eq(restaurantsTable.kind, filterKind));
@@ -1287,9 +1328,23 @@ router.patch("/admin/restaurants/:restaurantId/approval", requireAdmin(["super_a
     res.status(400).json({ error: "سبب الرفض لا يتجاوز 500 حرف" }); return;
   }
 
-  const [beforeUpdate] = await db.select({ name: restaurantsTable.name, deletedAt: restaurantsTable.deletedAt, approvalStatus: restaurantsTable.approvalStatus, subscriptionStatus: restaurantsTable.subscriptionStatus, subscriptionEndsAt: restaurantsTable.subscriptionEndsAt }).from(restaurantsTable).where(eq(restaurantsTable.id, restaurantId)).limit(1);
+  const [beforeUpdate] = await db.select({
+    name: restaurantsTable.name,
+    deletedAt: restaurantsTable.deletedAt,
+    approvalStatus: restaurantsTable.approvalStatus,
+    subscriptionStatus: restaurantsTable.subscriptionStatus,
+    subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
+    ownerRequiresEmailVerification: ownerAccountsTable.requiresEmailVerification,
+    ownerEmailVerifiedAt: ownerAccountsTable.emailVerifiedAt,
+  }).from(restaurantsTable)
+    .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
+    .where(eq(restaurantsTable.id, restaurantId))
+    .limit(1);
   if (!beforeUpdate || beforeUpdate.deletedAt) {
     res.status(404).json({ error: "المنشأة غير موجودة" }); return;
+  }
+  if (beforeUpdate.ownerRequiresEmailVerification && !beforeUpdate.ownerEmailVerifiedAt) {
+    res.status(403).json({ error: "يجب تأكيد البريد الإلكتروني قبل مراجعة طلب المنشأة" }); return;
   }
 
   // Only activate/reset subscription when approving an inactive/expired restaurant
@@ -1340,12 +1395,10 @@ router.patch("/admin/restaurants/:restaurantId/approval", requireAdmin(["super_a
       targetName: beforeUpdate?.name,
       details,
     }),
-    db.insert(branchMessagesTable).values({
-      restaurantId,
-      subject: notifySubject,
-      body: notifyBody,
-      isRead: false,
-    }),
+    // Target shared columns explicitly: older databases do not have updated_at.
+    db.execute(sql`INSERT INTO ${branchMessagesTable}
+      (restaurant_id, subject, body, is_read)
+      VALUES (${restaurantId}, ${notifySubject}, ${notifyBody}, false)`),
   ]);
 
   // Cancel any pending invoices (subscription + ad) when rejecting/hiding/suspending
@@ -2182,7 +2235,10 @@ router.get("/admin/export/restaurants", requireAdmin(["super_admin"]), async (re
   const filterVenueType = typeof req.query.venueType === "string" && ["standalone", "hotel"].includes(req.query.venueType.trim()) ? req.query.venueType.trim() : null;
   const filterSearch    = typeof req.query.search === "string" ? req.query.search.trim() : "";
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const exportConditions: any[] = [isNull(restaurantsTable.deletedAt)];
+  const exportConditions: any[] = [
+    isNull(restaurantsTable.deletedAt),
+    or(sql`${restaurantsTable.approvalStatus} NOT IN ('pending', 'draft')`, reviewEmailEligibility)!,
+  ];
   if (filterCityId && !isNaN(filterCityId)) exportConditions.push(eq(restaurantsTable.cityId, filterCityId));
   if (filterApproval) exportConditions.push(eq(restaurantsTable.approvalStatus, filterApproval as "draft" | "pending" | "approved" | "rejected" | "hidden"));
   if (filterKind) exportConditions.push(eq(restaurantsTable.kind, filterKind));
@@ -3051,6 +3107,7 @@ router.get("/admin/agreements", requireAdmin(["super_admin"]), async (req, res):
     const escapedSearch = search.trim().replace(/[%_\\]/g, "\\$&");
     conditions.push(sql`(${agreementsTable.agreementNumber} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${agreementsTable.partyName} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${ownerAccountsTable.name} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${restaurantsTable.name} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\')`);
   }
+  conditions.push(registrationAgreementEmailEligibility);
 
   const rows = await db
     .select({
@@ -3181,6 +3238,35 @@ router.patch("/admin/agreements/:agreementId", requireAdmin(["super_admin"]), as
     : updates.status === "cancelled"
       ? "rejected"
       : null;
+  if (decisionStatus && existing.agreementType === "registration_acceptance") {
+    const registrationOwnerConditions: SQL[] = [];
+    if (existing.ownerAccountId) {
+      registrationOwnerConditions.push(eq(ownerAccountsTable.id, existing.ownerAccountId));
+    }
+    if (nextOwnerId && nextOwnerId !== existing.ownerAccountId) {
+      registrationOwnerConditions.push(eq(ownerAccountsTable.id, nextOwnerId));
+    }
+    if (existing.restaurantId) {
+      registrationOwnerConditions.push(eq(restaurantsTable.id, existing.restaurantId));
+    }
+    if (nextRestaurantId && nextRestaurantId !== existing.restaurantId) {
+      registrationOwnerConditions.push(eq(restaurantsTable.id, nextRestaurantId));
+    }
+    if (registrationOwnerConditions.length > 0) {
+      const [unverifiedRegistrationOwner] = await db.select({ id: ownerAccountsTable.id })
+        .from(ownerAccountsTable)
+        .leftJoin(restaurantsTable, eq(restaurantsTable.ownerAccountId, ownerAccountsTable.id))
+        .where(and(
+          or(...registrationOwnerConditions)!,
+          eq(ownerAccountsTable.requiresEmailVerification, true),
+          isNull(ownerAccountsTable.emailVerifiedAt),
+        ))
+        .limit(1);
+      if (unverifiedRegistrationOwner) {
+        res.status(403).json({ error: "يجب تأكيد البريد الإلكتروني قبل مراجعة طلب التسجيل" }); return;
+      }
+    }
+  }
   await db.transaction(async (tx) => {
     await tx.update(agreementsTable).set(updates).where(eq(agreementsTable.id, agreementId));
 

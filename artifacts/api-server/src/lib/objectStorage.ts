@@ -8,6 +8,12 @@ import {
   getObjectAclPolicy,
   setObjectAclPolicy,
 } from "./objectAcl";
+import {
+  createTimestampedImageBasename,
+  getCanonicalImageExtension,
+  type ImageUploadPurpose,
+  MAX_IMAGE_UPLOAD_BYTES,
+} from "./uploadValidation";
 
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
 
@@ -70,18 +76,36 @@ export class ObjectStorageService {
     return dir;
   }
 
-  async uploadPrivateImage(buffer: Buffer, contentType: string): Promise<string> {
+  async uploadPrivateImage(
+    buffer: Buffer,
+    contentType: string,
+    purpose: ImageUploadPurpose = "logo",
+  ): Promise<string> {
+    const validatedType = detectSafeImageType(buffer.subarray(0, 32), contentType);
+    if (
+      buffer.length < 1 ||
+      buffer.length > MAX_IMAGE_UPLOAD_BYTES ||
+      !validatedType ||
+      !getCanonicalImageExtension(validatedType)
+    ) {
+      throw new Error("Image bytes do not match a supported image type or size");
+    }
+
     const privateDir = this.getPrivateObjectDir();
-    const objectId = randomUUID();
-    const fullPath = `${privateDir}/uploads/${objectId}`;
+    const objectBasename = createTimestampedImageBasename(validatedType);
+    const fullPath = `${privateDir}/uploads/${objectBasename}`;
     const { bucketName, objectName } = parseObjectPath(fullPath);
     await objectStorageClient.bucket(bucketName).file(objectName).save(buffer, {
-      contentType,
+      contentType: validatedType,
       resumable: false,
       validation: "crc32c",
-      metadata: { cacheControl: "private, max-age=3600" },
+      preconditionOpts: { ifGenerationMatch: 0 },
+      metadata: {
+        cacheControl: "private, max-age=3600",
+        metadata: { setMenuUploadPurpose: purpose },
+      },
     });
-    return `/objects/uploads/${objectId}`;
+    return `/objects/uploads/${objectBasename}`;
   }
 
   async searchPublicObject(filePath: string): Promise<File | null> {

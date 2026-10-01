@@ -71,12 +71,18 @@ describe("Security hardening", () => {
 
     const validImage = await fetch(`${BASE}/api/storage/uploads/image`, {
       method: "POST",
-      headers: { "Content-Type": "image/png", "X-File-Name": "safe.png" },
+      headers: { "Content-Type": "image/png" },
       body: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     });
     expect(validImage.status).toBe(201);
-    const upload = await validImage.json() as { objectPath: string };
+    const upload = await validImage.json() as {
+      objectPath: string;
+      metadata: { name: string; contentType: string };
+    };
     uploadedObjectPath = upload.objectPath;
+    expect(upload.objectPath).toMatch(/^\/objects\/uploads\/\d+\.png$/);
+    expect(upload.metadata.name).toBe(upload.objectPath.split("/").at(-1));
+    expect(upload.metadata.contentType).toBe("image/png");
 
     const download = await fetch(`${BASE}/api/storage${upload.objectPath}`);
     expect(download.status).toBe(200);

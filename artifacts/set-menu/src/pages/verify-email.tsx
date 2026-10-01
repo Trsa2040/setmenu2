@@ -61,9 +61,20 @@ export default function VerifyEmailPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
       });
-      const data = await response.json() as { message?: string; error?: string; verified?: boolean };
+      const data = await response.json() as {
+        message?: string;
+        error?: string;
+        verified?: boolean;
+        retryAfterSeconds?: number;
+      };
       if (!response.ok) {
-        toast({ title: data.error ?? "تعذر إرسال الرابط. حاول لاحقًا.", variant: "destructive" });
+        toast({
+          title: data.error ?? "تعذر إرسال الرابط. حاول لاحقًا.",
+          description: data.retryAfterSeconds && data.retryAfterSeconds > 0
+            ? `يمكنك المحاولة بعد ${data.retryAfterSeconds} ثانية.`
+            : undefined,
+          variant: "destructive",
+        });
         return;
       }
       setPassword("");

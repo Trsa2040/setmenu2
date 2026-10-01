@@ -13,5 +13,7 @@ declare module "express-session" {
     visitorAccountId?: number;
     /** Restaurant IDs this visitor has already rated (session-scoped dedup) */
     ratedRestaurantIds?: number[];
+    /** Private commercial-register uploads awaiting registration binding. */
+    stagedCommercialRegisterObjectPaths?: string[];
   }
 }

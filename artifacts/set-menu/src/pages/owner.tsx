@@ -695,6 +695,7 @@ function MainAccountDashboard({
               <div className="space-y-1.5">
                 <Label className="font-bold text-sm">صورة السجل التجاري</Label>
                 <ImageUploadButton
+                  purpose="commercial_register"
                   existingUrl={editForm.commercialRegFileUrl || undefined}
                   onUploaded={(url: string) => setEditForm((f) => ({ ...f, commercialRegFileUrl: url }))}
                   onRemove={() => setEditForm((f) => ({ ...f, commercialRegFileUrl: "" }))}
@@ -2253,6 +2254,7 @@ export default function OwnerDashboard() {
                 </Label>
                 <div className="flex items-center gap-3">
                   <ImageUploadButton
+                    purpose="commercial_register"
                     onUploaded={(url) => setEditCrFileUrl(url)}
                     existingUrl={editCrFileUrl}
                     onRemove={() => setEditCrFileUrl("")}

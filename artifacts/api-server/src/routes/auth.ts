@@ -326,24 +326,54 @@ router.post("/auth/resend-email-verification", async (req, res): Promise<void> =
   try {
     await issueAndSendOwnerEmailVerification(owner, { isResend: true });
   } catch (error) {
-    req.log.error({ err: error, ownerAccountId: owner.id }, "Could not resend verification email");
     if (error instanceof EmailVerificationRateLimitError) {
-      res.status(429).json({ error: "يرجى الانتظار قبل طلب رابط جديد. الحد الأقصى خمسة روابط خلال 15 دقيقة." });
+      res.set("Retry-After", String(error.retryAfterSeconds));
+      res.status(429).json({
+        error: "يرجى الانتظار قبل طلب رابط جديد. الحد الأقصى خمسة روابط خلال 15 دقيقة.",
+        code: "EMAIL_VERIFICATION_RATE_LIMITED",
+        retryAfterSeconds: error.retryAfterSeconds,
+      });
       return;
     }
-    const message = error instanceof EmailVerificationDeliveryError
-      ? "تعذر إرسال رابط التحقق. حاول مرة أخرى بعد قليل."
-      : "تعذر إرسال رابط التحقق. حاول مرة أخرى بعد قليل.";
-    res.status(503).json({ error: message });
+    if (error instanceof EmailVerificationDeliveryError) {
+      req.log.error({
+        ownerAccountId: owner.id,
+        deliveryFailure: {
+          kind: error.kind,
+          providerStatus: error.providerStatus,
+          providerCode: error.providerCode,
+        },
+      }, "Could not resend verification email");
+      const configurationFailure = error.kind === "configuration";
+      res.status(503).json({
+        error: configurationFailure
+          ? "تعذر إرسال رابط التحقق بسبب إعدادات البريد الإلكتروني. يرجى التواصل مع الدعم."
+          : "تعذر إرسال رابط التحقق مؤقتًا. حاول مرة أخرى بعد قليل.",
+        code: configurationFailure
+          ? "EMAIL_VERIFICATION_CONFIGURATION"
+          : "EMAIL_VERIFICATION_DELIVERY_FAILED",
+      });
+      return;
+    }
+    req.log.error({ err: error, ownerAccountId: owner.id }, "Could not resend verification email");
+    res.status(503).json({
+      error: "تعذر إرسال رابط التحقق مؤقتًا. حاول مرة أخرى بعد قليل.",
+      code: "EMAIL_VERIFICATION_DELIVERY_FAILED",
+    });
     return;
   }
 
-  await logAudit(req, "owner_email_verification_resent", {
-    targetType: "owner_account",
-    targetId: owner.id,
-    targetName: owner.email,
-    details: "تم إرسال رابط جديد لتأكيد البريد الإلكتروني",
-  });
+  try {
+    await logAudit(req, "owner_email_verification_resent", {
+      targetType: "owner_account",
+      targetId: owner.id,
+      targetName: owner.email,
+      details: "تم إرسال رابط جديد لتأكيد البريد الإلكتروني",
+    });
+  } catch (error) {
+    // Delivery already succeeded; an audit-storage problem must not tell the user it failed.
+    req.log.error({ err: error, ownerAccountId: owner.id }, "Could not audit resent verification email");
+  }
   res.json({ verified: false, message: "أرسلنا رابط تحقق جديدًا إلى بريدك الإلكتروني." });
 });
 

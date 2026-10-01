@@ -3,13 +3,20 @@ import { Readable } from "stream";
 import { and, eq, or } from "drizzle-orm";
 import { adminAccountsTable, db, ownerAccountsTable, restaurantsTable, visitorReportsTable } from "@workspace/db";
 import { ObjectStorageService, ObjectNotFoundError, detectSafeImageType } from "../lib/objectStorage";
+import {
+  canAccessCommercialRegisterUpload,
+  hasStagedUploadCapability,
+  isImageUploadPurpose,
+  isPrivateCommercialRegisterUpload,
+  MAX_IMAGE_UPLOAD_BYTES,
+} from "../lib/uploadValidation";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { allowPersistentRequest } from "../lib/persistentRateLimiter";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
+const MAX_STAGED_COMMERCIAL_REGISTER_UPLOADS = 20;
 
 /**
  * POST /storage/uploads/request-url
@@ -29,7 +36,7 @@ router.post("/storage/uploads/request-url", async (req: Request, res: Response) 
 
 router.post(
   "/storage/uploads/image",
-  rawBody({ type: [...ALLOWED_IMAGE_TYPES], limit: MAX_IMAGE_BYTES }),
+  rawBody({ type: [...ALLOWED_IMAGE_TYPES], limit: MAX_IMAGE_UPLOAD_BYTES }),
   async (req: Request, res: Response) => {
     const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
     if (
@@ -39,25 +46,51 @@ router.post(
       res.status(429).json({ error: "تم تجاوز حد رفع الصور. حاول لاحقًا." });
       return;
     }
+    const requestedPurpose = req.get("x-upload-purpose") ?? "logo";
+    if (!isImageUploadPurpose(requestedPurpose)) {
+      res.status(400).json({ error: "نوع رفع الصورة غير صالح" });
+      return;
+    }
+    if (
+      requestedPurpose === "commercial_register" &&
+      (req.session.stagedCommercialRegisterObjectPaths?.length ?? 0) >= MAX_STAGED_COMMERCIAL_REGISTER_UPLOADS
+    ) {
+      res.status(429).json({ error: "تم تجاوز عدد ملفات السجل التجاري المؤقتة" });
+      return;
+    }
     const contentType = (req.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
     const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    const validatedType = detectSafeImageType(body.subarray(0, 32), contentType);
     if (
       body.length < 1 ||
-      body.length > MAX_IMAGE_BYTES ||
+      body.length > MAX_IMAGE_UPLOAD_BYTES ||
       !ALLOWED_IMAGE_TYPES.has(contentType) ||
-      !detectSafeImageType(body.subarray(0, 32), contentType)
+      !validatedType
     ) {
       res.status(400).json({ error: "محتوى الصورة غير صالح أو يتجاوز 5 ميجابايت" });
       return;
     }
     try {
-      const objectPath = await objectStorageService.uploadPrivateImage(body, contentType);
+      const objectPath = await objectStorageService.uploadPrivateImage(
+        body,
+        validatedType,
+        requestedPurpose,
+      );
+      if (requestedPurpose === "commercial_register") {
+        const apiPath = `/api/storage${objectPath}`;
+        const stagedPaths = req.session.stagedCommercialRegisterObjectPaths ?? [];
+        if (!hasStagedUploadCapability(apiPath, stagedPaths)) stagedPaths.push(apiPath);
+        req.session.stagedCommercialRegisterObjectPaths = stagedPaths;
+        await new Promise<void>((resolve, reject) => {
+          req.session.save((error) => error ? reject(error) : resolve());
+        });
+      }
       res.status(201).json({
         objectPath,
         metadata: {
-          name: (req.get("x-file-name") ?? "image").slice(0, 255),
+          name: objectPath.slice(objectPath.lastIndexOf("/") + 1),
           size: body.length,
-          contentType,
+          contentType: validatedType,
         },
       });
     } catch (error) {
@@ -115,6 +148,10 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
     const objectPath = `/objects/${wildcardPath}`;
     const objectFile = await objectStorageService.getObjectEntityFile(objectPath);
     const apiPath = `/api/storage/objects/${wildcardPath}`;
+    const [objectMetadata] = await objectFile.getMetadata();
+    const privateCommercialRegisterUpload = isPrivateCommercialRegisterUpload(
+      objectMetadata.metadata,
+    );
     const [[reportReference], [sensitiveRestaurantReference], [sensitiveOwnerReference]] = await Promise.all([
       db.select({ id: visitorReportsTable.id })
         .from(visitorReportsTable)
@@ -135,8 +172,11 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
         .limit(1),
     ]);
 
-    if (reportReference || sensitiveRestaurantReference || sensitiveOwnerReference) {
-      const adminId = req.session.adminAccountId;
+    const isBoundSensitiveObject = Boolean(
+      reportReference || sensitiveRestaurantReference || sensitiveOwnerReference,
+    );
+    if (isBoundSensitiveObject || privateCommercialRegisterUpload) {
+      const adminId = isBoundSensitiveObject ? req.session.adminAccountId : undefined;
       const [activeAdmin] = adminId
         ? await db.select({ id: adminAccountsTable.id })
             .from(adminAccountsTable)
@@ -144,6 +184,7 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
             .limit(1)
         : [];
       const isOwningAccount = Boolean(
+        isBoundSensitiveObject &&
         req.session.ownerAccountId &&
         (
           req.session.ownerAccountId === sensitiveRestaurantReference?.ownerAccountId ||
@@ -159,7 +200,18 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
             ))
             .limit(1)
         : [];
-      if (!activeAdmin && !activeOwner) {
+      const hasStagingCapability = hasStagedUploadCapability(
+        apiPath,
+        req.session.stagedCommercialRegisterObjectPaths,
+      );
+      const authorized = privateCommercialRegisterUpload
+        ? canAccessCommercialRegisterUpload({
+            isBound: isBoundSensitiveObject,
+            hasStagingCapability,
+            hasAuthorizedAccount: Boolean(activeAdmin || activeOwner),
+          })
+        : Boolean(activeAdmin || activeOwner);
+      if (!authorized) {
         res.status(403).json({ error: "ليس لديك صلاحية لعرض هذا الملف" });
         return;
       }

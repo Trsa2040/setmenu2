@@ -5,9 +5,15 @@ export interface ImageProcessOptions {
   aspectRatio?: number;
 }
 
+const CANVAS_IMAGE_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
 /**
- * Compress, optionally centre-crop, and convert an image to WebP using the
- * browser Canvas API. Returns a new File ready for upload.
+ * Compress, optionally centre-crop, and encode an image using the browser
+ * Canvas API. Uses the actual output type reported by the browser.
  *
  * Defaults: maxWidth/maxHeight 1200 px, quality 0.82, no crop.
  */
@@ -62,8 +68,13 @@ export function processImageForUpload(
             reject(new Error("Canvas toBlob failed"));
             return;
           }
-          const baseName = file.name.replace(/\.[^.]+$/, "");
-          resolve(new File([blob], `${baseName}.webp`, { type: "image/webp" }));
+          const actualType = blob.type.toLowerCase();
+          const extension = CANVAS_IMAGE_EXTENSIONS[actualType];
+          if (!extension) {
+            reject(new Error("Canvas returned an unsupported image format"));
+            return;
+          }
+          resolve(new File([blob], `processed-image.${extension}`, { type: actualType }));
         },
         "image/webp",
         quality
