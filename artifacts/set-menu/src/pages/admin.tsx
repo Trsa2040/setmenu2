@@ -2336,6 +2336,13 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     }
   }, [me.role, tab]);
 
+  useEffect(() => {
+    if (tab !== "archive") return;
+    const archivePanel = document.getElementById("admin-archive-panel");
+    archivePanel?.scrollIntoView({ block: "start" });
+    archivePanel?.focus({ preventScroll: true });
+  }, [tab]);
+
   // Keyboard shortcuts: Alt+1…9 to switch tabs
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -4399,7 +4406,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
       {/* ── TAB: Archive ── */}
       {tab === "archive" && (
-        <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
+        <Card id="admin-archive-panel" tabIndex={-1} className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden scroll-mt-20">
           <CardHeader className="bg-muted/30 border-b px-6 py-4">
             <CardTitle className="font-black text-xl flex items-center gap-2">
               <Archive className="h-5 w-5 text-muted-foreground" />
@@ -5263,7 +5270,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {tab === "staff" && <StaffTab />}
 
       {/* ── Owner Accounts Tab ── */}
-      {tab === "owners" && <OwnerAccountsTab createdSince={ownerCreatedSince} onViewOwnerRestaurants={(ownerName) => { setRestaurantSearch(ownerName); setTab("restaurants"); }} />}
+      {tab === "owners" && <OwnerAccountsTab createdSince={ownerCreatedSince} onOpenArchive={canAccessStaff ? () => setTab("archive") : undefined} onViewOwnerRestaurants={(ownerName) => { setRestaurantSearch(ownerName); setTab("restaurants"); }} />}
 
       {/* ── Cities Tab ── */}
       {tab === "cities" && <CitiesTab />}

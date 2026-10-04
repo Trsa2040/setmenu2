@@ -1151,9 +1151,11 @@ function OwnerDetailDialog({
 
 export function OwnerAccountsTab({
   onViewOwnerRestaurants,
+  onOpenArchive,
   createdSince,
 }: {
   onViewOwnerRestaurants?: (ownerName: string) => void;
+  onOpenArchive?: () => void;
   createdSince?: string | null;
 } = {}) {
   const { data: owners = [], isLoading } = useListAdminOwnerAccounts();
@@ -1460,13 +1462,32 @@ export function OwnerAccountsTab({
             </AlertDialogTitle>
             <AlertDialogDescription className="text-right leading-6">
               {ownerPendingDeletion?.restaurantCount
-                ? `لا يمكن حذف "${ownerPendingDeletion.name}" حالياً لأنه مرتبط بـ ${ownerPendingDeletion.restaurantCount} منشأة. احذف المنشآت نهائياً من الأرشيف أولاً، ثم أعد المحاولة.`
+                ? `لا يمكن حذف "${ownerPendingDeletion.name}" حالياً لأنه مرتبط بـ ${ownerPendingDeletion.restaurantCount} منشأة، وقد تشمل منشآت مؤرشفة.`
                 : `سيُحذف حساب "${ownerPendingDeletion?.name ?? ""}" (${ownerPendingDeletion?.email ?? ""}) نهائياً ولا يمكن التراجع عن هذا الإجراء.`}
+              {!!ownerPendingDeletion?.restaurantCount && (
+                <span className="mt-3 block space-y-1">
+                  <span className="block">١. من المطاعم أو الكفيهات، أرشف المنشآت المرتبطة بالحساب إذا لم تكن مؤرشفة.</span>
+                  <span className="block">٢. افتح الأرشيف واحذف تلك المنشآت نهائياً. الأرشفة وحدها لا تكفي، والحذف النهائي لا يمكن التراجع عنه.</span>
+                  <span className="block">٣. عُد إلى الحسابات المشتركة وأعد حذف الحساب.</span>
+                </span>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteOwner.isPending}>إلغاء</AlertDialogCancel>
-            <button
+            {!!ownerPendingDeletion?.restaurantCount && onOpenArchive ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setOwnerPendingDeletion(null);
+                  onOpenArchive();
+                }}
+                className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90"
+              >
+                فتح الأرشيف
+              </button>
+            ) : (
+              <button
               type="button"
               onClick={confirmPermanentOwnerDelete}
               disabled={deleteOwner.isPending || (ownerPendingDeletion?.restaurantCount ?? 0) > 0}
@@ -1474,7 +1495,8 @@ export function OwnerAccountsTab({
             >
               <Trash2 className="h-4 w-4" />
               {deleteOwner.isPending ? "جاري الحذف..." : "تأكيد الحذف النهائي"}
-            </button>
+              </button>
+            )}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
