@@ -2723,6 +2723,7 @@ export const GetAdminOwnerAccountResponse = zod
           subscriptionStatus: zod.string(),
           subscriptionEndsAt: zod.string().nullish(),
           rejectionReason: zod.string().nullish(),
+          deletedAt: zod.coerce.date().nullish(),
         }),
       ),
       invoices: zod.array(

@@ -1692,6 +1692,7 @@ export interface AdminOwnerAccountRestaurantItem {
   subscriptionStatus: string;
   subscriptionEndsAt?: string | null;
   rejectionReason?: string | null;
+  deletedAt?: string | null;
 }
 
 export interface AdminOwnerAccountDetailInvoice {

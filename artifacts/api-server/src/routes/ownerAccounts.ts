@@ -173,13 +173,13 @@ router.get(
           isActive: ownerAccountsTable.isActive,
           createdAt: ownerAccountsTable.createdAt,
           restaurantCount: count(restaurantsTable.id),
-          activeSubscriptionCount: sql<number>`count(case when ${restaurantsTable.subscriptionStatus} = 'active' and ${restaurantsTable.subscriptionEndsAt}::date >= current_date then 1 end)`,
+          activeSubscriptionCount: sql<number>`count(case when ${restaurantsTable.deletedAt} IS NULL and ${restaurantsTable.subscriptionStatus} = 'active' and ${restaurantsTable.subscriptionEndsAt}::date >= current_date then 1 end)`,
           totalRevenuePaid: paidOwnerRevenue,
         })
         .from(ownerAccountsTable)
         .leftJoin(
           restaurantsTable,
-          and(eq(restaurantsTable.ownerAccountId, ownerAccountsTable.id), isNull(restaurantsTable.deletedAt)),
+          eq(restaurantsTable.ownerAccountId, ownerAccountsTable.id),
         )
         .where(whereClause)
         .groupBy(ownerAccountsTable.id)
@@ -248,6 +248,7 @@ router.get(
         subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
         rejectionReason: restaurantsTable.rejectionReason,
         requiresReApproval: restaurantsTable.requiresReApproval,
+        deletedAt: restaurantsTable.deletedAt,
       })
       .from(restaurantsTable)
       .where(eq(restaurantsTable.ownerAccountId, ownerId))
@@ -277,11 +278,14 @@ router.get(
           .where(and(inArray(subscriptionInvoicesTable.restaurantId, restaurantIds), eq(subscriptionInvoicesTable.status, "paid")))
       : [{ total: "0" }];
 
-    const activeSubCount = restaurants.filter(r => r.subscriptionStatus === "active" && r.subscriptionEndsAt && String(r.subscriptionEndsAt).slice(0, 10) >= new Date().toISOString().slice(0, 10)).length;
+    const activeSubCount = restaurants.filter(r => !r.deletedAt && r.subscriptionStatus === "active" && r.subscriptionEndsAt && String(r.subscriptionEndsAt).slice(0, 10) >= new Date().toISOString().slice(0, 10)).length;
     res.json({
       ...formatOwner(owner, restaurants.length, activeSubCount),
       totalRevenuePaid: Number(paidRevRows[0]?.total ?? 0),
-      restaurants,
+      restaurants: restaurants.map((restaurant) => ({
+        ...restaurant,
+        deletedAt: restaurant.deletedAt?.toISOString() ?? null,
+      })),
       invoices: invoices.map((inv) => ({
         ...inv,
         dueDate: (inv.dueDate as unknown) instanceof Date ? (inv.dueDate as unknown as Date).toISOString() : inv.dueDate,

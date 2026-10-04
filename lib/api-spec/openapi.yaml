@@ -5690,6 +5690,10 @@ components:
         rejectionReason:
           type: string
           nullable: true
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
       required: [id, kind, approvalStatus, subscriptionStatus]
     AdminOwnerAccountDetailInvoice:
       type: object

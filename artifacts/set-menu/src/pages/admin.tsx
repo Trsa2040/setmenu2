@@ -49,6 +49,7 @@ import {
   getListAdminMessagesQueryKey,
   getListAdminInboxQueryKey,
   getGetAdminMeQueryKey,
+  getListAdminOwnerAccountsQueryKey,
   type AdminSessionInfo,
   type ApprovalStatus,
 } from "@workspace/api-client-react";
@@ -1942,6 +1943,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     queryClient.invalidateQueries({ queryKey: getListSubscriptionInvoicesQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetArchivedRestaurantsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListAdminMessagesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getListAdminOwnerAccountsQueryKey() });
+    queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).includes("/admin/owner-accounts/") });
   };
 
   const handleDeleteRestaurant = (id: number, name: string) => {
@@ -1973,8 +1976,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         onSuccess: () => {
           toast({ title: "🗑️ تم الحذف النهائي", description: `تم حذف "${permanentDeleteName}" بشكل نهائي` });
           setPermanentDeleteId(null);
-          queryClient.invalidateQueries({ queryKey: getGetArchivedRestaurantsQueryKey() });
-          queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
+          invalidateAll();
         },
         onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر الحذف النهائي" }),
       }
@@ -1984,7 +1986,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const confirmDelete = () => {
     if (!confirmDeleteId) return;
     deleteRestaurant.mutate(
-      { restaurantId: confirmDeleteId },
+      { restaurantId: confirmDeleteId, params: { force: true } },
       {
         onSuccess: () => {
           toast({ title: "تم الأرشفة ✓", description: `تم نقل "${confirmDeleteName}" إلى الأرشيف` });
@@ -4831,7 +4833,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               </div>
             </div>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              سيتم نقل <span className="font-bold text-foreground">"{confirmDeleteName}"</span> إلى الأرشيف وإخفاؤها نهائياً عن المستخدمين. تبقى محفوظة للأغراض القانونية فقط.
+              سيتم نقل <span className="font-bold text-foreground">"{confirmDeleteName}"</span> إلى الأرشيف وإخفاؤها عن المستخدمين. تأكيد الأرشفة يوقف اشتراكها وإعلاناتها ويلغي الفواتير المعلقة، حتى لو كانت نشطة أو قيد المراجعة. لا يغيّر هذا حالة اعتمادها، ويمكن استعادتها من الأرشيف.
             </p>
             <div className="flex gap-3">
               <button
@@ -5270,7 +5272,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {tab === "staff" && <StaffTab />}
 
       {/* ── Owner Accounts Tab ── */}
-      {tab === "owners" && <OwnerAccountsTab createdSince={ownerCreatedSince} onOpenArchive={canAccessStaff ? () => setTab("archive") : undefined} onViewOwnerRestaurants={(ownerName) => { setRestaurantSearch(ownerName); setTab("restaurants"); }} />}
+      {tab === "owners" && <OwnerAccountsTab createdSince={ownerCreatedSince} onOpenArchive={canAccessStaff ? () => setTab("archive") : undefined} onArchiveRestaurant={canAccessStaff ? handleDeleteRestaurant : undefined} onDeleteArchivedRestaurant={canAccessStaff ? (id, name) => { setPermanentDeleteId(id); setPermanentDeleteName(name); } : undefined} onViewOwnerRestaurants={(ownerName) => { setRestaurantSearch(ownerName); setTab("restaurants"); }} />}
 
       {/* ── Cities Tab ── */}
       {tab === "cities" && <CitiesTab />}

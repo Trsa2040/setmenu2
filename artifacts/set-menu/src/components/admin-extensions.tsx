@@ -1152,10 +1152,14 @@ function OwnerDetailDialog({
 export function OwnerAccountsTab({
   onViewOwnerRestaurants,
   onOpenArchive,
+  onArchiveRestaurant,
+  onDeleteArchivedRestaurant,
   createdSince,
 }: {
   onViewOwnerRestaurants?: (ownerName: string) => void;
   onOpenArchive?: () => void;
+  onArchiveRestaurant?: (id: number, name: string) => void;
+  onDeleteArchivedRestaurant?: (id: number, name: string) => void;
   createdSince?: string | null;
 } = {}) {
   const { data: owners = [], isLoading } = useListAdminOwnerAccounts();
@@ -1174,11 +1178,17 @@ export function OwnerAccountsTab({
     email: string;
     restaurantCount: number;
   } | null>(null);
+  const { data: deletionOwner, isLoading: deletionOwnerLoading, isError: deletionOwnerError, refetch: refetchDeletionOwner } =
+    useGetAdminOwnerAccount(ownerPendingDeletion?.id ?? 0, {
+      query: { queryKey: getGetAdminOwnerAccountQueryKey(ownerPendingDeletion?.id ?? 0), enabled: ownerPendingDeletion !== null },
+    });
+  const linkedRestaurants = deletionOwner?.restaurants ?? [];
+  const linkedRestaurantCount = deletionOwner?.restaurantCount ?? ownerPendingDeletion?.restaurantCount ?? 0;
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const confirmPermanentOwnerDelete = () => {
-    if (!ownerPendingDeletion || ownerPendingDeletion.restaurantCount > 0) return;
+    if (!ownerPendingDeletion || !deletionOwner || deletionOwnerError || linkedRestaurantCount > 0) return;
     deleteOwner.mutate(
       { ownerId: ownerPendingDeletion.id },
       {
@@ -1461,21 +1471,56 @@ export function OwnerAccountsTab({
               <Trash2 className="h-5 w-5" /> حذف حساب المشترك نهائياً
             </AlertDialogTitle>
             <AlertDialogDescription className="text-right leading-6">
-              {ownerPendingDeletion?.restaurantCount
-                ? `لا يمكن حذف "${ownerPendingDeletion.name}" حالياً لأنه مرتبط بـ ${ownerPendingDeletion.restaurantCount} منشأة، وقد تشمل منشآت مؤرشفة.`
+              {linkedRestaurantCount > 0
+                ? `لا يمكن حذف "${ownerPendingDeletion?.name}" حالياً لأنه مرتبط بـ ${linkedRestaurantCount} منشأة، وقد تشمل منشآت مؤرشفة.`
                 : `سيُحذف حساب "${ownerPendingDeletion?.name ?? ""}" (${ownerPendingDeletion?.email ?? ""}) نهائياً ولا يمكن التراجع عن هذا الإجراء.`}
-              {!!ownerPendingDeletion?.restaurantCount && (
+              {linkedRestaurantCount > 0 && (
                 <span className="mt-3 block space-y-1">
-                  <span className="block">١. من المطاعم أو الكفيهات، أرشف المنشآت المرتبطة بالحساب إذا لم تكن مؤرشفة.</span>
-                  <span className="block">٢. افتح الأرشيف واحذف تلك المنشآت نهائياً. الأرشفة وحدها لا تكفي، والحذف النهائي لا يمكن التراجع عنه.</span>
+                  <span className="block">١. أرشف المنشآت غير المؤرشفة من القائمة أدناه. الأرشيف يكون فارغاً إذا لم تُؤرشف أي منشأة بعد.</span>
+                  <span className="block">٢. احذف المنشآت المؤرشفة نهائياً من القائمة أدناه أو من الأرشيف. الأرشفة وحدها لا تكفي، والحذف النهائي لا يمكن التراجع عنه.</span>
                   <span className="block">٣. عُد إلى الحسابات المشتركة وأعد حذف الحساب.</span>
                 </span>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {deletionOwnerLoading && <p className="text-sm text-muted-foreground">جاري تحميل المنشآت المرتبطة...</p>}
+          {deletionOwnerError && (
+            <div className="text-sm text-red-700">
+              تعذّر تحميل المنشآت المرتبطة. لا يمكن تأكيد الحذف قبل التحقق منها.
+              <button type="button" onClick={() => refetchDeletionOwner()} className="mr-2 underline">إعادة المحاولة</button>
+            </div>
+          )}
+          {linkedRestaurants.length > 0 && (
+            <div className="max-h-56 overflow-y-auto space-y-2" aria-label="المنشآت المرتبطة التي تمنع حذف الحساب">
+              {linkedRestaurants.map((restaurant) => {
+                const archived = !!restaurant.deletedAt;
+                const action = archived ? onDeleteArchivedRestaurant : onArchiveRestaurant;
+                return (
+                  <div key={restaurant.id} className="rounded-xl border p-3 flex flex-wrap items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-sm break-words">{restaurant.name || `منشأة ${restaurant.id}`}</p>
+                      <p className="text-xs text-muted-foreground">{archived ? "مؤرشفة — ما زالت تمنع حذف الحساب" : "غير مؤرشفة — لن تظهر في الأرشيف بعد"}</p>
+                    </div>
+                    {action && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOwnerPendingDeletion(null);
+                          action(restaurant.id, restaurant.name || `منشأة ${restaurant.id}`);
+                        }}
+                        className={cn("rounded-lg px-3 py-2 text-xs font-bold", archived ? "bg-red-100 text-red-700 hover:bg-red-200" : "bg-primary/10 text-primary hover:bg-primary/20")}
+                      >
+                        {archived ? "حذف نهائي للمنشأة" : "أرشفة المنشأة"}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteOwner.isPending}>إلغاء</AlertDialogCancel>
-            {!!ownerPendingDeletion?.restaurantCount && onOpenArchive ? (
+            {linkedRestaurantCount > 0 && onOpenArchive ? (
               <button
                 type="button"
                 onClick={() => {
@@ -1490,7 +1535,7 @@ export function OwnerAccountsTab({
               <button
               type="button"
               onClick={confirmPermanentOwnerDelete}
-              disabled={deleteOwner.isPending || (ownerPendingDeletion?.restaurantCount ?? 0) > 0}
+              disabled={deleteOwner.isPending || !deletionOwner || deletionOwnerError || linkedRestaurantCount > 0}
               className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-red-600 px-4 text-sm font-bold text-white transition-colors hover:bg-red-700 disabled:pointer-events-none disabled:opacity-50"
             >
               <Trash2 className="h-4 w-4" />

@@ -1148,10 +1148,10 @@ router.delete("/admin/restaurants/:restaurantId", requireAdmin(["super_admin"]),
     return;
   }
 
-  // Block deletion of restaurants currently under review (pending approval)
-  // Admins must first reject or approve before deleting.
-  if (existing.approvalStatus === "pending") {
-    res.status(409).json({ error: "لا يمكن حذف منشأة قيد المراجعة. يرجى الاعتماد أو الرفض أولاً." });
+  const force = req.query.force === "true";
+  // An explicit archive confirmation is not an approval/rejection decision.
+  if (existing.approvalStatus === "pending" && !force) {
+    res.status(409).json({ error: "هذه المنشأة قيد المراجعة. يجب تأكيد الأرشفة لإيقاف طلبها دون اعتمادها أو رفضها.", requiresForce: true });
     return;
   }
 
@@ -1161,7 +1161,6 @@ router.delete("/admin/restaurants/:restaurantId", requireAdmin(["super_admin"]),
     && existing.subscriptionStatus === "active"
     && existing.subscriptionEndsAt != null
     && String(existing.subscriptionEndsAt).slice(0, 10) >= new Date().toISOString().slice(0, 10);
-  const force = req.query.force === "true";
   if (isActiveWithSub && !force) {
     res.status(409).json({
       error: "هذه المنشأة نشطة ومشتركة حالياً. أضف force=true لتأكيد الحذف.",
@@ -1192,12 +1191,10 @@ router.delete("/admin/restaurants/:restaurantId", requireAdmin(["super_admin"]),
       targetName: existing.name,
       details: "تم حذف المطعم (حذف ناعم)",
     }),
-    db.insert(branchMessagesTable).values({
-      restaurantId: existing.id,
-      subject: "تحديث بشأن حساب منشأتك",
-      body: `مرحباً،\n\nنودّ إعلامك بأن منشأتك «${existing.name}» قد تمت إزالتها من منصة سيت منيو.\n\nإذا كنت تعتقد أن هذا حدث بشكل خاطئ، يرجى التواصل مع فريق الدعم.`,
-      isRead: false,
-    }),
+    db.execute(sql`INSERT INTO ${branchMessagesTable}
+      (restaurant_id, subject, body, is_read)
+      VALUES (${existing.id}, ${"تحديث بشأن حساب منشأتك"},
+        ${`مرحباً،\n\nنودّ إعلامك بأن منشأتك «${existing.name}» قد تمت إزالتها من منصة سيت منيو.\n\nإذا كنت تعتقد أن هذا حدث بشكل خاطئ، يرجى التواصل مع فريق الدعم.`}, false)`),
   ]);
 
   res.status(204).end();

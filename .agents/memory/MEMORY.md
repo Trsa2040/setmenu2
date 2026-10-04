@@ -31,3 +31,4 @@
 - [Language switching stability](language-switching-stability.md) — persist the locale and reload when switching; live DOM restoration races with React and can block returning to Arabic.
 - [Currency semantics](admin-currency-semantics.md) — stored prices and administration use USD; visitors see GeoIP/localStorage-selected converted display values without changing stored amounts.
 - [Country-city hierarchy](country-city-hierarchy.md) — every city belongs to a country; legacy cities were assigned to Saudi Arabia when the relationship was introduced.
+- [Owner deletion policy](owner-deletion-policy.md) — confirmed archiving is separate from email-gated review; never require approving an unverified registration to delete it.

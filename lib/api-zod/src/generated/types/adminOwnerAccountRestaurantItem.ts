@@ -15,4 +15,5 @@ export interface AdminOwnerAccountRestaurantItem {
   subscriptionStatus: string;
   subscriptionEndsAt?: string | null;
   rejectionReason?: string | null;
+  deletedAt?: Date | null;
 }
