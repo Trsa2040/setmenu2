@@ -1,0 +1,210 @@
+import { Router, type IRouter, type Request } from "express";
+import { asc, count, eq } from "drizzle-orm";
+import { citiesTable, countriesTable, db } from "@workspace/db";
+import {
+  CreateCountryBody,
+  GetVisitorCurrencyOptionsResponse,
+  ListCountriesResponse,
+  UpdateCountryBody,
+} from "@workspace/api-zod";
+import { requireAdmin } from "../middlewares/requireAdmin";
+import { logAudit } from "../lib/adminAuditLog";
+
+const router: IRouter = Router();
+
+const DEFAULT_COUNTRIES = [
+  { isoCode: "SA", nameAr: "السعودية", nameEn: "Saudi Arabia", currencyCode: "SAR", currencySymbol: "ر.س", flagEmoji: "🇸🇦", fallbackRateFromUsd: "3.75" },
+  { isoCode: "AE", nameAr: "الإمارات", nameEn: "United Arab Emirates", currencyCode: "AED", currencySymbol: "د.إ", flagEmoji: "🇦🇪", fallbackRateFromUsd: "3.6725" },
+  { isoCode: "KW", nameAr: "الكويت", nameEn: "Kuwait", currencyCode: "KWD", currencySymbol: "د.ك", flagEmoji: "🇰🇼", fallbackRateFromUsd: "0.307" },
+  { isoCode: "BH", nameAr: "البحرين", nameEn: "Bahrain", currencyCode: "BHD", currencySymbol: "د.ب", flagEmoji: "🇧🇭", fallbackRateFromUsd: "0.376" },
+  { isoCode: "QA", nameAr: "قطر", nameEn: "Qatar", currencyCode: "QAR", currencySymbol: "ر.ق", flagEmoji: "🇶🇦", fallbackRateFromUsd: "3.64" },
+  { isoCode: "OM", nameAr: "عُمان", nameEn: "Oman", currencyCode: "OMR", currencySymbol: "ر.ع", flagEmoji: "🇴🇲", fallbackRateFromUsd: "0.3845" },
+  { isoCode: "EG", nameAr: "مصر", nameEn: "Egypt", currencyCode: "EGP", currencySymbol: "ج.م", flagEmoji: "🇪🇬", fallbackRateFromUsd: "50.6" },
+  { isoCode: "JO", nameAr: "الأردن", nameEn: "Jordan", currencyCode: "JOD", currencySymbol: "د.أ", flagEmoji: "🇯🇴", fallbackRateFromUsd: "0.709" },
+  { isoCode: "US", nameAr: "الولايات المتحدة", nameEn: "United States", currencyCode: "USD", currencySymbol: "$", flagEmoji: "🇺🇸", fallbackRateFromUsd: "1" },
+  { isoCode: "GB", nameAr: "المملكة المتحدة", nameEn: "United Kingdom", currencyCode: "GBP", currencySymbol: "£", flagEmoji: "🇬🇧", fallbackRateFromUsd: "0.79" },
+  { isoCode: "TR", nameAr: "تركيا", nameEn: "Türkiye", currencyCode: "TRY", currencySymbol: "₺", flagEmoji: "🇹🇷", fallbackRateFromUsd: "41.2" },
+] as const;
+
+let seeded = false;
+let ratesCache: { expiresAt: number; rates: Record<string, number> } | null = null;
+const geoCache = new Map<string, { expiresAt: number; countryCode: string }>();
+
+export async function ensureCountriesSeeded(): Promise<void> {
+  if (seeded) return;
+  for (const country of DEFAULT_COUNTRIES) {
+    await db
+      .insert(countriesTable)
+      .values(country)
+      .onConflictDoUpdate({
+        target: countriesTable.isoCode,
+        set: {
+          nameAr: country.nameAr,
+          nameEn: country.nameEn,
+          currencyCode: country.currencyCode,
+          currencySymbol: country.currencySymbol,
+          flagEmoji: country.flagEmoji,
+        },
+      });
+  }
+  seeded = true;
+}
+
+router.get("/countries", async (_req, res): Promise<void> => {
+  await ensureCountriesSeeded();
+  const rows = await db
+    .select({
+      id: countriesTable.id,
+      isoCode: countriesTable.isoCode,
+      nameAr: countriesTable.nameAr,
+      nameEn: countriesTable.nameEn,
+      currencyCode: countriesTable.currencyCode,
+      currencySymbol: countriesTable.currencySymbol,
+      flagEmoji: countriesTable.flagEmoji,
+      fallbackRateFromUsd: countriesTable.fallbackRateFromUsd,
+      isActive: countriesTable.isActive,
+      cityCount: count(citiesTable.id),
+    })
+    .from(countriesTable)
+    .leftJoin(citiesTable, eq(citiesTable.countryId, countriesTable.id))
+    .groupBy(countriesTable.id)
+    .orderBy(asc(countriesTable.id));
+  res.json(ListCountriesResponse.parse(rows.map((row) => ({
+    ...row,
+    fallbackRateFromUsd: Number(row.fallbackRateFromUsd),
+    cityCount: Number(row.cityCount),
+  }))));
+});
+
+router.post("/countries", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const parsed = CreateCountryBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+  const data = parsed.data;
+  const isoCode = data.isoCode.trim().toUpperCase();
+  const currencyCode = data.currencyCode.trim().toUpperCase();
+  const [existing] = await db.select({ id: countriesTable.id }).from(countriesTable).where(eq(countriesTable.isoCode, isoCode)).limit(1);
+  if (existing) { res.status(409).json({ error: "الدولة مسجلة بالفعل" }); return; }
+  const [country] = await db.insert(countriesTable).values({
+    isoCode,
+    nameAr: data.nameAr.trim(),
+    nameEn: data.nameEn.trim(),
+    currencyCode,
+    currencySymbol: data.currencySymbol.trim(),
+    flagEmoji: data.flagEmoji.trim(),
+    fallbackRateFromUsd: String(data.fallbackRateFromUsd),
+  }).returning();
+  await logAudit(req, "create_country", { targetType: "country", targetId: country.id, targetName: country.nameAr });
+  res.status(201).json({ ...country, fallbackRateFromUsd: Number(country.fallbackRateFromUsd), cityCount: 0 });
+});
+
+router.patch("/countries/:countryId", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const countryId = Number(req.params.countryId);
+  if (!Number.isInteger(countryId)) { res.status(400).json({ error: "معرّف الدولة غير صالح" }); return; }
+  const parsed = UpdateCountryBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+  const data = parsed.data;
+  const updates: Partial<typeof countriesTable.$inferInsert> = {};
+  if (data.nameAr !== undefined) updates.nameAr = data.nameAr.trim();
+  if (data.nameEn !== undefined) updates.nameEn = data.nameEn.trim();
+  if (data.currencyCode !== undefined) updates.currencyCode = data.currencyCode.trim().toUpperCase();
+  if (data.currencySymbol !== undefined) updates.currencySymbol = data.currencySymbol.trim();
+  if (data.flagEmoji !== undefined) updates.flagEmoji = data.flagEmoji.trim();
+  if (data.fallbackRateFromUsd !== undefined) updates.fallbackRateFromUsd = String(data.fallbackRateFromUsd);
+  if (data.isActive !== undefined) updates.isActive = data.isActive;
+  if (!Object.keys(updates).length) { res.status(400).json({ error: "لا توجد بيانات للتحديث" }); return; }
+  const [country] = await db.update(countriesTable).set(updates).where(eq(countriesTable.id, countryId)).returning();
+  if (!country) { res.status(404).json({ error: "الدولة غير موجودة" }); return; }
+  const [{ cityCount }] = await db.select({ cityCount: count(citiesTable.id) }).from(citiesTable).where(eq(citiesTable.countryId, countryId));
+  seeded = false;
+  await logAudit(req, "update_country", { targetType: "country", targetId: countryId, targetName: country.nameAr });
+  res.json({ ...country, fallbackRateFromUsd: Number(country.fallbackRateFromUsd), cityCount: Number(cityCount) });
+});
+
+router.delete("/countries/:countryId", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const countryId = Number(req.params.countryId);
+  if (!Number.isInteger(countryId)) { res.status(400).json({ error: "معرّف الدولة غير صالح" }); return; }
+  const [country] = await db.select().from(countriesTable).where(eq(countriesTable.id, countryId)).limit(1);
+  if (!country) { res.status(404).json({ error: "الدولة غير موجودة" }); return; }
+  const [{ cityCount }] = await db.select({ cityCount: count(citiesTable.id) }).from(citiesTable).where(eq(citiesTable.countryId, countryId));
+  if (Number(cityCount) > 0) { res.status(409).json({ error: "لا يمكن حذف دولة مرتبطة بمدن؛ عطّلها بدلًا من ذلك" }); return; }
+  await db.delete(countriesTable).where(eq(countriesTable.id, countryId));
+  seeded = false;
+  await logAudit(req, "delete_country", { targetType: "country", targetId: countryId, targetName: country.nameAr });
+  res.json({ ok: true });
+});
+
+function normalizedIp(req: Request): string {
+  return String(req.ip ?? req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
+}
+
+function isPublicIp(ip: string): boolean {
+  if (!ip || ip === "::1" || ip === "127.0.0.1") return false;
+  if (/^10\./.test(ip) || /^192\.168\./.test(ip) || /^169\.254\./.test(ip)) return false;
+  const match = ip.match(/^172\.(\d+)\./);
+  if (match && Number(match[1]) >= 16 && Number(match[1]) <= 31) return false;
+  return true;
+}
+
+async function detectCountryCode(req: Request): Promise<string> {
+  const ip = normalizedIp(req);
+  if (!isPublicIp(ip)) return "SA";
+  const cached = geoCache.get(ip);
+  if (cached && cached.expiresAt > Date.now()) return cached.countryCode;
+  try {
+    const response = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, {
+      signal: AbortSignal.timeout(2500),
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) return "SA";
+    const payload = await response.json() as { success?: boolean; country_code?: string };
+    const countryCode = payload.success === false ? "SA" : String(payload.country_code ?? "SA").toUpperCase();
+    geoCache.set(ip, { countryCode, expiresAt: Date.now() + 24 * 60 * 60 * 1000 });
+    if (geoCache.size > 5000) geoCache.clear();
+    return countryCode;
+  } catch {
+    return "SA";
+  }
+}
+
+async function currentRates(): Promise<Record<string, number>> {
+  if (ratesCache && ratesCache.expiresAt > Date.now()) return ratesCache.rates;
+  try {
+    const response = await fetch("https://open.er-api.com/v6/latest/USD", {
+      signal: AbortSignal.timeout(3000),
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) return {};
+    const payload = await response.json() as { result?: string; rates?: Record<string, number> };
+    if (payload.result !== "success" || !payload.rates) return {};
+    ratesCache = { rates: payload.rates, expiresAt: Date.now() + 6 * 60 * 60 * 1000 };
+    return payload.rates;
+  } catch {
+    return {};
+  }
+}
+
+router.get("/visitor/currency-options", async (req, res): Promise<void> => {
+  await ensureCountriesSeeded();
+  const [countries, detectedCountryCode, rates] = await Promise.all([
+    db.select().from(countriesTable).where(eq(countriesTable.isActive, true)).orderBy(asc(countriesTable.id)),
+    detectCountryCode(req),
+    currentRates(),
+  ]);
+  const availableCountryCodes = new Set(countries.map((country) => country.isoCode));
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json(GetVisitorCurrencyOptionsResponse.parse({
+    detectedCountryCode: availableCountryCodes.has(detectedCountryCode) ? detectedCountryCode : "SA",
+    countries: countries.map((country) => ({
+      id: country.id,
+      isoCode: country.isoCode,
+      nameAr: country.nameAr,
+      nameEn: country.nameEn,
+      currencyCode: country.currencyCode,
+      currencySymbol: country.currencySymbol,
+      flagEmoji: country.flagEmoji,
+      rateFromUsd: rates[country.currencyCode] ?? Number(country.fallbackRateFromUsd),
+    })),
+  }));
+});
+
+export default router;

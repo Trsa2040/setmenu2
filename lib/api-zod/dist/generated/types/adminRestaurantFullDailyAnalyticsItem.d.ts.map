@@ -1,1 +1,0 @@
-{"version":3,"file":"adminRestaurantFullDailyAnalyticsItem.d.ts","sourceRoot":"","sources":["../../../src/generated/types/adminRestaurantFullDailyAnalyticsItem.ts"],"names":[],"mappings":"AAAA;;;;;;GAMG;AAEH,MAAM,MAAM,qCAAqC,GAAG;IAClD,GAAG,EAAE,MAAM,CAAC;IACZ,WAAW,EAAE,MAAM,CAAC;IACpB,UAAU,EAAE,MAAM,CAAC;IACnB,cAAc,EAAE,MAAM,CAAC;IACvB,WAAW,EAAE,MAAM,CAAC;CACrB,CAAC"}
