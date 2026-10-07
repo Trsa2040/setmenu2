@@ -1,0 +1,1 @@
+{"version":3,"file":"updateRestaurantAdminNotesBody.d.ts","sourceRoot":"","sources":["../../../src/generated/types/updateRestaurantAdminNotesBody.ts"],"names":[],"mappings":"AAAA;;;;;;GAMG;AAEH,MAAM,MAAM,8BAA8B,GAAG;IAC3C,sBAAsB;IACtB,UAAU,CAAC,EAAE,MAAM,GAAG,IAAI,CAAC;IAC3B,sBAAsB;IACtB,eAAe,CAAC,EAAE,MAAM,GAAG,IAAI,CAAC;CACjC,CAAC"}

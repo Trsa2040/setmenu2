@@ -1,32 +1,7 @@
-modules = ["nodejs-24", "python-base-3.13", "postgresql-16"]
+[[ports]]
+localPort = 8080
+externalPort = 8080
 
-[deployment]
-router = "application"
-deploymentTarget = "autoscale"
-
-[deployment.postBuild]
-args = ["pnpm", "store", "prune"]
-env = { "CI" = "true" }
-
-[workflows]
-runButton = "Project"
-
-[agent]
-stack = "PNPM_WORKSPACE"
-expertMode = true
-
-[postMerge]
-path = "scripts/post-merge.sh"
-timeoutMs = 20000
-
-[nix]
-channel = "stable-25_05"
-
-[objectStorage]
-defaultBucketID = "replit-objstore-736e20b2-5887-49ea-8461-9ac9ffa2a079"
-
-[userenv]
-
-[userenv.shared]
-SET_MENU_EMAIL_FROM = "onboarding@resend.dev"
-SET_MENU_PUBLIC_URL = "https://document-manager-turkialobaykah.replit.app"
+[[ports]]
+localPort = 18466
+externalPort = 80

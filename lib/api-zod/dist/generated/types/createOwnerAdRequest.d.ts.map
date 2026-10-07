@@ -1,0 +1,1 @@
+{"version":3,"file":"createOwnerAdRequest.d.ts","sourceRoot":"","sources":["../../../src/generated/types/createOwnerAdRequest.ts"],"names":[],"mappings":"AAAA;;;;;;GAMG;AAEH,MAAM,WAAW,oBAAoB;IACnC,QAAQ,EAAE,MAAM,CAAC;IACjB,qBAAqB;IACrB,KAAK,EAAE,MAAM,CAAC;IACd,WAAW,CAAC,EAAE,MAAM,CAAC;IACrB,yDAAyD;IACzD,SAAS,EAAE,IAAI,CAAC;IAChB,2BAA2B;IAC3B,OAAO,EAAE,IAAI,CAAC;CACf"}

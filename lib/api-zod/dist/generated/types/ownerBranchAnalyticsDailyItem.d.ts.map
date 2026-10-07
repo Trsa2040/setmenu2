@@ -1,0 +1,1 @@
+{"version":3,"file":"ownerBranchAnalyticsDailyItem.d.ts","sourceRoot":"","sources":["../../../src/generated/types/ownerBranchAnalyticsDailyItem.ts"],"names":[],"mappings":"AAAA;;;;;;GAMG;AAEH,MAAM,MAAM,6BAA6B,GAAG;IAC1C,GAAG,EAAE,MAAM,CAAC;IACZ,WAAW,EAAE,MAAM,CAAC;IACpB,UAAU,EAAE,MAAM,CAAC;IACnB,cAAc,EAAE,MAAM,CAAC;IACvB,WAAW,EAAE,MAAM,CAAC;CACrB,CAAC"}
