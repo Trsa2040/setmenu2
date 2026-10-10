@@ -15,6 +15,12 @@ description: How to add new endpoints and regenerate the API client/zod schemas
 
 **How to apply:** Whenever adding a new backend route that the frontend needs to call, add it to the spec first, run codegen, THEN write the frontend code against the generated hook.
 
+After inserting a new path between existing operations, verify that each operation still belongs to the correct HTTP method and path, including the generated request URL.
+
+**Why:** A misplaced YAML path header can attach an existing POST to a different endpoint while codegen and type checks still pass. This produced a city-creation request to a read-only currency endpoint.
+
+**How to apply:** Check adjacent operations against server routes and keep a request-path regression assertion for affected mutations; successful generation alone does not validate routing.
+
 ## Key facts
 - orval config is at `lib/api-spec/orval.config.ts`
 - Parameters live under `components: parameters:` (e.g. RestaurantId, InvoiceId, OwnerId)

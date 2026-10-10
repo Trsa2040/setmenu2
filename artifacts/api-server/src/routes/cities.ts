@@ -46,7 +46,7 @@ router.post("/cities", requireAdmin(["super_admin"]), async (req, res): Promise<
   if (nameAr.length > 100) { res.status(400).json({ error: "اسم المدينة بالعربية لا يتجاوز 100 حرف" }); return; }
   if (!nameEn) { res.status(400).json({ error: "اسم المدينة بالإنجليزية مطلوب" }); return; }
   if (nameEn.length > 100) { res.status(400).json({ error: "اسم المدينة بالإنجليزية لا يتجاوز 100 حرف" }); return; }
-  const [country] = await db.select({ id: countriesTable.id }).from(countriesTable).where(eq(countriesTable.id, countryId)).limit(1);
+  const [country] = await db.select().from(countriesTable).where(eq(countriesTable.id, countryId)).limit(1);
   if (!country) { res.status(400).json({ error: "الدولة غير موجودة" }); return; }
 
   // Duplicate-name check (case-insensitive on both columns)
@@ -59,12 +59,11 @@ router.post("/cities", requireAdmin(["super_admin"]), async (req, res): Promise<
 
   const [city] = await db.insert(citiesTable).values({ countryId, nameAr, nameEn, isActive: true }).returning();
   await logAudit(req, "create_city", { targetType: "city", targetId: city.id, targetName: nameAr });
-  const [createdCountry] = await db.select().from(countriesTable).where(eq(countriesTable.id, city.countryId)).limit(1);
   res.status(201).json({
     ...city,
-    countryNameAr: createdCountry.nameAr,
-    countryNameEn: createdCountry.nameEn,
-    countryFlagEmoji: createdCountry.flagEmoji,
+    countryNameAr: country.nameAr,
+    countryNameEn: country.nameEn,
+    countryFlagEmoji: country.flagEmoji,
     restaurantCount: 0,
   });
 });
@@ -79,9 +78,11 @@ router.patch("/cities/:cityId", requireAdmin(["super_admin"]), async (req, res):
 
   const updates: Partial<typeof citiesTable.$inferInsert> = {};
   const body = req.body as { countryId?: number; nameAr?: string; nameEn?: string; isActive?: boolean };
+  const countryId = body.countryId ?? existing.countryId;
+  if (countryId == null) { res.status(400).json({ error: "يجب تحديد دولة للمدينة" }); return; }
+  const [country] = await db.select().from(countriesTable).where(eq(countriesTable.id, countryId)).limit(1);
+  if (!country) { res.status(400).json({ error: "الدولة غير موجودة" }); return; }
   if (body.countryId !== undefined) {
-    const [country] = await db.select({ id: countriesTable.id }).from(countriesTable).where(eq(countriesTable.id, body.countryId)).limit(1);
-    if (!country) { res.status(400).json({ error: "الدولة غير موجودة" }); return; }
     updates.countryId = body.countryId;
   }
 
@@ -104,7 +105,6 @@ router.patch("/cities/:cityId", requireAdmin(["super_admin"]), async (req, res):
 
   const [city] = await db.update(citiesTable).set(updates).where(eq(citiesTable.id, cityId)).returning();
   await logAudit(req, "update_city", { targetType: "city", targetId: cityId, targetName: city.nameAr, details: `الحقول: ${Object.keys(updates).join(", ")}` });
-  const [country] = await db.select().from(countriesTable).where(eq(countriesTable.id, city.countryId)).limit(1);
   res.json({ ...city, countryNameAr: country.nameAr, countryNameEn: country.nameEn, countryFlagEmoji: country.flagEmoji, restaurantCount: 0 });
 });
 

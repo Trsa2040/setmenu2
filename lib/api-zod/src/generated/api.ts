@@ -273,6 +273,15 @@ export const ListCitiesResponseItem = zod.object({
 export const ListCitiesResponse = zod.array(ListCitiesResponseItem);
 
 /**
+ * @summary Create a city
+ */
+export const CreateCityBody = zod.object({
+  countryId: zod.number(),
+  nameAr: zod.string(),
+  nameEn: zod.string(),
+});
+
+/**
  * @summary List visitor currencies and detect the connection country
  */
 export const getVisitorCurrencyOptionsResponseDetectedCountryCodeMin = 2;
@@ -313,15 +322,6 @@ export const GetVisitorCurrencyOptionsResponse = zod.object({
         ),
     }),
   ),
-});
-
-/**
- * @summary Create a city
- */
-export const CreateCityBody = zod.object({
-  countryId: zod.number(),
-  nameAr: zod.string(),
-  nameEn: zod.string(),
 });
 
 /**

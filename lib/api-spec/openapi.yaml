@@ -213,18 +213,6 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/City"
-  /visitor/currency-options:
-    get:
-      operationId: getVisitorCurrencyOptions
-      tags: [visitor]
-      summary: List visitor currencies and detect the connection country
-      responses:
-        "200":
-          description: Currency options
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/VisitorCurrencyOptionsResponse"
     post:
       operationId: createCity
       tags: [admin]
@@ -242,6 +230,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/City"
+  /visitor/currency-options:
+    get:
+      operationId: getVisitorCurrencyOptions
+      tags: [visitor]
+      summary: List visitor currencies and detect the connection country
+      responses:
+        "200":
+          description: Currency options
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisitorCurrencyOptionsResponse"
   /cities/{cityId}:
     patch:
       operationId: updateCity

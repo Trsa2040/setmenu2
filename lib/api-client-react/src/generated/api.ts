@@ -997,89 +997,10 @@ export function useListCities<
 }
 
 /**
- * @summary List visitor currencies and detect the connection country
- */
-export const getGetVisitorCurrencyOptionsUrl = () => {
-  return `/api/visitor/currency-options`;
-};
-
-export const getVisitorCurrencyOptions = async (
-  options?: RequestInit,
-): Promise<VisitorCurrencyOptionsResponse> => {
-  return customFetch<VisitorCurrencyOptionsResponse>(
-    getGetVisitorCurrencyOptionsUrl(),
-    {
-      ...options,
-      method: "GET",
-    },
-  );
-};
-
-export const getGetVisitorCurrencyOptionsQueryKey = () => {
-  return [`/api/visitor/currency-options`] as const;
-};
-
-export const getGetVisitorCurrencyOptionsQueryOptions = <
-  TData = Awaited<ReturnType<typeof getVisitorCurrencyOptions>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getVisitorCurrencyOptions>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
-  const { query: queryOptions, request: requestOptions } = options ?? {};
-
-  const queryKey =
-    queryOptions?.queryKey ?? getGetVisitorCurrencyOptionsQueryKey();
-
-  const queryFn: QueryFunction<
-    Awaited<ReturnType<typeof getVisitorCurrencyOptions>>
-  > = ({ signal }) => getVisitorCurrencyOptions({ signal, ...requestOptions });
-
-  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
-    Awaited<ReturnType<typeof getVisitorCurrencyOptions>>,
-    TError,
-    TData
-  > & { queryKey: QueryKey };
-};
-
-export type GetVisitorCurrencyOptionsQueryResult = NonNullable<
-  Awaited<ReturnType<typeof getVisitorCurrencyOptions>>
->;
-export type GetVisitorCurrencyOptionsQueryError = ErrorType<unknown>;
-
-/**
- * @summary List visitor currencies and detect the connection country
- */
-
-export function useGetVisitorCurrencyOptions<
-  TData = Awaited<ReturnType<typeof getVisitorCurrencyOptions>>,
-  TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getVisitorCurrencyOptions>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetVisitorCurrencyOptionsQueryOptions(options);
-
-  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
-    queryKey: QueryKey;
-  };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-/**
  * @summary Create a city
  */
 export const getCreateCityUrl = () => {
-  return `/api/visitor/currency-options`;
+  return `/api/cities`;
 };
 
 export const createCity = async (
@@ -1160,6 +1081,85 @@ export const useCreateCity = <
 > => {
   return useMutation(getCreateCityMutationOptions(options));
 };
+
+/**
+ * @summary List visitor currencies and detect the connection country
+ */
+export const getGetVisitorCurrencyOptionsUrl = () => {
+  return `/api/visitor/currency-options`;
+};
+
+export const getVisitorCurrencyOptions = async (
+  options?: RequestInit,
+): Promise<VisitorCurrencyOptionsResponse> => {
+  return customFetch<VisitorCurrencyOptionsResponse>(
+    getGetVisitorCurrencyOptionsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetVisitorCurrencyOptionsQueryKey = () => {
+  return [`/api/visitor/currency-options`] as const;
+};
+
+export const getGetVisitorCurrencyOptionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getVisitorCurrencyOptions>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getVisitorCurrencyOptions>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetVisitorCurrencyOptionsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getVisitorCurrencyOptions>>
+  > = ({ signal }) => getVisitorCurrencyOptions({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getVisitorCurrencyOptions>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetVisitorCurrencyOptionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getVisitorCurrencyOptions>>
+>;
+export type GetVisitorCurrencyOptionsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List visitor currencies and detect the connection country
+ */
+
+export function useGetVisitorCurrencyOptions<
+  TData = Awaited<ReturnType<typeof getVisitorCurrencyOptions>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getVisitorCurrencyOptions>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetVisitorCurrencyOptionsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Update a city (super_admin only)
