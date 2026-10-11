@@ -80,7 +80,6 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     res.status(400).json({ error: "البريد الإلكتروني وكلمة المرور مطلوبان" });
     return;
   }
-  // Normalize email: trim whitespace and lowercase so casing/space variants don't bypass rate-limiting or fail lookup
   const email = rawEmail.trim().toLowerCase();
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     res.status(400).json({ error: "البريد الإلكتروني غير صالح" }); return;
@@ -89,13 +88,11 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   const rlKey = ownerLoginKey(ip, email);
 
-  // Check rate limit before doing any DB work
   if (isLocked(rlKey)) {
     res.status(429).json({ error: "تم تجاوز عدد محاولات تسجيل الدخول المسموح بها. يرجى المحاولة بعد 15 دقيقة." });
     return;
   }
 
-  // ── Owner account path ──────────────────────────────────────────────────────
   const [ownerAccount] = await db
     .select()
     .from(ownerAccountsTable)
@@ -140,7 +137,6 @@ router.post("/auth/login", async (req, res): Promise<void> => {
       return;
     }
 
-    // Successful login — clear rate-limit counter and rotate session ID
     reset(rlKey);
     const branches = await getBranches(ownerAccount.id);
 
@@ -154,7 +150,6 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     return;
   }
 
-  // ── Legacy fallback: login by restaurant email, auto-migrate to owner account ─
   const [restaurant] = await db
     .select()
     .from(restaurantsTable)
@@ -187,7 +182,6 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     return;
   }
 
-  // Auto-migrate: create or find owner account
   let ownerId: number;
   if (restaurant.ownerAccountId) {
     ownerId = restaurant.ownerAccountId;
@@ -201,7 +195,6 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     await db.update(restaurantsTable).set({ ownerAccountId: ownerId }).where(eq(restaurantsTable.id, restaurant.id));
   }
 
-  // Successful legacy login — clear rate-limit counter and rotate session ID
   reset(rlKey);
   const branches = await getBranches(ownerId);
 
@@ -253,8 +246,6 @@ router.post("/auth/verify-email", async (req, res): Promise<void> => {
     .returning();
 
   if (!owner) {
-    // Email security scanners and users can open the same link more than once.
-    // Keep the token hash until expiry and make a valid replay idempotent.
     const [alreadyVerified] = await db
       .select({ id: ownerAccountsTable.id })
       .from(ownerAccountsTable)
@@ -290,6 +281,9 @@ router.post("/auth/resend-email-verification", async (req, res): Promise<void> =
   }
 
   const email = body.data.email.trim().toLowerCase();
+  // تنظيف كلمة المرور تلقائياً من أي مسافات زائدة قد تنسخ بالخطأ
+  const password = body.data.password.trim();
+
   const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   if (!allowRequest(ipKey("resend_email_verification", ip), 5, 15 * 60_000)) {
     res.status(429).json({ error: "تم تجاوز حد إرسال الروابط. حاول مرة أخرى بعد 15 دقيقة." });
@@ -302,18 +296,23 @@ router.post("/auth/resend-email-verification", async (req, res): Promise<void> =
     .where(eq(ownerAccountsTable.email, email))
     .limit(1);
 
+  // تخصيص رسالة الخطأ للبريد الإلكتروني غير المسجل لزيادة الوضوح
   if (!owner) {
-    res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
+    res.status(401).json({ error: "البريد الإلكتروني غير مسجل في النظام" });
     return;
   }
-  if (!await verifyOwnerPassword(body.data.password, owner.passwordHash, owner.id)) {
-    res.status(401).json({ error: "البريد الإلكتروني أو كلمة المرور غير صحيحة" });
+
+  // تخصيص رسالة الخطأ لكلمة المرور غير الصحيحة
+  if (!await verifyOwnerPassword(password, owner.passwordHash, owner.id)) {
+    res.status(401).json({ error: "كلمة المرور المدخلة غير صحيحة" });
     return;
   }
+
   if (!owner.isActive) {
     res.status(403).json({ error: "تم تعليق هذا الحساب. يرجى التواصل مع الدعم." });
     return;
   }
+
   if (!owner.requiresEmailVerification || owner.emailVerifiedAt) {
     const registrationStatus = await getRegistrationApprovalStatus(owner.id);
     const message = registrationStatus && registrationStatus !== "active"
@@ -371,7 +370,6 @@ router.post("/auth/resend-email-verification", async (req, res): Promise<void> =
       details: "تم إرسال رابط جديد لتأكيد البريد الإلكتروني",
     });
   } catch (error) {
-    // Delivery already succeeded; an audit-storage problem must not tell the user it failed.
     req.log.error({ err: error, ownerAccountId: owner.id }, "Could not audit resent verification email");
   }
   res.json({ verified: false, message: "أرسلنا رابط تحقق جديدًا إلى بريدك الإلكتروني." });
