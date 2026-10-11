@@ -281,8 +281,8 @@ router.post("/auth/resend-email-verification", async (req, res): Promise<void> =
   }
 
   const email = body.data.email.trim().toLowerCase();
-  // تنظيف كلمة المرور تلقائياً من أي مسافات زائدة قد تنسخ بالخطأ
-  const password = body.data.password.trim();
+  // Passwords are opaque: use the exact value, just as registration and login do.
+  const password = body.data.password;
 
   const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   if (!allowRequest(ipKey("resend_email_verification", ip), 5, 15 * 60_000)) {
@@ -296,15 +296,11 @@ router.post("/auth/resend-email-verification", async (req, res): Promise<void> =
     .where(eq(ownerAccountsTable.email, email))
     .limit(1);
 
-  // تخصيص رسالة الخطأ للبريد الإلكتروني غير المسجل لزيادة الوضوح
-  if (!owner) {
-    res.status(401).json({ error: "البريد الإلكتروني غير مسجل في النظام" });
-    return;
-  }
-
-  // تخصيص رسالة الخطأ لكلمة المرور غير الصحيحة
-  if (!await verifyOwnerPassword(password, owner.passwordHash, owner.id)) {
-    res.status(401).json({ error: "كلمة المرور المدخلة غير صحيحة" });
+  if (!owner || !await verifyOwnerPassword(password, owner.passwordHash, owner.id)) {
+    res.status(401).json({
+      error: "تعذر التحقق من بيانات الدخول. استخدم البريد وكلمة المرور نفسيهما المستخدمين عند التسجيل.",
+      code: "INVALID_CREDENTIALS",
+    });
     return;
   }
 

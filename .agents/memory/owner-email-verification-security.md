@@ -16,3 +16,9 @@ Failed email delivery must not replace an existing usable verification token or 
 **Why:** Replacing a token before a rejected send locks users out of their old link; an unfiltered agreements queue otherwise bypasses the restaurant review gate.
 
 **How to apply:** Serialize token issuance with account-level locking and persist the new token only on accepted delivery; apply the verification policy to registration agreements as well as establishments.
+
+Credential checks for resending verification must use the exact password originally registered, including leading/trailing whitespace. Never repair authentication by trimming passwords, bypassing verification, or silently resetting an existing account.
+
+**Why:** A resend-only whitespace cleanup makes a legitimate registered password fail even though login accepts it. The same visible error can also mean a genuine credential mismatch; confirming that an account exists does not establish password correctness.
+
+**How to apply:** Test registration, login and resend together with disposable exact-byte passwords under both development and production settings. Keep credential errors distinct from delivery failures without revealing whether an email is registered, and use explicit authorized password recovery for an existing account.

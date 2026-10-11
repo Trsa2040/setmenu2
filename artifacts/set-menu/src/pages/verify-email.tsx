@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Eye, EyeOff, Loader2, Lock, MailCheck, Rot
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { PasswordWhitespaceHint } from "@/components/password-whitespace-hint";
 
 const inputCls = "w-full h-11 rounded-xl border bg-background px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30";
 
@@ -17,6 +18,7 @@ export default function VerifyEmailPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isResending, setIsResending] = useState(false);
+  const [credentialsRejected, setCredentialsRejected] = useState(false);
   const [state, setState] = useState<ConfirmationState>(params.get("token") ? "checking" : "idle");
   const [message, setMessage] = useState("");
 
@@ -55,6 +57,7 @@ export default function VerifyEmailPage() {
       return;
     }
     setIsResending(true);
+    setCredentialsRejected(false);
     try {
       const response = await fetch("/api/auth/resend-email-verification", {
         method: "POST",
@@ -66,8 +69,10 @@ export default function VerifyEmailPage() {
         error?: string;
         verified?: boolean;
         retryAfterSeconds?: number;
+        code?: string;
       };
       if (!response.ok) {
+        setCredentialsRejected(response.status === 401 && data.code === "INVALID_CREDENTIALS");
         toast({
           title: data.error ?? "تعذر إرسال الرابط. حاول لاحقًا.",
           description: data.retryAfterSeconds && data.retryAfterSeconds > 0
@@ -151,6 +156,12 @@ export default function VerifyEmailPage() {
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
+                  <PasswordWhitespaceHint password={password} />
+                  {credentialsRejected && (
+                    <p role="alert" className="text-xs leading-5 text-destructive">
+                      تحقق من لغة لوحة المفاتيح والأحرف الكبيرة والمسافات. إذا لم تعد تعرف كلمة المرور المحفوظة، اطلب من إدارة المنصة إعادة تعيينها؛ لا يلزم حذف حسابك أو إعادة التسجيل.
+                    </p>
+                  )}
                   <Button type="submit" variant="outline" className="w-full h-11 rounded-xl font-bold" disabled={isResending}>
                     {isResending ? <><Loader2 className="ml-2 h-4 w-4 animate-spin" /> جارٍ الإرسال...</> : <><RotateCw className="ml-2 h-4 w-4" /> إرسال رابط جديد</>}
                   </Button>

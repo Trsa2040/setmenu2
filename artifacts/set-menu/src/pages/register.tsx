@@ -1,5 +1,6 @@
 import { useGetOwnerRegistrationAgreement, useListCities, useRegisterOwnerAccount } from "@workspace/api-client-react";
 import { useState, useEffect } from "react";
+import { PasswordWhitespaceHint } from "@/components/password-whitespace-hint";
 import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -280,6 +281,7 @@ export default function RegisterPage() {
                   {passwordChecks.hasSpecialCharacter ? "✓" : "○"} رمز خاص واحد على الأقل
                 </li>
               </ul>
+              <PasswordWhitespaceHint password={form.password} />
               {fieldErrors.password && <p className="text-xs text-red-500 mt-1">{fieldErrors.password}</p>}
             </Field>
 

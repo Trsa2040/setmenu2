@@ -8,6 +8,7 @@ import { Loader2, Eye, EyeOff, Store } from "lucide-react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
+import { PasswordWhitespaceHint } from "@/components/password-whitespace-hint";
 
 const inputCls = "w-full h-11 rounded-xl border bg-background px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30";
 
@@ -105,6 +106,7 @@ export default function LoginPage() {
                 </div>
               </div>
 
+              <PasswordWhitespaceHint password={password} />
               <Button
                 type="submit"
                 disabled={submitting || loading}
