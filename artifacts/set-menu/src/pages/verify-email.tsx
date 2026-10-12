@@ -21,6 +21,13 @@ export default function VerifyEmailPage() {
   const [credentialsRejected, setCredentialsRejected] = useState(false);
   const [state, setState] = useState<ConfirmationState>(params.get("token") ? "checking" : "idle");
   const [message, setMessage] = useState("");
+  const [deliveryFeedback, setDeliveryFeedback] = useState(() =>
+    params.get("registration") === "pending"
+      ? { failed: true, text: "تم إنشاء حسابك وحفظ طلب المنشأة بنجاح، لكن لم تؤكد خدمة البريد إرسال رابط التفعيل. لا تعِد التسجيل. إذا وصلك رابط، افتحه؛ ويمكنك طلب رابط جديد أدناه." }
+      : params.get("registration") === "sent"
+        ? { failed: false, text: "تم إنشاء حسابك بنجاح وإرسال رابط التحقق إلى بريدك الإلكتروني. راجع صندوق الوارد والبريد غير المرغوب فيه." }
+        : null,
+  );
 
   useEffect(() => {
     const token = params.get("token");
@@ -73,12 +80,15 @@ export default function VerifyEmailPage() {
       };
       if (!response.ok) {
         setCredentialsRejected(response.status === 401 && data.code === "INVALID_CREDENTIALS");
-        toast({
-          title: data.error ?? "تعذر إرسال الرابط. حاول لاحقًا.",
-          description: data.retryAfterSeconds && data.retryAfterSeconds > 0
-            ? `يمكنك المحاولة بعد ${data.retryAfterSeconds} ثانية.`
-            : undefined,
-          variant: "destructive",
+        setDeliveryFeedback({
+          failed: true,
+          text: `${data.error ?? "تعذر إرسال الرابط. حاول لاحقًا."}${
+            data.retryAfterSeconds && data.retryAfterSeconds > 0
+              ? ` يمكنك المحاولة بعد ${data.retryAfterSeconds} ثانية.`
+              : response.status === 503
+                ? " حسابك محفوظ؛ لا يلزم حذفه أو إعادة التسجيل. يمكنك استخدام الرابط السابق إذا وصلك وما زال صالحًا."
+                : ""
+          }`,
         });
         return;
       }
@@ -87,10 +97,10 @@ export default function VerifyEmailPage() {
         setState("verified");
         setMessage(data.message ?? "بريدك الإلكتروني مؤكد بالفعل.");
       } else {
-        toast({ title: data.message ?? "أرسلنا رابط تحقق جديدًا إلى بريدك الإلكتروني." });
+        setDeliveryFeedback({ failed: false, text: data.message ?? "أرسلنا رابط تحقق جديدًا إلى بريدك الإلكتروني." });
       }
     } catch {
-      toast({ title: "تعذر الاتصال بالخادم. حاول لاحقًا.", variant: "destructive" });
+      setDeliveryFeedback({ failed: true, text: "تعذر الاتصال بالخادم. حاول لاحقًا؛ لا تعِد تسجيل حسابك." });
     } finally {
       setIsResending(false);
     }
@@ -122,6 +132,11 @@ export default function VerifyEmailPage() {
               <p className="text-center text-sm leading-6 text-muted-foreground">
                 {state === "invalid" ? message : "راجع بريدك الإلكتروني وافتح رابط التحقق لإكمال تفعيل حسابك."}
               </p>
+              {deliveryFeedback && (
+                <p role={deliveryFeedback.failed ? "alert" : "status"} className={`rounded-xl border p-3 text-sm leading-6 ${deliveryFeedback.failed ? "border-amber-200 bg-amber-50 text-amber-900" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}>
+                  {deliveryFeedback.text}
+                </p>
+              )}
               <div className="border-t pt-5">
                 <h2 className="mb-3 text-sm font-black">لم يصلك الرابط؟</h2>
                 <form onSubmit={(event) => { void resend(event); }} className="space-y-3">

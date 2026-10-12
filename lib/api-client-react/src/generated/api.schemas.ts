@@ -691,10 +691,19 @@ export interface OwnerLoginResponse {
   branches: BranchSummary[];
 }
 
+export type OwnerRegistrationPendingResponseVerificationDeliveryCode =
+  (typeof OwnerRegistrationPendingResponseVerificationDeliveryCode)[keyof typeof OwnerRegistrationPendingResponseVerificationDeliveryCode];
+
+export const OwnerRegistrationPendingResponseVerificationDeliveryCode = {
+  EMAIL_VERIFICATION_CONFIGURATION: "EMAIL_VERIFICATION_CONFIGURATION",
+  EMAIL_VERIFICATION_DELIVERY_FAILED: "EMAIL_VERIFICATION_DELIVERY_FAILED",
+} as const;
+
 export interface OwnerRegistrationPendingResponse {
   id: number;
   email: string;
   verificationSent: boolean;
+  verificationDeliveryCode?: OwnerRegistrationPendingResponseVerificationDeliveryCode;
 }
 
 export interface OwnerEmailVerificationInput {

@@ -323,21 +323,39 @@ router.post("/owner/register", async (req, res): Promise<void> => {
 
   const { owner, agreement } = registration;
   reset(rlKey); // clear rate-limit counter on successful registration
-  await logAudit(req, "registration_agreement_accepted", {
-    targetType: "agreement",
-    targetId: agreement.id,
-    targetName: agreement.agreementNumber,
-    details: `وافق على اتفاقية التسجيل الإصدار ${agreement.acceptedTermsVersion}`,
-  });
+  try {
+    await logAudit(req, "registration_agreement_accepted", {
+      targetType: "agreement",
+      targetId: agreement.id,
+      targetName: agreement.agreementNumber,
+      details: `وافق على اتفاقية التسجيل الإصدار ${agreement.acceptedTermsVersion}`,
+    });
+  } catch (error) {
+    // The accepted agreement is already persisted in the registration transaction.
+    // A secondary audit failure must not misreport the committed account as failed.
+    req.log.error({ err: error, ownerAccountId: owner.id }, "Could not audit completed registration");
+  }
 
   try {
     await issueAndSendOwnerEmailVerification(owner);
   } catch (error) {
-    req.log.error({ err: error, ownerAccountId: owner.id }, "Could not send registration verification email");
-    const message = error instanceof EmailVerificationDeliveryError
-      ? "تم إنشاء الحساب، لكن تعذر إرسال رابط التحقق. استخدم صفحة التحقق لطلب رابط جديد."
-      : "تم إنشاء الحساب، لكن تعذر إرسال رابط التحقق. حاول طلب رابط جديد بعد قليل.";
-    res.status(503).json({ error: message });
+    const configurationFailure = error instanceof EmailVerificationDeliveryError && error.kind === "configuration";
+    req.log.error({
+      ownerAccountId: owner.id,
+      deliveryFailure: error instanceof EmailVerificationDeliveryError
+        ? { kind: error.kind, providerStatus: error.providerStatus, providerCode: error.providerCode }
+        : { kind: "internal" },
+    }, "Could not send registration verification email");
+    // Account creation is complete. Report email delivery separately, not as a
+    // failed registration that encourages duplicate submissions.
+    res.status(201).json({
+      id: owner.id,
+      email: owner.email,
+      verificationSent: false,
+      verificationDeliveryCode: configurationFailure
+        ? "EMAIL_VERIFICATION_CONFIGURATION"
+        : "EMAIL_VERIFICATION_DELIVERY_FAILED",
+    });
     return;
   }
 

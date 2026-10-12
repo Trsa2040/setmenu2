@@ -136,16 +136,12 @@ export default function RegisterPage() {
         },
       },
       {
-        onSuccess: () => {
-          navigate(`/vendor/verify-email?email=${encodeURIComponent(trimmedEmail)}`);
+        onSuccess: (result) => {
+          const delivery = result.verificationSent ? "sent" : "pending";
+          navigate(`/vendor/verify-email?email=${encodeURIComponent(result.email)}&registration=${delivery}`);
         },
         onError: (err) => {
           const status = (err as { status?: number }).status;
-          if (status === 503) {
-            toast({ title: "تم إنشاء الحساب، لكن تعذر إرسال الرابط. يمكنك طلب رابط جديد من صفحة التحقق.", variant: "destructive" });
-            navigate(`/vendor/verify-email?email=${encodeURIComponent(trimmedEmail)}`);
-            return;
-          }
           const msg =
             status === 409
               ? "البريد الإلكتروني مسجّل مسبقاً — يمكنك تسجيل الدخول مباشرةً"

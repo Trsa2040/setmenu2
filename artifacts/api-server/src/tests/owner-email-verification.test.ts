@@ -242,7 +242,7 @@ describe("owner email verification delivery", () => {
     expect(url.origin).not.toBe("https://attacker.example.test");
   });
 
-  it("preserves the development preview URL convention and supports FROM_EMAIL as an alias", async () => {
+  it("uses the root-mounted development preview and supports FROM_EMAIL as an alias", async () => {
     process.env["NODE_ENV"] = "development";
     process.env["REPLIT_DEV_DOMAIN"] = "set-menu-dev.example.test";
     process.env["SET_MENU_EMAIL_FROM"] = "";
@@ -250,7 +250,7 @@ describe("owner email verification delivery", () => {
 
     const url = new URL(getVerificationUrl("secure-token", owner.email));
     expect(url.origin).toBe("https://set-menu-dev.example.test");
-    expect(url.pathname).toBe("/set-menu/vendor/verify-email");
+    expect(url.pathname).toBe("/vendor/verify-email");
 
     await issueAndSendOwnerEmailVerification(owner);
     const requestOptions = connectorFetch.mock.calls[0]?.[1] as RequestInit;

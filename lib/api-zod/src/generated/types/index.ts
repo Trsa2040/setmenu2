@@ -151,6 +151,7 @@ export * from "./ownerInvoiceItemType";
 export * from "./ownerLoginResponse";
 export * from "./ownerProfile";
 export * from "./ownerRegistrationPendingResponse";
+export * from "./ownerRegistrationPendingResponseVerificationDeliveryCode";
 export * from "./ownerToAdminMessage";
 export * from "./rateRestaurantRequest";
 export * from "./ratingResult";

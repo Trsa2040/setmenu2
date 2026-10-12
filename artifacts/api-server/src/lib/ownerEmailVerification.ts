@@ -63,7 +63,8 @@ function getEmailVerificationBaseUrl(): URL {
     const devDomain = process.env["REPLIT_DEV_DOMAIN"]?.trim();
     if (devDomain && /^[a-z0-9.-]+$/i.test(devDomain)) {
       const developmentBaseUrl = new URL(`https://${devDomain}`);
-      developmentBaseUrl.pathname = "/set-menu/";
+      // The Set Menu artifact is mounted at "/". A directory name is not a URL prefix.
+      developmentBaseUrl.pathname = "/";
       return developmentBaseUrl;
     }
   }

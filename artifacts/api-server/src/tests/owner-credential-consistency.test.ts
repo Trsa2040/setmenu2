@@ -12,7 +12,11 @@ import {
 } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
 
-const { deliverVerification } = vi.hoisted(() => ({ deliverVerification: vi.fn() }));
+const { deliverVerification, writeAudit } = vi.hoisted(() => ({
+  deliverVerification: vi.fn(),
+  writeAudit: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("../lib/adminAuditLog", () => ({ logAudit: writeAudit }));
 vi.mock("../lib/ownerEmailVerification", async (original) => ({
   ...await original<typeof import("../lib/ownerEmailVerification")>(),
   issueAndSendOwnerEmailVerification: deliverVerification,
@@ -52,7 +56,63 @@ const post = (path: string, data: unknown) => fetch(`${base}/api${path}`, {
   body: JSON.stringify(data),
 });
 
+async function registerFixture(email: string, password: string) {
+  const suffix = randomUUID().slice(0, 8);
+  const [city] = await db.select().from(citiesTable).where(eq(citiesTable.isActive, true)).limit(1);
+  expect(city).toBeTruthy();
+  const agreementResponse = await fetch(`${base}/api/owner/registration-agreement`);
+  const agreement = await agreementResponse.json() as { version: string };
+  const response = await post("/owner/register", {
+    companyName: `Verification Delivery Test ${suffix}`,
+    establishmentName: `Verification Delivery Establishment ${suffix}`,
+    cityId: city.id,
+    kind: "restaurant",
+    logoUrl: `/api/storage/objects/uploads/${randomUUID()}`,
+    commercialRegFileUrl: `/api/storage/objects/uploads/${randomUUID()}`,
+    commercialRegNumber: String(randomInt(1000000000, 9999999999)),
+    phone: `05${randomInt(10000000, 99999999)}`,
+    email,
+    password,
+    agreementAccepted: true,
+    agreementVersion: agreement.version,
+  });
+  const [owner] = await db.select().from(ownerAccountsTable).where(eq(ownerAccountsTable.email, email));
+  if (owner && !createdOwnerIds.includes(owner.id)) createdOwnerIds.push(owner.id);
+  return { response, owner };
+}
+
 describe.each(["development", "production"])("owner credentials in %s", (environment) => {
+  it.each(["configuration", "timeout"] as const)("reports the committed account separately from %s email failure and recovers on resend", async (kind) => {
+    process.env.NODE_ENV = environment;
+    deliverVerification.mockReset();
+    deliverVerification.mockRejectedValueOnce(new EmailVerificationDeliveryError(kind));
+    // Simulate failure of a secondary side effect after the account is committed.
+    writeAudit.mockRejectedValueOnce(new Error("test audit unavailable"));
+    const email = `delivery-${randomUUID()}@test.invalid`;
+    const password = "Delivery!9";
+    const { response, owner } = await registerFixture(email, password);
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({
+      id: owner.id, email, verificationSent: false,
+      verificationDeliveryCode: kind === "configuration"
+        ? "EMAIL_VERIFICATION_CONFIGURATION"
+        : "EMAIL_VERIFICATION_DELIVERY_FAILED",
+    });
+    expect(owner.emailVerifiedAt).toBeNull();
+    expect(owner.requiresEmailVerification).toBe(true);
+    const branches = await db.select().from(restaurantsTable).where(eq(restaurantsTable.ownerAccountId, owner.id));
+    expect(branches).toHaveLength(1);
+    expect(branches[0].approvalStatus).toBe("pending");
+    const agreements = await db.select().from(agreementsTable).where(eq(agreementsTable.ownerAccountId, owner.id));
+    expect(agreements).toHaveLength(1);
+    deliverVerification.mockResolvedValue(undefined);
+    const resend = await post("/auth/resend-email-verification", { email, password });
+    expect(resend.status).toBe(200);
+    expect(await resend.json()).toMatchObject({ verified: false });
+    const duplicate = await registerFixture(email, password);
+    expect(duplicate.response.status).toBe(409);
+  });
+
   it("preserves registration passwords through login, resend, verification and reload-safe status checks", async () => {
     process.env.NODE_ENV = environment;
     deliverVerification.mockReset();

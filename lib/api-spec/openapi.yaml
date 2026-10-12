@@ -758,7 +758,7 @@ paths:
               $ref: "#/components/schemas/RegisterOwnerAccountRequest"
       responses:
         "201":
-          description: Account created and verification email sent
+          description: Account created; verificationSent reports whether the email provider accepted delivery
           content:
             application/json:
               schema:
@@ -769,8 +769,6 @@ paths:
           description: Invalid registration details or agreement not accepted
         "429":
           description: Too many registration attempts
-        "503":
-          description: Account created but verification email could not be delivered
   /auth/verify-email:
     post:
       operationId: verifyOwnerEmail
@@ -4295,6 +4293,9 @@ components:
           format: email
         verificationSent:
           type: boolean
+        verificationDeliveryCode:
+          type: string
+          enum: [EMAIL_VERIFICATION_CONFIGURATION, EMAIL_VERIFICATION_DELIVERY_FAILED]
       required: [id, email, verificationSent]
     OwnerEmailVerificationInput:
       type: object

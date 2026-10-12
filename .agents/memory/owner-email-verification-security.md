@@ -22,3 +22,15 @@ Credential checks for resending verification must use the exact password origina
 **Why:** A resend-only whitespace cleanup makes a legitimate registered password fail even though login accepts it. The same visible error can also mean a genuine credential mismatch; confirming that an account exists does not establish password correctness.
 
 **How to apply:** Test registration, login and resend together with disposable exact-byte passwords under both development and production settings. Keep credential errors distinct from delivery failures without revealing whether an email is registered, and use explicit authorized password recovery for an existing account.
+
+Email-link paths must match the frontend's actual mount, not its artifact directory name. Preserve same-environment compatibility for already-issued links when correcting a path.
+
+**Why:** The Set Menu preview was moved to the root mount while email generation retained a directory prefix, sending valid verification links to the application's 404 page.
+
+**How to apply:** Check the routing configuration before changing email destinations, and test the URL extracted from an actually delivered disposable email, including older path variants.
+
+Once registration is committed, email delivery failure must be reported separately from account-creation success. Keep a persistent recovery message rather than a disappearing registration-error toast.
+
+**Why:** The user reported a failed-registration notice despite the owner and establishment being saved, which encouraged unnecessary repeat registrations.
+
+**How to apply:** Keep the committed account and its verification gate intact; let the UI consume delivery status explicitly and recover through resend without deleting or recreating the account.

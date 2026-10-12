@@ -129,6 +129,12 @@ function VisitorApp() {
 function Router() {
   const [location] = useLocation();
 
+  // Previously issued preview emails incorrectly included the artifact directory.
+  // Keep their token/query intact and send them to the canonical public page.
+  if (location.replace(/\/+$/, "") === "/set-menu/vendor/verify-email"
+    || location === "/vendor/verify-email/") {
+    return <Redirect to={`/vendor/verify-email${window.location.search}`} />;
+  }
   if (location.startsWith("/admin")) return <AdminPortal />;
   if (location.startsWith("/vendor")) return <OwnerPortal />;
   if (location.startsWith("/management")) return <LegacyPortalRedirects />;

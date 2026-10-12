@@ -8,3 +8,9 @@ The Resend connector being marked added does not guarantee that `/emails` accept
 **Why:** Email verification can fail with a generic delivery error even when the app's sender and canonical public URL are configured correctly.
 
 **How to apply:** When registration or resend returns a delivery failure, repair the existing Replit Resend connection and provider sender-domain setup without asking the user to paste credentials into chat; avoid repeated resend attempts until the cooldown expires.
+
+Successful delivery to Resend's official test recipients does not prove delivery to arbitrary customers. A working connection can have no verified sending domains and still accept test messages.
+
+**Why:** Resend's test recipient succeeded with the built-in testing sender while the connected account had no verified domains; customer delivery still requires a verified owned sender domain.
+
+**How to apply:** Use official test recipients for safe integration checks, but separately validate the sender domain before claiming public registration email delivery is fully operational. Never replace provider failures with fake success or bypass email verification.

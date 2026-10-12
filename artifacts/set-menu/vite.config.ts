@@ -12,8 +12,8 @@ export default defineConfig(async ({ command }) => {
     throw new Error("PORT environment variable is required for the dev server.");
   }
 
-  // BASE_PATH defaults to '/set-menu' so production builds work without it
-  const basePath = process.env.BASE_PATH ?? "/set-menu";
+  // Match the artifact's root mount even when running a build outside its workflow.
+  const basePath = process.env.BASE_PATH ?? "/";
 
   return {
     base: basePath,
