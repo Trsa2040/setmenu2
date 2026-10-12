@@ -14,3 +14,9 @@ Successful delivery to Resend's official test recipients does not prove delivery
 **Why:** Resend's test recipient succeeded with the built-in testing sender while the connected account had no verified domains; customer delivery still requires a verified owned sender domain.
 
 **How to apply:** Use official test recipients for safe integration checks, but separately validate the sender domain before claiming public registration email delivery is fully operational. Never replace provider failures with fake success or bypass email verification.
+
+For Set Menu's email setup, the user said: «لا املك دومين».
+
+**Why:** The user supplied this constraint when asked for an owned sending domain.
+
+**How to apply:** Do not assume the user can configure domain verification. Offer an explicitly authorized mailbox-based alternative for low-volume delivery, with its sender identity and sending limits explained; revisit domain ownership before choosing a domain-dependent service.
