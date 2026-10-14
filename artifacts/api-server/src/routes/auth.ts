@@ -390,9 +390,12 @@ router.get("/auth/me", async (req, res): Promise<void> => {
     || (owner.requiresEmailVerification && !owner.emailVerifiedAt)
     || (registrationStatus !== null && registrationStatus !== "active")
   ) {
-    req.session.destroy(() => {
-      res.clearCookie("connect.sid");
+    req.session.destroy((error) => {
+      // The database callback may run after the 401 response is finished.
+      // Never change response headers from this asynchronous cleanup callback.
+      if (error) req.log.error({ err: error }, "Could not destroy invalid owner session");
     });
+    res.clearCookie("connect.sid", { path: "/" });
     res.status(401).json({ error: "الحساب موقوف أو غير موجود" });
     return;
   }
