@@ -639,35 +639,39 @@ export interface UpdateOwnerProfileRequest {
   commercialRegFileUrl?: string;
 }
 
-export type RegisterOwnerAccountRequestKind =
-  (typeof RegisterOwnerAccountRequestKind)[keyof typeof RegisterOwnerAccountRequestKind];
+/**
+ * @maxLength 5242880
+ */
+export type CommercialRegisterPdfInput = Blob;
 
-export const RegisterOwnerAccountRequestKind = {
-  restaurant: "restaurant",
-  cafe: "cafe",
-  both: "both",
+export type DocumentUploadResultMetadataContentType =
+  (typeof DocumentUploadResultMetadataContentType)[keyof typeof DocumentUploadResultMetadataContentType];
+
+export const DocumentUploadResultMetadataContentType = {
+  "application/pdf": "application/pdf",
 } as const;
+
+export type DocumentUploadResultMetadata = {
+  name: string;
+  size: number;
+  contentType: DocumentUploadResultMetadataContentType;
+};
+
+export interface DocumentUploadResult {
+  objectPath: string;
+  metadata: DocumentUploadResultMetadata;
+}
 
 export interface RegisterOwnerAccountRequest {
   email: string;
   phone: string;
   password: string;
   companyName: string;
+  commercialRegNumber: string;
   /**
-   * @minLength 1
-   * @maxLength 100
-   */
-  establishmentName: string;
-  /** @minimum 1 */
-  cityId: number;
-  kind: RegisterOwnerAccountRequestKind;
-  /**
-   * @minLength 1
+   * Private PDF uploaded through the document upload endpoint in the same session.
    * @maxLength 1000
    */
-  logoUrl: string;
-  commercialRegNumber: string;
-  vatNumber?: string;
   commercialRegFileUrl: string;
   /**
    * @minLength 1

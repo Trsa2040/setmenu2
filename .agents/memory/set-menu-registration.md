@@ -1,14 +1,14 @@
 ---
 name: Set Menu registration flow
-description: How new owner registration stays coupled to the first establishment and its approval.
+description: The user's account-only registration scope and later establishment onboarding.
 ---
 
-New owner registration collects both account details and the first establishment's name, city, kind, and logo.
+New owner registration collects the main management account's details and commercial documentation only. Do not request or automatically create a first establishment during registration. Establishments and branches are added later.
 
-Account creation, agreement acceptance, first-establishment creation, analytics initialization, and default meal-package creation are one database transaction. The establishment stays pending and inactive until the registration agreement is approved.
+The commercial register upload on `/vendor/register` must accept PDF rather than images. The VAT number is omitted from registration, not deleted from existing accounts or unrelated profile/billing forms.
 
-Approving or rejecting the registration agreement updates the pending first establishment in the same transaction. Approval activates it and creates the initial subscription invoice; rejection keeps it hidden.
+Keep agreement acceptance and email verification. Review must support an owner with no establishments while preserving legacy establishments and their existing approval/subscription behavior.
 
-**Why:** Creating only an owner account and agreement left approved owners with no establishment or logo to display.
+**Why:** The user explicitly changed the registration scope to simplify it: remove the entire first-establishment section, use PDF for commercial documentation, and remove VAT.
 
-**How to apply:** Keep new-owner registration and registration-agreement decisions coupled to the first establishment; never create or approve one without the other.
+**How to apply:** Treat account registration and establishment creation as separate user actions. Do not reintroduce establishment requirements or remove existing account/branch data when updating registration.

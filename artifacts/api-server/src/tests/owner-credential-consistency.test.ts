@@ -6,6 +6,7 @@ import session from "express-session";
 import pinoHttp from "pino-http";
 import pino from "pino";
 import bcrypt from "bcrypt";
+import { PDFDocument } from "pdf-lib";
 import {
   agreementsTable, citiesTable, db, mealPackagesTable, ownerAccountsTable,
   restaurantAnalyticsTable, restaurantsTable,
@@ -26,23 +27,38 @@ vi.mock("../lib/ipRateLimiter", async (original) => ({
   ...await original<typeof import("../lib/ipRateLimiter")>(),
   allowRequest: vi.fn(() => true),
 }));
+vi.mock("../lib/persistentRateLimiter", () => ({ allowPersistentRequest: vi.fn(async () => true) }));
+vi.mock("../lib/objectStorage", async (original) => ({
+  ...await original<typeof import("../lib/objectStorage")>(),
+  ObjectStorageService: class {
+    async uploadPrivatePdf() {
+      return `/objects/uploads/${Date.now()}${Math.floor(Math.random() * 1e9)}.pdf`;
+    }
+  },
+}));
 
 import ownerRouter from "../routes/owner";
 import authRouter from "../routes/auth";
+import storageRouter from "../routes/storage";
 import { EmailVerificationDeliveryError, hashEmailVerificationToken } from "../lib/ownerEmailVerification";
 
 const originalEnvironment = process.env.NODE_ENV;
 const createdOwnerIds: number[] = [];
 let server: Server;
 let base: string;
+let pdfBytes: Buffer;
 
 beforeAll(async () => {
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  pdfBytes = Buffer.from(await pdf.save());
   const app = express();
   app.use(express.json());
   app.use(pinoHttp({ logger: pino({ enabled: false }) }));
   app.use(session({ secret: "credential-consistency-test-only", resave: false, saveUninitialized: false }));
   app.use("/api", ownerRouter);
   app.use("/api", authRouter);
+  app.use("/api", storageRouter);
   server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address();
@@ -58,25 +74,32 @@ const post = (path: string, data: unknown) => fetch(`${base}/api${path}`, {
 
 async function registerFixture(email: string, password: string) {
   const suffix = randomUUID().slice(0, 8);
-  const [city] = await db.select().from(citiesTable).where(eq(citiesTable.isActive, true)).limit(1);
-  expect(city).toBeTruthy();
+  const upload = await fetch(`${base}/api/storage/uploads/document`, {
+    method: "POST", headers: { "Content-Type": "application/pdf" }, body: new Uint8Array(pdfBytes),
+  });
+  expect(upload.status).toBe(201);
+  const document = await upload.json() as { objectPath: string };
+  const cookie = upload.headers.get("set-cookie")!.split(";")[0];
   const agreementResponse = await fetch(`${base}/api/owner/registration-agreement`);
   const agreement = await agreementResponse.json() as { version: string };
-  const response = await post("/owner/register", {
+  const data = {
     companyName: `Verification Delivery Test ${suffix}`,
-    establishmentName: `Verification Delivery Establishment ${suffix}`,
-    cityId: city.id,
-    kind: "restaurant",
-    logoUrl: `/api/storage/objects/uploads/${randomUUID()}`,
-    commercialRegFileUrl: `/api/storage/objects/uploads/${randomUUID()}`,
+    commercialRegFileUrl: `/api/storage${document.objectPath}`,
     commercialRegNumber: String(randomInt(1000000000, 9999999999)),
     phone: `05${randomInt(10000000, 99999999)}`,
     email,
     password,
     agreementAccepted: true,
     agreementVersion: agreement.version,
+  };
+  // A URL alone is not authority to attach another uploader's private PDF.
+  const unauthorized = await post("/owner/register", data);
+  expect([400, 409]).toContain(unauthorized.status);
+  const response = await fetch(`${base}/api/owner/register`, {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify(data),
   });
-  const [owner] = await db.select().from(ownerAccountsTable).where(eq(ownerAccountsTable.email, email));
+  const [owner] = await db.select().from(ownerAccountsTable).where(eq(ownerAccountsTable.email, email.toLowerCase()));
   if (owner && !createdOwnerIds.includes(owner.id)) createdOwnerIds.push(owner.id);
   return { response, owner };
 }
@@ -101,8 +124,9 @@ describe.each(["development", "production"])("owner credentials in %s", (environ
     expect(owner.emailVerifiedAt).toBeNull();
     expect(owner.requiresEmailVerification).toBe(true);
     const branches = await db.select().from(restaurantsTable).where(eq(restaurantsTable.ownerAccountId, owner.id));
-    expect(branches).toHaveLength(1);
-    expect(branches[0].approvalStatus).toBe("pending");
+    expect(branches).toHaveLength(0);
+    expect(owner.vatNumber).toBeNull();
+    expect(owner.commercialRegFileUrl).toMatch(/\.pdf$/);
     const agreements = await db.select().from(agreementsTable).where(eq(agreementsTable.ownerAccountId, owner.id));
     expect(agreements).toHaveLength(1);
     deliverVerification.mockResolvedValue(undefined);
@@ -121,27 +145,7 @@ describe.each(["development", "production"])("owner credentials in %s", (environ
     const email = `credential-${suffix}@test.invalid`;
     // Deliberate leading/trailing whitespace and mixed script expose unwanted normalization.
     const password = "  Exact!9عربي  ";
-    const [city] = await db.select().from(citiesTable).where(eq(citiesTable.isActive, true)).limit(1);
-    expect(city).toBeTruthy();
-    const agreementResponse = await fetch(`${base}/api/owner/registration-agreement`);
-    expect(agreementResponse.status).toBe(200);
-    const agreement = await agreementResponse.json() as { version: string };
-    const registrationResponse = await post("/owner/register", {
-      companyName: `Credential Test ${suffix}`,
-      establishmentName: `Credential Test Establishment ${suffix}`,
-      cityId: city.id,
-      kind: "restaurant",
-      logoUrl: `/api/storage/objects/uploads/${randomUUID()}`,
-      commercialRegFileUrl: `/api/storage/objects/uploads/${randomUUID()}`,
-      commercialRegNumber: String(randomInt(1000000000, 9999999999)),
-      phone: `05${randomInt(10000000, 99999999)}`,
-      email: email.toUpperCase(),
-      password,
-      agreementAccepted: true,
-      agreementVersion: agreement.version,
-    });
-    const [owner] = await db.select().from(ownerAccountsTable).where(eq(ownerAccountsTable.email, email));
-    if (owner) createdOwnerIds.push(owner.id);
+    const { response: registrationResponse, owner } = await registerFixture(email.toUpperCase(), password);
     const registrationBody = await registrationResponse.json();
     expect(registrationResponse.status, JSON.stringify(registrationBody)).toBe(201);
     expect(registrationBody).toMatchObject({ id: owner.id, email, verificationSent: true });

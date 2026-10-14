@@ -61,6 +61,7 @@ import type {
   DeleteOwnerAd200,
   DeleteOwnerBranch200,
   DeleteRestaurantParams,
+  DocumentUploadResult,
   ExportAdminInvoicesParams,
   ExportAdminRestaurantsParams,
   GetAdminAnalytics200,
@@ -9282,6 +9283,95 @@ export const useRequestUploadUrl = <
   TContext
 > => {
   return useMutation(getRequestUploadUrlMutationOptions(options));
+};
+
+/**
+ * @summary Upload a private, parsed PDF commercial register (5 MiB maximum)
+ */
+export const getUploadCommercialRegisterPdfUrl = () => {
+  return `/api/storage/uploads/document`;
+};
+
+export const uploadCommercialRegisterPdf = async (
+  uploadCommercialRegisterPdfBody: Blob,
+  options?: RequestInit,
+): Promise<DocumentUploadResult> => {
+  return customFetch<DocumentUploadResult>(
+    getUploadCommercialRegisterPdfUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/pdf", ...options?.headers },
+      body: JSON.stringify(uploadCommercialRegisterPdfBody),
+    },
+  );
+};
+
+export const getUploadCommercialRegisterPdfMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadCommercialRegisterPdf>>,
+    TError,
+    { data: BodyType<Blob> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uploadCommercialRegisterPdf>>,
+  TError,
+  { data: BodyType<Blob> },
+  TContext
+> => {
+  const mutationKey = ["uploadCommercialRegisterPdf"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uploadCommercialRegisterPdf>>,
+    { data: BodyType<Blob> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return uploadCommercialRegisterPdf(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UploadCommercialRegisterPdfMutationResult = NonNullable<
+  Awaited<ReturnType<typeof uploadCommercialRegisterPdf>>
+>;
+export type UploadCommercialRegisterPdfMutationBody = BodyType<Blob>;
+export type UploadCommercialRegisterPdfMutationError = ErrorType<void>;
+
+/**
+ * @summary Upload a private, parsed PDF commercial register (5 MiB maximum)
+ */
+export const useUploadCommercialRegisterPdf = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadCommercialRegisterPdf>>,
+    TError,
+    { data: BodyType<Blob> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof uploadCommercialRegisterPdf>>,
+  TError,
+  { data: BodyType<Blob> },
+  TContext
+> => {
+  return useMutation(getUploadCommercialRegisterPdfMutationOptions(options));
 };
 
 /**

@@ -1,6 +1,7 @@
 import { Storage, File } from "@google-cloud/storage";
 import { Readable } from "stream";
 import { randomUUID } from "crypto";
+import { validatePdfUpload } from "./pdfUploadValidation";
 import {
   ObjectAclPolicy,
   ObjectPermission,
@@ -108,6 +109,23 @@ export class ObjectStorageService {
     return `/objects/uploads/${objectBasename}`;
   }
 
+  async uploadPrivatePdf(buffer: Buffer): Promise<string> {
+    if (!(await validatePdfUpload(buffer))) throw new Error("Invalid PDF document");
+    const basename = `${Date.now()}${BigInt(`0x${randomUUID().replaceAll("-", "")}`)}.pdf`;
+    const { bucketName, objectName } = parseObjectPath(`${this.getPrivateObjectDir()}/uploads/${basename}`);
+    await objectStorageClient.bucket(bucketName).file(objectName).save(buffer, {
+      contentType: "application/pdf",
+      resumable: false,
+      validation: "crc32c",
+      preconditionOpts: { ifGenerationMatch: 0 },
+      metadata: {
+        cacheControl: "private, no-store",
+        metadata: { setMenuUploadPurpose: "commercial_register" },
+      },
+    });
+    return `/objects/uploads/${basename}`;
+  }
+
   async searchPublicObject(filePath: string): Promise<File | null> {
     for (const searchPath of this.getPublicObjectSearchPaths()) {
       const fullPath = `${searchPath}/${filePath}`;
@@ -136,9 +154,11 @@ export class ObjectStorageService {
     const declaredContentType = (metadata.contentType as string) || "application/octet-stream";
     const prefix = trustedPublicObject ? null : await readObjectPrefix(file, 32);
     const safeInlineType = prefix ? detectSafeImageType(prefix, declaredContentType) : null;
+    const isPrivatePdf = !trustedPublicObject && declaredContentType === "application/pdf"
+      && prefix?.subarray(0, 5).toString("ascii") === "%PDF-";
     const responseContentType = trustedPublicObject
       ? declaredContentType
-      : safeInlineType ?? "application/octet-stream";
+      : safeInlineType ?? (isPrivatePdf ? "application/pdf" : "application/octet-stream");
 
     const nodeStream = file.createReadStream();
     const webStream = Readable.toWeb(nodeStream) as ReadableStream;
@@ -150,7 +170,10 @@ export class ObjectStorageService {
       "Content-Security-Policy": "default-src 'none'; sandbox",
     };
     if (!trustedPublicObject && !safeInlineType) {
-      headers["Content-Disposition"] = 'attachment; filename="download"';
+      headers["Content-Disposition"] = isPrivatePdf
+        ? 'attachment; filename="commercial-register.pdf"'
+        : 'attachment; filename="download"';
+      headers["Cache-Control"] = "private, no-store";
     }
     if (metadata.size) {
       headers["Content-Length"] = String(metadata.size);

@@ -70,14 +70,19 @@ export function ImageUploadButton({
   if (existingUrl) {
     return (
       <div className={cn("relative rounded-xl overflow-hidden border", compact ? "h-24 w-24" : "h-36 w-full")}>
-        <img
+        {existingUrl.endsWith(".pdf") ? (
+          <a href={existingUrl} target="_blank" rel="noopener noreferrer"
+            className="flex h-full items-center justify-center p-3 text-sm font-bold text-primary underline">
+            تحميل ملف السجل التجاري PDF
+          </a>
+        ) : <img
           src={existingUrl}
           alt="uploaded"
           className={cn(
             "w-full h-full",
             fit === "contain" ? "object-contain bg-white p-3" : "object-cover",
           )}
-        />
+        />}
         {onRemove && (
           <button
             type="button"

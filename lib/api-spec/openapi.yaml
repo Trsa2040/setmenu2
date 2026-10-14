@@ -2530,6 +2530,30 @@ paths:
       responses:
         '410':
           description: Direct signed uploads are disabled because they cannot enforce actual byte size.
+  /storage/uploads/document:
+    post:
+      tags: [Storage]
+      operationId: uploadCommercialRegisterPdf
+      summary: Upload a private, parsed PDF commercial register (5 MiB maximum)
+      requestBody:
+        required: true
+        content:
+          application/pdf:
+            schema:
+              $ref: "#/components/schemas/CommercialRegisterPdfInput"
+      responses:
+        "201":
+          description: Private PDF stored and bound to the uploader's staging session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentUploadResult"
+        "400":
+          description: Invalid, encrypted, empty PDF or incorrect content type.
+        "413":
+          description: Document exceeds 5 MiB.
+        "429":
+          description: Upload limit exceeded.
   /storage/uploads/image:
     post:
       tags: [Storage]
@@ -4218,6 +4242,27 @@ components:
           type: string
         commercialRegFileUrl:
           type: string
+    CommercialRegisterPdfInput:
+      type: string
+      format: binary
+      maxLength: 5242880
+    DocumentUploadResult:
+      type: object
+      required: [objectPath, metadata]
+      properties:
+        objectPath:
+          type: string
+        metadata:
+          type: object
+          required: [name, size, contentType]
+          properties:
+            name:
+              type: string
+            size:
+              type: integer
+            contentType:
+              type: string
+              enum: [application/pdf]
     RegisterOwnerAccountRequest:
       type: object
       properties:
@@ -4230,26 +4275,12 @@ components:
           type: string
         companyName:
           type: string
-        establishmentName:
-          type: string
-          minLength: 1
-          maxLength: 100
-        cityId:
-          type: integer
-          minimum: 1
-        kind:
-          type: string
-          enum: [restaurant, cafe, both]
-        logoUrl:
-          type: string
-          minLength: 1
-          maxLength: 1000
         commercialRegNumber:
-          type: string
-        vatNumber:
           type: string
         commercialRegFileUrl:
           type: string
+          maxLength: 1000
+          description: Private PDF uploaded through the document upload endpoint in the same session.
         agreementVersion:
           type: string
           minLength: 1
@@ -4259,7 +4290,7 @@ components:
           type: boolean
           const: true
           description: Must be true to complete registration.
-      required: [email, phone, password, companyName, establishmentName, cityId, kind, logoUrl, commercialRegNumber, commercialRegFileUrl, agreementVersion, agreementAccepted]
+      required: [email, phone, password, companyName, commercialRegNumber, commercialRegFileUrl, agreementVersion, agreementAccepted]
     RegistrationAgreement:
       type: object
       properties:

@@ -23,7 +23,7 @@ export default function VerifyEmailPage() {
   const [message, setMessage] = useState("");
   const [deliveryFeedback, setDeliveryFeedback] = useState(() =>
     params.get("registration") === "pending"
-      ? { failed: true, text: "تم إنشاء حسابك وحفظ طلب المنشأة بنجاح، لكن لم تؤكد خدمة البريد إرسال رابط التفعيل. لا تعِد التسجيل. إذا وصلك رابط، افتحه؛ ويمكنك طلب رابط جديد أدناه." }
+      ? { failed: true, text: "تم إنشاء حسابك وحفظ طلب التسجيل بنجاح، لكن لم تؤكد خدمة البريد إرسال رابط التفعيل. لا تعِد التسجيل. إذا وصلك رابط، افتحه؛ ويمكنك طلب رابط جديد أدناه." }
       : params.get("registration") === "sent"
         ? { failed: false, text: "تم إنشاء حسابك بنجاح وإرسال رابط التحقق إلى بريدك الإلكتروني. راجع صندوق الوارد والبريد غير المرغوب فيه." }
         : null,

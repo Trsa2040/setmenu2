@@ -22,6 +22,12 @@ After inserting a new path between existing operations, verify that each operati
 **How to apply:** Check adjacent operations against server routes and keep a request-path regression assertion for affected mutations; successful generation alone does not validate routing.
 
 ## Key facts
+Binary schemas shared with the server must not rely on browser-only type globals.
+
+**Why:** Orval emits `Blob` aliases for named binary schemas, but the server's shared validation package intentionally excludes DOM libraries.
+
+**How to apply:** Bind generated binary aliases to Node's Blob through the repeatable code-generation pipeline and include the required Node typings; do not add DOM globals or hand-edit generated output.
+
 - orval config is at `lib/api-spec/orval.config.ts`
 - Parameters live under `components: parameters:` (e.g. RestaurantId, InvoiceId, OwnerId)
 - Schemas live under `components: schemas:`

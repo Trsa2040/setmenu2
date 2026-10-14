@@ -1,4 +1,4 @@
-import { useGetOwnerRegistrationAgreement, useListCities, useRegisterOwnerAccount } from "@workspace/api-client-react";
+import { useGetOwnerRegistrationAgreement, useRegisterOwnerAccount } from "@workspace/api-client-react";
 import { useState, useEffect } from "react";
 import { PasswordWhitespaceHint } from "@/components/password-whitespace-hint";
 import { Link, useLocation } from "wouter";
@@ -9,10 +9,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import {
   Building2, ChevronLeft, Eye, EyeOff, Loader2, ShieldCheck,
-  FileText, Phone, Mail, Lock, Hash, Receipt, MapPin, Image,
+  FileText, Phone, Mail, Lock, Hash,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ImageUploadButton } from "@/components/image-upload";
+import { DocumentUploadButton } from "@/components/document-upload";
 import { useAuth } from "@/lib/auth";
 
 const inputCls =
@@ -45,7 +45,6 @@ export default function RegisterPage() {
   const { toast } = useToast();
   const registerMutation = useRegisterOwnerAccount();
   const agreementQuery = useGetOwnerRegistrationAgreement();
-  const { data: cities = [], isLoading: citiesLoading } = useListCities();
   const { user } = useAuth();
   const [, navigate] = useLocation();
 
@@ -59,22 +58,16 @@ export default function RegisterPage() {
   const [confirmBlurred, setConfirmBlurred] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [crFileUrl, setCrFileUrl] = useState("");
-  const [logoUrl, setLogoUrl] = useState("");
   const [isUploadingCr, setIsUploadingCr] = useState(false);
-  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [form, setForm] = useState({
     companyName: "",
-    establishmentName: "",
-    cityId: "",
-    kind: "restaurant" as "restaurant" | "cafe",
     email: "",
     phone: "",
     password: "",
     confirmPassword: "",
     commercialRegNumber: "",
-    vatNumber: "",
   });
   const passwordChecks = {
     minimumLength: form.password.length >= 8,
@@ -90,14 +83,10 @@ export default function RegisterPage() {
     const trimmedEmail = form.email.trim().toLowerCase();
     const trimmedPhone = form.phone.trim().replace(/\s/g, "");
     const trimmedName  = form.companyName.trim();
-    const trimmedEstablishmentName = form.establishmentName.trim();
     const registrationAgreement = agreementQuery.data;
 
     const errs: Record<string, string> = {};
     if (!trimmedName)      errs.companyName = "اسم الشركة مطلوب";
-    if (!trimmedEstablishmentName) errs.establishmentName = "اسم المنشأة مطلوب";
-    if (!form.cityId) errs.cityId = "اختر المدينة";
-    if (!logoUrl) errs.logoUrl = "يرجى رفع شعار المنشأة";
     if (!trimmedEmail)     errs.email = "البريد الإلكتروني مطلوب";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) errs.email = "البريد الإلكتروني غير صالح";
     if (!trimmedPhone)     errs.phone = "رقم الهاتف مطلوب";
@@ -107,9 +96,10 @@ export default function RegisterPage() {
     else if (form.password.length > 128) errs.password = "كلمة المرور طويلة جداً";
     else if (!/[0-9]/.test(form.password)) errs.password = "يجب أن تحتوي على رقم واحد على الأقل";
     else if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?]/.test(form.password)) errs.password = "يجب أن تحتوي على رمز خاص واحد على الأقل";
-    if (form.password && form.confirmPassword && form.password !== form.confirmPassword) errs.confirmPassword = "كلمتا المرور غير متطابقتين";
+    if (!form.confirmPassword) errs.confirmPassword = "يرجى تأكيد كلمة المرور";
+    else if (form.password !== form.confirmPassword) errs.confirmPassword = "كلمتا المرور غير متطابقتين";
     if (!form.commercialRegNumber || form.commercialRegNumber.length !== 10) errs.commercialRegNumber = "السجل التجاري يجب أن يكون 10 أرقام";
-    if (!crFileUrl)        errs.crFile = "يرجى رفع صورة السجل التجاري";
+    if (!crFileUrl)        errs.crFile = "يرجى رفع السجل التجاري بصيغة PDF";
     if (agreementQuery.isError || !registrationAgreement) errs.terms = "تعذّر تحميل اتفاقية التسجيل. أعد المحاولة قبل المتابعة.";
     else if (!termsAccepted) errs.terms = "يرجى قراءة اتفاقية التسجيل والموافقة عليها";
 
@@ -121,15 +111,10 @@ export default function RegisterPage() {
       {
         data: {
           companyName: trimmedName,
-          establishmentName: trimmedEstablishmentName,
-          cityId: Number(form.cityId),
-          kind: form.kind,
-          logoUrl,
           email: trimmedEmail,
           phone: trimmedPhone,
           password: form.password,
           commercialRegNumber: form.commercialRegNumber,
-          vatNumber: form.vatNumber || undefined,
           commercialRegFileUrl: crFileUrl,
           agreementVersion: registrationAgreement.version,
           agreementAccepted: true,
@@ -212,12 +197,13 @@ export default function RegisterPage() {
             <Field label="اسم الشركة / المؤسسة التجاري" required filled={!!form.companyName} icon={Building2} col2
               hint="الاسم الرسمي المسجل — يُعتمد كاسم رئيسي للحساب في اللوحة">
               <input
-                className={inputCls}
+                className={cn(inputCls, fieldErrors.companyName && "border-red-400")}
                 placeholder="مثال: شركة الأفق للمطاعم"
                 value={form.companyName}
                 onChange={set("companyName")}
                 maxLength={100}
               />
+              {fieldErrors.companyName && <p className="text-xs text-red-500 mt-1">{fieldErrors.companyName}</p>}
             </Field>
 
             <Field label="البريد الإلكتروني" required filled={!!form.email} icon={Mail}
@@ -313,89 +299,13 @@ export default function RegisterPage() {
               {confirmBlurred && form.confirmPassword && form.password !== form.confirmPassword && (
                 <p className="text-xs text-red-500 mt-1">كلمة المرور غير متطابقة</p>
               )}
+              {fieldErrors.confirmPassword && <p className="text-xs text-red-500 mt-1">{fieldErrors.confirmPassword}</p>}
             </Field>
           </div>
         </CardContent>
         </Card>
 
-        {/* ── 2. بيانات المنشأة الأولى ── */}
-        <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
-          <CardHeader className="border-b px-6 py-4 bg-muted/30">
-            <CardTitle className="font-black text-base flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-primary" />
-              بيانات المنشأة الأولى
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Field label="اسم المنشأة" required filled={!!form.establishmentName} icon={Building2}>
-                <input
-                  className={cn(inputCls, fieldErrors.establishmentName && "border-red-400")}
-                  placeholder="مثال: مطعم الأفق"
-                  value={form.establishmentName}
-                  onChange={(event) => {
-                    set("establishmentName")(event);
-                    if (fieldErrors.establishmentName) setFieldErrors((current) => ({ ...current, establishmentName: "" }));
-                  }}
-                  maxLength={100}
-                />
-                {fieldErrors.establishmentName && <p className="text-xs text-red-500 mt-1">{fieldErrors.establishmentName}</p>}
-              </Field>
-
-              <Field label="المدينة" required filled={!!form.cityId} icon={MapPin}>
-                <select
-                  className={cn(inputCls, fieldErrors.cityId && "border-red-400")}
-                  value={form.cityId}
-                  onChange={(event) => {
-                    setForm((current) => ({ ...current, cityId: event.target.value }));
-                    if (fieldErrors.cityId) setFieldErrors((current) => ({ ...current, cityId: "" }));
-                  }}
-                  disabled={citiesLoading}
-                >
-                  <option value="">{citiesLoading ? "جارٍ تحميل المدن..." : "اختر المدينة"}</option>
-                  {cities.map((city) => <option key={city.id} value={city.id}>{city.nameAr}</option>)}
-                </select>
-                {fieldErrors.cityId && <p className="text-xs text-red-500 mt-1">{fieldErrors.cityId}</p>}
-              </Field>
-
-              <Field label="نوع المنشأة" required filled icon={Building2}>
-                <select
-                  className={inputCls}
-                  value={form.kind}
-                  onChange={(event) => setForm((current) => ({
-                    ...current,
-                    kind: event.target.value as "restaurant" | "cafe",
-                  }))}
-                >
-                  <option value="restaurant">مطعم</option>
-                  <option value="cafe">مقهى</option>
-                </select>
-              </Field>
-
-              <Field label="شعار المنشأة" required filled={!!logoUrl} icon={Image}>
-                <ImageUploadButton
-                  onUploaded={(url) => {
-                    setLogoUrl(url);
-                    setIsUploadingLogo(false);
-                    if (fieldErrors.logoUrl) setFieldErrors((current) => ({ ...current, logoUrl: "" }));
-                  }}
-                  existingUrl={logoUrl}
-                  onRemove={() => setLogoUrl("")}
-                  onUploadStart={() => setIsUploadingLogo(true)}
-                  label="ارفع شعار المنشأة"
-                  required
-                  aspectRatio={1}
-                  maxWidth={800}
-                  maxHeight={800}
-                  fit="contain"
-                />
-                {fieldErrors.logoUrl && <p className="text-xs text-red-500 mt-1">{fieldErrors.logoUrl}</p>}
-              </Field>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* ── 3. البيانات التجارية والتوثيق ── */}
+        {/* ── 2. البيانات التجارية والتوثيق ── */}
         <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
         <CardHeader className="border-b px-6 py-4 bg-muted/30">
           <CardTitle className="font-black text-base flex items-center gap-2">
@@ -434,38 +344,16 @@ export default function RegisterPage() {
                   {form.commercialRegNumber.length}/10 خانات
                 </p>
               )}
+              {fieldErrors.commercialRegNumber && <p className="text-xs text-red-500 mt-1">{fieldErrors.commercialRegNumber}</p>}
             </Field>
 
-            <Field
-              label="الرقم الضريبي (VAT Number)"
-              filled={!!form.vatNumber && form.vatNumber.length === 15}
-              icon={Receipt}
-              hint="اختياري — 15 خانة"
-            >
-              <input
-                className={inputCls}
-                placeholder="3XXXXXXXXXXX003"
-                value={form.vatNumber}
-                onChange={(e) => {
-                  const v = e.target.value.replace(/\D/g, "").slice(0, 15);
-                  setForm((p) => ({ ...p, vatNumber: v }));
-                }}
-                maxLength={15}
-                inputMode="numeric"
-                dir="ltr"
-              />
-            </Field>
-
-            <Field label="صورة السجل التجاري" required filled={!!crFileUrl} icon={FileText} col2
-              hint="صورة JPEG أو PNG أو WebP — للتحقق من قِبل الإدارة المركزية">
-              <ImageUploadButton
-                purpose="commercial_register"
-                onUploaded={(url) => { setCrFileUrl(url); setIsUploadingCr(false); if (fieldErrors.crFile) setFieldErrors((p) => ({ ...p, crFile: "" })); }}
+            <Field label="ملف السجل التجاري (PDF)" required filled={!!crFileUrl} icon={FileText} col2
+              hint="ملف PDF غير محمي بكلمة مرور، بحد أقصى 5 ميجابايت — للتحقق من قِبل الإدارة المركزية">
+              <DocumentUploadButton
+                onUploaded={(url) => { setCrFileUrl(url); if (fieldErrors.crFile) setFieldErrors((p) => ({ ...p, crFile: "" })); }}
                 existingUrl={crFileUrl}
                 onRemove={() => setCrFileUrl("")}
-                onUploadStart={() => setIsUploadingCr(true)}
-                label="ارفع صورة السجل التجاري"
-                required
+                onUploadingChange={setIsUploadingCr}
               />
               {fieldErrors.crFile && <p className="text-xs text-red-500 mt-1">{fieldErrors.crFile}</p>}
             </Field>
@@ -473,7 +361,7 @@ export default function RegisterPage() {
         </CardContent>
         </Card>
 
-        {/* ── 4. اتفاقية التسجيل ── */}
+        {/* ── 3. اتفاقية التسجيل ── */}
         <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
         <CardHeader className="border-b px-6 py-4 bg-muted/30">
           <CardTitle className="font-black text-base flex items-center gap-2">
@@ -516,11 +404,11 @@ export default function RegisterPage() {
         </CardContent>
         </Card>
 
-        {/* ── 5. Submit ── */}
+        {/* ── 4. Submit ── */}
         <div className="space-y-3">
           <Button
             type="submit"
-            disabled={registerMutation.isPending || !termsAccepted || !passwordIsStrong || isUploadingCr || isUploadingLogo || citiesLoading || agreementQuery.isLoading || agreementQuery.isError || !agreementQuery.data}
+            disabled={registerMutation.isPending || !termsAccepted || !passwordIsStrong || isUploadingCr || agreementQuery.isLoading || agreementQuery.isError || !agreementQuery.data}
             className="w-full h-12 rounded-2xl font-bold text-base shadow-lg shadow-primary/25 gap-2"
           >
             {registerMutation.isPending ? (
@@ -531,7 +419,7 @@ export default function RegisterPage() {
           </Button>
 
           <div className="rounded-xl bg-blue-50 border border-blue-200 p-4 text-sm text-blue-700 text-center leading-6">
-            بعد إنشاء الحساب والمنشأة سنرسل رابط تأكيد إلى بريدك الإلكتروني. بعد تأكيد البريد انتظر موافقة الإدارة، وسيصلك القرار عبر البريد.
+            سنرسل رابط تأكيد إلى بريدك الإلكتروني بعد إنشاء الحساب. بعد تأكيد البريد وموافقة الإدارة، يمكنك إضافة منشآتك وفروعك من لوحة التحكم.
           </div>
 
           <div className="text-center">

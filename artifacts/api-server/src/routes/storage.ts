@@ -12,11 +12,53 @@ import {
 } from "../lib/uploadValidation";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { allowPersistentRequest } from "../lib/persistentRateLimiter";
+import { MAX_PDF_UPLOAD_BYTES, validatePdfUpload } from "../lib/pdfUploadValidation";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
 const MAX_STAGED_COMMERCIAL_REGISTER_UPLOADS = 20;
+
+router.post(
+  "/storage/uploads/document",
+  rawBody({ type: "application/pdf", limit: MAX_PDF_UPLOAD_BYTES }),
+  async (req: Request, res: Response) => {
+    const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+    if (
+      !allowRequest(ipKey("storage_document_upload", ip), 20, 60 * 60 * 1000) ||
+      !(await allowPersistentRequest(`storage_document_upload:${ip}`, 20, 60 * 60 * 1000))
+    ) {
+      res.status(429).json({ error: "تم تجاوز حد رفع المستندات. حاول لاحقًا." });
+      return;
+    }
+    if ((req.session.stagedCommercialRegisterObjectPaths?.length ?? 0) >= MAX_STAGED_COMMERCIAL_REGISTER_UPLOADS) {
+      res.status(429).json({ error: "تم تجاوز عدد ملفات السجل التجاري المؤقتة" });
+      return;
+    }
+    const contentType = (req.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    if (contentType !== "application/pdf" || !(await validatePdfUpload(buffer))) {
+      res.status(400).json({ error: "ارفع ملف PDF صالحًا وغير محمي بكلمة مرور، بحد أقصى 5 ميجابايت" });
+      return;
+    }
+    try {
+      const objectPath = await objectStorageService.uploadPrivatePdf(buffer);
+      const stagedPaths = req.session.stagedCommercialRegisterObjectPaths ?? [];
+      stagedPaths.push(`/api/storage${objectPath}`);
+      req.session.stagedCommercialRegisterObjectPaths = stagedPaths;
+      await new Promise<void>((resolve, reject) => {
+        req.session.save((error) => error ? reject(error) : resolve());
+      });
+      res.status(201).json({
+        objectPath,
+        metadata: { name: objectPath.split("/").pop(), size: buffer.length, contentType: "application/pdf" },
+      });
+    } catch (error) {
+      req.log.error({ err: error }, "Error uploading private PDF");
+      res.status(500).json({ error: "فشل رفع ملف السجل التجاري" });
+    }
+  },
+);
 
 /**
  * POST /storage/uploads/request-url

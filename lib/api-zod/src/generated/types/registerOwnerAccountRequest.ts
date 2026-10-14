@@ -5,28 +5,17 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { RegisterOwnerAccountRequestKind } from "./registerOwnerAccountRequestKind";
 
 export interface RegisterOwnerAccountRequest {
   email: string;
   phone: string;
   password: string;
   companyName: string;
+  commercialRegNumber: string;
   /**
-   * @minLength 1
-   * @maxLength 100
-   */
-  establishmentName: string;
-  /** @minimum 1 */
-  cityId: number;
-  kind: RegisterOwnerAccountRequestKind;
-  /**
-   * @minLength 1
+   * Private PDF uploaded through the document upload endpoint in the same session.
    * @maxLength 1000
    */
-  logoUrl: string;
-  commercialRegNumber: string;
-  vatNumber?: string;
   commercialRegFileUrl: string;
   /**
    * @minLength 1

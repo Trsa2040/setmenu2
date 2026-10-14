@@ -1470,9 +1470,7 @@ export const UpdateOwnerProfileResponse = zod.object({
 /**
  * @summary Register a new master owner account (Corporate Account Flow)
  */
-export const registerOwnerAccountBodyEstablishmentNameMax = 100;
-
-export const registerOwnerAccountBodyLogoUrlMax = 1000;
+export const registerOwnerAccountBodyCommercialRegFileUrlMax = 1000;
 
 export const registerOwnerAccountBodyAgreementVersionMax = 30;
 
@@ -1485,16 +1483,13 @@ export const RegisterOwnerAccountBody = zod.object({
   phone: zod.string(),
   password: zod.string(),
   companyName: zod.string(),
-  establishmentName: zod
-    .string()
-    .min(1)
-    .max(registerOwnerAccountBodyEstablishmentNameMax),
-  cityId: zod.number().min(1),
-  kind: zod.enum(["restaurant", "cafe", "both"]),
-  logoUrl: zod.string().min(1).max(registerOwnerAccountBodyLogoUrlMax),
   commercialRegNumber: zod.string(),
-  vatNumber: zod.string().optional(),
-  commercialRegFileUrl: zod.string(),
+  commercialRegFileUrl: zod
+    .string()
+    .max(registerOwnerAccountBodyCommercialRegFileUrlMax)
+    .describe(
+      "Private PDF uploaded through the document upload endpoint in the same session.",
+    ),
   agreementVersion: zod
     .string()
     .min(1)
