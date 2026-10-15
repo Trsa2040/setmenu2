@@ -8,6 +8,10 @@
 import type { ListAdminOwnerAccountsSubscriptionStatus } from "./listAdminOwnerAccountsSubscriptionStatus";
 
 export type ListAdminOwnerAccountsParams = {
+  /**
+   * Active accounts with verified email (or verification not required) and latest registration acceptance pending approval; filtered before pagination
+   */
+  pendingApproval?: boolean;
   search?: string;
   isActive?: boolean;
   /**

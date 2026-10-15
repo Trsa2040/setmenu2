@@ -1687,6 +1687,10 @@ paths:
       summary: List all owner accounts (admin only)
       parameters:
         - in: query
+          name: pendingApproval
+          schema: { type: boolean }
+          description: Active accounts with verified email (or verification not required) and latest registration acceptance pending approval; filtered before pagination
+        - in: query
           name: search
           schema: { type: string }
         - in: query
@@ -5122,6 +5126,9 @@ components:
     AdminOverview:
       type: object
       properties:
+        pendingOwnerApprovals:
+          type: integer
+          description: Verified active owner registrations awaiting approval, including accounts with no branches
         totalRestaurants:
           type: integer
         activeOwnerAccounts:
@@ -5669,6 +5676,11 @@ components:
     AdminOwnerAccountSummary:
       type: object
       properties:
+        pendingRegistrationApproval:
+          type: boolean
+        registrationAgreementId:
+          type: integer
+          nullable: true
         id:
           type: integer
         name:

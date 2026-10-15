@@ -1155,17 +1155,56 @@ export function OwnerAccountsTab({
   onArchiveRestaurant,
   onDeleteArchivedRestaurant,
   createdSince,
+  initialFilter = "all",
+  onReviewRegistration,
+  pendingTotal,
+  pendingTotalError = false,
 }: {
+  /** Global pending-approval count (from admin overview). */
+  pendingTotal?: number;
+  pendingTotalError?: boolean;
+  initialFilter?: "all" | "active" | "suspended" | "pending";
+  /** Opens the owner's registration_acceptance agreement for review. Omit to hide the review action. */
+  onReviewRegistration?: (agreementId: number) => void;
   onViewOwnerRestaurants?: (ownerName: string) => void;
   onOpenArchive?: () => void;
   onArchiveRestaurant?: (id: number, name: string) => void;
   onDeleteArchivedRestaurant?: (id: number, name: string) => void;
   createdSince?: string | null;
 } = {}) {
-  const { data: owners = [], isLoading } = useListAdminOwnerAccounts();
+  const [filterStatus, setFilterStatus] = useState<"all" | "active" | "suspended" | "pending">(initialFilter);
+  const ownersQuery = useListAdminOwnerAccounts(undefined, {
+    query: { queryKey: getListAdminOwnerAccountsQueryKey(), refetchInterval: 15_000, refetchOnWindowFocus: true },
+  });
+  const isPendingMode = filterStatus === "pending";
+  const PENDING_PAGE_SIZE = 50;
+  const [pendingPage, setPendingPage] = useState(0);
+  const [pendingSearch, setPendingSearch] = useState("");
+  React.useEffect(() => {
+    const t = setTimeout(() => setPendingSearch(searchRef.current.trim()), 350);
+    return () => clearTimeout(t);
+  });
+  const pendingParams = {
+    pendingApproval: true,
+    limit: PENDING_PAGE_SIZE,
+    offset: pendingPage * PENDING_PAGE_SIZE,
+    ...(pendingSearch ? { search: pendingSearch } : {}),
+  };
+  const pendingQuery = useListAdminOwnerAccounts(pendingParams, {
+    query: { queryKey: getListAdminOwnerAccountsQueryKey(pendingParams), enabled: isPendingMode, refetchInterval: 15_000, refetchOnWindowFocus: true },
+  });
+  const activeQuery = isPendingMode ? pendingQuery : ownersQuery;
+  const owners = ownersQuery.data ?? [];
+  const sourceOwners = activeQuery.data ?? [];
+  const isLoading = activeQuery.isLoading;
+  const pendingCount = pendingTotal;
+  const pendingPageLength = pendingQuery.data?.length ?? 0;
+  const hasNextPendingPage = pendingPageLength === PENDING_PAGE_SIZE;
   const [selectedOwnerId, setSelectedOwnerId] = useState<number | null>(null);
-  const [search, setSearch] = useState("");
-  const [filterStatus, setFilterStatus] = useState<"all" | "active" | "suspended">("all");
+  const [search, setSearchState] = useState("");
+  const searchRef = React.useRef("");
+  searchRef.current = search;
+  const setSearch = (value: string) => { setSearchState(value); setPendingPage(0); };
   const [ownerSort, setOwnerSort] = useState<"name" | "restaurantCount" | "createdAt">("createdAt");
   // onViewOwnerRestaurants receives ownerName (string) from OwnerDetailDialog
   const [showCreateOwner, setShowCreateOwner] = useState(false);
@@ -1204,14 +1243,14 @@ export function OwnerAccountsTab({
     );
   };
 
-  const filtered = owners
+  const filtered = sourceOwners
     .filter((o) => {
-      const matchesSearch =
+      const matchesSearch = isPendingMode ||
         o.name.includes(search) ||
         o.email.toLowerCase().includes(search.toLowerCase()) ||
         (o.phone ?? "").includes(search);
       const matchesStatus =
-        filterStatus === "all" ||
+        filterStatus === "all" || filterStatus === "pending" ||
         (filterStatus === "active" && o.isActive) ||
         (filterStatus === "suspended" && !o.isActive);
       const matchesCreatedSince = !createdSince || o.createdAt.slice(0, 10) >= createdSince;
@@ -1336,13 +1375,21 @@ export function OwnerAccountsTab({
             className="flex-1 min-w-48 h-10 px-4 rounded-xl border bg-muted/50 focus:bg-background focus:ring-2 focus:ring-primary outline-none text-sm"
           />
           <div className="flex gap-1 bg-muted/40 rounded-xl p-1">
-            {([["all", "الكل"], ["active", "نشط"], ["suspended", "معلق"]] as const).map(([val, label]) => (
+            {([["all", "الكل"], ["active", "نشط"], ["suspended", "معلق"], ["pending", "بانتظار الموافقة"]] as const).map(([val, label]) => (
               <button
                 key={val}
-                onClick={() => setFilterStatus(val)}
-                className={`h-8 px-3 rounded-lg text-xs font-black transition-colors ${filterStatus === val ? "bg-white shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                data-testid={`filter-owners-${val}`}
+                onClick={() => { setFilterStatus(val); setPendingPage(0); }}
+                className={`h-8 px-3 rounded-lg text-xs font-black transition-colors inline-flex items-center gap-1.5 ${filterStatus === val ? "bg-white shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
               >
                 {label}
+                {val === "pending" && (
+                  pendingTotalError
+                    ? <span className="min-w-[18px] h-[18px] rounded-full bg-red-100 text-red-700 text-[10px] font-black flex items-center justify-center px-1" title="تعذّر تحديث العدد">!</span>
+                    : pendingCount !== undefined && pendingCount > 0
+                      ? <span className="min-w-[18px] h-[18px] rounded-full bg-amber-500 text-white text-[10px] font-black flex items-center justify-center px-1">{pendingCount > 99 ? "99+" : pendingCount}</span>
+                      : null
+                )}
               </button>
             ))}
           </div>
@@ -1362,8 +1409,21 @@ export function OwnerAccountsTab({
 
       {/* Table */}
       <div className="bg-white rounded-[1.5rem] shadow-sm border-border/60 overflow-hidden">
+        {isPendingMode && (
+          <div className="px-5 py-3 border-b bg-amber-50/70 text-xs font-bold text-amber-900 flex items-center gap-2">
+            <FileText className="h-4 w-4 shrink-0" />
+            حسابات ملاك فعّالة أكملت التسجيل وتنتظر موافقة الإدارة على شروط التسجيل. تتحدث القائمة تلقائياً كل 15 ثانية.
+          </div>
+        )}
         {isLoading ? (
           <div className="p-12 text-center text-muted-foreground">جاري التحميل...</div>
+        ) : activeQuery.isError && !activeQuery.data ? (
+          <div className="p-12 text-center space-y-3" data-testid="status-owners-error">
+            <p className="text-sm font-bold text-red-600">تعذّر تحميل الحسابات</p>
+            <button onClick={() => void activeQuery.refetch()} className="h-9 px-4 rounded-xl bg-primary/10 text-primary font-black text-xs inline-flex items-center gap-1.5 hover:bg-primary hover:text-white transition-colors">
+              <RefreshCw className="h-3.5 w-3.5" /> إعادة المحاولة
+            </button>
+          </div>
         ) : (
           <Table>
             <TableHeader className="bg-muted/20">
@@ -1395,6 +1455,9 @@ export function OwnerAccountsTab({
                     {owner.isActive
                       ? <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">نشط</span>
                       : <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-red-100 text-red-600">معلق</span>}
+                    {owner.pendingRegistrationApproval && (
+                      <span className="mr-1 text-[11px] font-black px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 whitespace-nowrap" data-testid={`status-owner-pending-${owner.id}`}>بانتظار الموافقة</span>
+                    )}
                   </TableCell>
                   <TableCell>
                     <Badge className={owner.restaurantCount > 0 ? "bg-primary/10 text-primary border-none" : "bg-muted text-muted-foreground border-none"}>
@@ -1421,6 +1484,15 @@ export function OwnerAccountsTab({
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
+                      {owner.pendingRegistrationApproval && owner.registrationAgreementId != null && onReviewRegistration && (
+                        <button
+                          data-testid={`button-review-registration-${owner.id}`}
+                          onClick={(e) => { e.stopPropagation(); onReviewRegistration(owner.registrationAgreementId as number); }}
+                          className="h-8 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-black text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                        >
+                          <FileText className="h-3.5 w-3.5" /> مراجعة الطلب
+                        </button>
+                      )}
                       <button
                         onClick={(e) => { e.stopPropagation(); setSelectedOwnerId(owner.id); }}
                         className="h-8 px-4 rounded-xl bg-primary/10 hover:bg-primary hover:text-white text-primary font-black text-xs flex items-center gap-1.5 transition-colors"
@@ -1450,12 +1522,24 @@ export function OwnerAccountsTab({
               {filtered.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={10} className="text-center py-12 text-muted-foreground">
-                    {search || filterStatus !== "all" || createdSince ? "لا توجد نتائج" : "لا يوجد حسابات مسجلة حتى الآن"}
+                    {isPendingMode && !search && !createdSince ? "لا توجد طلبات تسجيل بانتظار الموافقة" : search || filterStatus !== "all" || createdSince ? "لا توجد نتائج" : "لا يوجد حسابات مسجلة حتى الآن"}
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
+        )}
+        {isPendingMode && !isLoading && !(activeQuery.isError && !activeQuery.data) && (pendingPage > 0 || hasNextPendingPage) && (
+          <div className="flex items-center justify-between gap-3 px-5 py-3 border-t bg-muted/10 text-xs">
+            <span className="font-bold text-muted-foreground" data-testid="text-pending-page">
+              صفحة {pendingPage + 1} — عرض {pendingPage * PENDING_PAGE_SIZE + 1}–{pendingPage * PENDING_PAGE_SIZE + pendingPageLength}
+              {!pendingSearch && pendingTotal !== undefined && !pendingTotalError ? ` من ${pendingTotal}` : ""}
+            </span>
+            <div className="flex gap-2">
+              <button data-testid="button-pending-prev" disabled={pendingPage === 0 || pendingQuery.isFetching} onClick={() => setPendingPage((p) => Math.max(0, p - 1))} className="h-8 px-3 rounded-lg border bg-white font-black disabled:opacity-40 hover:bg-muted transition-colors">السابق</button>
+              <button data-testid="button-pending-next" disabled={!hasNextPendingPage || pendingQuery.isFetching} onClick={() => setPendingPage((p) => p + 1)} className="h-8 px-3 rounded-lg border bg-white font-black disabled:opacity-40 hover:bg-muted transition-colors">التالي</button>
+            </div>
+          </div>
         )}
       </div>
 

@@ -2639,6 +2639,12 @@ export const listAdminOwnerAccountsQueryLimitMax = 1000;
 export const listAdminOwnerAccountsQueryOffsetMin = 0;
 
 export const ListAdminOwnerAccountsQueryParams = zod.object({
+  pendingApproval: zod.coerce
+    .boolean()
+    .optional()
+    .describe(
+      "Active accounts with verified email (or verification not required) and latest registration acceptance pending approval; filtered before pagination",
+    ),
   search: zod.coerce.string().optional(),
   isActive: zod.coerce.boolean().optional(),
   subscriptionStatus: zod
@@ -2661,6 +2667,8 @@ export const ListAdminOwnerAccountsQueryParams = zod.object({
 export const listAdminOwnerAccountsResponseTotalRevenuePaidDefault = 0;
 
 export const ListAdminOwnerAccountsResponseItem = zod.object({
+  pendingRegistrationApproval: zod.boolean().optional(),
+  registrationAgreementId: zod.number().nullish(),
   id: zod.number(),
   name: zod.string(),
   email: zod.string(),
@@ -2691,6 +2699,8 @@ export const getAdminOwnerAccountResponseOneTotalRevenuePaidDefault = 0;
 
 export const GetAdminOwnerAccountResponse = zod
   .object({
+    pendingRegistrationApproval: zod.boolean().optional(),
+    registrationAgreementId: zod.number().nullish(),
     id: zod.number(),
     name: zod.string(),
     email: zod.string(),
@@ -2757,6 +2767,8 @@ export const UpdateOwnerAccountBody = zod.object({
 export const updateOwnerAccountResponseTotalRevenuePaidDefault = 0;
 
 export const UpdateOwnerAccountResponse = zod.object({
+  pendingRegistrationApproval: zod.boolean().optional(),
+  registrationAgreementId: zod.number().nullish(),
   id: zod.number(),
   name: zod.string(),
   email: zod.string(),
@@ -2794,6 +2806,8 @@ export const ToggleOwnerStatusParams = zod.object({
 export const toggleOwnerStatusResponseTotalRevenuePaidDefault = 0;
 
 export const ToggleOwnerStatusResponse = zod.object({
+  pendingRegistrationApproval: zod.boolean().optional(),
+  registrationAgreementId: zod.number().nullish(),
   id: zod.number(),
   name: zod.string(),
   email: zod.string(),
@@ -2900,6 +2914,12 @@ export const getAdminOverviewResponseSignupTrendItemOwnersDefault = 0;
 export const getAdminOverviewResponseRestaurantsItemRequiresReApprovalDefault = false;
 
 export const GetAdminOverviewResponse = zod.object({
+  pendingOwnerApprovals: zod
+    .number()
+    .optional()
+    .describe(
+      "Verified active owner registrations awaiting approval, including accounts with no branches",
+    ),
   totalRestaurants: zod.number(),
   activeOwnerAccounts: zod
     .number()

@@ -1244,6 +1244,8 @@ export type AdminOverviewRecentlyRegisteredItem = {
 };
 
 export interface AdminOverview {
+  /** Verified active owner registrations awaiting approval, including accounts with no branches */
+  pendingOwnerApprovals?: number;
   totalRestaurants: number;
   /** Owner accounts with isActive=true */
   activeOwnerAccounts: number;
@@ -1682,6 +1684,8 @@ export interface AdminAuditLogEntry {
 }
 
 export interface AdminOwnerAccountSummary {
+  pendingRegistrationApproval?: boolean;
+  registrationAgreementId?: number | null;
   id: number;
   name: string;
   email: string;
@@ -2192,6 +2196,10 @@ export const ListSubscriptionInvoicesSort = {
 } as const;
 
 export type ListAdminOwnerAccountsParams = {
+  /**
+   * Active accounts with verified email (or verification not required) and latest registration acceptance pending approval; filtered before pagination
+   */
+  pendingApproval?: boolean;
   search?: string;
   isActive?: boolean;
   /**

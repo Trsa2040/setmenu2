@@ -44,6 +44,7 @@ import { ensureSetMenuSeeded } from "../lib/setMenuSeed";
 import { getRestaurantForAdmin } from "../lib/setMenuUtils";
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
+import { pendingOwnerRegistration, registrationReviewError } from "../lib/pendingOwnerRegistration";
 import { isAllowedImageUrl, isManagedPrivateObjectPath } from "../lib/uploadValidation";
 import {
   assertRegistrationAgreementVersionMapping,
@@ -453,6 +454,8 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
   ]);
 
   const overview = {
+    pendingOwnerApprovals: Number((await db.select({ cnt: count() })
+      .from(ownerAccountsTable).where(pendingOwnerRegistration))[0]?.cnt ?? 0),
     totalRestaurants: Number(dbTotal ?? restaurants.length),
     totalOwnerAccounts: Number(ownerAccountsCountRow?.cnt ?? 0),
     activeOwnerAccounts: Number(activeOwnerAccountsCountRow?.cnt ?? 0),
@@ -3189,6 +3192,8 @@ router.patch("/admin/agreements/:agreementId", requireAdmin(["super_admin"]), as
   const [existing] = await db.select().from(agreementsTable).where(eq(agreementsTable.id, agreementId)).limit(1);
   if (!existing) { res.status(404).json({ error: "الاتفاقية غير موجودة" }); return; }
   const raw = parsed.data as Record<string, unknown>;
+  const reviewError = registrationReviewError(existing.agreementType, raw);
+  if (reviewError) { res.status(400).json({ error: reviewError }); return; }
   const nextOwnerId = raw.ownerAccountId === undefined ? existing.ownerAccountId : (raw.ownerAccountId as number | null);
   const nextRestaurantId = raw.restaurantId === undefined ? existing.restaurantId : (raw.restaurantId as number | null);
   const linkError = await verifyAgreementLinks(nextOwnerId, nextRestaurantId);
@@ -3227,7 +3232,7 @@ router.patch("/admin/agreements/:agreementId", requireAdmin(["super_admin"]), as
 
   const nextStartDate = updates.startDate ?? existing.startDate;
   const nextEndDate = updates.endDate === undefined ? existing.endDate : updates.endDate;
-  if (nextEndDate && String(nextEndDate) < String(nextStartDate)) { res.status(400).json({ error: "تاريخ النهاية لا يمكن أن يسبق تاريخ البداية" }); return; }
+  if (existing.agreementType !== "registration_acceptance" && nextEndDate && String(nextEndDate) < String(nextStartDate)) { res.status(400).json({ error: "تاريخ النهاية لا يمكن أن يسبق تاريخ البداية" }); return; }
   if (Object.keys(updates).length === 1) { res.status(400).json({ error: "لم يتم توفير أي بيانات للتحديث" }); return; }
 
   const decisionStatus = updates.status === "active"

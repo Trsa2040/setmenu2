@@ -6,6 +6,7 @@ import { branchMessagesTable, db, pool, ownerAccountsTable, restaurantsTable, su
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
 import { isManagedPrivateObjectPath } from "../lib/uploadValidation";
+import { latestRegistrationAgreementId, pendingOwnerRegistration } from "../lib/pendingOwnerRegistration";
 
 const router = Router();
 const superAdminOnly = requireAdmin(["super_admin"]);
@@ -125,6 +126,10 @@ router.get(
     const escapedSearch = search ? search.replace(/[%_\\]/g, "\\$&") : "";
     const isActiveParam = req.query.isActive;
     const isActiveFilter = isActiveParam === "true" ? true : isActiveParam === "false" ? false : null;
+    const pendingParam = req.query.pendingApproval;
+    if (pendingParam !== undefined && pendingParam !== "true" && pendingParam !== "false") {
+      res.status(400).json({ error: "pendingApproval غير صالح" }); return;
+    }
     const rawLimit  = parseInt(String(req.query.limit  ?? "200"), 10);
     const rawOffset = parseInt(String(req.query.offset ?? "0"),   10);
     const limit  = Number.isFinite(rawLimit)  && rawLimit  > 0 ? Math.min(rawLimit, 1000) : 200;
@@ -139,6 +144,8 @@ router.get(
     const conditions: any[] = [];
     if (escapedSearch) conditions.push(sql`(${ownerAccountsTable.name} ilike ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${ownerAccountsTable.email} ilike ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${ownerAccountsTable.phone} ilike ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${ownerAccountsTable.commercialRegNumber} ilike ${"%" + escapedSearch + "%"} ESCAPE '\\')`);
     if (isActiveFilter !== null) conditions.push(eq(ownerAccountsTable.isActive, isActiveFilter));
+    if (pendingParam === "true") conditions.push(pendingOwnerRegistration);
+    if (pendingParam === "false") conditions.push(sql`NOT (${pendingOwnerRegistration})`);
     // subscriptionStatus: owner must have at least one non-deleted restaurant matching the status
     if (filterSubStatus) {
       conditions.push(sql`EXISTS (SELECT 1 FROM ${restaurantsTable} r WHERE r.owner_account_id = ${ownerAccountsTable.id} AND r.deleted_at IS NULL AND r.subscription_status = ${filterSubStatus})`);
@@ -171,6 +178,8 @@ router.get(
           vatNumber: ownerAccountsTable.vatNumber,
           commercialRegFileUrl: ownerAccountsTable.commercialRegFileUrl,
           isActive: ownerAccountsTable.isActive,
+          pendingRegistrationApproval: pendingOwnerRegistration,
+          registrationAgreementId: latestRegistrationAgreementId,
           createdAt: ownerAccountsTable.createdAt,
           restaurantCount: count(restaurantsTable.id),
           activeSubscriptionCount: sql<number>`count(case when ${restaurantsTable.deletedAt} IS NULL and ${restaurantsTable.subscriptionStatus} = 'active' and ${restaurantsTable.subscriptionEndsAt}::date >= current_date then 1 end)`,
@@ -204,6 +213,8 @@ router.get(
         vatNumber: r.vatNumber ?? null,
         commercialRegFileUrl: r.commercialRegFileUrl ?? null,
         isActive: r.isActive,
+        pendingRegistrationApproval: r.pendingRegistrationApproval,
+        registrationAgreementId: r.registrationAgreementId,
         createdAt: r.createdAt.toISOString(),
         restaurantCount: Number(r.restaurantCount),
         activeSubscriptionCount: Number(r.activeSubscriptionCount ?? 0),

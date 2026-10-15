@@ -7,6 +7,8 @@
  */
 
 export interface AdminOwnerAccountSummary {
+  pendingRegistrationApproval?: boolean;
+  registrationAgreementId?: number | null;
   id: number;
   name: string;
   email: string;

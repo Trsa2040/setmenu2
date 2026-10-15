@@ -1782,7 +1782,10 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     price: "",
   });
 
-  const { data: overview, isLoading } = useGetAdminOverview(undefined, { query: { queryKey: getGetAdminOverviewQueryKey(), refetchInterval: 60_000 } });
+  const { data: overview, isLoading, isError: overviewIsError, refetch: refetchOverview } = useGetAdminOverview(undefined, { query: { queryKey: getGetAdminOverviewQueryKey(), refetchInterval: 15_000, refetchOnWindowFocus: true } });
+  const [ownersInitialFilter, setOwnersInitialFilter] = useState<"all" | "pending">("all");
+  const [ownersTabKey, setOwnersTabKey] = useState(0);
+  const [reviewAgreementId, setReviewAgreementId] = useState<number | null>(null);
   const isSuperOrFinance = me.role === "super_admin" || me.role === "finance_manager";
   const { data: monthlyStats } = useGetAdminMonthlyStatistics(undefined, { query: { enabled: isSuperOrFinance, queryKey: ["admin-monthly-stats"] } });
   const { data: platformAnalytics } = useGetAdminAnalytics(undefined, { query: { queryKey: ["admin-platform-analytics"] } });
@@ -2463,8 +2466,21 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const openOwners = (createdSince: string | null = null) => {
     if (!canAccessStaff) return;
     setOwnerCreatedSince(createdSince);
+    setOwnersInitialFilter("all");
+    setOwnersTabKey((k) => k + 1);
     setTab("owners");
   };
+
+  const openPendingOwners = () => {
+    if (!canAccessStaff) return;
+    setOwnerCreatedSince(null);
+    setOwnersInitialFilter("pending");
+    setOwnersTabKey((k) => k + 1);
+    setTab("owners");
+  };
+
+  const pendingOwnerApprovals = overview?.pendingOwnerApprovals;
+  const pendingOwnersBadge = overviewIsError ? "!" : (pendingOwnerApprovals ?? 0) > 0 ? ((pendingOwnerApprovals ?? 0) > 99 ? "99+" : String(pendingOwnerApprovals)) : null;
 
   const canUseKpiAction = (action: string) => {
     if ([
@@ -2557,7 +2573,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 pb-20 md:pb-0">
+    <div className="w-full min-w-0 max-w-full space-y-6 overflow-x-clip animate-in fade-in duration-500 pb-20 md:pb-0">
 
       {showChangePassword && <ChangePasswordModal onClose={() => setShowChangePassword(false)} />}
 
@@ -2614,6 +2630,46 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           </div>
         </div>
       </div>
+
+      {/* Pending owner registration approvals */}
+      {canAccessStaff && (overviewIsError || (pendingOwnerApprovals ?? 0) > 0) && (
+        <div
+          data-testid="card-pending-owner-approvals"
+          className={cn(
+            "rounded-[1.5rem] border p-4 md:p-5 flex flex-col sm:flex-row sm:items-center gap-4 shadow-sm",
+            overviewIsError ? "border-red-200 bg-red-50/70" : "border-amber-300 bg-amber-50"
+          )}
+        >
+          <div className={cn("w-12 h-12 rounded-2xl flex items-center justify-center shrink-0", overviewIsError ? "bg-red-100 text-red-600" : "bg-amber-500 text-white")}>
+            {overviewIsError ? <AlertTriangle className="h-6 w-6" /> : <Bell className="h-6 w-6" />}
+          </div>
+          <div className="flex-1 min-w-0">
+            {overviewIsError ? (
+              <>
+                <p className="font-black text-red-700">تعذّر تحديث عدد طلبات التسجيل</p>
+                <p className="text-xs text-red-600/80 mt-0.5">قد لا يكون العدد المعروض حديثاً. أعد المحاولة أو افتح القائمة مباشرة.</p>
+              </>
+            ) : (
+              <>
+                <p className="font-black text-amber-900" data-testid="text-pending-owner-approvals">
+                  {pendingOwnerApprovals} {pendingOwnerApprovals === 1 ? "طلب تسجيل مالك جديد" : "طلبات تسجيل ملاك"} بانتظار الموافقة
+                </p>
+                <p className="text-xs text-amber-800/80 mt-0.5">راجع شروط التسجيل المقبولة ثم اعتمد الحساب أو ارفضه.</p>
+              </>
+            )}
+          </div>
+          <div className="flex gap-2 shrink-0">
+            {overviewIsError && (
+              <button data-testid="button-retry-overview" onClick={() => void refetchOverview()} className="h-10 px-4 rounded-xl bg-white border border-red-200 text-red-700 font-black text-xs flex items-center gap-1.5 hover:bg-red-100 transition-colors">
+                <RefreshCw className="h-4 w-4" /> إعادة المحاولة
+              </button>
+            )}
+            <button data-testid="button-open-pending-owners" onClick={openPendingOwners} className="h-10 px-5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-sm flex items-center gap-1.5 transition-colors">
+              عرض الطلبات <ChevronRight className="h-4 w-4 rotate-180" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* KPI Cards */}
       {(me.role === "super_admin" || me.role === "finance_manager") && (
@@ -2941,7 +2997,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         {tabs.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
-            onClick={() => { if (key === "owners") setOwnerCreatedSince(null); setTab(key); if (key !== "restaurants" && key !== "cafes") { setUnreadMsgFilter(false); setHasAdminNotesFilter(false); setRestaurantSubStatusFilter("all"); setRestaurantVenueTypeFilter("all"); setRequiresReApprovalFilter(false); setExpiryFilter("all"); setRestaurantStatusFilter("all"); setRestaurantCityFilter(""); setRestaurantSearch(""); setRestaurantCreatedFrom(""); setRestaurantCreatedTo(""); } }}
+            onClick={() => { if (key === "owners") { setOwnerCreatedSince(null); setOwnersInitialFilter("all"); setOwnersTabKey((k) => k + 1); } setTab(key); if (key !== "restaurants" && key !== "cafes") { setUnreadMsgFilter(false); setHasAdminNotesFilter(false); setRestaurantSubStatusFilter("all"); setRestaurantVenueTypeFilter("all"); setRequiresReApprovalFilter(false); setExpiryFilter("all"); setRestaurantStatusFilter("all"); setRestaurantCityFilter(""); setRestaurantSearch(""); setRestaurantCreatedFrom(""); setRestaurantCreatedTo(""); } }}
             className={cn(
               "relative shrink-0 flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-sm font-bold transition-all whitespace-nowrap",
               tab === key ? "bg-white shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
@@ -2949,6 +3005,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           >
             <Icon className="h-4 w-4" />
             {label}
+            {key === "owners" && pendingOwnersBadge && (
+              <span data-testid="badge-pending-owners" className={cn("absolute -top-1 -left-1 min-w-[18px] h-[18px] rounded-full text-white text-[10px] font-black flex items-center justify-center px-1 shadow", pendingOwnersBadge === "!" ? "bg-red-500" : "bg-amber-500")}>
+                {pendingOwnersBadge}
+              </span>
+            )}
             {key === "restaurants" && pendingRestaurantSubCount > 0 && (
               <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] rounded-full bg-amber-500 text-white text-[10px] font-black flex items-center justify-center px-1 shadow">
                 {pendingRestaurantSubCount > 99 ? "99+" : pendingRestaurantSubCount}
@@ -5272,14 +5333,18 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {tab === "staff" && <StaffTab />}
 
       {/* ── Owner Accounts Tab ── */}
-      {tab === "owners" && <OwnerAccountsTab createdSince={ownerCreatedSince} onOpenArchive={canAccessStaff ? () => setTab("archive") : undefined} onArchiveRestaurant={canAccessStaff ? handleDeleteRestaurant : undefined} onDeleteArchivedRestaurant={canAccessStaff ? (id, name) => { setPermanentDeleteId(id); setPermanentDeleteName(name); } : undefined} onViewOwnerRestaurants={(ownerName) => { setRestaurantSearch(ownerName); setTab("restaurants"); }} />}
+      {tab === "owners" && <OwnerAccountsTab key={ownersTabKey} initialFilter={ownersInitialFilter} pendingTotal={pendingOwnerApprovals} pendingTotalError={overviewIsError} onReviewRegistration={me.role === "super_admin" ? (agreementId) => { setReviewAgreementId(agreementId); setTab("company"); } : undefined} createdSince={ownerCreatedSince} onOpenArchive={canAccessStaff ? () => setTab("archive") : undefined} onArchiveRestaurant={canAccessStaff ? handleDeleteRestaurant : undefined} onDeleteArchivedRestaurant={canAccessStaff ? (id, name) => { setPermanentDeleteId(id); setPermanentDeleteName(name); } : undefined} onViewOwnerRestaurants={(ownerName) => { setRestaurantSearch(ownerName); setTab("restaurants"); }} />}
 
       {/* ── Cities Tab ── */}
       {tab === "cities" && <CitiesTab />}
 
       {/* ── Company Settings & Agreements Tab ── */}
       {tab === "company" && me.role === "super_admin" && (
-        <CompanySettingsAndAgreementsTab restaurants={overview.restaurants.map((restaurant) => ({ id: restaurant.id, name: restaurant.name }))} />
+        <CompanySettingsAndAgreementsTab
+          restaurants={overview.restaurants.map((restaurant) => ({ id: restaurant.id, name: restaurant.name }))}
+          selectedAgreementId={reviewAgreementId}
+          onSelectedAgreementHandled={() => setReviewAgreementId(null)}
+        />
       )}
 
       {/* ── Audit Tab ── */}

@@ -14,6 +14,8 @@ import type { AdminOverviewTopRestaurantsByVisitsItem } from "./adminOverviewTop
 import type { AdminRestaurantStatus } from "./adminRestaurantStatus";
 
 export interface AdminOverview {
+  /** Verified active owner registrations awaiting approval, including accounts with no branches */
+  pendingOwnerApprovals?: number;
   totalRestaurants: number;
   /** Owner accounts with isActive=true */
   activeOwnerAccounts: number;
