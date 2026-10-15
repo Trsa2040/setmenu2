@@ -9,6 +9,17 @@ import type { CreateBranchRequestVenueType } from "./createBranchRequestVenueTyp
 import type { RestaurantKind } from "./restaurantKind";
 
 export interface CreateBranchRequest {
+  /** @maxLength 100 */
+  nameEn?: string | null;
+  /** @maxLength 500 */
+  summaryEn?: string | null;
+  /** @maxLength 100 */
+  cuisineTypeEn?: string | null;
+  /** @maxLength 500 */
+  summary?: string;
+  /** @maxLength 100 */
+  cuisineType?: string;
+  /** @maxLength 100 */
   name: string;
   cityId: number;
   kind?: RestaurantKind;

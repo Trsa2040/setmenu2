@@ -25,6 +25,7 @@ import {
 import { EmailVerificationDeliveryError, issueAndSendOwnerEmailVerification } from "../lib/ownerEmailVerification";
 import { hasStagedUploadCapability, isAllowedImageUrl, isManagedPrivateObjectPath } from "../lib/uploadValidation";
 import { isManagedPdfObjectPath } from "../lib/pdfUploadValidation";
+import { parseBranchTranslations } from "../lib/branchTranslations";
 
 const router: IRouter = Router();
 
@@ -688,6 +689,9 @@ router.get("/owner/branches", ownerSessionOnly, async (req, res): Promise<void> 
       id: restaurantsTable.id,
       name: restaurantsTable.name,
       email: restaurantsTable.email,
+      nameEn: restaurantsTable.nameEn,
+      summaryEn: restaurantsTable.summaryEn,
+      cuisineTypeEn: restaurantsTable.cuisineTypeEn,
       kind: restaurantsTable.kind,
       cityId: restaurantsTable.cityId,
       cityNameAr: citiesTable.nameAr,
@@ -765,6 +769,8 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
 
   // Enforce non-empty required fields with trim
   const branchName = body.data.name.trim();
+  const translations = parseBranchTranslations(body.data);
+  if (!translations.data) { res.status(400).json({ error: translations.error }); return; }
   if (!branchName) { res.status(400).json({ error: "اسم الفرع مطلوب" }); return; }
   if (branchName.length > 100) { res.status(400).json({ error: "اسم الفرع لا يتجاوز 100 حرف" }); return; }
   if (body.data.commercialRegImageUrl && body.data.commercialRegImageUrl.length > 1000) {
@@ -877,8 +883,10 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
         cityId: body.data.cityId,
         kind,
         name: branchName,
+        ...translations.data,
         logoUrl: "",
-        summary: "",
+        summary: body.data.summary?.trim() ?? "",
+        cuisineType: body.data.cuisineType?.trim() || null,
         phone: branchPhone,
         googleMapsUrl: branchGoogleMapsUrl,
         venueType: (body.data.venueType === "hotel" ? "hotel" : "standalone"),
@@ -1005,6 +1013,9 @@ router.get("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Prom
       email: restaurantsTable.email,
       phone: restaurantsTable.phone,
       summary: restaurantsTable.summary,
+      nameEn: restaurantsTable.nameEn,
+      summaryEn: restaurantsTable.summaryEn,
+      cuisineTypeEn: restaurantsTable.cuisineTypeEn,
       googleMapsUrl: restaurantsTable.googleMapsUrl,
       latitude: restaurantsTable.latitude,
       longitude: restaurantsTable.longitude,
@@ -1084,6 +1095,8 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
       id: restaurantsTable.id,
       ownerAccountId: restaurantsTable.ownerAccountId,
       name: restaurantsTable.name,
+      nameEn: restaurantsTable.nameEn,
+      cuisineTypeEn: restaurantsTable.cuisineTypeEn,
       kind: restaurantsTable.kind,
       approvalStatus: restaurantsTable.approvalStatus,
       cityId: restaurantsTable.cityId,
@@ -1106,8 +1119,15 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
 
   const { name, kind, summary, phone, email: branchEmail, googleMapsUrl, latitude, longitude, cuisineType, venueType, logoUrl, cityId, commercialRegImageUrl, shopLicenseImageUrl, commercialRegNumber: newCRNumber } = req.body as Record<string, unknown>;
   const updates: Partial<typeof restaurantsTable.$inferInsert> = {};
+  const translations = parseBranchTranslations(req.body as Record<string, unknown>);
+  if (!translations.data) { res.status(400).json({ error: translations.error }); return; }
+  Object.assign(updates, translations.data);
   // Track whether significant fields that require re-approval were changed
   let requiresReApproval = false;
+  if (
+    (translations.data.nameEn !== undefined && translations.data.nameEn !== branch.nameEn)
+    || (translations.data.cuisineTypeEn !== undefined && translations.data.cuisineTypeEn !== branch.cuisineTypeEn)
+  ) requiresReApproval = true;
 
   if (typeof name === "string") {
     const trimmedName = name.trim();

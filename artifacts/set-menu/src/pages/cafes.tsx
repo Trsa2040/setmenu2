@@ -5,6 +5,7 @@ import { Heart, Star, Store, Check, Navigation, X, Search, ChevronLeft, ChevronU
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
+import { branchName, branchSummary, noTranslate } from "@/lib/branch-locale";
 import { useLanguage } from "@/lib/i18n";
 import { useCurrency } from "@/lib/currency-context";
 
@@ -64,7 +65,7 @@ export default function Cafes() {
   if (venueFilter !== "all") params.venueType = venueFilter as "standalone" | "hotel";
 
   const [allCafes, setAllCafes] = useState<NonNullable<ListRestaurantsQueryResult>>([]);
-  const { data: pageData, isLoading, isFetching, isError, refetch } = useListRestaurants(params);
+  const { data: pageData, isLoading, isFetching, isError, refetch } = useListRestaurants(params, { request: { cache: "no-cache" } });
 
   useEffect(() => {
     if (pageData) {
@@ -406,15 +407,15 @@ export default function Cafes() {
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-14 h-14 rounded-2xl overflow-hidden bg-amber-50 shrink-0 border border-amber-100">
                           {cafe.logoUrl ? (
-                            <img src={cafe.logoUrl} alt={cafe.name} loading="lazy" className="w-full h-full object-cover" />
+                            <img src={cafe.logoUrl} alt={branchName(cafe, language)} loading="lazy" className="w-full h-full object-cover" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-amber-600 font-black text-xl">
-                              {cafe.name.charAt(0)}
+                              {branchName(cafe, language).charAt(0)}
                             </div>
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <h3 className="font-black text-base leading-tight line-clamp-1">{cafe.name}</h3>
+                          <h3 className="font-black text-base leading-tight line-clamp-1" {...noTranslate}>{branchName(cafe, language)}</h3>
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <div className="flex items-center gap-1">
                               <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
@@ -430,12 +431,12 @@ export default function Cafes() {
                               </div>
                             )}
                             {cafe.cityNameAr && (
-                              <span className="text-xs text-gray-400 font-medium">{cafe.cityNameAr}</span>
+                              <span className="text-xs text-gray-400 font-medium" {...noTranslate}>{(language === "en" && cafe.cityNameEn?.trim()) || cafe.cityNameAr}</span>
                             )}
                             <span className="text-xs text-gray-400 font-medium">كفيه</span>
                           </div>
                           {/* Description merged into header */}
-                          <p className="text-xs text-gray-500 leading-relaxed line-clamp-2 mt-1">{cafe.summary}</p>
+                          <p className="text-xs text-gray-500 leading-relaxed line-clamp-2 mt-1" {...noTranslate}>{branchSummary(cafe, language)}</p>
                         </div>
                       </div>
 

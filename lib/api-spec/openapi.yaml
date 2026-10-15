@@ -3924,6 +3924,9 @@ components:
     BranchSummary:
       type: object
       properties:
+        nameEn: { type: string, nullable: true }
+        summaryEn: { type: string, nullable: true }
+        cuisineTypeEn: { type: string, nullable: true }
         id:
           type: integer
         name:
@@ -3992,6 +3995,9 @@ components:
     OwnerBranchDetail:
       type: object
       properties:
+        nameEn: { type: string, nullable: true }
+        summaryEn: { type: string, nullable: true }
+        cuisineTypeEn: { type: string, nullable: true }
         id:
           type: integer
         name:
@@ -4108,6 +4114,9 @@ components:
     UpdateOwnerBranchProfileRequest:
       type: object
       properties:
+        nameEn: { type: string, nullable: true, maxLength: 100 }
+        summaryEn: { type: string, nullable: true, maxLength: 500 }
+        cuisineTypeEn: { type: string, nullable: true, maxLength: 100 }
         name:
           type: string
           maxLength: 100
@@ -4363,8 +4372,14 @@ components:
     CreateBranchRequest:
       type: object
       properties:
+        nameEn: { type: string, nullable: true, maxLength: 100 }
+        summaryEn: { type: string, nullable: true, maxLength: 500 }
+        cuisineTypeEn: { type: string, nullable: true, maxLength: 100 }
+        summary: { type: string, maxLength: 500 }
+        cuisineType: { type: string, maxLength: 100 }
         name:
           type: string
+          maxLength: 100
         cityId:
           type: integer
         kind:
@@ -4411,6 +4426,9 @@ components:
     RestaurantCard:
       type: object
       properties:
+        nameEn: { type: string, nullable: true }
+        summaryEn: { type: string, nullable: true }
+        cuisineTypeEn: { type: string, nullable: true }
         id:
           type: integer
         cityId:
@@ -4543,6 +4561,9 @@ components:
     UpdateRestaurantProfileRequest:
       type: object
       properties:
+        nameEn: { type: string, nullable: true, maxLength: 100 }
+        summaryEn: { type: string, nullable: true, maxLength: 500 }
+        cuisineTypeEn: { type: string, nullable: true, maxLength: 100 }
         name:
           type: string
           maxLength: 100

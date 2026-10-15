@@ -59,10 +59,13 @@ function translateValue(value: string) {
   return `${start}${translated}${end}`;
 }
 
+/** Opt-out: branch-authored/user text marked with data-no-translate or translate="no" is never rewritten. */
+const NO_TRANSLATE_SELECTOR = '[data-no-translate], [translate="no"]';
+
 function shouldSkipNode(node: Text) {
   const parent = node.parentElement;
   if (!parent) return true;
-  if (parent.closest("[data-no-translate]")) return true;
+  if (parent.closest(NO_TRANSLATE_SELECTOR)) return true;
   return ["SCRIPT", "STYLE", "CODE", "PRE"].includes(parent.tagName);
 }
 
@@ -94,7 +97,7 @@ function translateTree(root: Node, language: AppLanguage) {
   }
 
   for (const element of elements) {
-    if (element.closest("[data-no-translate]")) continue;
+    if (element.closest(NO_TRANSLATE_SELECTOR)) continue;
     for (const attribute of ["placeholder", "title", "aria-label"] as const) {
       const value = element.getAttribute(attribute);
       if (!value) continue;

@@ -3,14 +3,17 @@ import { useListRestaurants } from "@workspace/api-client-react";
 import { Link } from "wouter";
 import { Heart, Store, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n";
+import { branchCuisine, branchName, branchSummary, noTranslate } from "@/lib/branch-locale";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { useCurrency } from "@/lib/currency-context";
 
 export default function Favorites() {
   const { favorites, toggleFavorite, clearFavorites } = useFavorites();
-  const { data: restaurants, isLoading, isError } = useListRestaurants();
+  const { data: restaurants, isLoading, isError } = useListRestaurants(undefined, { request: { cache: "no-cache" } });
   const { toast } = useToast();
+  const { language } = useLanguage();
   const { formatPrice } = useCurrency();
 
   const favoriteRestaurants = restaurants?.filter((r) => favorites.includes(r.id)) || [];
@@ -91,7 +94,7 @@ export default function Favorites() {
                       {restaurant.logoUrl ? (
                         <img
                           src={restaurant.logoUrl}
-                          alt={restaurant.name}
+                          alt={branchName(restaurant, language)}
                           loading="lazy"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
@@ -114,7 +117,7 @@ export default function Favorites() {
                           e.preventDefault();
                           e.stopPropagation();
                           const removedId = restaurant.id;
-                          const removedName = restaurant.name;
+                          const removedName = branchName(restaurant, language);
                           toggleFavorite(removedId);
                           toast({
                             title: "تمت إزالة المنشأة من المفضلة",
@@ -145,14 +148,14 @@ export default function Favorites() {
                           "text-xs font-bold px-2 py-0.5 rounded-full",
                           isCafe ? "bg-amber-600/80 text-white" : "bg-primary/80 text-white"
                         )}>
-                          {isCafe ? "كافيه" : (restaurant.cuisineType ?? "مطعم")}
+                          {isCafe ? "كافيه" : (() => { const c = branchCuisine(restaurant, language); return c.isAuthoredEn ? <span {...noTranslate}>{c.text}</span> : (c.text || "مطعم"); })()}
                         </span>
                       </div>
                     </div>
 
                     <div className="p-4">
-                      <h3 className="font-black text-base line-clamp-1 tracking-tight">{restaurant.name}</h3>
-                      <p className="text-xs text-gray-500 line-clamp-2 mt-1 leading-relaxed">{restaurant.summary}</p>
+                      <h3 className="font-black text-base line-clamp-1 tracking-tight" {...noTranslate}>{branchName(restaurant, language)}</h3>
+                      <p className="text-xs text-gray-500 line-clamp-2 mt-1 leading-relaxed" {...noTranslate}>{branchSummary(restaurant, language)}</p>
                     </div>
                   </div>
                 </Link>

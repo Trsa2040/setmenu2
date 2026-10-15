@@ -1,5 +1,5 @@
 import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -16,6 +16,7 @@ import { LanguageProvider, useLanguage } from "@/lib/i18n";
 import { CurrencyProvider } from "@/lib/currency";
 
 const OwnerDashboard = lazy(() => import("@/pages/owner"));
+const VendorBranchNewPage = lazy(() => import("@/pages/vendor-branch-new"));
 const AdminDashboard = lazy(() => import("@/pages/admin"));
 const RegisterPage = lazy(() => import("@/pages/register"));
 const LoginPage = lazy(() => import("@/pages/login"));
@@ -28,15 +29,25 @@ function PortalLoading() {
   return <div className="flex min-h-[40vh] items-center justify-center text-sm font-medium text-muted-foreground">{t("جارٍ التحميل...")}</div>;
 }
 
-function ProtectedOwnerRoute() {
+function RequireOwner({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (!user) return <Redirect to="/vendor/login" />;
-  return (
-    <Suspense fallback={<PortalLoading />}>
-      <OwnerDashboard />
-    </Suspense>
-  );
+  return <Suspense fallback={<PortalLoading />}>{children}</Suspense>;
+}
+
+function ProtectedOwnerRoute() {
+  return <RequireOwner><OwnerDashboard /></RequireOwner>;
+}
+
+function ProtectedBranchNewRoute() {
+  return <RequireOwner><VendorBranchNewPage /></RequireOwner>;
+}
+
+function ProtectedBranchManageRoute({ params }: { params: { branchId: string } }) {
+  const id = parseInt(params.branchId, 10);
+  if (!Number.isFinite(id) || id <= 0) return <Redirect to="/vendor" />;
+  return <RequireOwner><OwnerDashboard routeBranchId={id} /></RequireOwner>;
 }
 
 function AdminPortal() {
@@ -60,6 +71,8 @@ function OwnerPortal() {
       <DashboardLayout>
         <Switch>
           <Route path="/vendor" component={ProtectedOwnerRoute} />
+          <Route path="/vendor/branches/new" component={ProtectedBranchNewRoute} />
+          <Route path="/vendor/branches/:branchId" component={ProtectedBranchManageRoute} />
           <Route path="/vendor/login">
             <Suspense fallback={<PortalLoading />}>
               <LoginPage />

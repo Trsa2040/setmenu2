@@ -1,5 +1,6 @@
 - [Admin auth system](admin-auth-system.md) — admin_accounts table, requireAdmin middleware, audit log helper, useGetAdminMe requires queryKey in options.
 - [Set Menu registration flow](set-menu-registration.md) — account-only registration; establishments are added later, commercial register is PDF, and VAT is omitted only from registration.
+- [Vendor branch management](vendor-branch-management.md) — full-page creation and unified branch data entry; optional owner-authored English with Arabic fallback.
 - [Admin table JSX fragments](admin-jsx-pattern.md) — when mapping rows with an optional sub-row (e.g. commercial reg preview row), use React.Fragment with explicit key instead of <> to avoid JSX closing-tag mismatch errors.
 - [RTL modal verification](rtl-modal-verification.md) — mobile screenshot clipping can persist despite correct dialog bounds; portal and scroll locking did not establish a fix.
 - [Drizzle date serialization](drizzle-date-fix.md) — Drizzle returns Date objects for timestamp columns; always .toISOString() before passing to Zod string schemas to avoid runtime ZodError "received date, expected string".

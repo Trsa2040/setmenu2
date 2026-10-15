@@ -10,6 +10,12 @@ import type { UpdateOwnerBranchProfileRequestVenueType } from "./updateOwnerBran
 
 export interface UpdateOwnerBranchProfileRequest {
   /** @maxLength 100 */
+  nameEn?: string | null;
+  /** @maxLength 500 */
+  summaryEn?: string | null;
+  /** @maxLength 100 */
+  cuisineTypeEn?: string | null;
+  /** @maxLength 100 */
   name?: string;
   /** @maxLength 254 */
   email?: string;

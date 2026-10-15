@@ -5,6 +5,7 @@ import { Heart, Star, Store, Check, Navigation, X, Search, ChevronLeft, ChevronU
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
+import { branchCuisine, branchName, branchSummary, noTranslate } from "@/lib/branch-locale";
 import { useLanguage } from "@/lib/i18n";
 import { useCurrency } from "@/lib/currency-context";
 
@@ -68,7 +69,7 @@ export default function Home() {
   if (venueFilter !== "all") params.venueType = venueFilter as "standalone" | "hotel";
 
   const [allRestaurants, setAllRestaurants] = useState<NonNullable<ListRestaurantsQueryResult>>([]);
-  const { data: pageData, isLoading, isFetching, isError, refetch } = useListRestaurants(params);
+  const { data: pageData, isLoading, isFetching, isError, refetch } = useListRestaurants(params, { request: { cache: "no-cache" } });
 
   // Accumulate pages (reset on filter change = page === 0)
   useEffect(() => {
@@ -426,15 +427,15 @@ export default function Home() {
                       <div className="flex items-start gap-3 min-w-0">
                         <div className="w-14 h-14 rounded-2xl overflow-hidden bg-gray-100 shrink-0 border border-gray-100">
                           {restaurant.logoUrl ? (
-                            <img src={restaurant.logoUrl} alt={restaurant.name} loading="lazy" className="w-full h-full object-cover" />
+                            <img src={restaurant.logoUrl} alt={branchName(restaurant, language)} loading="lazy" className="w-full h-full object-cover" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center bg-primary/10 text-primary font-black text-xl">
-                              {restaurant.name.charAt(0)}
+                              {branchName(restaurant, language).charAt(0)}
                             </div>
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <h3 className="font-black text-base leading-tight line-clamp-1">{restaurant.name}</h3>
+                          <h3 className="font-black text-base leading-tight line-clamp-1" {...noTranslate}>{branchName(restaurant, language)}</h3>
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <div className="flex items-center gap-1">
                               <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
@@ -450,14 +451,14 @@ export default function Home() {
                               </div>
                             )}
                             {restaurant.cityNameAr && (
-                              <span className="text-xs text-gray-400 font-medium">{restaurant.cityNameAr}</span>
+                              <span className="text-xs text-gray-400 font-medium" {...noTranslate}>{(language === "en" && restaurant.cityNameEn?.trim()) || restaurant.cityNameAr}</span>
                             )}
                             {restaurant.cuisineType && (
-                              <span className="text-xs text-gray-400 font-medium">{t(restaurant.cuisineType)}</span>
+                              (() => { const c = branchCuisine(restaurant, language); return c.isAuthoredEn ? <span className="text-xs text-gray-400 font-medium" {...noTranslate}>{c.text}</span> : <span className="text-xs text-gray-400 font-medium">{t(c.text)}</span>; })()
                             )}
                           </div>
                           {/* Description merged here */}
-                          <p className="text-xs text-gray-500 leading-relaxed line-clamp-2 mt-1">{restaurant.summary}</p>
+                          <p className="text-xs text-gray-500 leading-relaxed line-clamp-2 mt-1" {...noTranslate}>{branchSummary(restaurant, language)}</p>
                         </div>
                       </div>
                       <button

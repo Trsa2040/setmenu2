@@ -465,6 +465,9 @@ export const ListRestaurantsQueryParams = zod.object({
 });
 
 export const ListRestaurantsResponseItem = zod.object({
+  nameEn: zod.string().nullish(),
+  summaryEn: zod.string().nullish(),
+  cuisineTypeEn: zod.string().nullish(),
   id: zod.number(),
   cityId: zod.number(),
   cityNameAr: zod.string(),
@@ -519,6 +522,9 @@ export const GetRestaurantParams = zod.object({
 
 export const GetRestaurantResponse = zod
   .object({
+    nameEn: zod.string().nullish(),
+    summaryEn: zod.string().nullish(),
+    cuisineTypeEn: zod.string().nullish(),
     id: zod.number(),
     cityId: zod.number(),
     cityNameAr: zod.string(),
@@ -647,6 +653,12 @@ export const UpdateRestaurantProfileParams = zod.object({
   restaurantId: zod.coerce.number(),
 });
 
+export const updateRestaurantProfileBodyNameEnMax = 100;
+
+export const updateRestaurantProfileBodySummaryEnMax = 500;
+
+export const updateRestaurantProfileBodyCuisineTypeEnMax = 100;
+
 export const updateRestaurantProfileBodyNameMax = 100;
 
 export const updateRestaurantProfileBodyEmailMax = 254;
@@ -656,6 +668,15 @@ export const updateRestaurantProfileBodyCommercialRegNumberRegExp = new RegExp(
 );
 
 export const UpdateRestaurantProfileBody = zod.object({
+  nameEn: zod.string().max(updateRestaurantProfileBodyNameEnMax).nullish(),
+  summaryEn: zod
+    .string()
+    .max(updateRestaurantProfileBodySummaryEnMax)
+    .nullish(),
+  cuisineTypeEn: zod
+    .string()
+    .max(updateRestaurantProfileBodyCuisineTypeEnMax)
+    .nullish(),
   name: zod
     .string()
     .max(updateRestaurantProfileBodyNameMax)
@@ -689,6 +710,9 @@ export const UpdateRestaurantProfileBody = zod.object({
 
 export const UpdateRestaurantProfileResponse = zod
   .object({
+    nameEn: zod.string().nullish(),
+    summaryEn: zod.string().nullish(),
+    cuisineTypeEn: zod.string().nullish(),
     id: zod.number(),
     cityId: zod.number(),
     cityNameAr: zod.string(),
@@ -829,6 +853,9 @@ export const ReplaceRestaurantGalleryBody = zod.object({
 
 export const ReplaceRestaurantGalleryResponse = zod
   .object({
+    nameEn: zod.string().nullish(),
+    summaryEn: zod.string().nullish(),
+    cuisineTypeEn: zod.string().nullish(),
     id: zod.number(),
     cityId: zod.number(),
     cityNameAr: zod.string(),
@@ -969,6 +996,9 @@ export const ReplaceMenuGalleryBody = zod.object({
 
 export const ReplaceMenuGalleryResponse = zod
   .object({
+    nameEn: zod.string().nullish(),
+    summaryEn: zod.string().nullish(),
+    cuisineTypeEn: zod.string().nullish(),
     id: zod.number(),
     cityId: zod.number(),
     cityNameAr: zod.string(),
@@ -1164,6 +1194,9 @@ export const ReplaceMenuItemsBody = zod.object({
 
 export const ReplaceMenuItemsResponse = zod
   .object({
+    nameEn: zod.string().nullish(),
+    summaryEn: zod.string().nullish(),
+    cuisineTypeEn: zod.string().nullish(),
     id: zod.number(),
     cityId: zod.number(),
     cityNameAr: zod.string(),
@@ -1551,6 +1584,9 @@ export const GetOwnerRegistrationAgreementResponse = zod.object({
  * @summary List all branches for the current owner
  */
 export const ListOwnerBranchesResponseItem = zod.object({
+  nameEn: zod.string().nullish(),
+  summaryEn: zod.string().nullish(),
+  cuisineTypeEn: zod.string().nullish(),
   id: zod.number(),
   name: zod.string(),
   email: zod.string().nullish(),
@@ -1595,10 +1631,30 @@ export const ListOwnerBranchesResponse = zod.array(
 /**
  * @summary Add a new branch as a draft
  */
+export const createOwnerBranchBodyNameEnMax = 100;
+
+export const createOwnerBranchBodySummaryEnMax = 500;
+
+export const createOwnerBranchBodyCuisineTypeEnMax = 100;
+
+export const createOwnerBranchBodySummaryMax = 500;
+
+export const createOwnerBranchBodyCuisineTypeMax = 100;
+
+export const createOwnerBranchBodyNameMax = 100;
+
 export const createOwnerBranchBodyEmailMax = 254;
 
 export const CreateOwnerBranchBody = zod.object({
-  name: zod.string(),
+  nameEn: zod.string().max(createOwnerBranchBodyNameEnMax).nullish(),
+  summaryEn: zod.string().max(createOwnerBranchBodySummaryEnMax).nullish(),
+  cuisineTypeEn: zod
+    .string()
+    .max(createOwnerBranchBodyCuisineTypeEnMax)
+    .nullish(),
+  summary: zod.string().max(createOwnerBranchBodySummaryMax).optional(),
+  cuisineType: zod.string().max(createOwnerBranchBodyCuisineTypeMax).optional(),
+  name: zod.string().max(createOwnerBranchBodyNameMax),
   cityId: zod.number(),
   kind: zod.enum(["restaurant", "cafe"]).optional(),
   phone: zod.string(),
@@ -1644,6 +1700,9 @@ export const GetOwnerBranchParams = zod.object({
 export const getOwnerBranchResponseRequiresReApprovalDefault = false;
 
 export const GetOwnerBranchResponse = zod.object({
+  nameEn: zod.string().nullish(),
+  summaryEn: zod.string().nullish(),
+  cuisineTypeEn: zod.string().nullish(),
   id: zod.number(),
   name: zod.string().nullish(),
   kind: zod.enum(["restaurant", "cafe"]),
@@ -1730,6 +1789,12 @@ export const UpdateOwnerBranchProfileParams = zod.object({
   branchId: zod.coerce.number(),
 });
 
+export const updateOwnerBranchProfileBodyNameEnMax = 100;
+
+export const updateOwnerBranchProfileBodySummaryEnMax = 500;
+
+export const updateOwnerBranchProfileBodyCuisineTypeEnMax = 100;
+
 export const updateOwnerBranchProfileBodyNameMax = 100;
 
 export const updateOwnerBranchProfileBodyEmailMax = 254;
@@ -1745,6 +1810,15 @@ export const updateOwnerBranchProfileBodyCommercialRegImageUrlMax = 1000;
 export const updateOwnerBranchProfileBodyShopLicenseImageUrlMax = 1000;
 
 export const UpdateOwnerBranchProfileBody = zod.object({
+  nameEn: zod.string().max(updateOwnerBranchProfileBodyNameEnMax).nullish(),
+  summaryEn: zod
+    .string()
+    .max(updateOwnerBranchProfileBodySummaryEnMax)
+    .nullish(),
+  cuisineTypeEn: zod
+    .string()
+    .max(updateOwnerBranchProfileBodyCuisineTypeEnMax)
+    .nullish(),
   name: zod.string().max(updateOwnerBranchProfileBodyNameMax).optional(),
   email: zod
     .string()
@@ -1779,6 +1853,9 @@ export const UpdateOwnerBranchProfileBody = zod.object({
 });
 
 export const UpdateOwnerBranchProfileResponse = zod.object({
+  nameEn: zod.string().nullish(),
+  summaryEn: zod.string().nullish(),
+  cuisineTypeEn: zod.string().nullish(),
   id: zod.number(),
   name: zod.string(),
   email: zod.string().nullish(),
@@ -1859,6 +1936,9 @@ export const RequestBranchApprovalParams = zod.object({
 });
 
 export const RequestBranchApprovalResponse = zod.object({
+  nameEn: zod.string().nullish(),
+  summaryEn: zod.string().nullish(),
+  cuisineTypeEn: zod.string().nullish(),
   id: zod.number(),
   name: zod.string(),
   email: zod.string().nullish(),
@@ -1916,6 +1996,9 @@ export const UpdateOwnBranchSubscriptionBody = zod.object({
 });
 
 export const UpdateOwnBranchSubscriptionResponse = zod.object({
+  nameEn: zod.string().nullish(),
+  summaryEn: zod.string().nullish(),
+  cuisineTypeEn: zod.string().nullish(),
   id: zod.number(),
   name: zod.string(),
   email: zod.string().nullish(),
@@ -3925,6 +4008,9 @@ export const UpdateRestaurantApprovalBody = zod.object({
 
 export const UpdateRestaurantApprovalResponse = zod
   .object({
+    nameEn: zod.string().nullish(),
+    summaryEn: zod.string().nullish(),
+    cuisineTypeEn: zod.string().nullish(),
     id: zod.number(),
     cityId: zod.number(),
     cityNameAr: zod.string(),
@@ -4574,6 +4660,9 @@ export const UpdateRestaurantSubscriptionBody = zod.object({
 
 export const UpdateRestaurantSubscriptionResponse = zod
   .object({
+    nameEn: zod.string().nullish(),
+    summaryEn: zod.string().nullish(),
+    cuisineTypeEn: zod.string().nullish(),
     id: zod.number(),
     cityId: zod.number(),
     cityNameAr: zod.string(),

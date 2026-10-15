@@ -13,6 +13,9 @@ import type { RestaurantKind } from "./restaurantKind";
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export interface OwnerBranchDetail {
+  nameEn?: string | null;
+  summaryEn?: string | null;
+  cuisineTypeEn?: string | null;
   id: number;
   name?: string | null;
   kind: RestaurantKind;

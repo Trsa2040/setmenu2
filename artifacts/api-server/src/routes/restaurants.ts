@@ -52,6 +52,7 @@ import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { isLocked, isCountExceeded, recordEvent, recordFailure, reset } from "../lib/loginRateLimiter";
 import { logAudit } from "../lib/adminAuditLog";
 import { isAllowedImageUrl, isManagedPrivateObjectPath } from "../lib/uploadValidation";
+import { parseBranchTranslations } from "../lib/branchTranslations";
 
 const ownerOnly = requireOwner();
 
@@ -121,6 +122,9 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[], { includeIna
     cuisineType: restaurant.cuisineType,
     venueType: restaurant.venueType,
     name: restaurant.name,
+    nameEn: restaurant.nameEn ?? null,
+    summaryEn: restaurant.summaryEn ?? null,
+    cuisineTypeEn: restaurant.cuisineTypeEn ?? null,
     logoUrl: restaurant.logoUrl,
     summary: restaurant.summary,
     phone: restaurant.phone,
@@ -304,7 +308,7 @@ router.get("/restaurants", async (req, res): Promise<void> => {
   res.setHeader("X-Total-Count", total);
   res.setHeader("X-Limit", limit);
   res.setHeader("X-Offset", offset);
-  res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+  res.setHeader("Cache-Control", "public, no-cache");
   res.json(ListRestaurantsResponse.parse(publicDetails));
 });
 
@@ -709,7 +713,7 @@ router.get("/restaurants/:restaurantId", async (req, res): Promise<void> => {
     "Cache-Control",
     isAdmin || isOwner
       ? "private, no-store"
-      : "public, max-age=30, stale-while-revalidate=60",
+      : "public, no-cache",
   );
   res.json(GetRestaurantResponse.parse(responseData));
 });
@@ -741,6 +745,9 @@ router.patch("/restaurants/:restaurantId/profile", ownerOnly, async (req, res): 
     ...(body.data.logoUrl       != null ? { logoUrl:       body.data.logoUrl.trim()       } : {}),
     ...(body.data.cuisineType   != null ? { cuisineType:   body.data.cuisineType.trim() || null } : {}),
   };
+  const translations = parseBranchTranslations(req.body as Record<string, unknown>);
+  if (translations.error) { res.status(400).json({ error: translations.error }); return; }
+  Object.assign(sanitized, translations.data);
 
   // Max-length guards
   if (sanitized.name != null && sanitized.name.length === 0) {
@@ -791,7 +798,7 @@ router.patch("/restaurants/:restaurantId/profile", ownerOnly, async (req, res): 
     (sanitized as Record<string, unknown>).longitude = String(lon);
   }
   const [existing] = await db
-    .select({ id: restaurantsTable.id, name: restaurantsTable.name, kind: restaurantsTable.kind, email: restaurantsTable.email, phone: restaurantsTable.phone, logoUrl: restaurantsTable.logoUrl, googleMapsUrl: restaurantsTable.googleMapsUrl, latitude: restaurantsTable.latitude, longitude: restaurantsTable.longitude, cuisineType: restaurantsTable.cuisineType, venueType: restaurantsTable.venueType, approvalStatus: restaurantsTable.approvalStatus, commercialRegNumber: restaurantsTable.commercialRegNumber })
+    .select({ id: restaurantsTable.id, name: restaurantsTable.name, nameEn: restaurantsTable.nameEn, cuisineTypeEn: restaurantsTable.cuisineTypeEn, kind: restaurantsTable.kind, email: restaurantsTable.email, phone: restaurantsTable.phone, logoUrl: restaurantsTable.logoUrl, googleMapsUrl: restaurantsTable.googleMapsUrl, latitude: restaurantsTable.latitude, longitude: restaurantsTable.longitude, cuisineType: restaurantsTable.cuisineType, venueType: restaurantsTable.venueType, approvalStatus: restaurantsTable.approvalStatus, commercialRegNumber: restaurantsTable.commercialRegNumber })
     .from(restaurantsTable)
     .where(and(eq(restaurantsTable.id, params.data.restaurantId), isNull(restaurantsTable.deletedAt)))
     .limit(1);
@@ -876,6 +883,8 @@ router.patch("/restaurants/:restaurantId/profile", ownerOnly, async (req, res): 
 
   // Detect changes to significant fields that require re-approval
   const requiresReApproval =
+    (sanitized.nameEn !== undefined && sanitized.nameEn !== existing.nameEn) ||
+    (sanitized.cuisineTypeEn !== undefined && sanitized.cuisineTypeEn !== existing.cuisineTypeEn) ||
     nameChanged                                                                                               ||
     (rawEmail                != null && rawEmail                !== (existing.email?.toLowerCase() ?? ""))   ||
     (sanitized.phone         != null && sanitized.phone         !== existing.phone)                          ||

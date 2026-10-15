@@ -73,24 +73,8 @@ import { useSecureImageUpload } from "@/hooks/use-secure-image-upload";
 import { ImageUploadButton } from "@/components/image-upload";
 import { processImageForUpload } from "@/lib/image-process";
 import { cn } from "@/lib/utils";
-
-/* ─── Cuisine type options ─── */
-const CUISINE_OPTIONS = [
-  "عالمي",
-  "سعودي", "إماراتي", "كويتي", "قطري", "بحريني", "عُماني",
-  "سوري", "لبناني", "أردني", "فلسطيني", "عراقي",
-  "يمني", "مصري", "مغربي", "تونسي", "جزائري", "ليبي", "سوداني", "موريتاني", "صومالي",
-  "تركي", "إيراني", "أفغاني", "هندي", "باكستاني", "بنغلاديشي", "سريلانكي", "نيبالي",
-  "آسيوي", "صيني", "ياباني", "كوري", "تايلندي", "فيتنامي",
-  "إندونيسي", "ماليزي", "فلبيني", "سنغافوري", "منغولي", "أوزبكي",
-  "إيطالي", "فرنسي", "إسباني", "يوناني", "بريطاني", "ألماني", "روسي",
-  "برتغالي", "هولندي", "سويسري", "بولندي", "أوكراني", "صربي", "بلجيكي",
-  "أمريكي", "مكسيكي", "برازيلي", "أرجنتيني", "كولومبي", "بيروفي", "كاريبي", "كندي",
-  "إثيوبي", "نيجيري", "كيني", "جنوب أفريقي", "غاني",
-  "أسترالي", "نيوزيلندي",
-  "مأكولات بحرية", "مشويات", "بيتزا", "برجر", "ستيك", "سوشي",
-  "حلويات", "معجنات", "قهوة مختصة", "فطور", "نباتي", "صحي",
-] as const;
+import { BilingualRow, CuisinePicker, FormSection, MAPS_RE, PHONE_RE, inputCls } from "@/components/branch-fields";
+import { apiErrorMessage, emptyToNull, noTranslate, type LocalizableBranch } from "@/lib/branch-locale";
 
 /* ─── Meal type metadata ─── */
 const MEAL_TYPE_META: Record<string, { label: string; color: string }> = {
@@ -234,12 +218,14 @@ function MainAccountDashboard({
   branches,
   onManageBranch,
   onLogout,
-  onBranchAdded,
+  onAddBranch,
+  onBranchesChanged,
 }: {
   branches: Branch[];
   onManageBranch: (id: number) => void;
   onLogout: () => void;
-  onBranchAdded: () => void;
+  onAddBranch: () => void;
+  onBranchesChanged: () => void;
 }) {
   const { data: profile, error: profileError, refetch: refetchProfile } = useGetOwnerProfile();
   const updateProfile = useUpdateOwnerProfile();
@@ -343,7 +329,7 @@ function MainAccountDashboard({
       toast({ variant: "destructive", title: "خطأ", description: "الاسم مطلوب" }); return;
     }
     if (trimmedPhone && !/^(05\d{8}|\+9665\d{8})$/.test(trimmedPhone)) {
-      toast({ variant: "destructive", title: "رقم الجوال غير صالح", description: "أدخل رقماً سعودياً (05XXXXXXXX أو +9665XXXXXXXX)" }); return;
+      toast({ variant: "destructive", title: "رقم التواصل غير صالح", description: "أدخل رقماً سعودياً (05XXXXXXXX أو +9665XXXXXXXX)" }); return;
     }
     if (trimmedCrn && !/^\d{10}$/.test(trimmedCrn)) {
       toast({ variant: "destructive", title: "رقم السجل التجاري", description: "يجب أن يتكون من 10 أرقام" }); return;
@@ -430,7 +416,7 @@ function MainAccountDashboard({
       {/* ── Account Info Cards ── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
-          { icon: Phone, label: "الجوال", value: profile?.phone ?? "—" },
+          { icon: Phone, label: "رقم التواصل", value: profile?.phone ?? "—" },
           { icon: Hash, label: "السجل التجاري", value: profile?.commercialRegNumber ?? "—" },
           { icon: Receipt, label: "الرقم الضريبي", value: profile?.vatNumber ?? "—" },
           { icon: ShieldCheck, label: "الفروع النشطة", value: String(branches.filter(b => b.approvalStatus === "approved" && b.subscriptionStatus === "active" && b.subscriptionEndsAt != null && new Date(b.subscriptionEndsAt).getTime() >= Date.now()).length) + " / " + String(branches.length) },
@@ -468,15 +454,10 @@ function MainAccountDashboard({
             <GitBranch className="h-5 w-5 text-primary" />
             الفروع والمنشآت
           </h2>
-          <AddBranchDialog
-            trigger={
-              <Button size="sm" variant="outline"
-                className="gap-2 rounded-xl border-primary/30 text-primary hover:bg-primary/5">
-                <Plus className="h-4 w-4" /> فرع جديد
-              </Button>
-            }
-            onSuccess={onBranchAdded}
-          />
+          <Button size="sm" variant="outline" onClick={onAddBranch} data-testid="button-new-branch"
+            className="gap-2 rounded-xl border-primary/30 text-primary hover:bg-primary/5">
+            <Plus className="h-4 w-4" /> فرع جديد
+          </Button>
         </div>
 
         {branches.length === 0 ? (
@@ -484,14 +465,9 @@ function MainAccountDashboard({
             <Building2 className="h-10 w-10 text-muted-foreground/40 mx-auto" />
             <p className="font-bold text-muted-foreground">لا توجد فروع بعد</p>
             <p className="text-sm text-muted-foreground/70">أضف فرعك الأول للبدء في إدارة منشأتك</p>
-            <AddBranchDialog
-              trigger={
-                <Button className="gap-2 rounded-xl mx-auto mt-2">
-                  <Plus className="h-4 w-4" /> إضافة الفرع الأول
-                </Button>
-              }
-              onSuccess={onBranchAdded}
-            />
+            <Button className="gap-2 rounded-xl mx-auto mt-2" onClick={onAddBranch} data-testid="button-first-branch">
+              <Plus className="h-4 w-4" /> إضافة الفرع الأول
+            </Button>
           </div>
         ) : (
           <div className="space-y-3">
@@ -515,7 +491,7 @@ function MainAccountDashboard({
                 )}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-black text-base">{branch.name}</span>
+                    <span className="font-black text-base" {...noTranslate}>{branch.name}</span>
                     <span className="text-xs text-muted-foreground font-medium">
                       {kindLabel[branch.kind] ?? branch.kind}
                     </span>
@@ -634,7 +610,7 @@ function MainAccountDashboard({
                           {
                             onSuccess: () => {
                               toast({ title: "تم حذف الفرع ✓" });
-                              onBranchAdded();
+                              onBranchesChanged();
                             },
                             onError: (err) => {
                               const msg = (err as { message?: string }).message ?? "تعذّر حذف الفرع";
@@ -676,7 +652,7 @@ function MainAccountDashboard({
                 className="rounded-xl h-11 border-2 focus-visible:ring-primary" maxLength={100} />
             </div>
             <div className="space-y-1.5">
-              <Label className="font-bold text-sm">رقم الجوال الرئيسي</Label>
+              <Label className="font-bold text-sm">رقم التواصل الرئيسي</Label>
               <Input value={editForm.phone} onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
                 className="rounded-xl h-11 border-2 focus-visible:ring-primary" dir="ltr" placeholder="05XXXXXXXX" maxLength={15} />
             </div>
@@ -1088,14 +1064,16 @@ function BranchSwitcher({
   branches,
   activeBranchId,
   onSelect,
+  onHome,
 }: {
   branches: Branch[];
   activeBranchId: number;
   onSelect: (id: number) => void;
+  onHome: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const active = branches.find((b) => b.id === activeBranchId);
-  const { refetch, clearActiveBranch } = useAuth();
+  const [, navigate] = useLocation();
 
   return (
     <div className="relative" dir="rtl">
@@ -1114,7 +1092,7 @@ function BranchSwitcher({
           <div className="absolute top-full mt-2 right-0 z-20 w-56 rounded-2xl border bg-card shadow-xl shadow-black/10 overflow-hidden">
             <div className="p-1.5 space-y-0.5">
               <button
-                onClick={() => { clearActiveBranch(); setOpen(false); }}
+                onClick={() => { onHome(); setOpen(false); }}
                 className="w-full text-right flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-muted-foreground hover:bg-muted/60 transition-colors"
               >
                 <ArrowLeft className="h-4 w-4 shrink-0" />
@@ -1139,191 +1117,19 @@ function BranchSwitcher({
               ))}
             </div>
             <div className="border-t p-1.5">
-              <AddBranchDialog
-                trigger={
-                  <button
-                    className="w-full text-right flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-primary hover:bg-primary/10 transition-colors"
-                    onClick={() => setOpen(false)}
-                  >
-                    <Plus className="h-4 w-4 shrink-0" />
-                    إضافة فرع جديد
-                  </button>
-                }
-                onSuccess={() => void refetch()}
-              />
+              <button
+                className="w-full text-right flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-bold text-primary hover:bg-primary/10 transition-colors"
+                onClick={() => { setOpen(false); navigate("/vendor/branches/new"); }}
+                data-testid="button-switcher-new-branch"
+              >
+                <Plus className="h-4 w-4 shrink-0" />
+                إضافة فرع جديد
+              </button>
             </div>
           </div>
         </>
       )}
     </div>
-  );
-}
-
-/* ================================================================== */
-/* ADD BRANCH DIALOG — simplified (only basic info, no approval yet)    */
-/* ================================================================== */
-function AddBranchDialog({ trigger, onSuccess }: { trigger: React.ReactNode; onSuccess?: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
-    name: "",
-    cityId: "",
-    kind: "restaurant" as "restaurant" | "cafe",
-    phone: "",
-    venueType: "standalone" as "standalone" | "hotel",
-  });
-  const [shopLicenseUrl, setShopLicenseUrl] = useState("");
-  const { data: cities } = useListCities();
-  const createBranch = useCreateOwnerBranch();
-  const { toast } = useToast();
-
-  const resetForm = () => {
-    setForm({ name: "", cityId: "", kind: "restaurant", phone: "", venueType: "standalone" });
-    setShopLicenseUrl("");
-  };
-
-  const handleSubmit = () => {
-    const trimmedName  = form.name.trim();
-    const trimmedPhone = form.phone.trim().replace(/\s/g, "");
-
-    if (!trimmedName || !form.cityId) {
-      toast({ variant: "destructive", title: "خطأ", description: "اسم الفرع والمدينة مطلوبان" });
-      return;
-    }
-    if (!trimmedPhone) {
-      toast({ variant: "destructive", title: "خطأ", description: "رقم الجوال / واتساب مطلوب" });
-      return;
-    }
-    if (!/^(05\d{8}|\+9665\d{8})$/.test(trimmedPhone)) {
-      toast({ variant: "destructive", title: "رقم هاتف غير صالح", description: "أدخل رقماً سعودياً صحيحاً (مثال: 05XXXXXXXX أو +9665XXXXXXXX)" });
-      return;
-    }
-    if (createBranch.isPending) return;
-    createBranch.mutate(
-      {
-        data: {
-          name: trimmedName,
-          cityId: parseInt(form.cityId),
-          kind: form.kind,
-          phone: trimmedPhone,
-          venueType: form.venueType,
-          ...(shopLicenseUrl ? { shopLicenseImageUrl: shopLicenseUrl } : {}),
-        },
-      },
-      {
-        onSuccess: () => {
-          toast({ title: "تم إنشاء الفرع ✓", description: "يمكنك الآن إكمال إعداده ثم إرسال طلب الاعتماد" });
-          setOpen(false);
-          resetForm();
-          onSuccess?.();
-        },
-        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إرسال طلب الفرع" }),
-      }
-    );
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent
-        className="w-[calc(100vw-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-[1.5rem] p-4 sm:p-6"
-        dir="rtl"
-      >
-        <DialogHeader>
-          <DialogTitle className="font-black text-xl flex items-center gap-2">
-            <GitBranch className="h-5 w-5 text-primary" />
-            إضافة فرع جديد
-          </DialogTitle>
-        </DialogHeader>
-        <div className="space-y-4 mt-2">
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm">اسم الفرع <span className="text-destructive">*</span></Label>
-            <Input
-              placeholder="مثال: فرع الرياض"
-              value={form.name}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
-              maxLength={100}
-            />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="font-bold text-sm">المدينة <span className="text-destructive">*</span></Label>
-              <Select value={form.cityId} onValueChange={(v) => setForm((f) => ({ ...f, cityId: v }))}>
-                <SelectTrigger className="rounded-xl h-11 border-2 focus:ring-primary">
-                  <SelectValue placeholder="اختر المدينة" />
-                </SelectTrigger>
-                <SelectContent>
-                  {cities?.filter((c) => c.isActive).map((c) => (
-                    <SelectItem key={c.id} value={String(c.id)}>{c.nameAr}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="font-bold text-sm">نوع المنشأة</Label>
-              <Select value={form.kind} onValueChange={(v) => setForm((f) => ({ ...f, kind: v as "restaurant" | "cafe" }))}>
-                <SelectTrigger className="rounded-xl h-11 border-2 focus:ring-primary">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="restaurant">مطعم</SelectItem>
-                  <SelectItem value="cafe">كافيه</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm">نوع الموقع</Label>
-            <Select value={form.venueType} onValueChange={(v) => setForm((f) => ({ ...f, venueType: v as "standalone" | "hotel" }))}>
-              <SelectTrigger className="rounded-xl h-11 border-2 focus:ring-primary">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="standalone">مستقل</SelectItem>
-                <SelectItem value="hotel">داخل فندق</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm">رقم الجوال / واتساب <span className="text-destructive">*</span></Label>
-            <Input
-              placeholder="05XXXXXXXX"
-              value={form.phone}
-              onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
-              dir="ltr"
-              maxLength={15}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm flex items-center gap-1.5">
-              صورة رخصة المحل <span className="text-xs font-normal text-muted-foreground">(اختياري)</span>
-            </Label>
-            <ImageUploadButton
-              onUploaded={setShopLicenseUrl}
-              existingUrl={shopLicenseUrl}
-              onRemove={() => setShopLicenseUrl("")}
-            />
-            <p className="text-[11px] text-muted-foreground/70 leading-4">رخصة البلدية — يمكن رفعها لاحقاً من صفحة الإعدادات</p>
-          </div>
-          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 flex items-start gap-2 text-sm text-amber-700">
-            <Clock className="h-4 w-4 mt-0.5 shrink-0" />
-            <span>سيُحفظ الفرع كمسودة — أكمل الإعداد ثم أرسل طلب الاعتماد للإدارة.</span>
-          </div>
-          <Button
-            onClick={handleSubmit}
-            disabled={createBranch.isPending}
-            className="w-full h-12 rounded-xl font-bold text-base gap-2"
-          >
-            {createBranch.isPending ? (
-              <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الإرسال...</>
-            ) : (
-              <><Plus className="h-4 w-4" /> إنشاء الفرع</>
-            )}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -1488,10 +1294,22 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
 /* ================================================================== */
 /* MAIN DASHBOARD                                                       */
 /* ================================================================== */
-export default function OwnerDashboard() {
+export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: number } = {}) {
   const { user, logout, activeBranchId, setActiveBranchId, clearActiveBranch, refetch } = useAuth();
   const [, navigate] = useLocation();
-  const restaurantId = activeBranchId ?? 0;
+  // URL is authoritative on /vendor/branches/:id; legacy /vendor keeps the stored selection.
+  const restaurantId = routeBranchId ?? activeBranchId ?? 0;
+  useEffect(() => {
+    if (routeBranchId && routeBranchId !== activeBranchId) setActiveBranchId(routeBranchId);
+  }, [routeBranchId, activeBranchId, setActiveBranchId]);
+  const goToBranch = (id: number) => {
+    setActiveBranchId(id);
+    navigate(`/vendor/branches/${id}`);
+  };
+  const goHome = () => {
+    clearActiveBranch();
+    navigate("/vendor");
+  };
 
   const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, {
     query: { enabled: restaurantId > 0, queryKey: getGetRestaurantQueryKey(restaurantId) },
@@ -1506,7 +1324,6 @@ export default function OwnerDashboard() {
   const queryClient = useQueryClient();
   const { data: cities } = useListCities();
   const { toast } = useToast();
-  const [cuisinePopoverOpen, setCuisinePopoverOpen] = useState(false);
   const tomorrow = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })();
   const [subscriptionDays, setSubscriptionDays] = useState(30);
   const [confirmPending, setConfirmPending] = useState(false);
@@ -1517,10 +1334,13 @@ export default function OwnerDashboard() {
   const updateBranchProfile = useUpdateOwnerBranchProfile();
   const [profileForm, setProfileForm] = useState({
     name: "",
+    nameEn: "",
     summary: "",
+    summaryEn: "",
     phone: "",
     googleMapsUrl: "",
     cuisineType: "",
+    cuisineTypeEn: "",
     venueType: "standalone" as "standalone" | "hotel",
     latitude: "",
     longitude: "",
@@ -1541,10 +1361,13 @@ export default function OwnerDashboard() {
     if (restaurant && !isInit.current) {
       setProfileForm({
         name: restaurant.name || "",
+        nameEn: (restaurant as LocalizableBranch).nameEn || "",
         summary: restaurant.summary || "",
+        summaryEn: (restaurant as LocalizableBranch).summaryEn || "",
         phone: restaurant.phone || "",
         googleMapsUrl: restaurant.googleMapsUrl || "",
         cuisineType: restaurant.cuisineType || "",
+        cuisineTypeEn: (restaurant as LocalizableBranch).cuisineTypeEn || "",
         venueType: (restaurant.venueType as "standalone" | "hotel") || "standalone",
         latitude: restaurant.latitude || "",
         longitude: restaurant.longitude || "",
@@ -1590,14 +1413,15 @@ export default function OwnerDashboard() {
   };
 
   // Show main account dashboard if no branch is selected
-  if (!activeBranchId && user) {
+  if (!restaurantId && user) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-8">
         <MainAccountDashboard
           branches={user.branches}
-          onManageBranch={setActiveBranchId}
+          onManageBranch={goToBranch}
           onLogout={() => { void handleLogout(); }}
-          onBranchAdded={() => void refetch()}
+          onAddBranch={() => navigate("/vendor/branches/new")}
+          onBranchesChanged={() => void refetch()}
         />
       </div>
     );
@@ -1610,11 +1434,12 @@ export default function OwnerDashboard() {
 
     if (!profileForm.cuisineType) errors.cuisineType = true;
 
-    if (trimmedPhone && !/^(05\d{8}|\+9665\d{8})$/.test(trimmedPhone)) errors.phone = true;
+    if (trimmedPhone && !PHONE_RE.test(trimmedPhone)) errors.phone = true;
 
-    if (trimmedMap && !/^https:\/\/(maps\.google\.com|goo\.gl\/maps|maps\.app\.goo\.gl)/.test(trimmedMap)) errors.googleMapsUrl = true;
+    if (trimmedMap && !MAPS_RE.test(trimmedMap)) errors.googleMapsUrl = true;
 
     if (trimmedSummary.length > 500) errors.summary = true;
+    if (profileForm.summaryEn.trim().length > 500) errors.summary = true;
 
     if (Object.keys(errors).length > 0) {
       setProfileErrors(errors);
@@ -1630,7 +1455,10 @@ export default function OwnerDashboard() {
     updateBranchProfile.mutate(
       { branchId: restaurantId, data: {
         name: profileForm.name.trim() || undefined,
+        nameEn: emptyToNull(profileForm.nameEn),
         summary: trimmedSummary || undefined,
+        summaryEn: emptyToNull(profileForm.summaryEn),
+        cuisineTypeEn: emptyToNull(profileForm.cuisineTypeEn),
         phone: trimmedPhone || undefined,
         googleMapsUrl: trimmedMap || undefined,
         logoUrl: logoUrl || undefined,
@@ -1648,7 +1476,7 @@ export default function OwnerDashboard() {
           void refetch();
           toast({ title: "تم الحفظ ✓", description: "تم تحديث البيانات بنجاح" });
         },
-        onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل حفظ البيانات" }),
+        onError: (err) => toast({ variant: "destructive", title: "خطأ", description: apiErrorMessage(err, "فشل حفظ البيانات") }),
       }
     );
   };
@@ -1679,7 +1507,7 @@ export default function OwnerDashboard() {
             إعادة المحاولة
           </button>
           <button
-            onClick={clearActiveBranch}
+            onClick={goHome}
             className="h-11 px-6 rounded-xl border border-border font-bold text-sm hover:bg-muted transition-colors"
           >
             العودة للوحة الرئيسية
@@ -1699,7 +1527,6 @@ export default function OwnerDashboard() {
   const isRejected        = restaurant.approvalStatus === "rejected";
   const isPendingApproval = restaurant.approvalStatus === "pending";
   const isNotApproved     = restaurant.approvalStatus !== "approved";
-  const isSetupComplete = !!restaurant.logoUrl;
   const _subEndsAt        = restaurant.subscriptionEndsAt ? new Date(restaurant.subscriptionEndsAt) : null;
   const isReallyActive    = isActive && _subEndsAt !== null && _subEndsAt.getTime() >= Date.now();
 
@@ -1711,7 +1538,7 @@ export default function OwnerDashboard() {
         <div className="space-y-2 flex-1">
           <div className="flex items-center gap-3 flex-wrap">
             <button
-              onClick={clearActiveBranch}
+              onClick={goHome}
               className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground font-bold transition-colors group"
             >
               <ArrowLeft className="h-4 w-4 group-hover:-translate-x-0.5 transition-transform" />
@@ -1723,7 +1550,8 @@ export default function OwnerDashboard() {
               <BranchSwitcher
                 branches={user.branches}
                 activeBranchId={restaurantId}
-                onSelect={setActiveBranchId}
+                onSelect={goToBranch}
+                onHome={goHome}
               />
             )}
           </div>
@@ -1732,7 +1560,7 @@ export default function OwnerDashboard() {
               <img src={restaurant.logoUrl} alt={restaurant.name ?? ""} className="w-14 h-14 rounded-2xl object-contain bg-white p-1 border border-border/40 shadow-sm shrink-0" />
             ) : null}
             <div>
-              <h1 className="text-3xl font-black tracking-tight">{restaurant.name}</h1>
+              <h1 className="text-3xl font-black tracking-tight" {...noTranslate}>{restaurant.name}</h1>
               <p className="text-muted-foreground">أهلاً بك — إدارة عروضك اليومية وبيانات منشأتك من هنا</p>
             </div>
           </div>
@@ -1973,7 +1801,7 @@ export default function OwnerDashboard() {
           { done: hasPackages,    label: "الباكيجات والعروض" },
           { done: hasMenu,        label: "المنيو التفصيلي" },
           { done: hasCuisineType, label: "نوع المطبخ" },
-          { done: hasPhone,       label: "رقم الجوال / واتساب" },
+          { done: hasPhone,       label: "رقم التواصل / واتساب" },
           { done: hasMapsUrl,     label: "رابط خرائط جوجل" },
         ].map(({ done, label }) => (
           <div key={label} className={cn(
@@ -2038,7 +1866,7 @@ export default function OwnerDashboard() {
           { done: hasPackages,    label: "الباكيجات والعروض" },
           { done: hasMenu,        label: "المنيو التفصيلي" },
           { done: hasCuisineType, label: "نوع المطبخ" },
-          { done: hasPhone,       label: "رقم الجوال / واتساب" },
+          { done: hasPhone,       label: "رقم التواصل / واتساب" },
           { done: hasMapsUrl,     label: "رابط خرائط جوجل" },
         ].map(({ done, label }) => (
           <div key={label} className={cn(
@@ -2097,25 +1925,6 @@ export default function OwnerDashboard() {
     </div>
   );
 
-  /* ── Setup wizard for new restaurants ── */
-  if (!isSetupComplete) {
-    return (
-      <div className="space-y-8 animate-in fade-in duration-500 pb-20">
-        {draftBanner}
-        {rejectionBanner}
-        {headerEl}
-        <SetupWizard
-          restaurant={restaurant}
-          restaurantId={restaurantId}
-          onComplete={() => {
-            isInit.current = false;
-            void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
-          }}
-        />
-      </div>
-    );
-  }
-
   const kindLabel: Record<string, string> = { restaurant: "مطعم", cafe: "كافيه / مقهى" };
 
   /* ── Normal dashboard ── */
@@ -2126,14 +1935,13 @@ export default function OwnerDashboard() {
       {pendingReviewBanner}
       {headerEl}
 
-      <Tabs defaultValue="overview" className="w-full">
+      <Tabs key={restaurantId} defaultValue="data" className="w-full">
         <TabsList className="w-full md:w-auto inline-flex flex-wrap h-auto p-1.5 bg-background/85 backdrop-blur border rounded-[1.4rem] shadow-sm mb-6 gap-1">
           {[
+            { value: "data",     icon: UserCog,            label: "بيانات الفرع" },
             { value: "overview", icon: LayoutDashboard,    label: "نظرة عامة" },
             { value: "packages", icon: UtensilsCrossed,    label: "العروض" },
             { value: "menu",     icon: ClipboardList,      label: "المنيو" },
-            { value: "gallery",  icon: GalleryHorizontal,  label: "صور المكان" },
-            { value: "profile",  icon: UserCog,            label: "البيانات" },
           ].map(({ value, icon: Icon, label }) => (
             <TabsTrigger key={value} value={value}
               className="flex-1 md:flex-none rounded-[1rem] gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md data-[state=active]:shadow-primary/20 font-bold">
@@ -2162,13 +1970,8 @@ export default function OwnerDashboard() {
           />
         </TabsContent>
 
-        {/* ── Gallery ── */}
-        <TabsContent value="gallery">
-          <VenueGalleryEditor restaurantId={restaurantId} images={restaurant.venueGallery || []} />
-        </TabsContent>
-
         {/* ── Profile ── */}
-        <TabsContent value="profile" className="space-y-6">
+        <TabsContent value="data" className="space-y-6">
           <Card className="rounded-[1.5rem] border-amber-200/60 bg-amber-50/40 shadow-sm">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">
@@ -2223,741 +2026,129 @@ export default function OwnerDashboard() {
             </CardContent>
           </Card>
 
-          <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
-            <CardHeader className="pb-4">
-              <CardTitle className="font-black text-xl">البيانات القابلة للتعديل</CardTitle>
-              <CardDescription>هذه المعلومات تظهر للزوار في صفحة منشأتك — يمكنك تحديثها في أي وقت</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="flex items-center gap-4">
-                <ImageUploadButton
-                  onUploaded={(url) => setLogoUrl(url)}
-                  existingUrl={logoUrl}
-                  onRemove={() => setLogoUrl("")}
-                  label="رفع"
-                  compact
-                  fit="contain"
-                  aspectRatio={1}
-                  maxWidth={500}
-                  maxHeight={500}
-                />
-                <div>
-                  <p className="font-bold text-sm">الشعار</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">صورة مربّعة · PNG أو JPG</p>
-                </div>
-              </div>
-              {/* Commercial registration image — owner can update, triggers re-approval */}
+          <div className="space-y-6" data-testid="section-branch-data">
+            <FormSection index="01" title="الأساسيات" description="تظهر للزوار في صفحة منشأتك. الإنجليزية اختيارية وتظهر لزوار الواجهة الإنجليزية فقط.">
+              <BilingualRow
+                label="اسم المنشأة"
+                hint={<span className="text-amber-600">تغيير الاسم العربي يعيد الفرع لقائمة الانتظار للمراجعة.</span>}
+                ar={<Input data-testid="input-branch-name" value={profileForm.name} onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })} className={inputCls} placeholder="اسم المطعم أو الكافيه" maxLength={100} />}
+                en={<Input data-testid="input-branch-name-en" dir="ltr" value={profileForm.nameEn} onChange={(e) => setProfileForm({ ...profileForm, nameEn: e.target.value })} className={inputCls} placeholder="Restaurant or cafe name" maxLength={100} />}
+              />
+              <BilingualRow
+                label="وصف قصير عن المنشأة"
+                hint={<span dir="ltr" className="tabular-nums">{profileForm.summary.length}/500 · {profileForm.summaryEn.length}/500</span>}
+                ar={<Textarea data-testid="input-branch-summary" value={profileForm.summary} onChange={(e) => setProfileForm({ ...profileForm, summary: e.target.value.slice(0, 500) })} className={cn("rounded-xl resize-none min-h-[100px] border-2", profileErrors.summary && "border-red-500")} placeholder="اكتب وصفاً جذاباً يُعرّف بمنشأتك..." maxLength={500} />}
+                en={<Textarea data-testid="input-branch-summary-en" dir="ltr" value={profileForm.summaryEn} onChange={(e) => setProfileForm({ ...profileForm, summaryEn: e.target.value.slice(0, 500) })} className="rounded-xl resize-none min-h-[100px] border-2" placeholder="Short description in English" maxLength={500} />}
+              />
+              <BilingualRow
+                label="نوع المطبخ" required
+                ar={<CuisinePicker value={profileForm.cuisineType} invalid={profileErrors.cuisineType} onChange={(v) => { setProfileForm({ ...profileForm, cuisineType: v }); setProfileErrors((e) => ({ ...e, cuisineType: false })); }} />}
+                en={<Input data-testid="input-branch-cuisine-en" dir="ltr" value={profileForm.cuisineTypeEn} onChange={(e) => setProfileForm({ ...profileForm, cuisineTypeEn: e.target.value })} className={inputCls} placeholder="e.g. Lebanese" maxLength={100} />}
+              />
               <div className="space-y-2">
-                <Label className="font-bold text-sm flex items-center gap-1.5">
-                  صورة السجل التجاري
-                  <span className="text-[10px] font-normal text-amber-600 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5">يستلزم إعادة مراجعة</span>
-                </Label>
-                <div className="flex items-center gap-3">
-                  <ImageUploadButton
-                    purpose="commercial_register"
-                    onUploaded={(url) => setEditCrFileUrl(url)}
-                    existingUrl={editCrFileUrl}
-                    onRemove={() => setEditCrFileUrl("")}
-                    label="تحديث"
-                    compact
-                    aspectRatio={undefined}
-                  />
-                  {editCrFileUrl && (
-                    <a href={editCrFileUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary font-bold hover:underline">
-                      عرض الحالية ↗
-                    </a>
-                  )}
-                </div>
-                <p className="text-[11px] text-muted-foreground">تحديث صورة السجل التجاري يُرسل الفرع للمراجعة مجدداً</p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="summary" className="font-bold">وصف قصير عن المنشأة</Label>
-                <Textarea
-                  id="summary"
-                  value={profileForm.summary}
-                  onChange={(e) => setProfileForm({ ...profileForm, summary: e.target.value.slice(0, 500) })}
-                  className="rounded-xl resize-none min-h-[100px] border-2 focus-visible:ring-primary"
-                  placeholder="اكتب وصفاً جذاباً يُعرّف بمنشأتك..."
-                  maxLength={500}
-                />
-                {profileForm.summary.length > 350 && (
-                  <p className="text-[10px] text-muted-foreground text-left">{profileForm.summary.length}/500</p>
-                )}
-              </div>
-              {/* Venue type — standalone or hotel */}
-              <div className="space-y-2">
-                <Label className="font-bold">
-                  {restaurant?.kind === "cafe" ? "تصنيف الكافيه" : "تصنيف المطعم"}
-                </Label>
+                <Label className="font-bold">{restaurant?.kind === "cafe" ? "تصنيف الكافيه" : "تصنيف المطعم"}</Label>
                 <div className="grid grid-cols-2 gap-3">
                   {(restaurant?.kind === "cafe"
-                    ? [{ value: "standalone", label: "كافيه مستقل", emoji: "☕" }, { value: "hotel", label: "كافيه داخل فندق", emoji: "🏨" }]
-                    : [{ value: "standalone", label: "مطعم مستقل", emoji: "🍽️" }, { value: "hotel", label: "مطعم داخل فندق", emoji: "🏨" }]
+                    ? [{ value: "standalone", label: "كافيه مستقل" }, { value: "hotel", label: "كافيه داخل فندق" }]
+                    : [{ value: "standalone", label: "مطعم مستقل" }, { value: "hotel", label: "مطعم داخل فندق" }]
                   ).map((opt) => (
                     <button
                       key={opt.value}
                       type="button"
+                      data-testid={`button-venue-${opt.value}`}
                       onClick={() => setProfileForm({ ...profileForm, venueType: opt.value as "standalone" | "hotel" })}
                       className={cn(
-                        "flex items-center gap-2 rounded-xl h-12 px-4 border-2 font-bold text-sm transition-all",
-                        profileForm.venueType === opt.value
-                          ? "border-primary bg-primary/5 text-primary"
-                          : "border-gray-200 text-gray-500 hover:border-gray-300"
+                        "rounded-xl h-12 px-4 border-2 font-bold text-sm transition-all",
+                        profileForm.venueType === opt.value ? "border-primary bg-primary/5 text-primary" : "border-border text-muted-foreground hover:border-primary/30"
                       )}
                     >
-                      <span>{opt.emoji}</span>
-                      <span>{opt.label}</span>
+                      {opt.label}
                     </button>
                   ))}
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="cuisineType" className="font-bold">
-                  نوع المطبخ <span className="text-red-500">*</span>
-                </Label>
-                <Popover open={cuisinePopoverOpen} onOpenChange={(o) => { setCuisinePopoverOpen(o); if (o) setProfileErrors((e) => ({ ...e, cuisineType: false })); }}>
-                  <PopoverTrigger asChild>
-                    <button
-                      id="cuisineType"
-                      type="button"
-                      role="combobox"
-                      aria-expanded={cuisinePopoverOpen}
-                      className={cn(
-                        "w-full flex items-center justify-between rounded-xl h-12 px-3 border-2 text-sm focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
-                        profileErrors.cuisineType ? "border-red-500 bg-red-50" : ""
-                      )}
-                    >
-                      <span className={cn(!profileForm.cuisineType && "text-muted-foreground")}>
-                        {profileForm.cuisineType || "اختر نوع المطبخ / التخصص"}
-                      </span>
-                      <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-                    <Command>
-                      <CommandInput placeholder="ابحث عن نوع المطبخ..." />
-                      <CommandList>
-                        <CommandEmpty>لا توجد نتائج</CommandEmpty>
-                        <CommandGroup>
-                          {CUISINE_OPTIONS.map((c) => (
-                            <CommandItem
-                              key={c}
-                              value={c}
-                              onSelect={(value) => {
-                                setProfileForm({ ...profileForm, cuisineType: value });
-                                setCuisinePopoverOpen(false);
-                              }}
-                            >
-                              <Check className={cn("h-4 w-4", profileForm.cuisineType === c ? "opacity-100" : "opacity-0")} />
-                              {c}
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
-                      </CommandList>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
-              </div>
+            </FormSection>
+
+            <FormSection index="02" title="التواصل والموقع">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="phone" className="font-bold">رقم التواصل</Label>
-                  <Input
-                    id="phone" value={profileForm.phone}
-                    onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
-                    className="rounded-xl h-12 text-left border-2 focus-visible:ring-primary" dir="ltr"
-                    placeholder="05xxxxxxxx أو +966xxxxxxxxx"
-                    maxLength={15}
-                  />
+                  <Input id="phone" data-testid="input-branch-phone" value={profileForm.phone} onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })} className={cn(inputCls, "text-left", profileErrors.phone && "border-red-500")} dir="ltr" placeholder="05xxxxxxxx أو +966xxxxxxxxx" maxLength={15} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="map" className="font-bold">رابط خرائط جوجل</Label>
-                  <Input
-                    id="map" value={profileForm.googleMapsUrl}
-                    onChange={(e) => setProfileForm({ ...profileForm, googleMapsUrl: e.target.value })}
-                    className="rounded-xl h-12 text-left border-2 focus-visible:ring-primary" dir="ltr"
-                    placeholder="https://maps.google.com/..."
-                    maxLength={500}
-                  />
-                </div>
-              </div>
-              {/* Name field (now editable via PATCH /owner/branches/:id) */}
-              <div className="space-y-2">
-                <Label htmlFor="branchName" className="font-bold">اسم المنشأة</Label>
-                <Input
-                  id="branchName" value={profileForm.name}
-                  onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
-                  className="rounded-xl h-12 border-2 focus-visible:ring-primary"
-                  placeholder="اسم المطعم أو الكافيه"
-                  maxLength={100}
-                />
-                <p className="text-xs text-amber-600">⚠️ تغيير الاسم يعيد الفرع لقائمة الانتظار للمراجعة.</p>
-              </div>
-              {/* City selector */}
-              <div className="space-y-2">
-                <Label className="font-bold">المدينة</Label>
-                <select
-                  value={profileForm.cityId || ""}
-                  onChange={(e) => setProfileForm({ ...profileForm, cityId: Number(e.target.value) })}
-                  className="w-full rounded-xl h-12 border-2 px-3 bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                  dir="rtl"
-                >
-                  <option value="">-- اختر المدينة --</option>
-                  {cities?.map((c) => (
-                    <option key={c.id} value={c.id}>{c.nameAr}</option>
-                  ))}
-                </select>
-                <p className="text-xs text-amber-600">⚠️ تغيير المدينة يعيد الفرع لقائمة الانتظار للمراجعة.</p>
-              </div>
-              {/* Lat/Lon coordinates */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="latitude" className="font-bold text-xs text-muted-foreground">خط العرض (Latitude)</Label>
-                  <Input
-                    id="latitude" value={profileForm.latitude} dir="ltr"
-                    onChange={(e) => setProfileForm({ ...profileForm, latitude: e.target.value })}
-                    className="rounded-xl h-10 border-2 focus-visible:ring-primary text-sm"
-                    placeholder="24.7136"
-                    type="number"
-                    step="any"
-                  />
+                  <Input id="map" data-testid="input-branch-maps" value={profileForm.googleMapsUrl} onChange={(e) => setProfileForm({ ...profileForm, googleMapsUrl: e.target.value })} className={cn(inputCls, "text-left", profileErrors.googleMapsUrl && "border-red-500")} dir="ltr" placeholder="https://maps.google.com/..." maxLength={500} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="longitude" className="font-bold text-xs text-muted-foreground">خط الطول (Longitude)</Label>
-                  <Input
-                    id="longitude" value={profileForm.longitude} dir="ltr"
-                    onChange={(e) => setProfileForm({ ...profileForm, longitude: e.target.value })}
-                    className="rounded-xl h-10 border-2 focus-visible:ring-primary text-sm"
-                    placeholder="46.6753"
-                    type="number"
-                    step="any"
-                  />
+                  <Label className="font-bold">المدينة</Label>
+                  <select
+                    data-testid="select-branch-city"
+                    value={profileForm.cityId || ""}
+                    onChange={(e) => setProfileForm({ ...profileForm, cityId: Number(e.target.value) })}
+                    className="w-full rounded-xl h-12 border-2 px-3 bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    dir="rtl"
+                  >
+                    <option value="">-- اختر المدينة --</option>
+                    {cities?.map((c) => (<option key={c.id} value={c.id}>{c.nameAr}</option>))}
+                  </select>
+                  <p className="text-xs text-amber-600">تغيير المدينة يعيد الفرع لقائمة الانتظار للمراجعة.</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="latitude" className="font-bold text-xs text-muted-foreground">خط العرض (Latitude)</Label>
+                    <Input id="latitude" data-testid="input-branch-lat" value={profileForm.latitude} dir="ltr" onChange={(e) => setProfileForm({ ...profileForm, latitude: e.target.value })} className="rounded-xl h-12 border-2 text-sm" placeholder="24.7136" type="number" step="any" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="longitude" className="font-bold text-xs text-muted-foreground">خط الطول (Longitude)</Label>
+                    <Input id="longitude" data-testid="input-branch-lng" value={profileForm.longitude} dir="ltr" onChange={(e) => setProfileForm({ ...profileForm, longitude: e.target.value })} className="rounded-xl h-12 border-2 text-sm" placeholder="46.6753" type="number" step="any" />
+                  </div>
                 </div>
               </div>
-              <Button onClick={handleProfileSave} disabled={updateBranchProfile.isPending}
-                className="rounded-2xl h-12 px-8 shadow-sm font-bold gap-2">
-                {updateBranchProfile.isPending ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الحفظ...</> : <><Save className="ml-2 w-4 h-4" /> حفظ التغييرات</>}
+            </FormSection>
+
+            <FormSection index="03" title="الشعار والمرفقات النظامية">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="flex items-center gap-4">
+                  <ImageUploadButton onUploaded={(url) => setLogoUrl(url)} existingUrl={logoUrl} onRemove={() => setLogoUrl("")} label="رفع" compact fit="contain" aspectRatio={1} maxWidth={500} maxHeight={500} />
+                  <div>
+                    <p className="font-bold text-sm">الشعار</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">صورة مربّعة · PNG أو JPG</p>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label className="font-bold text-sm flex items-center gap-1.5">
+                    صورة السجل التجاري
+                    <span className="text-[10px] font-normal text-amber-600 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5">يستلزم إعادة مراجعة</span>
+                  </Label>
+                  <div className="flex items-center gap-3">
+                    <ImageUploadButton purpose="commercial_register" onUploaded={(url) => setEditCrFileUrl(url)} existingUrl={editCrFileUrl} onRemove={() => setEditCrFileUrl("")} label="تحديث" compact aspectRatio={undefined} />
+                    {editCrFileUrl && (
+                      <a href={editCrFileUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary font-bold hover:underline">عرض الحالية</a>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">تحديث صورة السجل التجاري يُرسل الفرع للمراجعة مجدداً</p>
+                </div>
+              </div>
+            </FormSection>
+
+            <div className="sticky bottom-4 z-20 rounded-2xl border bg-background/95 backdrop-blur shadow-lg p-3 flex items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground hidden sm:block">احفظ الأقسام أعلاه معاً. صور المكان تُحفظ من قسمها مباشرة.</p>
+              <Button onClick={handleProfileSave} disabled={updateBranchProfile.isPending} data-testid="button-save-branch"
+                className="rounded-xl h-11 px-8 font-bold gap-2 w-full sm:w-auto">
+                {updateBranchProfile.isPending ? <><Loader2 className="w-4 h-4 animate-spin" /> جاري الحفظ...</> : <><Save className="w-4 h-4" /> حفظ بيانات الفرع</>}
               </Button>
-            </CardContent>
-          </Card>
+            </div>
+
+            <FormSection index="04" title="صور المكان" description="معرض الصور الذي يظهر أعلى صفحة منشأتك">
+              <VenueGalleryEditor restaurantId={restaurantId} images={restaurant.venueGallery || []} />
+            </FormSection>
+          </div>
         </TabsContent>
       </Tabs>
     </div>
   );
 }
 
-/* ================================================================== */
-/* SETUP WIZARD                                                         */
-/* ================================================================== */
-interface MenuItem { name: string; price: string; }
-
-function SetupWizard({
-  restaurant,
-  restaurantId,
-  onComplete,
-}: {
-  restaurant: RestaurantDetail;
-  restaurantId: number;
-  onComplete: () => void;
-}) {
-  const [step, setStep] = useState<1 | 2>(1);
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
-
-  /* Step 1 state */
-  const [logoUrl,      setLogoUrl]      = useState(restaurant.logoUrl || "");
-  const [googleMapsUrl, setGoogleMapsUrl] = useState(restaurant.googleMapsUrl || "");
-  const [summary,      setSummary]      = useState(restaurant.summary || "");
-  const [gallery,      setGallery]      = useState<{ url: string; alt: string; sortOrder: number }[]>(restaurant.venueGallery || []);
-
-  /* Step 2 state: per-package edits */
-  const initPkgEdits = () => {
-    const edits: Record<number, { title: string; imageUrl: string; shortDescription: string; price: string; isActive: boolean; }> = {};
-    for (const pkg of restaurant.packages ?? []) {
-      edits[pkg.id] = {
-        title:            pkg.title || MEAL_TYPE_META[pkg.mealType]?.label || pkg.mealType,
-        imageUrl:         pkg.imageUrl || "",
-        shortDescription: pkg.shortDescription || "",
-        price:            String(pkg.price || ""),
-        isActive:         pkg.isActive ?? false,
-      };
-    }
-    return edits;
-  };
-  const [pkgEdits, setPkgEdits] = useState(initPkgEdits);
-
-  /* Classic menu items per meal type */
-  const initMenuItems = () => {
-    const m: Record<string, MenuItem[]> = {};
-    for (const pkg of restaurant.packages ?? []) {
-      m[pkg.mealType] = (restaurant.menuItems ?? [])
-        .filter((i) => i.category === pkg.mealType)
-        .map((i) => ({ name: i.name, price: String(i.price) }));
-    }
-    return m;
-  };
-  const [menuItems, setMenuItems] = useState<Record<string, MenuItem[]>>(initMenuItems);
-
-  const updateProfile  = useUpdateRestaurantProfile();
-  const replaceGallery = useReplaceRestaurantGallery();
-  const updatePackage  = useUpdateMealPackage();
-  const replaceItems   = useReplaceMenuItems();
-
-  const { uploadFile, isUploading: isGalleryUploading } = useSecureImageUpload({
-    onError: () => toast({ variant: "destructive", title: "خطأ في الرفع", description: "فشل رفع الصورة" }),
-  });
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const WIZARD_MAX_GALLERY = 10;
-  const WIZARD_MAX_MB      = 5;
-
-  // Upload gallery images sequentially so several selected files are all handled
-  // without relying on an asynchronous React state update as a slot reservation.
-  const handleGalleryFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-
-    const oversized = files.filter((f) => f.size > WIZARD_MAX_MB * 1024 * 1024);
-    if (oversized.length > 0) {
-      toast({ variant: "destructive", title: "حجم الصورة كبير جداً", description: `الحد الأقصى ${WIZARD_MAX_MB} ميجابايت لكل صورة` });
-      return;
-    }
-
-    const availableSlots = Math.max(0, WIZARD_MAX_GALLERY - gallery.length);
-    if (availableSlots === 0) {
-      toast({ variant: "destructive", title: "وصلت للحد الأقصى", description: `لا يمكن إضافة أكثر من ${WIZARD_MAX_GALLERY} صور في المعرض` });
-      return;
-    }
-
-    const filesToUpload = files.slice(0, availableSlots);
-    if (filesToUpload.length < files.length) {
-      toast({ title: "تنبيه", description: `سيتم رفع ${filesToUpload.length} صورة فقط (الحد الأقصى ${WIZARD_MAX_GALLERY})` });
-    }
-
-    for (const file of filesToUpload) {
-      const result = await uploadFile(file);
-      if (result) {
-        setGallery((prev) => {
-          if (prev.length >= WIZARD_MAX_GALLERY) return prev; // guard again after await
-          return [...prev, { url: `/api/storage${result.objectPath}`, alt: file.name, sortOrder: prev.length }];
-        });
-      }
-    }
-  };
-
-  const isSavingStep1 = updateProfile.isPending || replaceGallery.isPending;
-  const isSavingStep2 = updatePackage.isPending || replaceItems.isPending;
-
-  const goToStep2 = async () => {
-    if (!logoUrl) {
-      toast({ title: "يرجى رفع شعار المنشأة أولاً", variant: "destructive" }); return;
-    }
-    const trimmedMap = googleMapsUrl.trim();
-    if (!trimmedMap) {
-      toast({ title: "يرجى إدخال رابط خرائط جوجل", variant: "destructive" }); return;
-    }
-    if (!/^https:\/\/(maps\.google\.com|goo\.gl\/maps|maps\.app\.goo\.gl)/.test(trimmedMap)) {
-      toast({ title: "رابط الخريطة غير صالح", description: "يجب أن يكون الرابط من Google Maps (maps.google.com أو goo.gl/maps)", variant: "destructive" }); return;
-    }
-
-    await new Promise<void>((resolve, reject) => {
-      updateProfile.mutate(
-        { restaurantId, data: { logoUrl, googleMapsUrl: trimmedMap, summary: summary.trim() || "" } },
-        { onSuccess: () => resolve(), onError: reject }
-      );
-    });
-
-    if (gallery.length > 0) {
-      await new Promise<void>((resolve, reject) => {
-        replaceGallery.mutate(
-          { restaurantId, data: { images: gallery } },
-          { onSuccess: () => resolve(), onError: reject }
-        );
-      });
-    }
-
-    await queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
-    setStep(2);
-  };
-
-  const completeSetup = async () => {
-    const pkgs = restaurant.packages ?? [];
-
-    // Validate: active packages must have a valid positive price
-    const invalidActive = pkgs.filter((pkg: MealPackage) => {
-      const edit = pkgEdits[pkg.id];
-      const isActive = edit ? edit.isActive : pkg.isActive;
-      const price = edit ? Number(edit.price) : pkg.price;
-      return isActive && (!Number.isFinite(price) || price <= 0);
-    });
-    if (invalidActive.length > 0) {
-      toast({
-        variant: "destructive",
-        title: "يرجى تحديد سعر صحيح",
-        description: `الباقات التالية مفعَّلة بدون سعر: ${invalidActive.map((p: MealPackage) => p.title).join("، ")}`,
-      });
-      return;
-    }
-
-    await Promise.all(
-      pkgs.map((pkg: MealPackage) => {
-        const edit = pkgEdits[pkg.id];
-        if (!edit) return Promise.resolve();
-        return new Promise<void>((resolve, reject) => {
-          updatePackage.mutate(
-            {
-              restaurantId,
-              packageId: pkg.id,
-              data: {
-                title:            edit.title,
-                imageUrl:         edit.imageUrl || undefined,
-                shortDescription: edit.shortDescription,
-                price:            Math.min(99999, Math.max(0, Number(edit.price) || 0)),
-                isActive:         edit.isActive,
-              },
-            },
-            { onSuccess: () => resolve(), onError: reject }
-          );
-        });
-      })
-    );
-
-    const allItems: { category: string; name: string; price: number; sortOrder: number }[] = [];
-    for (const [mealType, items] of Object.entries(menuItems)) {
-      items.forEach((item, idx) => {
-        if (item.name.trim()) {
-          allItems.push({ category: mealType, name: item.name.trim(), price: Math.min(99999, Math.max(0, Number(item.price) || 0)), sortOrder: idx });
-        }
-      });
-    }
-    await new Promise<void>((resolve, reject) => {
-      replaceItems.mutate(
-        { restaurantId, data: { items: allItems } },
-        { onSuccess: () => resolve(), onError: reject }
-      );
-    });
-
-    toast({ title: "تم إكمال الإعداد ✓", description: "منشأتك جاهزة الآن للظهور على المنصة!" });
-    onComplete();
-  };
-
-  const updatePkg = (id: number, field: string, val: string | boolean) =>
-    setPkgEdits((prev) => ({ ...prev, [id]: { ...prev[id], [field]: val } }));
-
-  const addMenuItem = (mealType: string) =>
-    setMenuItems((prev) => ({ ...prev, [mealType]: [...(prev[mealType] ?? []), { name: "", price: "" }] }));
-
-  const updateMenuItem = (mealType: string, idx: number, field: "name" | "price", val: string) =>
-    setMenuItems((prev) => {
-      const arr = [...(prev[mealType] ?? [])];
-      arr[idx] = { ...arr[idx], [field]: val };
-      return { ...prev, [mealType]: arr };
-    });
-
-  const removeMenuItem = (mealType: string, idx: number) =>
-    setMenuItems((prev) => ({
-      ...prev,
-      [mealType]: (prev[mealType] ?? []).filter((_, i) => i !== idx),
-    }));
-
-  const packages = restaurant.packages ?? [];
-
-  return (
-    <div className="space-y-6 animate-in fade-in duration-500">
-
-      {/* Progress Steps */}
-      <div className="flex items-center gap-3">
-        <div className={cn("flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold transition-colors",
-          step === 1 ? "bg-primary text-white" : "bg-emerald-100 text-emerald-700")}>
-          {step === 1 ? <span>1</span> : <CheckCircle2 className="h-4 w-4" />}
-          الهوية البصرية
-        </div>
-        <div className="flex-1 h-px bg-border" />
-        <div className={cn("flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold transition-colors",
-          step === 2 ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>
-          <span>2</span>
-          البكيجات والمنيو
-        </div>
-      </div>
-
-      {/* ── Step 1: Visual Identity ── */}
-      {step === 1 && (
-        <div className="space-y-5">
-          <Card className="rounded-[1.5rem] border-border/60 shadow-sm bg-primary/5 border-primary/20">
-            <CardContent className="p-5 flex gap-3 items-start">
-              <Sparkles className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-              <div>
-                <p className="font-black text-sm text-primary">خطوة 1: الهوية البصرية</p>
-                <p className="text-xs text-muted-foreground mt-0.5 leading-5">
-                  أضف شعار منشأتك وصورها وبيانات التواصل. هذه المعلومات ستظهر للزوار في صفحتك.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Logo */}
-          <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
-            <CardHeader className="border-b px-6 py-4 bg-muted/30">
-              <CardTitle className="font-black text-base">الشعار (Logo) <span className="text-red-500 text-xs mr-1">*</span></CardTitle>
-            </CardHeader>
-            <CardContent className="p-6">
-              <ImageUploadButton
-                onUploaded={setLogoUrl}
-                existingUrl={logoUrl}
-                onRemove={() => setLogoUrl("")}
-                label="ارفع شعار منشأتك"
-                required
-                maxWidth={500}
-                maxHeight={500}
-                fit="contain"
-              />
-            </CardContent>
-          </Card>
-
-          {/* Venue Gallery */}
-          <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
-            <CardHeader className="border-b px-6 py-4 bg-muted/30">
-              <div className="flex items-center justify-between">
-                <CardTitle className="font-black text-base">صور المكان</CardTitle>
-                <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}
-                  disabled={isGalleryUploading} className="rounded-xl gap-1.5 text-xs font-bold border-primary/30 text-primary">
-                  {isGalleryUploading ? (
-                    <div className="w-3 h-3 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
-                  ) : <Upload className="h-3.5 w-3.5" />}
-                  إضافة صورة
-                </Button>
-                <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden"
-                  onChange={(e) => { void handleGalleryFileChange(e); }} />
-              </div>
-            </CardHeader>
-            <CardContent className="p-6">
-              {gallery.length > 0 ? (
-                <div className="grid grid-cols-3 md:grid-cols-4 gap-3">
-                  {gallery.map((img, idx) => (
-                    <div key={idx} className="relative group rounded-xl overflow-hidden aspect-square bg-muted">
-                      <img src={img.url} alt={img.alt} className="w-full h-full object-cover" />
-                      <button onClick={() => setGallery((prev) => prev.filter((_, i) => i !== idx).map((g, i) => ({ ...g, sortOrder: i })))}
-                        className="absolute top-1 left-1 w-6 h-6 rounded-full bg-destructive text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ))}
-                  <button onClick={() => fileInputRef.current?.click()} disabled={isGalleryUploading}
-                    className="rounded-xl border-2 border-dashed border-primary/30 aspect-square flex flex-col items-center justify-center gap-1 text-primary/60 hover:bg-primary/5 transition-all">
-                    <Upload className="w-5 h-5" />
-                    <span className="text-[10px] font-bold">إضافة</span>
-                  </button>
-                </div>
-              ) : (
-                <button onClick={() => fileInputRef.current?.click()} disabled={isGalleryUploading}
-                  className="w-full rounded-2xl border-2 border-dashed border-primary/30 py-10 flex flex-col items-center gap-3 text-muted-foreground hover:bg-primary/5 transition-all">
-                  <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center">
-                    <GalleryHorizontal className="w-6 h-6 text-primary" />
-                  </div>
-                  <p className="font-bold text-sm">اضغط لإضافة صور المكان</p>
-                  <p className="text-xs opacity-60">JPG، PNG، WEBP</p>
-                </button>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Maps + Summary */}
-          <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
-            <CardHeader className="border-b px-6 py-4 bg-muted/30">
-              <CardTitle className="font-black text-base">بيانات الموقع والوصف</CardTitle>
-            </CardHeader>
-            <CardContent className="p-6 space-y-4">
-              <div className="space-y-1.5">
-                <Label className="font-bold text-sm">
-                  رابط خرائط جوجل <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  value={googleMapsUrl} onChange={(e) => setGoogleMapsUrl(e.target.value)}
-                  className="rounded-xl h-11 border-2 text-left" dir="ltr"
-                  placeholder="https://maps.google.com/..."
-                  maxLength={500}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="font-bold text-sm">وصف مختصر</Label>
-                <Textarea
-                  value={summary} onChange={(e) => setSummary(e.target.value.slice(0, 500))}
-                  className="rounded-xl resize-none border-2 min-h-[80px]"
-                  placeholder="نبذة جذابة عن منشأتك..."
-                  maxLength={500}
-                />
-                {summary.length > 350 && (
-                  <p className="text-[10px] text-muted-foreground text-left">{summary.length}/500</p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Button onClick={() => { void goToStep2(); }} disabled={isSavingStep1}
-            className="h-12 px-10 rounded-2xl font-bold text-base shadow-lg shadow-primary/25 gap-2">
-            {isSavingStep1 ? (
-              <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الحفظ...</>
-            ) : (
-              <>التالي: البكيجات والمنيو <ChevronLeft className="h-4 w-4" /></>
-            )}
-          </Button>
-        </div>
-      )}
-
-      {/* ── Step 2: Packages & Menu ── */}
-      {step === 2 && (
-        <div className="space-y-5">
-          <Card className="rounded-[1.5rem] border-border/60 shadow-sm bg-primary/5 border-primary/20">
-            <CardContent className="p-5 flex gap-3 items-start">
-              <UtensilsCrossed className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-              <div>
-                <p className="font-black text-sm text-primary">خطوة 2: البكيجات والمنيو</p>
-                <p className="text-xs text-muted-foreground mt-0.5 leading-5">
-                  أعدّ كل بكيج بصورة ووصف وسعر، ثم أضف عناصر المنيو الكلاسيكي لكل وجبة.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-
-          {packages.map((pkg: MealPackage) => {
-            const meta = MEAL_TYPE_META[pkg.mealType] || { label: pkg.mealType, color: "bg-muted text-foreground" };
-            const edit = pkgEdits[pkg.id] || { title: meta.label, imageUrl: "", shortDescription: "", price: "", isActive: false };
-            const items = menuItems[pkg.mealType] ?? [];
-
-            return (
-              <Card key={pkg.id} className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
-                {/* Package header */}
-                <CardHeader className="border-b px-6 py-4 bg-muted/30">
-                  <div className="flex items-center gap-3">
-                    <span className={cn("text-xs font-bold px-3 py-1 rounded-full", meta.color)}>{meta.label}</span>
-                    <CardTitle className="font-black text-base">{meta.label}</CardTitle>
-                  </div>
-                </CardHeader>
-                <CardContent className="p-6 space-y-5">
-
-                  {/* Package image */}
-                  <div className="space-y-1.5">
-                    <Label className="font-bold text-sm">صورة البكيج</Label>
-                    <ImageUploadButton
-                      onUploaded={(url) => updatePkg(pkg.id, "imageUrl", url)}
-                      existingUrl={edit.imageUrl}
-                      onRemove={() => updatePkg(pkg.id, "imageUrl", "")}
-                      label="ارفع صورة البكيج"
-                      aspectRatio={4 / 3}
-                      maxWidth={800}
-                      maxHeight={600}
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* Title */}
-                    <div className="space-y-1.5">
-                      <Label className="font-bold text-sm">اسم البكيج</Label>
-                      <Input
-                        value={edit.title}
-                        onChange={(e) => updatePkg(pkg.id, "title", e.target.value)}
-                        className="rounded-xl h-11 border-2"
-                        placeholder={meta.label}
-                      />
-                    </div>
-                    {/* Price */}
-                    <div className="space-y-1.5">
-                      <Label className="font-bold text-sm">السعر (ريال)</Label>
-                      <Input
-                        type="number" value={edit.price}
-                        onChange={(e) => updatePkg(pkg.id, "price", e.target.value)}
-                        className="rounded-xl h-11 border-2 font-bold"
-                        placeholder="0"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Description */}
-                  <div className="space-y-1.5">
-                    <Label className="font-bold text-sm">الوصف</Label>
-                    <Textarea
-                      value={edit.shortDescription}
-                      onChange={(e) => updatePkg(pkg.id, "shortDescription", e.target.value)}
-                      className="rounded-xl resize-none border-2 min-h-[72px]"
-                      placeholder={`وصف ${meta.label} ومحتوياتها...`}
-                    />
-                  </div>
-
-                  {/* Active toggle */}
-                  <div className="flex items-center justify-between py-1 border-t border-border/60 pt-4">
-                    <div>
-                      <Label className="font-bold text-sm cursor-pointer">تفعيل هذا البكيج؟</Label>
-                      <p className="text-xs text-muted-foreground mt-0.5">يجعله ظاهراً للزوار فور الاعتماد</p>
-                    </div>
-                    <Switch checked={edit.isActive} onCheckedChange={(v) => updatePkg(pkg.id, "isActive", v)} />
-                  </div>
-
-                  {/* Classic Menu Items */}
-                  <div className="border-t border-border/60 pt-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <Label className="font-bold text-sm">المنيو الكلاسيكي</Label>
-                        <p className="text-xs text-muted-foreground">عناصر الطبق مع أسعارها (اختياري)</p>
-                      </div>
-                      <Button variant="outline" size="sm" onClick={() => addMenuItem(pkg.mealType)}
-                        className="rounded-xl gap-1.5 text-xs font-bold border-primary/30 text-primary">
-                        <Plus className="h-3.5 w-3.5" /> إضافة
-                      </Button>
-                    </div>
-                    {items.length > 0 && (
-                      <div className="space-y-2">
-                        {items.map((item, idx) => (
-                          <div key={idx} className="flex items-center gap-2">
-                            <Input
-                              value={item.name}
-                              onChange={(e) => updateMenuItem(pkg.mealType, idx, "name", e.target.value)}
-                              className="rounded-xl h-10 border-2 text-sm flex-1"
-                              placeholder="اسم الطبق"
-                            />
-                            <Input
-                              type="number" value={item.price}
-                              onChange={(e) => updateMenuItem(pkg.mealType, idx, "price", e.target.value)}
-                              className="rounded-xl h-10 border-2 text-sm w-24 font-bold text-left"
-                              placeholder="السعر" dir="ltr"
-                            />
-                            <button onClick={() => removeMenuItem(pkg.mealType, idx)}
-                              className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0">
-                              <X className="h-4 w-4" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {items.length === 0 && (
-                      <p className="text-xs text-muted-foreground py-2">لا توجد عناصر — اضغط "إضافة" لإضافة أصناف من المنيو</p>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-
-          <div className="flex gap-3">
-            <Button onClick={() => { void completeSetup(); }} disabled={isSavingStep2}
-              className="h-12 px-10 rounded-2xl font-bold text-base shadow-lg shadow-primary/25 gap-2">
-              {isSavingStep2 ? (
-                <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الحفظ...</>
-              ) : (
-                <><CheckCircle2 className="h-4 w-4" /> إتمام الإعداد</>
-              )}
-            </Button>
-            <Button variant="outline" onClick={() => setStep(1)} className="h-12 px-6 rounded-2xl font-bold gap-2">
-              <ChevronRight className="h-4 w-4" /> السابق
-            </Button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ================================================================== */
-/* LOCKED FIELD                                                         */
-/* ================================================================== */
 function LockedField({ label, value, icon }: { label: string; value: string; icon?: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1">

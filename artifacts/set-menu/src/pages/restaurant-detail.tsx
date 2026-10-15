@@ -6,6 +6,8 @@ import { Heart, MapPin, Phone, Share2, CheckCircle2, Star, UtensilsCrossed, Sun,
 import { useFavorites } from "@/hooks/use-favorites";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n";
+import { branchCuisine, branchName, branchSummary, noTranslate } from "@/lib/branch-locale";
 import { useVisitorAuth } from "@/components/visitor-auth";
 import { useCurrency } from "@/lib/currency-context";
 
@@ -59,7 +61,7 @@ export default function RestaurantDetail() {
   const { id } = useParams();
   const [, navigate] = useLocation();
   const restaurantId = parseInt(id || "0", 10);
-  const { data: restaurant, isLoading, isError } = useGetRestaurant(restaurantId, { query: { enabled: !!restaurantId, queryKey: getGetRestaurantQueryKey(restaurantId) } });
+  const { data: restaurant, isLoading, isError } = useGetRestaurant(restaurantId, { request: { cache: "no-cache" }, query: { enabled: !!restaurantId, queryKey: getGetRestaurantQueryKey(restaurantId) } });
   const { data: restaurantAds } = useListAds({ restaurantId }, { query: { enabled: !!restaurantId, queryKey: getListAdsQueryKey({ restaurantId }) } });
   const { toggleFavorite, isFavorite } = useFavorites();
   const recordEvent = useRecordRestaurantEvent();
@@ -68,6 +70,7 @@ export default function RestaurantDetail() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { formatPrice } = useCurrency();
+  const { language, t } = useLanguage();
   const [ratingOpen, setRatingOpen] = useState(false);
   const [hoverStar, setHoverStar] = useState(0);
   const [hasRated, setHasRated] = useState(() => !!sessionStorage.getItem(`rated-${restaurantId}`));
@@ -138,7 +141,10 @@ export default function RestaurantDetail() {
 
   const fav = isFavorite(restaurant.id);
   const isCafe = restaurant.kind === "cafe";
-  const cuisineLabel = restaurant.cuisineType || (isCafe ? "مقهى" : "مطعم");
+  const displayName = branchName(restaurant, language);
+  const displaySummary = branchSummary(restaurant, language);
+  const cuisinePick = branchCuisine(restaurant, language);
+  const cuisineLabel = cuisinePick.isAuthoredEn ? cuisinePick.text : t(cuisinePick.text || (isCafe ? "مقهى" : "مطعم"));
 
   const handleAction = (type: "call" | "location" | "share") => {
     recordEvent.mutate({ restaurantId: restaurant.id, data: { eventType: type } });
@@ -148,7 +154,7 @@ export default function RestaurantDetail() {
       window.open(restaurant.googleMapsUrl, "_blank");
     } else if (type === "share") {
       if (navigator.share) {
-        navigator.share({ title: restaurant.name, text: `شاهد عروض سيت منيو في ${restaurant.name}`, url: window.location.href }).catch(() => { /* user cancelled */ });
+        navigator.share({ title: displayName, text: `شاهد عروض سيت منيو في ${displayName}`, url: window.location.href }).catch(() => { /* user cancelled */ });
       } else {
         // Fallback: show share sheet
         setShareSheetOpen(true);
@@ -188,7 +194,7 @@ export default function RestaurantDetail() {
           {restaurant.logoUrl && (
             <img src={restaurant.logoUrl} alt="" className="w-7 h-7 rounded-lg object-cover border border-gray-100 shrink-0" />
           )}
-          <span className="font-black text-sm truncate flex-1">{restaurant.name}</span>
+          <span className="font-black text-sm truncate flex-1" {...noTranslate}>{displayName}</span>
           <button
             onClick={() => toggleFavorite(restaurant.id)}
             className={cn("w-8 h-8 rounded-xl flex items-center justify-center transition-all shrink-0",
@@ -204,7 +210,7 @@ export default function RestaurantDetail() {
         const heroSlides = restaurant.venueGallery && restaurant.venueGallery.length > 0
           ? restaurant.venueGallery
           : restaurant.logoUrl
-            ? [{ url: restaurant.logoUrl, alt: restaurant.name, sortOrder: 0 }]
+            ? [{ url: restaurant.logoUrl, alt: displayName, sortOrder: 0 }]
             : [];
         return (
           <HeroCover
@@ -219,7 +225,7 @@ export default function RestaurantDetail() {
             onRating={() => {
               if (!hasRated) requireVerification(() => setRatingOpen(true), "تحقق من رقم جوالك قبل إضافة تقييمك.");
             }}
-            onImageClick={(idx) => openLightbox(heroSlides.map((s) => ({ url: s.url, alt: s.alt ?? restaurant.name })), idx)}
+            onImageClick={(idx) => openLightbox(heroSlides.map((s) => ({ url: s.url, alt: s.alt ?? displayName })), idx)}
           />
         );
       })()}
@@ -232,28 +238,28 @@ export default function RestaurantDetail() {
           {/* Logo */}
           <div className="w-12 h-12 rounded-xl overflow-hidden border border-gray-100 shadow-sm shrink-0 bg-gray-100">
             {restaurant.logoUrl ? (
-              <img src={restaurant.logoUrl} alt={restaurant.name} loading="lazy" className="w-full h-full object-cover" />
+              <img src={restaurant.logoUrl} alt={displayName} loading="lazy" className="w-full h-full object-cover" />
             ) : (
               <div className="w-full h-full flex items-center justify-center bg-primary/10 text-primary font-black text-lg">
-                {restaurant.name?.charAt(0) ?? "؟"}
+                {displayName.charAt(0) || "؟"}
               </div>
             )}
           </div>
 
           {/* Name + cuisine + city */}
           <div className="flex-1 min-w-0">
-            <h1 className="font-black text-lg leading-tight truncate">{restaurant.name}</h1>
+            <h1 className="font-black text-lg leading-tight truncate" {...noTranslate}>{displayName}</h1>
             <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
               <span className={cn(
                 "text-[11px] font-bold px-2 py-0.5 rounded-full",
                 isCafe ? "bg-amber-100 text-amber-700" : "bg-primary/10 text-primary"
-              )}>
+              )} {...(cuisinePick.isAuthoredEn ? noTranslate : {})}>
                 {cuisineLabel}
               </span>
               {restaurant.cityNameAr && (
                 <span className="text-[11px] text-muted-foreground flex items-center gap-0.5">
                   <MapPin className="h-2.5 w-2.5" />
-                  {restaurant.cityNameAr}
+                  <span {...noTranslate}>{(language === "en" && restaurant.cityNameEn?.trim()) || restaurant.cityNameAr}</span>
                 </span>
               )}
             </div>
@@ -297,8 +303,8 @@ export default function RestaurantDetail() {
         </div>
 
         {/* Description */}
-        {restaurant.summary ? (
-          <p className="text-gray-400 text-[11px] leading-relaxed mt-2.5 line-clamp-2">{restaurant.summary}</p>
+        {displaySummary ? (
+          <p className="text-gray-400 text-[11px] leading-relaxed mt-2.5 line-clamp-2" {...noTranslate}>{displaySummary}</p>
         ) : null}
       </div>
 
@@ -435,7 +441,7 @@ export default function RestaurantDetail() {
             <div className="grid grid-cols-3 gap-4">
               {/* WhatsApp */}
               <a
-                href={`https://wa.me/?text=${encodeURIComponent(`${restaurant.name} — شاهد العروض على سيت منيو: ${window.location.href}`)}`}
+                href={`https://wa.me/?text=${encodeURIComponent(`${displayName} — شاهد العروض على سيت منيو: ${window.location.href}`)}`}
                 target="_blank" rel="noopener noreferrer"
                 className="flex flex-col items-center gap-2 p-3 rounded-2xl hover:bg-green-50 transition-colors"
                 onClick={() => setShareSheetOpen(false)}
@@ -447,7 +453,7 @@ export default function RestaurantDetail() {
               </a>
               {/* Twitter/X */}
               <a
-                href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`${restaurant.name} على سيت منيو`)}&url=${encodeURIComponent(window.location.href)}`}
+                href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`${displayName} على سيت منيو`)}&url=${encodeURIComponent(window.location.href)}`}
                 target="_blank" rel="noopener noreferrer"
                 className="flex flex-col items-center gap-2 p-3 rounded-2xl hover:bg-gray-50 transition-colors"
                 onClick={() => setShareSheetOpen(false)}

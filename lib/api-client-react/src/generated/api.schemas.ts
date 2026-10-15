@@ -456,6 +456,9 @@ export const BranchSummaryVenueType = {
 } as const;
 
 export interface BranchSummary {
+  nameEn?: string | null;
+  summaryEn?: string | null;
+  cuisineTypeEn?: string | null;
   id: number;
   name: string;
   email?: string | null;
@@ -509,6 +512,9 @@ export type OwnerBranchDetailAnalytics = {
 };
 
 export interface OwnerBranchDetail {
+  nameEn?: string | null;
+  summaryEn?: string | null;
+  cuisineTypeEn?: string | null;
   id: number;
   name?: string | null;
   kind: RestaurantKind;
@@ -550,6 +556,12 @@ export const UpdateOwnerBranchProfileRequestVenueType = {
 } as const;
 
 export interface UpdateOwnerBranchProfileRequest {
+  /** @maxLength 100 */
+  nameEn?: string | null;
+  /** @maxLength 500 */
+  summaryEn?: string | null;
+  /** @maxLength 100 */
+  cuisineTypeEn?: string | null;
   /** @maxLength 100 */
   name?: string;
   /** @maxLength 254 */
@@ -742,6 +754,17 @@ export const CreateBranchRequestVenueType = {
 } as const;
 
 export interface CreateBranchRequest {
+  /** @maxLength 100 */
+  nameEn?: string | null;
+  /** @maxLength 500 */
+  summaryEn?: string | null;
+  /** @maxLength 100 */
+  cuisineTypeEn?: string | null;
+  /** @maxLength 500 */
+  summary?: string;
+  /** @maxLength 100 */
+  cuisineType?: string;
+  /** @maxLength 100 */
   name: string;
   cityId: number;
   kind?: RestaurantKind;
@@ -776,6 +799,9 @@ export const RestaurantCardVenueType = {
 } as const;
 
 export interface RestaurantCard {
+  nameEn?: string | null;
+  summaryEn?: string | null;
+  cuisineTypeEn?: string | null;
   id: number;
   cityId: number;
   cityNameAr: string;
@@ -848,6 +874,12 @@ export const UpdateRestaurantProfileRequestVenueType = {
 } as const;
 
 export interface UpdateRestaurantProfileRequest {
+  /** @maxLength 100 */
+  nameEn?: string | null;
+  /** @maxLength 500 */
+  summaryEn?: string | null;
+  /** @maxLength 100 */
+  cuisineTypeEn?: string | null;
   /**
    * Restaurant display name (must be unique)
    * @maxLength 100

@@ -9,6 +9,12 @@ import type { RestaurantKind } from "./restaurantKind";
 import type { UpdateRestaurantProfileRequestVenueType } from "./updateRestaurantProfileRequestVenueType";
 
 export interface UpdateRestaurantProfileRequest {
+  /** @maxLength 100 */
+  nameEn?: string | null;
+  /** @maxLength 500 */
+  summaryEn?: string | null;
+  /** @maxLength 100 */
+  cuisineTypeEn?: string | null;
   /**
    * Restaurant display name (must be unique)
    * @maxLength 100

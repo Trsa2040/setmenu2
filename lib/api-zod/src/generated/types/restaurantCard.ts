@@ -10,6 +10,9 @@ import type { RestaurantCardVenueType } from "./restaurantCardVenueType";
 import type { RestaurantKind } from "./restaurantKind";
 
 export interface RestaurantCard {
+  nameEn?: string | null;
+  summaryEn?: string | null;
+  cuisineTypeEn?: string | null;
   id: number;
   cityId: number;
   cityNameAr: string;
