@@ -8,6 +8,14 @@
 import type { MealType } from "./mealType";
 
 export interface CreateMealPackageRequest {
+  /** @maxLength 100 */
+  titleEn?: string | null;
+  /** @maxLength 300 */
+  shortDescriptionEn?: string | null;
+  /** @maxLength 1000 */
+  ingredients?: string | null;
+  /** @maxLength 1000 */
+  ingredientsEn?: string | null;
   mealType: MealType;
   title?: string;
   imageUrl?: string;

@@ -5,7 +5,7 @@ import { Heart, Star, Store, Check, Navigation, X, Search, ChevronLeft, ChevronU
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
-import { branchName, branchSummary, noTranslate } from "@/lib/branch-locale";
+import { branchName, branchSummary, noTranslate, localized } from "@/lib/branch-locale";
 import { useLanguage } from "@/lib/i18n";
 import { useCurrency } from "@/lib/currency-context";
 
@@ -481,8 +481,8 @@ export default function Cafes() {
                                   <span className="text-white/50 text-xs font-bold whitespace-nowrap shrink-0">غير متاح</span>
                                 )}
                               </div>
-                              {pkg?.shortDescription && (
-                                <p className="text-white/80 text-[11px] leading-relaxed mt-0.5 line-clamp-2 drop-shadow">{pkg.shortDescription}</p>
+                              {pkg && localized(pkg.shortDescription, pkg.shortDescriptionEn, language) && (
+                                <p className="text-white/80 text-[11px] leading-relaxed mt-0.5 line-clamp-2 drop-shadow" data-no-translate="" translate="no">{localized(pkg.shortDescription, pkg.shortDescriptionEn, language)}</p>
                               )}
                             </div>
                           </div>

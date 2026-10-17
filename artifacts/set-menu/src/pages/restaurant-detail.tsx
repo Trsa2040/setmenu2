@@ -6,10 +6,11 @@ import { Heart, MapPin, Phone, Share2, CheckCircle2, Star, UtensilsCrossed, Sun,
 import { useFavorites } from "@/hooks/use-favorites";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { useLanguage } from "@/lib/i18n";
-import { branchCuisine, branchName, branchSummary, noTranslate } from "@/lib/branch-locale";
+import { useLanguage, type AppLanguage } from "@/lib/i18n";
+import { branchCuisine, branchName, branchSummary, localized, noTranslate } from "@/lib/branch-locale";
 import { useVisitorAuth } from "@/components/visitor-auth";
 import { useCurrency } from "@/lib/currency-context";
+import type { MealPackage } from "@workspace/api-client-react";
 
 const MEAL_META: Record<string, { label: string; icon: typeof Sun; bg: string; badge: string }> = {
   breakfast: { label: "فطور", icon: Sun, bg: "bg-amber-50", badge: "bg-amber-100 text-amber-700" },
@@ -352,7 +353,7 @@ export default function RestaurantDetail() {
                       style={{ scrollbarWidth: "none" }}
                     >
                       {packages.map((pkg) => (
-                        <PackageCard key={pkg.id} pkg={pkg} />
+                        <PackageCard key={pkg.id} pkg={pkg} language={language} />
                       ))}
                     </div>
                   )}
@@ -386,8 +387,19 @@ export default function RestaurantDetail() {
                   </div>
                   <ul className="px-5 divide-y divide-gray-50">
                     {items.map((item) => (
-                      <li key={item.id} className="flex items-center justify-between py-3 gap-3">
-                        <span className="font-bold text-sm text-gray-800">{item.name}</span>
+                      <li key={item.id} data-testid={`menu-item-${item.id}`} className="flex items-start justify-between py-3 gap-3">
+                        <div className="min-w-0 flex-1" {...noTranslate}>
+                          <span className="font-bold text-sm text-gray-800 block">{localized(item.name, item.nameEn, language)}</span>
+                          {localized(item.description, item.descriptionEn, language) && (
+                            <p className="text-xs text-gray-500 leading-relaxed mt-0.5">{localized(item.description, item.descriptionEn, language)}</p>
+                          )}
+                          {localized(item.ingredients, item.ingredientsEn, language) && (
+                            <p className="text-[11px] text-gray-400 leading-relaxed mt-0.5">
+                              <span className="font-bold">{language === "en" ? "Ingredients: " : "المكونات: "}</span>
+                              {localized(item.ingredients, item.ingredientsEn, language)}
+                            </p>
+                          )}
+                        </div>
                         <span className="font-black text-primary text-sm whitespace-nowrap shrink-0">{formatPrice(Number(item.price))}</span>
                       </li>
                     ))}
@@ -675,38 +687,33 @@ function HeroCover({
   );
 }
 
-function PackageCard({ pkg }: {
-  pkg: { id: number; title: string; imageUrl: string; price: number; shortDescription: string };
-}) {
+function PackageCard({ pkg, language }: { pkg: MealPackage; language: AppLanguage }) {
   const { formatPrice } = useCurrency();
+  const title = localized(pkg.title, pkg.titleEn, language);
+  const desc = localized(pkg.shortDescription, pkg.shortDescriptionEn, language);
+  const ingredients = localized(pkg.ingredients, pkg.ingredientsEn, language);
   return (
     <div
+      data-testid={`card-package-${pkg.id}`}
       className="snap-start shrink-0 relative rounded-[1.5rem] overflow-hidden shadow-lg"
       style={{ width: 200, aspectRatio: "3/4" }}
     >
       {pkg.imageUrl ? (
-        <img src={pkg.imageUrl} alt={pkg.title} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+        <img src={pkg.imageUrl} alt={title} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
       ) : (
-        <div className="absolute inset-0 bg-gray-200 flex items-center justify-center text-5xl">🍽️</div>
+        <div className="absolute inset-0 bg-gray-200 flex items-center justify-center"><UtensilsCrossed className="h-10 w-10 text-gray-400" /></div>
       )}
-
-      {/* Subtle black gradient */}
       <div
         className="absolute inset-0 pointer-events-none"
-        style={{ background: "linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 45%, transparent 70%)" }}
+        style={{ background: "linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.2) 50%, transparent 75%)" }}
       />
-
-      {/* Text */}
-      <div className="absolute bottom-0 left-0 right-0 px-4 pb-2" dir="rtl">
+      <div className="absolute bottom-0 left-0 right-0 px-4 pb-2" dir={language === "en" ? "ltr" : "rtl"} {...noTranslate}>
         <div className="flex items-end justify-between gap-2">
-          <h4 className="font-black text-white text-base leading-snug drop-shadow-md">{pkg.title}</h4>
+          <h4 className="font-black text-white text-base leading-snug drop-shadow-md">{title}</h4>
           <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{formatPrice(pkg.price)}</span>
         </div>
-        {pkg.shortDescription ? (
-          <p className="text-white/80 text-[11px] leading-relaxed mt-0.5 line-clamp-2 drop-shadow">
-            {pkg.shortDescription}
-          </p>
-        ) : null}
+        {desc ? <p className="text-white/80 text-[11px] leading-relaxed mt-0.5 line-clamp-2 drop-shadow">{desc}</p> : null}
+        {ingredients ? <p className="text-white/65 text-[10px] leading-relaxed mt-0.5 line-clamp-2 drop-shadow">{ingredients}</p> : null}
       </div>
     </div>
   );

@@ -464,6 +464,14 @@ export const ListRestaurantsQueryParams = zod.object({
   sort: zod.enum(["popular", "rating", "newest", "name"]).optional(),
 });
 
+export const listRestaurantsResponsePackagesItemTitleEnMax = 100;
+
+export const listRestaurantsResponsePackagesItemShortDescriptionEnMax = 300;
+
+export const listRestaurantsResponsePackagesItemIngredientsMax = 1000;
+
+export const listRestaurantsResponsePackagesItemIngredientsEnMax = 1000;
+
 export const ListRestaurantsResponseItem = zod.object({
   nameEn: zod.string().nullish(),
   summaryEn: zod.string().nullish(),
@@ -492,6 +500,22 @@ export const ListRestaurantsResponseItem = zod.object({
     ),
   packages: zod.array(
     zod.object({
+      titleEn: zod
+        .string()
+        .max(listRestaurantsResponsePackagesItemTitleEnMax)
+        .nullish(),
+      shortDescriptionEn: zod
+        .string()
+        .max(listRestaurantsResponsePackagesItemShortDescriptionEnMax)
+        .nullish(),
+      ingredients: zod
+        .string()
+        .max(listRestaurantsResponsePackagesItemIngredientsMax)
+        .nullish(),
+      ingredientsEn: zod
+        .string()
+        .max(listRestaurantsResponsePackagesItemIngredientsEnMax)
+        .nullish(),
       id: zod.number(),
       restaurantId: zod.number(),
       mealType: zod.enum([
@@ -519,6 +543,24 @@ export const ListRestaurantsResponse = zod.array(ListRestaurantsResponseItem);
 export const GetRestaurantParams = zod.object({
   restaurantId: zod.coerce.number(),
 });
+
+export const getRestaurantResponseOnePackagesItemTitleEnMax = 100;
+
+export const getRestaurantResponseOnePackagesItemShortDescriptionEnMax = 300;
+
+export const getRestaurantResponseOnePackagesItemIngredientsMax = 1000;
+
+export const getRestaurantResponseOnePackagesItemIngredientsEnMax = 1000;
+
+export const getRestaurantResponseTwoMenuItemsItemNameEnMax = 100;
+
+export const getRestaurantResponseTwoMenuItemsItemDescriptionMax = 500;
+
+export const getRestaurantResponseTwoMenuItemsItemDescriptionEnMax = 500;
+
+export const getRestaurantResponseTwoMenuItemsItemIngredientsMax = 1000;
+
+export const getRestaurantResponseTwoMenuItemsItemIngredientsEnMax = 1000;
 
 export const GetRestaurantResponse = zod
   .object({
@@ -549,6 +591,22 @@ export const GetRestaurantResponse = zod
       ),
     packages: zod.array(
       zod.object({
+        titleEn: zod
+          .string()
+          .max(getRestaurantResponseOnePackagesItemTitleEnMax)
+          .nullish(),
+        shortDescriptionEn: zod
+          .string()
+          .max(getRestaurantResponseOnePackagesItemShortDescriptionEnMax)
+          .nullish(),
+        ingredients: zod
+          .string()
+          .max(getRestaurantResponseOnePackagesItemIngredientsMax)
+          .nullish(),
+        ingredientsEn: zod
+          .string()
+          .max(getRestaurantResponseOnePackagesItemIngredientsEnMax)
+          .nullish(),
         id: zod.number(),
         restaurantId: zod.number(),
         mealType: zod.enum([
@@ -588,6 +646,26 @@ export const GetRestaurantResponse = zod
       ),
       menuItems: zod.array(
         zod.object({
+          nameEn: zod
+            .string()
+            .max(getRestaurantResponseTwoMenuItemsItemNameEnMax)
+            .nullish(),
+          description: zod
+            .string()
+            .max(getRestaurantResponseTwoMenuItemsItemDescriptionMax)
+            .nullish(),
+          descriptionEn: zod
+            .string()
+            .max(getRestaurantResponseTwoMenuItemsItemDescriptionEnMax)
+            .nullish(),
+          ingredients: zod
+            .string()
+            .max(getRestaurantResponseTwoMenuItemsItemIngredientsMax)
+            .nullish(),
+          ingredientsEn: zod
+            .string()
+            .max(getRestaurantResponseTwoMenuItemsItemIngredientsEnMax)
+            .nullish(),
           id: zod.number(),
           restaurantId: zod.number(),
           category: zod.string(),
@@ -708,6 +786,24 @@ export const UpdateRestaurantProfileBody = zod.object({
   longitude: zod.number().optional(),
 });
 
+export const updateRestaurantProfileResponseOnePackagesItemTitleEnMax = 100;
+
+export const updateRestaurantProfileResponseOnePackagesItemShortDescriptionEnMax = 300;
+
+export const updateRestaurantProfileResponseOnePackagesItemIngredientsMax = 1000;
+
+export const updateRestaurantProfileResponseOnePackagesItemIngredientsEnMax = 1000;
+
+export const updateRestaurantProfileResponseTwoMenuItemsItemNameEnMax = 100;
+
+export const updateRestaurantProfileResponseTwoMenuItemsItemDescriptionMax = 500;
+
+export const updateRestaurantProfileResponseTwoMenuItemsItemDescriptionEnMax = 500;
+
+export const updateRestaurantProfileResponseTwoMenuItemsItemIngredientsMax = 1000;
+
+export const updateRestaurantProfileResponseTwoMenuItemsItemIngredientsEnMax = 1000;
+
 export const UpdateRestaurantProfileResponse = zod
   .object({
     nameEn: zod.string().nullish(),
@@ -737,6 +833,24 @@ export const UpdateRestaurantProfileResponse = zod
       ),
     packages: zod.array(
       zod.object({
+        titleEn: zod
+          .string()
+          .max(updateRestaurantProfileResponseOnePackagesItemTitleEnMax)
+          .nullish(),
+        shortDescriptionEn: zod
+          .string()
+          .max(
+            updateRestaurantProfileResponseOnePackagesItemShortDescriptionEnMax,
+          )
+          .nullish(),
+        ingredients: zod
+          .string()
+          .max(updateRestaurantProfileResponseOnePackagesItemIngredientsMax)
+          .nullish(),
+        ingredientsEn: zod
+          .string()
+          .max(updateRestaurantProfileResponseOnePackagesItemIngredientsEnMax)
+          .nullish(),
         id: zod.number(),
         restaurantId: zod.number(),
         mealType: zod.enum([
@@ -776,6 +890,30 @@ export const UpdateRestaurantProfileResponse = zod
       ),
       menuItems: zod.array(
         zod.object({
+          nameEn: zod
+            .string()
+            .max(updateRestaurantProfileResponseTwoMenuItemsItemNameEnMax)
+            .nullish(),
+          description: zod
+            .string()
+            .max(updateRestaurantProfileResponseTwoMenuItemsItemDescriptionMax)
+            .nullish(),
+          descriptionEn: zod
+            .string()
+            .max(
+              updateRestaurantProfileResponseTwoMenuItemsItemDescriptionEnMax,
+            )
+            .nullish(),
+          ingredients: zod
+            .string()
+            .max(updateRestaurantProfileResponseTwoMenuItemsItemIngredientsMax)
+            .nullish(),
+          ingredientsEn: zod
+            .string()
+            .max(
+              updateRestaurantProfileResponseTwoMenuItemsItemIngredientsEnMax,
+            )
+            .nullish(),
           id: zod.number(),
           restaurantId: zod.number(),
           category: zod.string(),
@@ -851,6 +989,24 @@ export const ReplaceRestaurantGalleryBody = zod.object({
   ),
 });
 
+export const replaceRestaurantGalleryResponseOnePackagesItemTitleEnMax = 100;
+
+export const replaceRestaurantGalleryResponseOnePackagesItemShortDescriptionEnMax = 300;
+
+export const replaceRestaurantGalleryResponseOnePackagesItemIngredientsMax = 1000;
+
+export const replaceRestaurantGalleryResponseOnePackagesItemIngredientsEnMax = 1000;
+
+export const replaceRestaurantGalleryResponseTwoMenuItemsItemNameEnMax = 100;
+
+export const replaceRestaurantGalleryResponseTwoMenuItemsItemDescriptionMax = 500;
+
+export const replaceRestaurantGalleryResponseTwoMenuItemsItemDescriptionEnMax = 500;
+
+export const replaceRestaurantGalleryResponseTwoMenuItemsItemIngredientsMax = 1000;
+
+export const replaceRestaurantGalleryResponseTwoMenuItemsItemIngredientsEnMax = 1000;
+
 export const ReplaceRestaurantGalleryResponse = zod
   .object({
     nameEn: zod.string().nullish(),
@@ -880,6 +1036,24 @@ export const ReplaceRestaurantGalleryResponse = zod
       ),
     packages: zod.array(
       zod.object({
+        titleEn: zod
+          .string()
+          .max(replaceRestaurantGalleryResponseOnePackagesItemTitleEnMax)
+          .nullish(),
+        shortDescriptionEn: zod
+          .string()
+          .max(
+            replaceRestaurantGalleryResponseOnePackagesItemShortDescriptionEnMax,
+          )
+          .nullish(),
+        ingredients: zod
+          .string()
+          .max(replaceRestaurantGalleryResponseOnePackagesItemIngredientsMax)
+          .nullish(),
+        ingredientsEn: zod
+          .string()
+          .max(replaceRestaurantGalleryResponseOnePackagesItemIngredientsEnMax)
+          .nullish(),
         id: zod.number(),
         restaurantId: zod.number(),
         mealType: zod.enum([
@@ -919,6 +1093,30 @@ export const ReplaceRestaurantGalleryResponse = zod
       ),
       menuItems: zod.array(
         zod.object({
+          nameEn: zod
+            .string()
+            .max(replaceRestaurantGalleryResponseTwoMenuItemsItemNameEnMax)
+            .nullish(),
+          description: zod
+            .string()
+            .max(replaceRestaurantGalleryResponseTwoMenuItemsItemDescriptionMax)
+            .nullish(),
+          descriptionEn: zod
+            .string()
+            .max(
+              replaceRestaurantGalleryResponseTwoMenuItemsItemDescriptionEnMax,
+            )
+            .nullish(),
+          ingredients: zod
+            .string()
+            .max(replaceRestaurantGalleryResponseTwoMenuItemsItemIngredientsMax)
+            .nullish(),
+          ingredientsEn: zod
+            .string()
+            .max(
+              replaceRestaurantGalleryResponseTwoMenuItemsItemIngredientsEnMax,
+            )
+            .nullish(),
           id: zod.number(),
           restaurantId: zod.number(),
           category: zod.string(),
@@ -994,6 +1192,24 @@ export const ReplaceMenuGalleryBody = zod.object({
   ),
 });
 
+export const replaceMenuGalleryResponseOnePackagesItemTitleEnMax = 100;
+
+export const replaceMenuGalleryResponseOnePackagesItemShortDescriptionEnMax = 300;
+
+export const replaceMenuGalleryResponseOnePackagesItemIngredientsMax = 1000;
+
+export const replaceMenuGalleryResponseOnePackagesItemIngredientsEnMax = 1000;
+
+export const replaceMenuGalleryResponseTwoMenuItemsItemNameEnMax = 100;
+
+export const replaceMenuGalleryResponseTwoMenuItemsItemDescriptionMax = 500;
+
+export const replaceMenuGalleryResponseTwoMenuItemsItemDescriptionEnMax = 500;
+
+export const replaceMenuGalleryResponseTwoMenuItemsItemIngredientsMax = 1000;
+
+export const replaceMenuGalleryResponseTwoMenuItemsItemIngredientsEnMax = 1000;
+
 export const ReplaceMenuGalleryResponse = zod
   .object({
     nameEn: zod.string().nullish(),
@@ -1023,6 +1239,22 @@ export const ReplaceMenuGalleryResponse = zod
       ),
     packages: zod.array(
       zod.object({
+        titleEn: zod
+          .string()
+          .max(replaceMenuGalleryResponseOnePackagesItemTitleEnMax)
+          .nullish(),
+        shortDescriptionEn: zod
+          .string()
+          .max(replaceMenuGalleryResponseOnePackagesItemShortDescriptionEnMax)
+          .nullish(),
+        ingredients: zod
+          .string()
+          .max(replaceMenuGalleryResponseOnePackagesItemIngredientsMax)
+          .nullish(),
+        ingredientsEn: zod
+          .string()
+          .max(replaceMenuGalleryResponseOnePackagesItemIngredientsEnMax)
+          .nullish(),
         id: zod.number(),
         restaurantId: zod.number(),
         mealType: zod.enum([
@@ -1062,6 +1294,26 @@ export const ReplaceMenuGalleryResponse = zod
       ),
       menuItems: zod.array(
         zod.object({
+          nameEn: zod
+            .string()
+            .max(replaceMenuGalleryResponseTwoMenuItemsItemNameEnMax)
+            .nullish(),
+          description: zod
+            .string()
+            .max(replaceMenuGalleryResponseTwoMenuItemsItemDescriptionMax)
+            .nullish(),
+          descriptionEn: zod
+            .string()
+            .max(replaceMenuGalleryResponseTwoMenuItemsItemDescriptionEnMax)
+            .nullish(),
+          ingredients: zod
+            .string()
+            .max(replaceMenuGalleryResponseTwoMenuItemsItemIngredientsMax)
+            .nullish(),
+          ingredientsEn: zod
+            .string()
+            .max(replaceMenuGalleryResponseTwoMenuItemsItemIngredientsEnMax)
+            .nullish(),
           id: zod.number(),
           restaurantId: zod.number(),
           category: zod.string(),
@@ -1162,7 +1414,28 @@ export const ListMenuItemsQueryParams = zod.object({
   category: zod.enum(["breakfast", "lunch", "dinner", "general"]).optional(),
 });
 
+export const listMenuItemsResponseNameEnMax = 100;
+
+export const listMenuItemsResponseDescriptionMax = 500;
+
+export const listMenuItemsResponseDescriptionEnMax = 500;
+
+export const listMenuItemsResponseIngredientsMax = 1000;
+
+export const listMenuItemsResponseIngredientsEnMax = 1000;
+
 export const ListMenuItemsResponseItem = zod.object({
+  nameEn: zod.string().max(listMenuItemsResponseNameEnMax).nullish(),
+  description: zod.string().max(listMenuItemsResponseDescriptionMax).nullish(),
+  descriptionEn: zod
+    .string()
+    .max(listMenuItemsResponseDescriptionEnMax)
+    .nullish(),
+  ingredients: zod.string().max(listMenuItemsResponseIngredientsMax).nullish(),
+  ingredientsEn: zod
+    .string()
+    .max(listMenuItemsResponseIngredientsEnMax)
+    .nullish(),
   id: zod.number(),
   restaurantId: zod.number(),
   category: zod.string(),
@@ -1179,11 +1452,41 @@ export const ReplaceMenuItemsParams = zod.object({
   restaurantId: zod.coerce.number(),
 });
 
+export const replaceMenuItemsBodyItemsItemNameEnMax = 100;
+
+export const replaceMenuItemsBodyItemsItemDescriptionMax = 500;
+
+export const replaceMenuItemsBodyItemsItemDescriptionEnMax = 500;
+
+export const replaceMenuItemsBodyItemsItemIngredientsMax = 1000;
+
+export const replaceMenuItemsBodyItemsItemIngredientsEnMax = 1000;
+
 export const replaceMenuItemsBodyItemsItemPriceMin = 0;
 
 export const ReplaceMenuItemsBody = zod.object({
   items: zod.array(
     zod.object({
+      nameEn: zod
+        .string()
+        .max(replaceMenuItemsBodyItemsItemNameEnMax)
+        .nullish(),
+      description: zod
+        .string()
+        .max(replaceMenuItemsBodyItemsItemDescriptionMax)
+        .nullish(),
+      descriptionEn: zod
+        .string()
+        .max(replaceMenuItemsBodyItemsItemDescriptionEnMax)
+        .nullish(),
+      ingredients: zod
+        .string()
+        .max(replaceMenuItemsBodyItemsItemIngredientsMax)
+        .nullish(),
+      ingredientsEn: zod
+        .string()
+        .max(replaceMenuItemsBodyItemsItemIngredientsEnMax)
+        .nullish(),
       category: zod.string(),
       name: zod.string(),
       price: zod.number().min(replaceMenuItemsBodyItemsItemPriceMin),
@@ -1191,6 +1494,24 @@ export const ReplaceMenuItemsBody = zod.object({
     }),
   ),
 });
+
+export const replaceMenuItemsResponseOnePackagesItemTitleEnMax = 100;
+
+export const replaceMenuItemsResponseOnePackagesItemShortDescriptionEnMax = 300;
+
+export const replaceMenuItemsResponseOnePackagesItemIngredientsMax = 1000;
+
+export const replaceMenuItemsResponseOnePackagesItemIngredientsEnMax = 1000;
+
+export const replaceMenuItemsResponseTwoMenuItemsItemNameEnMax = 100;
+
+export const replaceMenuItemsResponseTwoMenuItemsItemDescriptionMax = 500;
+
+export const replaceMenuItemsResponseTwoMenuItemsItemDescriptionEnMax = 500;
+
+export const replaceMenuItemsResponseTwoMenuItemsItemIngredientsMax = 1000;
+
+export const replaceMenuItemsResponseTwoMenuItemsItemIngredientsEnMax = 1000;
 
 export const ReplaceMenuItemsResponse = zod
   .object({
@@ -1221,6 +1542,22 @@ export const ReplaceMenuItemsResponse = zod
       ),
     packages: zod.array(
       zod.object({
+        titleEn: zod
+          .string()
+          .max(replaceMenuItemsResponseOnePackagesItemTitleEnMax)
+          .nullish(),
+        shortDescriptionEn: zod
+          .string()
+          .max(replaceMenuItemsResponseOnePackagesItemShortDescriptionEnMax)
+          .nullish(),
+        ingredients: zod
+          .string()
+          .max(replaceMenuItemsResponseOnePackagesItemIngredientsMax)
+          .nullish(),
+        ingredientsEn: zod
+          .string()
+          .max(replaceMenuItemsResponseOnePackagesItemIngredientsEnMax)
+          .nullish(),
         id: zod.number(),
         restaurantId: zod.number(),
         mealType: zod.enum([
@@ -1260,6 +1597,26 @@ export const ReplaceMenuItemsResponse = zod
       ),
       menuItems: zod.array(
         zod.object({
+          nameEn: zod
+            .string()
+            .max(replaceMenuItemsResponseTwoMenuItemsItemNameEnMax)
+            .nullish(),
+          description: zod
+            .string()
+            .max(replaceMenuItemsResponseTwoMenuItemsItemDescriptionMax)
+            .nullish(),
+          descriptionEn: zod
+            .string()
+            .max(replaceMenuItemsResponseTwoMenuItemsItemDescriptionEnMax)
+            .nullish(),
+          ingredients: zod
+            .string()
+            .max(replaceMenuItemsResponseTwoMenuItemsItemIngredientsMax)
+            .nullish(),
+          ingredientsEn: zod
+            .string()
+            .max(replaceMenuItemsResponseTwoMenuItemsItemIngredientsEnMax)
+            .nullish(),
           id: zod.number(),
           restaurantId: zod.number(),
           category: zod.string(),
@@ -1325,7 +1682,25 @@ export const CreateMealPackageParams = zod.object({
   restaurantId: zod.coerce.number(),
 });
 
+export const createMealPackageBodyTitleEnMax = 100;
+
+export const createMealPackageBodyShortDescriptionEnMax = 300;
+
+export const createMealPackageBodyIngredientsMax = 1000;
+
+export const createMealPackageBodyIngredientsEnMax = 1000;
+
 export const CreateMealPackageBody = zod.object({
+  titleEn: zod.string().max(createMealPackageBodyTitleEnMax).nullish(),
+  shortDescriptionEn: zod
+    .string()
+    .max(createMealPackageBodyShortDescriptionEnMax)
+    .nullish(),
+  ingredients: zod.string().max(createMealPackageBodyIngredientsMax).nullish(),
+  ingredientsEn: zod
+    .string()
+    .max(createMealPackageBodyIngredientsEnMax)
+    .nullish(),
   mealType: zod.enum([
     "breakfast",
     "lunch",
@@ -1349,7 +1724,25 @@ export const UpdateMealPackageParams = zod.object({
   packageId: zod.coerce.number(),
 });
 
+export const updateMealPackageBodyTitleEnMax = 100;
+
+export const updateMealPackageBodyShortDescriptionEnMax = 300;
+
+export const updateMealPackageBodyIngredientsMax = 1000;
+
+export const updateMealPackageBodyIngredientsEnMax = 1000;
+
 export const UpdateMealPackageBody = zod.object({
+  titleEn: zod.string().max(updateMealPackageBodyTitleEnMax).nullish(),
+  shortDescriptionEn: zod
+    .string()
+    .max(updateMealPackageBodyShortDescriptionEnMax)
+    .nullish(),
+  ingredients: zod.string().max(updateMealPackageBodyIngredientsMax).nullish(),
+  ingredientsEn: zod
+    .string()
+    .max(updateMealPackageBodyIngredientsEnMax)
+    .nullish(),
   mealType: zod
     .enum(["breakfast", "lunch", "dinner", "offer", "coffee", "evening"])
     .optional(),
@@ -1360,7 +1753,28 @@ export const UpdateMealPackageBody = zod.object({
   isActive: zod.boolean().optional(),
 });
 
+export const updateMealPackageResponseTitleEnMax = 100;
+
+export const updateMealPackageResponseShortDescriptionEnMax = 300;
+
+export const updateMealPackageResponseIngredientsMax = 1000;
+
+export const updateMealPackageResponseIngredientsEnMax = 1000;
+
 export const UpdateMealPackageResponse = zod.object({
+  titleEn: zod.string().max(updateMealPackageResponseTitleEnMax).nullish(),
+  shortDescriptionEn: zod
+    .string()
+    .max(updateMealPackageResponseShortDescriptionEnMax)
+    .nullish(),
+  ingredients: zod
+    .string()
+    .max(updateMealPackageResponseIngredientsMax)
+    .nullish(),
+  ingredientsEn: zod
+    .string()
+    .max(updateMealPackageResponseIngredientsEnMax)
+    .nullish(),
   id: zod.number(),
   restaurantId: zod.number(),
   mealType: zod.enum([
@@ -1678,7 +2092,34 @@ export const ListOwnerBranchMenuItemsQueryParams = zod.object({
   category: zod.coerce.string().optional(),
 });
 
+export const listOwnerBranchMenuItemsResponseNameEnMax = 100;
+
+export const listOwnerBranchMenuItemsResponseDescriptionMax = 500;
+
+export const listOwnerBranchMenuItemsResponseDescriptionEnMax = 500;
+
+export const listOwnerBranchMenuItemsResponseIngredientsMax = 1000;
+
+export const listOwnerBranchMenuItemsResponseIngredientsEnMax = 1000;
+
 export const ListOwnerBranchMenuItemsResponseItem = zod.object({
+  nameEn: zod.string().max(listOwnerBranchMenuItemsResponseNameEnMax).nullish(),
+  description: zod
+    .string()
+    .max(listOwnerBranchMenuItemsResponseDescriptionMax)
+    .nullish(),
+  descriptionEn: zod
+    .string()
+    .max(listOwnerBranchMenuItemsResponseDescriptionEnMax)
+    .nullish(),
+  ingredients: zod
+    .string()
+    .max(listOwnerBranchMenuItemsResponseIngredientsMax)
+    .nullish(),
+  ingredientsEn: zod
+    .string()
+    .max(listOwnerBranchMenuItemsResponseIngredientsEnMax)
+    .nullish(),
   id: zod.number(),
   restaurantId: zod.number(),
   category: zod.string(),
@@ -3497,6 +3938,23 @@ export const AdminUpdateRestaurantProfileBody = zod.object({
 export const adminUpdateRestaurantProfileResponseRequiresReApprovalDefault = false;
 export const adminUpdateRestaurantProfileResponseTotalPaidRevenueDefault = 0;
 export const adminUpdateRestaurantProfileResponseSiblingRestaurantsCountDefault = 0;
+export const adminUpdateRestaurantProfileResponsePackagesItemTitleEnMax = 100;
+
+export const adminUpdateRestaurantProfileResponsePackagesItemShortDescriptionEnMax = 300;
+
+export const adminUpdateRestaurantProfileResponsePackagesItemIngredientsMax = 1000;
+
+export const adminUpdateRestaurantProfileResponsePackagesItemIngredientsEnMax = 1000;
+
+export const adminUpdateRestaurantProfileResponseMenuItemsItemNameEnMax = 100;
+
+export const adminUpdateRestaurantProfileResponseMenuItemsItemDescriptionMax = 500;
+
+export const adminUpdateRestaurantProfileResponseMenuItemsItemDescriptionEnMax = 500;
+
+export const adminUpdateRestaurantProfileResponseMenuItemsItemIngredientsMax = 1000;
+
+export const adminUpdateRestaurantProfileResponseMenuItemsItemIngredientsEnMax = 1000;
 
 export const AdminUpdateRestaurantProfileResponse = zod.object({
   id: zod.number(),
@@ -3556,6 +4014,24 @@ export const AdminUpdateRestaurantProfileResponse = zod.object({
   updatedAt: zod.coerce.date().nullish(),
   packages: zod.array(
     zod.object({
+      titleEn: zod
+        .string()
+        .max(adminUpdateRestaurantProfileResponsePackagesItemTitleEnMax)
+        .nullish(),
+      shortDescriptionEn: zod
+        .string()
+        .max(
+          adminUpdateRestaurantProfileResponsePackagesItemShortDescriptionEnMax,
+        )
+        .nullish(),
+      ingredients: zod
+        .string()
+        .max(adminUpdateRestaurantProfileResponsePackagesItemIngredientsMax)
+        .nullish(),
+      ingredientsEn: zod
+        .string()
+        .max(adminUpdateRestaurantProfileResponsePackagesItemIngredientsEnMax)
+        .nullish(),
       id: zod.number(),
       restaurantId: zod.number(),
       mealType: zod.enum([
@@ -3591,6 +4067,26 @@ export const AdminUpdateRestaurantProfileResponse = zod.object({
   ),
   menuItems: zod.array(
     zod.object({
+      nameEn: zod
+        .string()
+        .max(adminUpdateRestaurantProfileResponseMenuItemsItemNameEnMax)
+        .nullish(),
+      description: zod
+        .string()
+        .max(adminUpdateRestaurantProfileResponseMenuItemsItemDescriptionMax)
+        .nullish(),
+      descriptionEn: zod
+        .string()
+        .max(adminUpdateRestaurantProfileResponseMenuItemsItemDescriptionEnMax)
+        .nullish(),
+      ingredients: zod
+        .string()
+        .max(adminUpdateRestaurantProfileResponseMenuItemsItemIngredientsMax)
+        .nullish(),
+      ingredientsEn: zod
+        .string()
+        .max(adminUpdateRestaurantProfileResponseMenuItemsItemIngredientsEnMax)
+        .nullish(),
       id: zod.number(),
       restaurantId: zod.number(),
       category: zod.string(),
@@ -3737,6 +4233,23 @@ export const GetAdminRestaurantFullParams = zod.object({
 export const getAdminRestaurantFullResponseRequiresReApprovalDefault = false;
 export const getAdminRestaurantFullResponseTotalPaidRevenueDefault = 0;
 export const getAdminRestaurantFullResponseSiblingRestaurantsCountDefault = 0;
+export const getAdminRestaurantFullResponsePackagesItemTitleEnMax = 100;
+
+export const getAdminRestaurantFullResponsePackagesItemShortDescriptionEnMax = 300;
+
+export const getAdminRestaurantFullResponsePackagesItemIngredientsMax = 1000;
+
+export const getAdminRestaurantFullResponsePackagesItemIngredientsEnMax = 1000;
+
+export const getAdminRestaurantFullResponseMenuItemsItemNameEnMax = 100;
+
+export const getAdminRestaurantFullResponseMenuItemsItemDescriptionMax = 500;
+
+export const getAdminRestaurantFullResponseMenuItemsItemDescriptionEnMax = 500;
+
+export const getAdminRestaurantFullResponseMenuItemsItemIngredientsMax = 1000;
+
+export const getAdminRestaurantFullResponseMenuItemsItemIngredientsEnMax = 1000;
 
 export const GetAdminRestaurantFullResponse = zod.object({
   id: zod.number(),
@@ -3796,6 +4309,22 @@ export const GetAdminRestaurantFullResponse = zod.object({
   updatedAt: zod.coerce.date().nullish(),
   packages: zod.array(
     zod.object({
+      titleEn: zod
+        .string()
+        .max(getAdminRestaurantFullResponsePackagesItemTitleEnMax)
+        .nullish(),
+      shortDescriptionEn: zod
+        .string()
+        .max(getAdminRestaurantFullResponsePackagesItemShortDescriptionEnMax)
+        .nullish(),
+      ingredients: zod
+        .string()
+        .max(getAdminRestaurantFullResponsePackagesItemIngredientsMax)
+        .nullish(),
+      ingredientsEn: zod
+        .string()
+        .max(getAdminRestaurantFullResponsePackagesItemIngredientsEnMax)
+        .nullish(),
       id: zod.number(),
       restaurantId: zod.number(),
       mealType: zod.enum([
@@ -3831,6 +4360,26 @@ export const GetAdminRestaurantFullResponse = zod.object({
   ),
   menuItems: zod.array(
     zod.object({
+      nameEn: zod
+        .string()
+        .max(getAdminRestaurantFullResponseMenuItemsItemNameEnMax)
+        .nullish(),
+      description: zod
+        .string()
+        .max(getAdminRestaurantFullResponseMenuItemsItemDescriptionMax)
+        .nullish(),
+      descriptionEn: zod
+        .string()
+        .max(getAdminRestaurantFullResponseMenuItemsItemDescriptionEnMax)
+        .nullish(),
+      ingredients: zod
+        .string()
+        .max(getAdminRestaurantFullResponseMenuItemsItemIngredientsMax)
+        .nullish(),
+      ingredientsEn: zod
+        .string()
+        .max(getAdminRestaurantFullResponseMenuItemsItemIngredientsEnMax)
+        .nullish(),
       id: zod.number(),
       restaurantId: zod.number(),
       category: zod.string(),
@@ -3895,7 +4444,31 @@ export const AdminCreateRestaurantPackageParams = zod.object({
   restaurantId: zod.coerce.number(),
 });
 
+export const adminCreateRestaurantPackageBodyTitleEnMax = 100;
+
+export const adminCreateRestaurantPackageBodyShortDescriptionEnMax = 300;
+
+export const adminCreateRestaurantPackageBodyIngredientsMax = 1000;
+
+export const adminCreateRestaurantPackageBodyIngredientsEnMax = 1000;
+
 export const AdminCreateRestaurantPackageBody = zod.object({
+  titleEn: zod
+    .string()
+    .max(adminCreateRestaurantPackageBodyTitleEnMax)
+    .nullish(),
+  shortDescriptionEn: zod
+    .string()
+    .max(adminCreateRestaurantPackageBodyShortDescriptionEnMax)
+    .nullish(),
+  ingredients: zod
+    .string()
+    .max(adminCreateRestaurantPackageBodyIngredientsMax)
+    .nullish(),
+  ingredientsEn: zod
+    .string()
+    .max(adminCreateRestaurantPackageBodyIngredientsEnMax)
+    .nullish(),
   mealType: zod.enum([
     "breakfast",
     "lunch",
@@ -3919,7 +4492,31 @@ export const AdminUpdateRestaurantPackageParams = zod.object({
   packageId: zod.coerce.number(),
 });
 
+export const adminUpdateRestaurantPackageBodyTitleEnMax = 100;
+
+export const adminUpdateRestaurantPackageBodyShortDescriptionEnMax = 300;
+
+export const adminUpdateRestaurantPackageBodyIngredientsMax = 1000;
+
+export const adminUpdateRestaurantPackageBodyIngredientsEnMax = 1000;
+
 export const AdminUpdateRestaurantPackageBody = zod.object({
+  titleEn: zod
+    .string()
+    .max(adminUpdateRestaurantPackageBodyTitleEnMax)
+    .nullish(),
+  shortDescriptionEn: zod
+    .string()
+    .max(adminUpdateRestaurantPackageBodyShortDescriptionEnMax)
+    .nullish(),
+  ingredients: zod
+    .string()
+    .max(adminUpdateRestaurantPackageBodyIngredientsMax)
+    .nullish(),
+  ingredientsEn: zod
+    .string()
+    .max(adminUpdateRestaurantPackageBodyIngredientsEnMax)
+    .nullish(),
   mealType: zod
     .enum(["breakfast", "lunch", "dinner", "offer", "coffee", "evening"])
     .optional(),
@@ -3930,7 +4527,31 @@ export const AdminUpdateRestaurantPackageBody = zod.object({
   isActive: zod.boolean().optional(),
 });
 
+export const adminUpdateRestaurantPackageResponseTitleEnMax = 100;
+
+export const adminUpdateRestaurantPackageResponseShortDescriptionEnMax = 300;
+
+export const adminUpdateRestaurantPackageResponseIngredientsMax = 1000;
+
+export const adminUpdateRestaurantPackageResponseIngredientsEnMax = 1000;
+
 export const AdminUpdateRestaurantPackageResponse = zod.object({
+  titleEn: zod
+    .string()
+    .max(adminUpdateRestaurantPackageResponseTitleEnMax)
+    .nullish(),
+  shortDescriptionEn: zod
+    .string()
+    .max(adminUpdateRestaurantPackageResponseShortDescriptionEnMax)
+    .nullish(),
+  ingredients: zod
+    .string()
+    .max(adminUpdateRestaurantPackageResponseIngredientsMax)
+    .nullish(),
+  ingredientsEn: zod
+    .string()
+    .max(adminUpdateRestaurantPackageResponseIngredientsEnMax)
+    .nullish(),
   id: zod.number(),
   restaurantId: zod.number(),
   mealType: zod.enum([
@@ -4006,6 +4627,24 @@ export const UpdateRestaurantApprovalBody = zod.object({
     ),
 });
 
+export const updateRestaurantApprovalResponseOnePackagesItemTitleEnMax = 100;
+
+export const updateRestaurantApprovalResponseOnePackagesItemShortDescriptionEnMax = 300;
+
+export const updateRestaurantApprovalResponseOnePackagesItemIngredientsMax = 1000;
+
+export const updateRestaurantApprovalResponseOnePackagesItemIngredientsEnMax = 1000;
+
+export const updateRestaurantApprovalResponseTwoMenuItemsItemNameEnMax = 100;
+
+export const updateRestaurantApprovalResponseTwoMenuItemsItemDescriptionMax = 500;
+
+export const updateRestaurantApprovalResponseTwoMenuItemsItemDescriptionEnMax = 500;
+
+export const updateRestaurantApprovalResponseTwoMenuItemsItemIngredientsMax = 1000;
+
+export const updateRestaurantApprovalResponseTwoMenuItemsItemIngredientsEnMax = 1000;
+
 export const UpdateRestaurantApprovalResponse = zod
   .object({
     nameEn: zod.string().nullish(),
@@ -4035,6 +4674,24 @@ export const UpdateRestaurantApprovalResponse = zod
       ),
     packages: zod.array(
       zod.object({
+        titleEn: zod
+          .string()
+          .max(updateRestaurantApprovalResponseOnePackagesItemTitleEnMax)
+          .nullish(),
+        shortDescriptionEn: zod
+          .string()
+          .max(
+            updateRestaurantApprovalResponseOnePackagesItemShortDescriptionEnMax,
+          )
+          .nullish(),
+        ingredients: zod
+          .string()
+          .max(updateRestaurantApprovalResponseOnePackagesItemIngredientsMax)
+          .nullish(),
+        ingredientsEn: zod
+          .string()
+          .max(updateRestaurantApprovalResponseOnePackagesItemIngredientsEnMax)
+          .nullish(),
         id: zod.number(),
         restaurantId: zod.number(),
         mealType: zod.enum([
@@ -4074,6 +4731,30 @@ export const UpdateRestaurantApprovalResponse = zod
       ),
       menuItems: zod.array(
         zod.object({
+          nameEn: zod
+            .string()
+            .max(updateRestaurantApprovalResponseTwoMenuItemsItemNameEnMax)
+            .nullish(),
+          description: zod
+            .string()
+            .max(updateRestaurantApprovalResponseTwoMenuItemsItemDescriptionMax)
+            .nullish(),
+          descriptionEn: zod
+            .string()
+            .max(
+              updateRestaurantApprovalResponseTwoMenuItemsItemDescriptionEnMax,
+            )
+            .nullish(),
+          ingredients: zod
+            .string()
+            .max(updateRestaurantApprovalResponseTwoMenuItemsItemIngredientsMax)
+            .nullish(),
+          ingredientsEn: zod
+            .string()
+            .max(
+              updateRestaurantApprovalResponseTwoMenuItemsItemIngredientsEnMax,
+            )
+            .nullish(),
           id: zod.number(),
           restaurantId: zod.number(),
           category: zod.string(),
@@ -4658,6 +5339,24 @@ export const UpdateRestaurantSubscriptionBody = zod.object({
     ),
 });
 
+export const updateRestaurantSubscriptionResponseOnePackagesItemTitleEnMax = 100;
+
+export const updateRestaurantSubscriptionResponseOnePackagesItemShortDescriptionEnMax = 300;
+
+export const updateRestaurantSubscriptionResponseOnePackagesItemIngredientsMax = 1000;
+
+export const updateRestaurantSubscriptionResponseOnePackagesItemIngredientsEnMax = 1000;
+
+export const updateRestaurantSubscriptionResponseTwoMenuItemsItemNameEnMax = 100;
+
+export const updateRestaurantSubscriptionResponseTwoMenuItemsItemDescriptionMax = 500;
+
+export const updateRestaurantSubscriptionResponseTwoMenuItemsItemDescriptionEnMax = 500;
+
+export const updateRestaurantSubscriptionResponseTwoMenuItemsItemIngredientsMax = 1000;
+
+export const updateRestaurantSubscriptionResponseTwoMenuItemsItemIngredientsEnMax = 1000;
+
 export const UpdateRestaurantSubscriptionResponse = zod
   .object({
     nameEn: zod.string().nullish(),
@@ -4687,6 +5386,28 @@ export const UpdateRestaurantSubscriptionResponse = zod
       ),
     packages: zod.array(
       zod.object({
+        titleEn: zod
+          .string()
+          .max(updateRestaurantSubscriptionResponseOnePackagesItemTitleEnMax)
+          .nullish(),
+        shortDescriptionEn: zod
+          .string()
+          .max(
+            updateRestaurantSubscriptionResponseOnePackagesItemShortDescriptionEnMax,
+          )
+          .nullish(),
+        ingredients: zod
+          .string()
+          .max(
+            updateRestaurantSubscriptionResponseOnePackagesItemIngredientsMax,
+          )
+          .nullish(),
+        ingredientsEn: zod
+          .string()
+          .max(
+            updateRestaurantSubscriptionResponseOnePackagesItemIngredientsEnMax,
+          )
+          .nullish(),
         id: zod.number(),
         restaurantId: zod.number(),
         mealType: zod.enum([
@@ -4726,6 +5447,34 @@ export const UpdateRestaurantSubscriptionResponse = zod
       ),
       menuItems: zod.array(
         zod.object({
+          nameEn: zod
+            .string()
+            .max(updateRestaurantSubscriptionResponseTwoMenuItemsItemNameEnMax)
+            .nullish(),
+          description: zod
+            .string()
+            .max(
+              updateRestaurantSubscriptionResponseTwoMenuItemsItemDescriptionMax,
+            )
+            .nullish(),
+          descriptionEn: zod
+            .string()
+            .max(
+              updateRestaurantSubscriptionResponseTwoMenuItemsItemDescriptionEnMax,
+            )
+            .nullish(),
+          ingredients: zod
+            .string()
+            .max(
+              updateRestaurantSubscriptionResponseTwoMenuItemsItemIngredientsMax,
+            )
+            .nullish(),
+          ingredientsEn: zod
+            .string()
+            .max(
+              updateRestaurantSubscriptionResponseTwoMenuItemsItemIngredientsEnMax,
+            )
+            .nullish(),
           id: zod.number(),
           restaurantId: zod.number(),
           category: zod.string(),

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Check, ChevronsUpDown, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
@@ -97,6 +97,67 @@ export function CuisinePicker({ value, onChange, invalid }: { value: string; onC
             <CommandGroup>
               {CUISINE_OPTIONS.map((c) => (
                 <CommandItem key={c} value={c} onSelect={(v) => { onChange(v); setOpen(false); }}>
+                  <Check className={cn("h-4 w-4", value === c ? "opacity-100" : "opacity-0")} />
+                  {c}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+
+/** English cuisine labels, index-aligned one-to-one with CUISINE_OPTIONS. */
+export const CUISINE_OPTIONS_EN = ["International", "Saudi", "Emirati", "Kuwaiti", "Qatari", "Bahraini", "Omani", "Syrian", "Lebanese", "Jordanian", "Palestinian", "Iraqi", "Yemeni", "Egyptian", "Moroccan", "Tunisian", "Algerian", "Libyan", "Sudanese", "Mauritanian", "Somali", "Turkish", "Iranian", "Afghan", "Indian", "Pakistani", "Bangladeshi", "Sri Lankan", "Nepali", "Asian", "Chinese", "Japanese", "Korean", "Thai", "Vietnamese", "Indonesian", "Malaysian", "Filipino", "Singaporean", "Mongolian", "Uzbek", "Italian", "French", "Spanish", "Greek", "British", "German", "Russian", "Portuguese", "Dutch", "Swiss", "Polish", "Ukrainian", "Serbian", "Belgian", "American", "Mexican", "Brazilian", "Argentine", "Colombian", "Peruvian", "Caribbean", "Canadian", "Ethiopian", "Nigerian", "Kenyan", "South African", "Ghanaian", "Australian", "New Zealand", "Seafood", "Grills", "Pizza", "Burgers", "Steak", "Sushi", "Desserts", "Pastries", "Specialty Coffee", "Breakfast", "Vegetarian", "Healthy"] as const;
+
+/** English counterpart of an Arabic cuisine option (used only as a suggestion, never auto-applied). */
+export function cuisineEnFor(ar: string): string | undefined {
+  const i = (CUISINE_OPTIONS as readonly string[]).indexOf(ar);
+  return i >= 0 ? CUISINE_OPTIONS_EN[i] : undefined;
+}
+
+/** English cuisine select. Optional; supports clearing and keeps legacy custom values visible. */
+export function CuisineEnPicker({ value, onChange, testId = "select-cuisine-en" }: { value: string; onChange: (v: string) => void; testId?: string }) {
+  const [open, setOpen] = useState(false);
+  const isLegacy = !!value && !(CUISINE_OPTIONS_EN as readonly string[]).includes(value);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <div className="relative" dir="ltr" data-no-translate translate="no">
+        <PopoverTrigger asChild>
+          <button
+            type="button" role="combobox" aria-expanded={open} data-testid={testId}
+            className="w-full flex items-center justify-between rounded-xl h-12 pl-3 pr-3 border-2 text-sm bg-background text-left focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+          >
+            <span className={cn("truncate", !value && "text-muted-foreground")}>{value || "Select cuisine (optional)"}</span>
+            <ChevronsUpDown className={cn("h-4 w-4 shrink-0 opacity-50", value && "mr-7")} />
+          </button>
+        </PopoverTrigger>
+        {value && (
+          <button type="button" aria-label="Clear English cuisine" data-testid={`${testId}-clear`}
+            onClick={() => onChange("")}
+            className="absolute right-9 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+      <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start" dir="ltr" data-no-translate translate="no">
+        <Command>
+          <CommandInput placeholder="Search cuisine..." />
+          <CommandList>
+            <CommandEmpty>No results</CommandEmpty>
+            {isLegacy && (
+              <CommandGroup heading="Current value">
+                <CommandItem value={`legacy ${value}`} onSelect={() => setOpen(false)}>
+                  <Check className="h-4 w-4 opacity-100" />{value}
+                </CommandItem>
+              </CommandGroup>
+            )}
+            <CommandGroup>
+              {CUISINE_OPTIONS_EN.map((c) => (
+                <CommandItem key={c} value={c} onSelect={() => { onChange(c); setOpen(false); }}>
                   <Check className={cn("h-4 w-4", value === c ? "opacity-100" : "opacity-0")} />
                   {c}
                 </CommandItem>

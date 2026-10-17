@@ -26,6 +26,7 @@ import { EmailVerificationDeliveryError, issueAndSendOwnerEmailVerification } fr
 import { hasStagedUploadCapability, isAllowedImageUrl, isManagedPrivateObjectPath } from "../lib/uploadValidation";
 import { isManagedPdfObjectPath } from "../lib/pdfUploadValidation";
 import { parseBranchTranslations } from "../lib/branchTranslations";
+import { validateRegulatoryDocument } from "../lib/regulatoryDocuments";
 
 const router: IRouter = Router();
 
@@ -779,11 +780,9 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
   if (body.data.shopLicenseImageUrl && body.data.shopLicenseImageUrl.length > 1000) {
     res.status(400).json({ error: "رابط صورة رخصة المحل طويل جداً" }); return;
   }
-  if (body.data.commercialRegImageUrl && !isManagedPrivateObjectPath(body.data.commercialRegImageUrl)) {
-    res.status(400).json({ error: "يجب رفع صورة السجل التجاري عبر المنصة" }); return;
-  }
-  if (body.data.shopLicenseImageUrl && !isManagedPrivateObjectPath(body.data.shopLicenseImageUrl)) {
-    res.status(400).json({ error: "يجب رفع صورة رخصة المحل عبر المنصة" }); return;
+  for (const value of [body.data.commercialRegImageUrl, body.data.shopLicenseImageUrl]) {
+    const documentError = await validateRegulatoryDocument(value, null, req.session.stagedCommercialRegisterObjectPaths, req.sessionID);
+    if (documentError) { res.status(400).json({ error: documentError }); return; }
   }
   const branchPhone = body.data.phone?.trim().replace(/\s/g, "") ?? "";
   if (branchPhone && !/^(05\d{8}|\+9665\d{8})$/.test(branchPhone)) {
@@ -960,6 +959,8 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
     return restaurant;
   });
 
+  req.session.stagedCommercialRegisterObjectPaths = (req.session.stagedCommercialRegisterObjectPaths ?? [])
+    .filter((path) => path !== created.commercialRegImageUrl && path !== created.shopLicenseImageUrl);
   res.status(201).json({
     id: created.id,
     name: created.name,
@@ -1109,6 +1110,8 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
       logoUrl: restaurantsTable.logoUrl,
       commercialRegNumber: restaurantsTable.commercialRegNumber,
       email: restaurantsTable.email,
+      commercialRegImageUrl: restaurantsTable.commercialRegImageUrl,
+      shopLicenseImageUrl: restaurantsTable.shopLicenseImageUrl,
     })
     .from(restaurantsTable)
     .where(and(eq(restaurantsTable.id, branchId), isNull(restaurantsTable.deletedAt)))
@@ -1248,15 +1251,21 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
   }
   if (typeof commercialRegImageUrl === "string") {
     if (commercialRegImageUrl.trim().length > 1000) { res.status(400).json({ error: "رابط صورة السجل التجاري لا يتجاوز 1000 حرف" }); return; }
-    if (commercialRegImageUrl.trim() && !isManagedPrivateObjectPath(commercialRegImageUrl.trim())) { res.status(400).json({ error: "يجب رفع صورة السجل التجاري عبر المنصة" }); return; }
-    updates.commercialRegImageUrl = commercialRegImageUrl.trim() || null;
-    requiresReApproval = true; // Commercial reg document change requires re-approval
+    const documentError = await validateRegulatoryDocument(commercialRegImageUrl, branch.commercialRegImageUrl, req.session.stagedCommercialRegisterObjectPaths, req.sessionID);
+    if (documentError) { res.status(400).json({ error: documentError }); return; }
+    if (commercialRegImageUrl.trim() !== (branch.commercialRegImageUrl ?? "")) {
+      updates.commercialRegImageUrl = commercialRegImageUrl.trim() || null;
+      requiresReApproval = true;
+    }
   }
   if (typeof shopLicenseImageUrl === "string") {
     if (shopLicenseImageUrl.trim().length > 1000) { res.status(400).json({ error: "رابط صورة رخصة المحل لا يتجاوز 1000 حرف" }); return; }
-    if (shopLicenseImageUrl.trim() && !isManagedPrivateObjectPath(shopLicenseImageUrl.trim())) { res.status(400).json({ error: "يجب رفع صورة رخصة المحل عبر المنصة" }); return; }
-    updates.shopLicenseImageUrl = shopLicenseImageUrl.trim() || null;
-    requiresReApproval = true; // Shop license document change requires re-approval
+    const documentError = await validateRegulatoryDocument(shopLicenseImageUrl, branch.shopLicenseImageUrl, req.session.stagedCommercialRegisterObjectPaths, req.sessionID);
+    if (documentError) { res.status(400).json({ error: documentError }); return; }
+    if (shopLicenseImageUrl.trim() !== (branch.shopLicenseImageUrl ?? "")) {
+      updates.shopLicenseImageUrl = shopLicenseImageUrl.trim() || null;
+      requiresReApproval = true;
+    }
   }
   if (typeof newCRNumber === "string" && newCRNumber.trim()) {
     const crTrim = newCRNumber.trim();
@@ -1292,6 +1301,8 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
     .where(eq(restaurantsTable.id, branchId))
     .returning();
 
+  req.session.stagedCommercialRegisterObjectPaths = (req.session.stagedCommercialRegisterObjectPaths ?? [])
+    .filter((path) => path !== updated.commercialRegImageUrl && path !== updated.shopLicenseImageUrl);
   // Only notify once per 5 minutes for profile updates (avoid spam)
   const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
   // Throttle: skip generic update notification if one was already sent in the last 5 minutes.

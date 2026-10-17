@@ -109,7 +109,7 @@ export class ObjectStorageService {
     return `/objects/uploads/${objectBasename}`;
   }
 
-  async uploadPrivatePdf(buffer: Buffer): Promise<string> {
+  async uploadPrivatePdf(buffer: Buffer, stagingSessionHash?: string): Promise<string> {
     if (!(await validatePdfUpload(buffer))) throw new Error("Invalid PDF document");
     const basename = `${Date.now()}${BigInt(`0x${randomUUID().replaceAll("-", "")}`)}.pdf`;
     const { bucketName, objectName } = parseObjectPath(`${this.getPrivateObjectDir()}/uploads/${basename}`);
@@ -120,7 +120,10 @@ export class ObjectStorageService {
       preconditionOpts: { ifGenerationMatch: 0 },
       metadata: {
         cacheControl: "private, no-store",
-        metadata: { setMenuUploadPurpose: "commercial_register" },
+        metadata: {
+          setMenuUploadPurpose: "commercial_register",
+          ...(stagingSessionHash ? { setMenuStagingSessionHash: stagingSessionHash } : {}),
+        },
       },
     });
     return `/objects/uploads/${basename}`;

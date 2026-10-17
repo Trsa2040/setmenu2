@@ -8,11 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ImageUploadButton } from "@/components/image-upload";
+import { DocumentUploadButton } from "@/components/document-upload";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
 import { apiErrorMessage } from "@/lib/branch-locale";
-import { BilingualRow, CuisinePicker, FormSection, MAPS_RE, PHONE_RE, inputCls } from "@/components/branch-fields";
+import { BilingualRow, CuisineEnPicker, CuisinePicker, FormSection, MAPS_RE, PHONE_RE, inputCls } from "@/components/branch-fields";
 import { cn } from "@/lib/utils";
 
 type Form = {
@@ -46,6 +46,9 @@ export default function VendorBranchNewPage() {
   const [form, setForm] = useState<Form>(EMPTY);
   const [shopLicenseUrl, setShopLicenseUrl] = useState("");
   const [crImageUrl, setCrImageUrl] = useState("");
+  const [crUploading, setCrUploading] = useState(false);
+  const [licenseUploading, setLicenseUploading] = useState(false);
+  const docsUploading = crUploading || licenseUploading;
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const submitting = useRef(false);
@@ -72,7 +75,7 @@ export default function VendorBranchNewPage() {
 
   const handleSubmit = (ev: React.FormEvent) => {
     ev.preventDefault();
-    if (submitting.current || createBranch.isPending) return;
+    if (submitting.current || createBranch.isPending || docsUploading) return;
     setServerError(null);
     const e = validate();
     if (Object.keys(e).length) {
@@ -163,7 +166,7 @@ export default function VendorBranchNewPage() {
           <BilingualRow
             label="نوع المطبخ" testId="row-cuisine"
             ar={<CuisinePicker value={form.cuisineType} onChange={(v) => set("cuisineType", v)} />}
-            en={<Input data-testid="input-cuisine-en" dir="ltr" value={form.cuisineTypeEn} onChange={(e) => set("cuisineTypeEn", e.target.value)} maxLength={100} placeholder="e.g. Lebanese" className={inputCls} />}
+            en={<CuisineEnPicker value={form.cuisineTypeEn} onChange={(v) => set("cuisineTypeEn", v)} testId="input-cuisine-en" />}
             hint="نوع المطبخ مطلوب قبل إرسال طلب الاعتماد ويمكن تحديده لاحقاً."
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -236,13 +239,12 @@ export default function VendorBranchNewPage() {
               {errText("commercialRegNumber")}
             </div>
             <div className="space-y-1.5">
-              <Label className="font-bold text-sm">صورة السجل التجاري</Label>
-              <ImageUploadButton purpose="commercial_register" onUploaded={setCrImageUrl} existingUrl={crImageUrl} onRemove={() => setCrImageUrl("")} aspectRatio={undefined} />
+              <Label className="font-bold text-sm">ملف السجل التجاري <span className="text-xs font-normal text-muted-foreground">(PDF)</span></Label>
+              <DocumentUploadButton purpose="commercial_register" testId="upload-cr-pdf" existingUrl={crImageUrl} onUploaded={setCrImageUrl} onRemove={() => setCrImageUrl("")} onUploadingChange={setCrUploading} />
             </div>
             <div className="space-y-1.5">
-              <Label className="font-bold text-sm">صورة رخصة المحل</Label>
-              <ImageUploadButton onUploaded={setShopLicenseUrl} existingUrl={shopLicenseUrl} onRemove={() => setShopLicenseUrl("")} />
-              <p className="text-[11px] text-muted-foreground">رخصة البلدية</p>
+              <Label className="font-bold text-sm">رخصة المحل <span className="text-xs font-normal text-muted-foreground">(رخصة البلدية · PDF)</span></Label>
+              <DocumentUploadButton purpose="shop_license" testId="upload-license-pdf" existingUrl={shopLicenseUrl} onUploaded={setShopLicenseUrl} onRemove={() => setShopLicenseUrl("")} onUploadingChange={setLicenseUploading} />
             </div>
           </div>
         </FormSection>
@@ -253,8 +255,8 @@ export default function VendorBranchNewPage() {
             <span>سيُحفظ الفرع كمسودة. أكمل الشعار والعروض والمنيو ثم أرسل طلب الاعتماد.</span>
           </div>
           <Button type="button" variant="outline" className="rounded-xl h-11" onClick={() => navigate("/vendor")} disabled={busy} data-testid="button-cancel">إلغاء</Button>
-          <Button type="submit" disabled={busy} className="rounded-xl h-11 px-6 font-bold gap-2" data-testid="button-create-branch">
-            {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> جاري الإنشاء...</> : <><Plus className="h-4 w-4" /> إنشاء الفرع</>}
+          <Button type="submit" disabled={busy || docsUploading} className="rounded-xl h-11 px-6 font-bold gap-2" data-testid="button-create-branch">
+            {docsUploading ? <><Loader2 className="h-4 w-4 animate-spin" /> جاري رفع الملفات...</> : busy ? <><Loader2 className="h-4 w-4 animate-spin" /> جاري الإنشاء...</> : <><Plus className="h-4 w-4" /> إنشاء الفرع</>}
           </Button>
         </div>
       </form>

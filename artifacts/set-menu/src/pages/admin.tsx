@@ -94,7 +94,6 @@ import {
   BarChart3,
   Image,
   ClipboardList,
-  Link,
   Share2,
   Hash,
   User,
@@ -117,6 +116,7 @@ import {
   Copy,
   Trophy,
 } from "lucide-react";
+import { RegulatoryDocPreview } from "@/components/regulatory-doc-preview";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, LabelList } from "recharts";
 import { ImageUploadButton } from "@/components/image-upload";
 
@@ -1373,33 +1373,17 @@ function AdminRestaurantDetailPanel({
                   <p className="text-sm text-muted-foreground mb-2">لم يتم إدخال بيانات السجل التجاري</p>
                 )}
                 <div className="mt-3">
-                  <p className="text-xs font-bold text-muted-foreground mb-2">صورة السجل التجاري</p>
+                  <p className="text-xs font-bold text-muted-foreground mb-2">السجل التجاري</p>
                   {r.commercialRegImageUrl ? (
-                    <div>
-                      <a href={r.commercialRegImageUrl} target="_blank" rel="noopener noreferrer">
-                        <img src={r.commercialRegImageUrl} alt="صورة السجل التجاري" className="w-full max-h-48 object-contain rounded-xl border bg-white" />
-                      </a>
-                      <a href={r.commercialRegImageUrl} target="_blank" rel="noopener noreferrer"
-                        className="mt-2 flex items-center gap-1.5 text-xs text-primary font-bold underline underline-offset-2">
-                        <Link className="h-3.5 w-3.5" /> فتح صورة السجل التجاري في تبويب جديد
-                      </a>
-                    </div>
+                    <RegulatoryDocPreview url={r.commercialRegImageUrl} label="السجل التجاري" testId="doc-admin-cr" />
                   ) : (
                     <p className="text-sm text-muted-foreground">لم يتم رفع صورة السجل التجاري</p>
                   )}
                 </div>
                 <div className="mt-4">
-                  <p className="text-xs font-bold text-muted-foreground mb-2">صورة رخصة المحل</p>
+                  <p className="text-xs font-bold text-muted-foreground mb-2">رخصة المحل</p>
                   {r.shopLicenseImageUrl ? (
-                    <div>
-                      <a href={r.shopLicenseImageUrl} target="_blank" rel="noopener noreferrer">
-                        <img src={r.shopLicenseImageUrl} alt="صورة رخصة المحل" className="w-full max-h-48 object-contain rounded-xl border bg-white" />
-                      </a>
-                      <a href={r.shopLicenseImageUrl} target="_blank" rel="noopener noreferrer"
-                        className="mt-2 flex items-center gap-1.5 text-xs text-primary font-bold underline underline-offset-2">
-                        <Link className="h-3.5 w-3.5" /> فتح صورة رخصة المحل في تبويب جديد
-                      </a>
-                    </div>
+                    <RegulatoryDocPreview url={r.shopLicenseImageUrl} label="رخصة المحل" testId="doc-admin-license" />
                   ) : (
                     <p className="text-sm text-muted-foreground">لم يتم رفع صورة رخصة المحل</p>
                   )}

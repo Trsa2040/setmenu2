@@ -7,6 +7,16 @@
  */
 
 export type ReplaceMenuItemsRequestItemsItem = {
+  /** @maxLength 100 */
+  nameEn?: string | null;
+  /** @maxLength 500 */
+  description?: string | null;
+  /** @maxLength 500 */
+  descriptionEn?: string | null;
+  /** @maxLength 1000 */
+  ingredients?: string | null;
+  /** @maxLength 1000 */
+  ingredientsEn?: string | null;
   category: string;
   name: string;
   /** @minimum 0 */

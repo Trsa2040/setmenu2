@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { and, asc, count, desc, eq, ilike, inArray, isNull, sql, gte } from "drizzle-orm";
 import bcrypt from "bcrypt";
+import { MENU_TEXT_LIMITS, PACKAGE_TEXT_LIMITS, parseOptionalMenuText } from "../lib/menuTranslations";
 import {
   adsTable,
   adminAccountsTable,
@@ -1053,6 +1054,8 @@ router.post("/restaurants/:restaurantId/packages", ownerOnly, async (req, res): 
   if (!body.success) { res.status(400).json({ error: body.error.message }); return; }
 
   const pkgTitle = (body.data.title ?? "").trim();
+  const text = parseOptionalMenuText(body.data, PACKAGE_TEXT_LIMITS);
+  if (!text.data) { res.status(400).json({ error: text.error }); return; }
   const pkgDesc  = (body.data.shortDescription ?? "").trim();
   if (pkgTitle.length > 100) { res.status(400).json({ error: "اسم الباقة لا يتجاوز 100 حرف" }); return; }
   if (pkgDesc.length > 300) { res.status(400).json({ error: "وصف الباقة لا يتجاوز 300 حرف" }); return; }
@@ -1086,6 +1089,7 @@ router.post("/restaurants/:restaurantId/packages", ownerOnly, async (req, res): 
     imageUrl: body.data.imageUrl ?? "",
     price: pkgPrice,
     shortDescription: pkgDesc,
+    ...text.data,
     isActive: body.data.isActive ?? false,
   }).returning();
 
@@ -1123,7 +1127,9 @@ router.patch("/restaurants/:restaurantId/packages/:packageId", ownerOnly, async 
   }
 
   // Sanitize and validate optional fields
-  const sanitized = { ...body.data };
+  const text = parseOptionalMenuText(body.data, PACKAGE_TEXT_LIMITS);
+  if (!text.data) { res.status(400).json({ error: text.error }); return; }
+  const sanitized = { ...body.data, ...text.data };
   if (sanitized.title !== undefined) {
     sanitized.title = sanitized.title.trim();
     if (!sanitized.title) { res.status(400).json({ error: "اسم الباقة لا يمكن أن يكون فارغاً" }); return; }
@@ -1273,19 +1279,24 @@ router.put("/restaurants/:restaurantId/menu-items", ownerOnly, async (req, res):
     return;
   }
   const validCategories = ["breakfast", "lunch", "dinner", "general"];
-
-  await db.delete(menuItemsTable).where(eq(menuItemsTable.restaurantId, params.data.restaurantId));
-  if (body.data.items.length > 0) {
-    await db.insert(menuItemsTable).values(
-      body.data.items.map((item) => ({
+  const rows: (typeof menuItemsTable.$inferInsert)[] = [];
+  for (const item of body.data.items) {
+    const text = parseOptionalMenuText(item, MENU_TEXT_LIMITS);
+    if (!text.data) { res.status(400).json({ error: text.error }); return; }
+    rows.push({
         restaurantId: params.data.restaurantId,
         category: validCategories.includes(item.category.trim()) ? item.category.trim() : "general",
         name: item.name.trim(),
         price: Math.min(99999, Math.max(0, Number(item.price))),
         sortOrder: item.sortOrder,
-      }))
-    );
+        ...text.data,
+    });
   }
+  // Replacing a menu must never leave it empty if insertion fails.
+  await db.transaction(async (tx) => {
+    await tx.delete(menuItemsTable).where(eq(menuItemsTable.restaurantId, params.data.restaurantId));
+    if (rows.length) await tx.insert(menuItemsTable).values(rows);
+  });
 
   const detail = await getRestaurantDetail(params.data.restaurantId, { includeInactivePackages: true, skipOwnerCheck: true });
   res.json(ReplaceMenuItemsResponse.parse(detail));

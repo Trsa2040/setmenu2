@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { PACKAGE_TEXT_LIMITS, parseOptionalMenuText } from "../lib/menuTranslations";
 import { and, asc, count, desc, eq, gte, inArray, isNull, isNotNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import {
   adminAccountsTable,
@@ -1043,6 +1044,8 @@ router.post("/admin/restaurants/:restaurantId/packages", requireAdmin(["super_ad
   const { mealType, title, imageUrl, price, shortDescription, isActive } = req.body as Record<string, unknown>;
   const trimTitle = typeof title === "string" ? title.trim() : "";
   const trimDesc  = typeof shortDescription === "string" ? shortDescription.trim() : "";
+  const text = parseOptionalMenuText(req.body, PACKAGE_TEXT_LIMITS);
+  if (!text.data) { res.status(400).json({ error: text.error }); return; }
   const pkgPrice  = typeof price === "number" ? price : Number(price ?? 0);
   const pkgActive = typeof isActive === "boolean" ? isActive : false;
   const validMealTypes = ["breakfast", "lunch", "dinner", "general"];
@@ -1062,6 +1065,7 @@ router.post("/admin/restaurants/:restaurantId/packages", requireAdmin(["super_ad
     imageUrl: typeof imageUrl === "string" ? imageUrl : "",
     price: pkgPrice,
     shortDescription: trimDesc,
+    ...text.data,
     isActive: pkgActive,
   }).returning();
 
@@ -1081,6 +1085,9 @@ router.patch("/admin/restaurants/:restaurantId/packages/:packageId", requireAdmi
 
   const { mealType, title, imageUrl, price, shortDescription, isActive } = req.body as Record<string, unknown>;
   const updates: Partial<typeof mealPackagesTable.$inferInsert> = {};
+  const text = parseOptionalMenuText(req.body, PACKAGE_TEXT_LIMITS);
+  if (!text.data) { res.status(400).json({ error: text.error }); return; }
+  Object.assign(updates, text.data);
 
   if (typeof title === "string") {
     const t = title.trim();

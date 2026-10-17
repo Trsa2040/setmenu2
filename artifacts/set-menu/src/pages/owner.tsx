@@ -39,6 +39,7 @@ import {
   useDeleteOwnerBranch,
   type RestaurantDetail,
   type MealPackage,
+  type MenuItem,
   type MealType,
   type OwnerAdItem,
 } from "@workspace/api-client-react";
@@ -73,7 +74,9 @@ import { useSecureImageUpload } from "@/hooks/use-secure-image-upload";
 import { ImageUploadButton } from "@/components/image-upload";
 import { processImageForUpload } from "@/lib/image-process";
 import { cn } from "@/lib/utils";
-import { BilingualRow, CuisinePicker, FormSection, MAPS_RE, PHONE_RE, inputCls } from "@/components/branch-fields";
+import { DocumentUploadButton } from "@/components/document-upload";
+import { RegulatoryDocPreview } from "@/components/regulatory-doc-preview";
+import { BilingualRow, CuisineEnPicker, CuisinePicker, FormSection, MAPS_RE, PHONE_RE, inputCls } from "@/components/branch-fields";
 import { apiErrorMessage, emptyToNull, noTranslate, type LocalizableBranch } from "@/lib/branch-locale";
 
 /* ─── Meal type metadata ─── */
@@ -1348,6 +1351,10 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   });
   const [logoUrl, setLogoUrl] = useState("");
   const [editCrFileUrl, setEditCrFileUrl] = useState("");
+  const [editShopLicenseUrl, setEditShopLicenseUrl] = useState("");
+  const [crDocUploading, setCrDocUploading] = useState(false);
+  const [licenseDocUploading, setLicenseDocUploading] = useState(false);
+  const regDocsUploading = crDocUploading || licenseDocUploading;
   const [profileErrors, setProfileErrors] = useState<Record<string, boolean>>({});
   const isInit = useRef(false);
 
@@ -1375,6 +1382,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
       });
       setLogoUrl(restaurant.logoUrl || "");
       setEditCrFileUrl(restaurant.commercialRegImageUrl || "");
+      setEditShopLicenseUrl(restaurant.shopLicenseImageUrl || "");
       isInit.current = true;
     }
   }, [restaurant]);
@@ -1427,6 +1435,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
     );
   }
   const handleProfileSave = () => {
+    if (regDocsUploading) return;
     const trimmedPhone = profileForm.phone.trim().replace(/\s/g, "");
     const trimmedMap   = profileForm.googleMapsUrl.trim();
     const trimmedSummary = profileForm.summary.trim();
@@ -1462,7 +1471,9 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
         phone: trimmedPhone || undefined,
         googleMapsUrl: trimmedMap || undefined,
         logoUrl: logoUrl || undefined,
-        commercialRegImageUrl: editCrFileUrl || undefined,
+        // Empty string clears the document; omitting would preserve it.
+        commercialRegImageUrl: editCrFileUrl,
+        shopLicenseImageUrl: editShopLicenseUrl,
         cuisineType: profileForm.cuisineType || undefined,
         venueType: profileForm.venueType,
         latitude: profileForm.latitude.trim() || undefined,
@@ -1573,14 +1584,6 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               </Button>
             </a>
           )}
-          <AddAdDialog
-            branchId={restaurantId}
-            trigger={
-              <Button variant="outline" size="sm" disabled={isNotApproved} className="gap-2 rounded-xl text-primary border-primary/30 hover:border-primary/60 hover:bg-primary/5 disabled:opacity-50 disabled:cursor-not-allowed">
-                <Megaphone className="h-4 w-4" /> اضافة اعلان
-              </Button>
-            }
-          />
           <Button variant="outline" size="sm" onClick={() => { void handleLogout(); }}
             className="gap-2 rounded-xl text-muted-foreground hover:text-destructive hover:border-destructive/40">
             <LogOut className="h-4 w-4" /> خروج
@@ -1931,6 +1934,27 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-20 md:pb-0">
       {draftBanner}
+      <div data-testid="card-add-ad" className="rounded-[1.5rem] border-2 border-primary/15 bg-card px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-4">
+        <div className="flex items-center gap-3 flex-1 min-w-0">
+          <div className="w-11 h-11 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0">
+            <Megaphone className="h-5 w-5 text-primary" />
+          </div>
+          <div className="min-w-0">
+            <p className="font-black text-base">إعلانات الفرع</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {isNotApproved ? "اختياري — يتاح نشر الإعلانات بعد اعتماد الفرع." : "روّج لعروضك في الصفحة الرئيسية. يراجع الفريق الإعلان قبل ظهوره."}
+            </p>
+          </div>
+        </div>
+        <AddAdDialog
+          branchId={restaurantId}
+          trigger={
+            <Button data-testid="button-add-ad" disabled={isNotApproved} className="w-full sm:w-auto h-12 px-6 rounded-xl font-black text-base gap-2 shadow-md shadow-primary/20 disabled:opacity-50 disabled:cursor-not-allowed">
+              <Megaphone className="h-5 w-5" /> إضافة إعلان
+            </Button>
+          }
+        />
+      </div>
       {rejectionBanner}
       {pendingReviewBanner}
       {headerEl}
@@ -1958,12 +1982,12 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
 
         {/* ── Packages ── */}
         <TabsContent value="packages" className="space-y-8">
-          <PackagesTab restaurantId={restaurantId} packages={restaurant.packages ?? []} kind={restaurant.kind} />
+          <PackagesTab key={restaurantId} restaurantId={restaurantId} packages={restaurant.packages ?? []} kind={restaurant.kind} />
         </TabsContent>
 
         {/* ── Detailed Menu ── */}
         <TabsContent value="menu">
-          <MenuEditor
+          <MenuEditor key={restaurantId}
             restaurantId={restaurantId}
             packages={restaurant.packages ?? []}
             menuItems={restaurant.menuItems ?? []}
@@ -2011,14 +2035,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                   <span className="text-[10px] text-amber-500 mr-auto">لا يُعدَّل إلا بطلب رسمي</span>
                 </div>
                 {(ownerBranchDetail?.commercialRegImageUrl || restaurant.commercialRegImageUrl) ? (
-                  <a href={ownerBranchDetail?.commercialRegImageUrl || restaurant.commercialRegImageUrl!} target="_blank" rel="noopener noreferrer" className="block">
-                    <img
-                      src={ownerBranchDetail?.commercialRegImageUrl || restaurant.commercialRegImageUrl!}
-                      alt="صورة السجل التجاري"
-                      className="w-full max-h-40 object-contain rounded-lg border border-amber-100 bg-white"
-                    />
-                    <p className="text-[11px] text-primary font-bold mt-1.5 hover:underline">فتح الصورة في تبويب جديد ↗</p>
-                  </a>
+                  <RegulatoryDocPreview url={(ownerBranchDetail?.commercialRegImageUrl || restaurant.commercialRegImageUrl)!} label="السجل التجاري" testId="link-cr-document" />
                 ) : (
                   <p className="text-sm text-amber-900/50 italic">لم يتم رفع صورة السجل التجاري بعد</p>
                 )}
@@ -2043,7 +2060,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               <BilingualRow
                 label="نوع المطبخ" required
                 ar={<CuisinePicker value={profileForm.cuisineType} invalid={profileErrors.cuisineType} onChange={(v) => { setProfileForm({ ...profileForm, cuisineType: v }); setProfileErrors((e) => ({ ...e, cuisineType: false })); }} />}
-                en={<Input data-testid="input-branch-cuisine-en" dir="ltr" value={profileForm.cuisineTypeEn} onChange={(e) => setProfileForm({ ...profileForm, cuisineTypeEn: e.target.value })} className={inputCls} placeholder="e.g. Lebanese" maxLength={100} />}
+                en={<CuisineEnPicker testId="input-branch-cuisine-en" value={profileForm.cuisineTypeEn} onChange={(v) => setProfileForm((f) => ({ ...f, cuisineTypeEn: v }))} />}
               />
               <div className="space-y-2">
                 <Label className="font-bold">{restaurant?.kind === "cafe" ? "تصنيف الكافيه" : "تصنيف المطعم"}</Label>
@@ -2116,31 +2133,30 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label className="font-bold text-sm flex items-center gap-1.5">
-                    صورة السجل التجاري
+                  <Label className="font-bold text-sm flex items-center gap-1.5 flex-wrap">
+                    ملف السجل التجاري (PDF)
                     <span className="text-[10px] font-normal text-amber-600 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5">يستلزم إعادة مراجعة</span>
                   </Label>
-                  <div className="flex items-center gap-3">
-                    <ImageUploadButton purpose="commercial_register" onUploaded={(url) => setEditCrFileUrl(url)} existingUrl={editCrFileUrl} onRemove={() => setEditCrFileUrl("")} label="تحديث" compact aspectRatio={undefined} />
-                    {editCrFileUrl && (
-                      <a href={editCrFileUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary font-bold hover:underline">عرض الحالية</a>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">تحديث صورة السجل التجاري يُرسل الفرع للمراجعة مجدداً</p>
+                  <DocumentUploadButton purpose="commercial_register" testId="upload-branch-cr-pdf" existingUrl={editCrFileUrl} onUploaded={setEditCrFileUrl} onRemove={() => setEditCrFileUrl("")} onUploadingChange={setCrDocUploading} />
+                  <p className="text-[11px] text-muted-foreground">تحديث السجل التجاري يُرسل الفرع للمراجعة مجدداً</p>
+                </div>
+                <div className="space-y-2 md:col-start-2">
+                  <Label className="font-bold text-sm">رخصة المحل (البلدية · PDF)</Label>
+                  <DocumentUploadButton purpose="shop_license" testId="upload-branch-license-pdf" existingUrl={editShopLicenseUrl} onUploaded={setEditShopLicenseUrl} onRemove={() => setEditShopLicenseUrl("")} onUploadingChange={setLicenseDocUploading} />
                 </div>
               </div>
             </FormSection>
 
             <div className="sticky bottom-4 z-20 rounded-2xl border bg-background/95 backdrop-blur shadow-lg p-3 flex items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground hidden sm:block">احفظ الأقسام أعلاه معاً. صور المكان تُحفظ من قسمها مباشرة.</p>
-              <Button onClick={handleProfileSave} disabled={updateBranchProfile.isPending} data-testid="button-save-branch"
+              <Button onClick={handleProfileSave} disabled={updateBranchProfile.isPending || regDocsUploading} data-testid="button-save-branch"
                 className="rounded-xl h-11 px-8 font-bold gap-2 w-full sm:w-auto">
-                {updateBranchProfile.isPending ? <><Loader2 className="w-4 h-4 animate-spin" /> جاري الحفظ...</> : <><Save className="w-4 h-4" /> حفظ بيانات الفرع</>}
+                {regDocsUploading ? <><Loader2 className="w-4 h-4 animate-spin" /> جاري رفع الملفات...</> : updateBranchProfile.isPending ? <><Loader2 className="w-4 h-4 animate-spin" /> جاري الحفظ...</> : <><Save className="w-4 h-4" /> حفظ بيانات الفرع</>}
               </Button>
             </div>
 
             <FormSection index="04" title="صور المكان" description="معرض الصور الذي يظهر أعلى صفحة منشأتك">
-              <VenueGalleryEditor restaurantId={restaurantId} images={restaurant.venueGallery || []} />
+              <VenueGalleryEditor key={restaurantId} restaurantId={restaurantId} images={restaurant.venueGallery || []} />
             </FormSection>
           </div>
         </TabsContent>
@@ -2389,6 +2405,16 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
   const [title,            setTitle]            = useState<string>(pkg.title || "");
   const [price,            setPrice]            = useState<string>(String(pkg.price));
   const [shortDescription, setShortDescription] = useState<string>(pkg.shortDescription || "");
+  const [titleEn,            setTitleEn]            = useState<string>(pkg.titleEn ?? "");
+  const [shortDescriptionEn, setShortDescriptionEn] = useState<string>(pkg.shortDescriptionEn ?? "");
+  const [ingredients,        setIngredients]        = useState<string>(pkg.ingredients ?? "");
+  const [ingredientsEn,      setIngredientsEn]      = useState<string>(pkg.ingredientsEn ?? "");
+  const localizedPayload = () => ({
+    titleEn: emptyToNull(titleEn),
+    shortDescriptionEn: emptyToNull(shortDescriptionEn),
+    ingredients: emptyToNull(ingredients),
+    ingredientsEn: emptyToNull(ingredientsEn),
+  });
   const [imageUrl,         setImageUrl]         = useState<string>(pkg.imageUrl || "");
   const [confirmDelete,    setConfirmDelete]    = useState(false);
   const [previewFile,      setPreviewFile]      = useState<File | null>(null);
@@ -2404,6 +2430,10 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
   const isDirty =
     title.trim()            !== (pkg.title || "").trim()            ||
     shortDescription.trim() !== (pkg.shortDescription || "").trim() ||
+    titleEn.trim()            !== (pkg.titleEn ?? "").trim()            ||
+    shortDescriptionEn.trim() !== (pkg.shortDescriptionEn ?? "").trim() ||
+    ingredients.trim()        !== (pkg.ingredients ?? "").trim()        ||
+    ingredientsEn.trim()      !== (pkg.ingredientsEn ?? "").trim()      ||
     Number(price)           !== pkg.price                           ||
     imageUrl                !== (pkg.imageUrl || "");
 
@@ -2418,7 +2448,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
       return;
     }
     updatePackage.mutate(
-      { restaurantId, packageId: pkg.id, data: { isActive, title: title.trim(), price: parsedPrice, shortDescription: shortDescription.trim(), imageUrl: imageUrl || undefined } },
+      { restaurantId, packageId: pkg.id, data: { isActive, title: title.trim(), price: parsedPrice, shortDescription: shortDescription.trim(), ...localizedPayload(), imageUrl: imageUrl || undefined } },
       {
         onSuccess: (data) => {
           queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: RestaurantDetail | undefined) => {
@@ -2544,7 +2574,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
           </>
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-muted-foreground">
-            <span className="text-3xl">📤</span>
+            <Upload className="h-7 w-7" />
             <span className="text-xs font-bold">رفع صورة هنا</span>
           </div>
         )}
@@ -2574,6 +2604,12 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
             className={`rounded-xl h-10 border-2 text-sm font-bold ${!title.trim() ? "border-destructive/50" : ""}`}
             placeholder={meta.label}
             maxLength={100}
+            data-testid={`input-package-title-${pkg.id}`}
+          />
+          <Input
+            dir="ltr" value={titleEn} onChange={(e) => setTitleEn(e.target.value.slice(0, 100))}
+            className="rounded-xl h-10 border-2 text-sm" placeholder="Package name in English (optional)" maxLength={100}
+            data-testid={`input-package-title-en-${pkg.id}`} {...noTranslate}
           />
         </div>
 
@@ -2585,6 +2621,25 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
               className={`rounded-xl resize-none text-sm border-2 min-h-[72px] ${!shortDescription.trim() ? "border-destructive/50" : ""}`}
               placeholder="وصف مختصر للباقة..."
               maxLength={300}
+              data-testid={`input-package-desc-${pkg.id}`}
+            />
+            <Textarea
+              dir="ltr" value={shortDescriptionEn} onChange={(e) => setShortDescriptionEn(e.target.value.slice(0, 300))}
+              className="rounded-xl resize-none text-sm border-2 min-h-[72px]" placeholder="Short description in English (optional)" maxLength={300}
+              data-testid={`input-package-desc-en-${pkg.id}`} {...noTranslate}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="font-bold text-xs text-muted-foreground">المكونات <span className="font-normal">(اختياري)</span></Label>
+            <Textarea
+              value={ingredients} onChange={(e) => setIngredients(e.target.value.slice(0, 1000))}
+              className="rounded-xl resize-none text-sm border-2 min-h-[64px]" placeholder="مثال: أرز، دجاج، سلطة، مشروب" maxLength={1000}
+              data-testid={`input-package-ingredients-${pkg.id}`}
+            />
+            <Textarea
+              dir="ltr" value={ingredientsEn} onChange={(e) => setIngredientsEn(e.target.value.slice(0, 1000))}
+              className="rounded-xl resize-none text-sm border-2 min-h-[64px]" placeholder="Ingredients in English (optional)" maxLength={1000}
+              data-testid={`input-package-ingredients-en-${pkg.id}`} {...noTranslate}
             />
           </div>
           <div className="space-y-1.5">
@@ -2629,7 +2684,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
                 const parsedPriceFinal = Number.isFinite(Number(price)) ? Number(price) : 0;
                 setIsActive(val);
                 updatePackage.mutate(
-                  { restaurantId, packageId: pkg.id, data: { isActive: val, title, price: parsedPriceFinal, shortDescription, imageUrl: imageUrl || undefined } },
+                  { restaurantId, packageId: pkg.id, data: { isActive: val, title, price: parsedPriceFinal, shortDescription, ...localizedPayload(), imageUrl: imageUrl || undefined } },
                   {
                     onSuccess: (data) => {
                       queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: RestaurantDetail | undefined) => {
@@ -2816,7 +2871,14 @@ function VenueGalleryEditor({
 /* ================================================================== */
 /* MENU EDITOR — flat list of items, no meal-time grouping             */
 /* ================================================================== */
-interface MenuItemDraft { id?: number; name: string; price: string; }
+type MenuTextField = "name" | "nameEn" | "description" | "descriptionEn" | "ingredients" | "ingredientsEn" | "price";
+interface MenuItemDraft {
+  id?: number; category: string;
+  name: string; nameEn: string; price: string;
+  description: string; descriptionEn: string;
+  ingredients: string; ingredientsEn: string;
+}
+const blankMenuDraft = (): MenuItemDraft => ({ category: "general", name: "", nameEn: "", price: "", description: "", descriptionEn: "", ingredients: "", ingredientsEn: "" });
 
 function MenuEditor({
   restaurantId,
@@ -2824,7 +2886,7 @@ function MenuEditor({
 }: {
   restaurantId: number;
   packages: MealPackage[];
-  menuItems: { id: number; category: string; name: string; price: number; sortOrder: number }[];
+  menuItems: MenuItem[];
 }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -2833,17 +2895,26 @@ function MenuEditor({
   const buildDraft = (): MenuItemDraft[] =>
     [...menuItems]
       .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map((i) => ({ id: i.id, name: i.name, price: String(i.price) }));
+      .map((i) => ({
+        id: i.id, category: i.category || "general",
+        name: i.name, nameEn: i.nameEn ?? "", price: String(i.price),
+        description: i.description ?? "", descriptionEn: i.descriptionEn ?? "",
+        ingredients: i.ingredients ?? "", ingredientsEn: i.ingredientsEn ?? "",
+      }));
 
   const [items, setItems] = useState<MenuItemDraft[]>(buildDraft);
+  const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [isDirty, setIsDirty] = useState(false);
 
   const addItem = () => {
-    setItems((prev) => [...prev, { name: "", price: "" }]);
+    setItems((prev) => {
+      setExpanded((e) => ({ ...e, [prev.length]: true }));
+      return [...prev, blankMenuDraft()];
+    });
     setIsDirty(true);
   };
 
-  const updateItem = (idx: number, field: "name" | "price", val: string) => {
+  const updateItem = (idx: number, field: MenuTextField, val: string) => {
     setItems((prev) => {
       const arr = [...prev];
       arr[idx] = { ...arr[idx], [field]: val };
@@ -2854,33 +2925,43 @@ function MenuEditor({
 
   const removeItem = (idx: number) => {
     setItems((prev) => prev.filter((_, i) => i !== idx));
+    setExpanded({});
     setIsDirty(true);
   };
 
   const handleSave = () => {
     const payload = items
       .filter((r) => r.name.trim())
-      .map((r, idx) => ({ category: "general", name: r.name.trim(), price: Math.min(99999, Math.max(0, Number(r.price) || 0)), sortOrder: idx }));
+      .map((r, idx) => ({
+        category: r.category || "general",
+        name: r.name.trim(),
+        nameEn: emptyToNull(r.nameEn),
+        description: emptyToNull(r.description),
+        descriptionEn: emptyToNull(r.descriptionEn),
+        ingredients: emptyToNull(r.ingredients),
+        ingredientsEn: emptyToNull(r.ingredientsEn),
+        price: Math.min(99999, Math.max(0, Number(r.price) || 0)),
+        sortOrder: idx,
+      }));
 
     replaceItems.mutate(
       { restaurantId, data: { items: payload } },
       {
         onSuccess: (data) => {
           queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), data);
-          toast({ title: "تم الحفظ ✓", description: "تم تحديث المنيو التفصيلي بنجاح" });
+          toast({ title: "تم الحفظ", description: "تم تحديث المنيو التفصيلي بنجاح" });
           setIsDirty(false);
         },
-        onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل حفظ المنيو" }),
+        onError: (err) => toast({ variant: "destructive", title: "خطأ", description: apiErrorMessage(err, "فشل حفظ المنيو") }),
       }
     );
   };
 
   const filledCount = items.filter((r) => r.name.trim()).length;
+  const taCls = "rounded-xl resize-none text-sm border-2 min-h-[72px] focus-visible:ring-primary";
 
   return (
     <div className="space-y-6">
-
-      {/* Header card */}
       <Card className="rounded-[1.5rem] border-border/60 shadow-sm bg-gradient-to-br from-primary/8 to-primary/3 border-primary/15">
         <CardContent className="p-6 flex items-start gap-4">
           <div className="w-12 h-12 rounded-2xl bg-primary/15 flex items-center justify-center shrink-0">
@@ -2889,7 +2970,7 @@ function MenuEditor({
           <div className="flex-1">
             <h2 className="font-black text-lg">المنيو التفصيلي للأصناف</h2>
             <p className="text-sm text-muted-foreground mt-0.5 leading-6">
-              أضف أصناف منشأتك مع أسعارها. تظهر هذه القائمة للزوار في صفحة منشأتك.
+              أضف أصناف منشأتك مع أسعارها. الحقول الإنجليزية اختيارية وتظهر لزوار الواجهة الإنجليزية، وإلا يظهر النص العربي.
             </p>
           </div>
           {filledCount > 0 && (
@@ -2901,7 +2982,6 @@ function MenuEditor({
         </CardContent>
       </Card>
 
-      {/* Items card */}
       <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
         <CardHeader className="border-b px-6 py-4 bg-muted/30">
           <div className="flex items-center justify-between">
@@ -2911,23 +2991,17 @@ function MenuEditor({
                 <Badge variant="secondary" className="text-xs font-bold rounded-full">{filledCount} صنف</Badge>
               )}
             </CardTitle>
-            <Button
-              variant="outline" size="sm"
-              onClick={addItem}
-              className="rounded-xl gap-1.5 text-xs font-bold border-primary/30 text-primary hover:bg-primary/5"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              إضافة صنف
+            <Button variant="outline" size="sm" onClick={addItem} data-testid="button-add-menu-item"
+              className="rounded-xl gap-1.5 text-xs font-bold border-primary/30 text-primary hover:bg-primary/5">
+              <Plus className="h-3.5 w-3.5" /> إضافة صنف
             </Button>
           </div>
         </CardHeader>
 
-        <CardContent className="p-6">
+        <CardContent className="p-4 md:p-6">
           {items.length === 0 ? (
-            <button
-              onClick={addItem}
-              className="w-full rounded-2xl border-2 border-dashed border-primary/20 py-14 flex flex-col items-center gap-3 text-muted-foreground hover:bg-primary/5 hover:border-primary/40 transition-all"
-            >
+            <button onClick={addItem}
+              className="w-full rounded-2xl border-2 border-dashed border-primary/20 py-14 flex flex-col items-center gap-3 text-muted-foreground hover:bg-primary/5 hover:border-primary/40 transition-all">
               <div className="w-14 h-14 rounded-2xl bg-primary/8 flex items-center justify-center">
                 <Plus className="h-7 w-7 text-primary/60" />
               </div>
@@ -2935,77 +3009,80 @@ function MenuEditor({
               <p className="text-xs opacity-60">اضغط لإضافة أول صنف في منيوك</p>
             </button>
           ) : (
-            <div className="space-y-2">
-              {/* Column headers */}
-              <div className="grid grid-cols-[1fr_auto_auto] gap-3 px-1 pb-1">
-                <span className="text-xs font-bold text-muted-foreground">اسم الصنف</span>
-                <span className="text-xs font-bold text-muted-foreground w-28 text-center">السعر (ريال)</span>
-                <span className="w-9" />
-              </div>
-
-              {items.map((item, idx) => (
-                <div key={idx} className="grid grid-cols-[1fr_auto_auto] gap-3 items-center group">
-                  <div className="relative">
-                    <Input
-                      value={item.name}
-                      onChange={(e) => updateItem(idx, "name", e.target.value)}
-                      className="rounded-xl h-11 border-2 text-sm pr-9 focus-visible:ring-primary"
-                      placeholder="مثال: حمص بالزيت، كبسة دجاج..."
-                      maxLength={100}
-                    />
-                    <GripVertical className="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/30 group-hover:text-muted-foreground/60 transition-colors pointer-events-none" />
+            <div className="space-y-3">
+              {items.map((item, idx) => {
+                const open = !!expanded[idx];
+                const detailCount = [item.description, item.descriptionEn, item.ingredients, item.ingredientsEn].filter((v) => v.trim()).length;
+                return (
+                  <div key={item.id ?? `new-${idx}`} data-testid={`row-menu-item-${idx}`} className="rounded-2xl border-2 border-border/60 bg-background p-3 md:p-4 space-y-3">
+                    <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto_auto] gap-2 md:gap-3 items-start">
+                      <div className="space-y-1">
+                        <span className="text-[11px] font-bold text-muted-foreground">اسم الصنف (العربية)</span>
+                        <Input data-testid={`input-menu-name-${idx}`} value={item.name} onChange={(e) => updateItem(idx, "name", e.target.value)}
+                          className="rounded-xl h-11 border-2 text-sm focus-visible:ring-primary" placeholder="مثال: كبسة دجاج" maxLength={100} />
+                      </div>
+                      <div className="space-y-1" dir="ltr">
+                        <span className="text-[11px] font-bold text-muted-foreground" {...noTranslate}>Name (English, optional)</span>
+                        <Input data-testid={`input-menu-name-en-${idx}`} value={item.nameEn} onChange={(e) => updateItem(idx, "nameEn", e.target.value)}
+                          className="rounded-xl h-11 border-2 text-sm focus-visible:ring-primary" placeholder="e.g. Chicken Kabsa" maxLength={100} />
+                      </div>
+                      <div className="space-y-1">
+                        <span className="text-[11px] font-bold text-muted-foreground">السعر</span>
+                        <Input data-testid={`input-menu-price-${idx}`} type="number" min="0" max="99999" value={item.price}
+                          onChange={(e) => updateItem(idx, "price", e.target.value)}
+                          className="rounded-xl h-11 border-2 text-sm font-bold text-left md:w-28 focus-visible:ring-primary" placeholder="0" dir="ltr" />
+                      </div>
+                      <button type="button" onClick={() => removeItem(idx)} aria-label="حذف الصنف" data-testid={`button-remove-menu-item-${idx}`}
+                        className="md:mt-5 h-11 w-full md:w-11 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors">
+                        <Trash2 className="h-4 w-4" /><span className="md:hidden">حذف الصنف</span>
+                      </button>
+                    </div>
+                    <button type="button" onClick={() => setExpanded((e) => ({ ...e, [idx]: !open }))} data-testid={`button-toggle-menu-details-${idx}`}
+                      className="flex items-center gap-1.5 text-xs font-bold text-primary hover:underline">
+                      <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} />
+                      الوصف والمكونات {detailCount > 0 && <span className="text-muted-foreground font-medium">({detailCount})</span>}
+                    </button>
+                    {open && (
+                      <div className="space-y-3 pt-1">
+                        <BilingualRow label="الوصف" testId={`row-menu-desc-${idx}`}
+                          ar={<Textarea data-testid={`input-menu-desc-${idx}`} value={item.description} onChange={(e) => updateItem(idx, "description", e.target.value.slice(0, 500))} maxLength={500} className={taCls} placeholder="وصف مختصر للصنف" />}
+                          en={<Textarea data-testid={`input-menu-desc-en-${idx}`} dir="ltr" value={item.descriptionEn} onChange={(e) => updateItem(idx, "descriptionEn", e.target.value.slice(0, 500))} maxLength={500} className={taCls} placeholder="Short description" />}
+                          hint={<span dir="ltr" className="tabular-nums">{item.description.length}/500 · {item.descriptionEn.length}/500</span>}
+                        />
+                        <BilingualRow label="المكونات" testId={`row-menu-ingredients-${idx}`}
+                          ar={<Textarea data-testid={`input-menu-ingredients-${idx}`} value={item.ingredients} onChange={(e) => updateItem(idx, "ingredients", e.target.value.slice(0, 1000))} maxLength={1000} className={taCls} placeholder="أرز، دجاج، بهارات..." />}
+                          en={<Textarea data-testid={`input-menu-ingredients-en-${idx}`} dir="ltr" value={item.ingredientsEn} onChange={(e) => updateItem(idx, "ingredientsEn", e.target.value.slice(0, 1000))} maxLength={1000} className={taCls} placeholder="Rice, chicken, spices..." />}
+                          hint={<span dir="ltr" className="tabular-nums">{item.ingredients.length}/1000 · {item.ingredientsEn.length}/1000</span>}
+                        />
+                      </div>
+                    )}
                   </div>
-                  <Input
-                    type="number" min="0" max="99999"
-                    value={item.price}
-                    onChange={(e) => updateItem(idx, "price", e.target.value)}
-                    className="rounded-xl h-11 border-2 text-sm font-bold text-left w-28 focus-visible:ring-primary"
-                    placeholder="0"
-                    dir="ltr"
-                  />
-                  <button
-                    onClick={() => removeItem(idx)}
-                    className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
-
-              <button
-                onClick={addItem}
-                className="w-full mt-1 h-10 rounded-xl border-2 border-dashed border-primary/20 text-xs font-bold text-primary/60 hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-all flex items-center justify-center gap-1.5"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                إضافة صنف آخر
+                );
+              })}
+              <button onClick={addItem}
+                className="w-full mt-1 h-10 rounded-xl border-2 border-dashed border-primary/20 text-xs font-bold text-primary/60 hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-all flex items-center justify-center gap-1.5">
+                <Plus className="h-3.5 w-3.5" /> إضافة صنف آخر
               </button>
             </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Save button */}
       <div className="flex items-center gap-4 sticky bottom-6">
-        <Button
-          onClick={handleSave}
-          disabled={replaceItems.isPending || !isDirty}
-          className="h-13 px-10 rounded-2xl font-bold text-base shadow-lg shadow-primary/25 gap-2"
-        >
+        <Button onClick={handleSave} disabled={replaceItems.isPending || !isDirty} data-testid="button-save-menu"
+          className="h-13 px-10 rounded-2xl font-bold text-base shadow-lg shadow-primary/25 gap-2">
           {replaceItems.isPending ? (
-            <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الحفظ...</>
+            <><Loader2 className="w-4 h-4 animate-spin" /> جاري الحفظ...</>
           ) : (
             <><Save className="h-4 w-4" /> حفظ المنيو</>
           )}
         </Button>
         {!isDirty && filledCount > 0 && (
           <span className="text-sm text-emerald-600 font-bold flex items-center gap-1.5">
-            <CheckCircle2 className="h-4 w-4" />
-            المنيو محفوظ
+            <CheckCircle2 className="h-4 w-4" /> المنيو محفوظ
           </span>
         )}
-        {isDirty && (
-          <span className="text-sm text-amber-600 font-medium">لديك تغييرات غير محفوظة</span>
-        )}
+        {isDirty && <span className="text-sm text-amber-600 font-medium">لديك تغييرات غير محفوظة</span>}
       </div>
     </div>
   );

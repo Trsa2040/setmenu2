@@ -3567,6 +3567,10 @@ components:
     MealPackage:
       type: object
       properties:
+        titleEn: { type: string, nullable: true, maxLength: 100 }
+        shortDescriptionEn: { type: string, nullable: true, maxLength: 300 }
+        ingredients: { type: string, nullable: true, maxLength: 1000 }
+        ingredientsEn: { type: string, nullable: true, maxLength: 1000 }
         id:
           type: integer
         restaurantId:
@@ -4533,6 +4537,11 @@ components:
     MenuItem:
       type: object
       properties:
+        nameEn: { type: string, nullable: true, maxLength: 100 }
+        description: { type: string, nullable: true, maxLength: 500 }
+        descriptionEn: { type: string, nullable: true, maxLength: 500 }
+        ingredients: { type: string, nullable: true, maxLength: 1000 }
+        ingredientsEn: { type: string, nullable: true, maxLength: 1000 }
         id:
           type: integer
         restaurantId:
@@ -4621,6 +4630,11 @@ components:
           items:
             type: object
             properties:
+              nameEn: { type: string, nullable: true, maxLength: 100 }
+              description: { type: string, nullable: true, maxLength: 500 }
+              descriptionEn: { type: string, nullable: true, maxLength: 500 }
+              ingredients: { type: string, nullable: true, maxLength: 1000 }
+              ingredientsEn: { type: string, nullable: true, maxLength: 1000 }
               category:
                 type: string
               name:
@@ -4635,6 +4649,10 @@ components:
     CreateMealPackageRequest:
       type: object
       properties:
+        titleEn: { type: string, nullable: true, maxLength: 100 }
+        shortDescriptionEn: { type: string, nullable: true, maxLength: 300 }
+        ingredients: { type: string, nullable: true, maxLength: 1000 }
+        ingredientsEn: { type: string, nullable: true, maxLength: 1000 }
         mealType:
           $ref: "#/components/schemas/MealType"
         title:
@@ -4651,6 +4669,10 @@ components:
     UpdateMealPackageRequest:
       type: object
       properties:
+        titleEn: { type: string, nullable: true, maxLength: 100 }
+        shortDescriptionEn: { type: string, nullable: true, maxLength: 300 }
+        ingredients: { type: string, nullable: true, maxLength: 1000 }
+        ingredientsEn: { type: string, nullable: true, maxLength: 1000 }
         mealType:
           $ref: "#/components/schemas/MealType"
         title:

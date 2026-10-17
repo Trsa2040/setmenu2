@@ -14,3 +14,15 @@ Arabic remains the original branch content. English name, description and cuisin
 **Why:** The user wants to enter bilingual content ahead of time, not rely on automatic translation of branch text.
 
 **How to apply:** Keep authored branch text outside the DOM vocabulary translator and preserve language-switch reload behavior. Treat English identity changes with the same review policy as Arabic identity changes.
+
+Menu items and packages must also support owner-authored Arabic and English names, descriptions and ingredients. English is optional, and fallback is per field rather than per item. English cuisine choices should correspond one-to-one with the Arabic choices; retain existing custom values instead of silently erasing them.
+
+**Why:** The user explicitly requested bilingual menu/package entry and matching English cuisine options, not just bilingual branch identity.
+
+**How to apply:** Cover creation, edits, explicit clearing, reloads and visitor display. Changing branches must not carry one branch's menu drafts into another branch's save.
+
+New commercial-register and municipal-license attachments are PDF documents, while old image attachments remain available. Logos and venue/gallery photographs remain images. The prominent add-ad action must not become a mandatory approval checklist item or bypass its existing approval gate.
+
+**Why:** The user requested official PDFs for both regulatory documents and a clearer advertising button, without requesting deletion of old files or changes to advertising eligibility.
+
+**How to apply:** Keep document controls purpose-specific and review/download interfaces PDF-aware. Preserve existing references unless the owner explicitly replaces or removes them.

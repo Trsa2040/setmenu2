@@ -20,3 +20,15 @@ Regulated documents need protection during pre-registration staging, not only af
 **Why:** Database-reference authorization alone leaves freshly uploaded commercial-register images anonymously readable before the registration is submitted.
 
 **How to apply:** Mark document purpose at ingestion, allow only the uploader's scoped staging session to preview unbound documents, and require active owner/admin authorization once bound.
+
+Regulatory PDFs use their own bounded, structurally parsed PDF ingestion path; do not broaden the image validator to accept PDFs. New document references must come from the uploader's staging capability; unchanged legacy references may be retained.
+
+**Why:** The same private document protections are needed for commercial registers and municipal licenses, without turning logo/gallery upload paths into general file uploads. Preserving a legacy document is not a new attachment.
+
+**How to apply:** Reject arbitrary or another session's PDF paths, consume staging entries after successful binding, keep owner/admin-only downloads once bound, and do not trigger reapproval merely because an unchanged document was included in an otherwise ordinary profile save.
+
+Do not rely solely on a session-array update to authorize multiple concurrently uploaded documents.
+
+**Why:** Two successful uploads saved overlapping session snapshots, losing one staging entry; branch creation then incorrectly rejected the owner's own PDF. This can happen even when both upload requests return success.
+
+**How to apply:** Keep object-scoped, session-bound staging authorization that survives concurrent session writes. Never expose a raw session identifier or weaken bound-document ownership checks to fix this race. Verify simultaneous commercial-register and license uploads, including authorization before and after binding.

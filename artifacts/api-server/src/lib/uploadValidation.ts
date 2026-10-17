@@ -1,4 +1,4 @@
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
 
 const CANONICAL_IMAGE_EXTENSIONS: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -26,6 +26,16 @@ export function isPrivateCommercialRegisterUpload(metadata: unknown): boolean {
 
 export function hasStagedUploadCapability(objectPath: string, sessionPaths: string[] = []): boolean {
   return sessionPaths.includes(objectPath);
+}
+
+export function getUploadSessionFingerprint(sessionId: string): string {
+  return createHash("sha256").update(`set-menu-document:${sessionId}`).digest("hex");
+}
+
+/** Object-scoped staging survives concurrent whole-session writes without exposing the session ID. */
+export function hasUploadSessionCapability(metadata: unknown, sessionId: string): boolean {
+  return Boolean(sessionId && metadata && typeof metadata === "object" &&
+    (metadata as Record<string, unknown>).setMenuStagingSessionHash === getUploadSessionFingerprint(sessionId));
 }
 
 export function canAccessCommercialRegisterUpload({

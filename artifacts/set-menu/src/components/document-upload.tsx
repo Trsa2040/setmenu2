@@ -3,9 +3,18 @@ import { FileText, Loader2, Upload, X } from "lucide-react";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
+const LABELS = {
+  commercial_register: { doc: "ملف السجل التجاري", upload: "ارفع ملف السجل التجاري PDF" },
+  shop_license: { doc: "رخصة المحل (البلدية)", upload: "ارفع رخصة المحل PDF" },
+} as const;
+
+export type DocumentPurpose = keyof typeof LABELS;
+
 export function DocumentUploadButton({
-  existingUrl, onUploaded, onRemove, onUploadingChange,
+  existingUrl, onUploaded, onRemove, onUploadingChange, purpose = "commercial_register", testId,
 }: {
+  purpose?: DocumentPurpose;
+  testId?: string;
   existingUrl: string;
   onUploaded: (url: string) => void;
   onRemove: () => void;
@@ -15,6 +24,8 @@ export function DocumentUploadButton({
   const [uploading, setUploading] = useState(false);
   const [filename, setFilename] = useState("");
   const [error, setError] = useState("");
+  const labels = LABELS[purpose];
+  const isLegacyImage = !!existingUrl && !filename && /\.(png|jpe?g|webp|gif)(\?|$)/i.test(existingUrl);
 
   async function upload(file: File) {
     setError("");
@@ -65,19 +76,19 @@ export function DocumentUploadButton({
           <FileText className="h-6 w-6 shrink-0 text-primary" />
           <a href={existingUrl} target="_blank" rel="noopener noreferrer"
             className="min-w-0 flex-1 break-all text-sm font-bold text-primary hover:underline">
-            {filename || "تحميل ملف السجل التجاري PDF"}
+            {filename || (isLegacyImage ? `عرض ${labels.doc} الحالي (صورة سابقة)` : `عرض ${labels.doc} PDF`)}
           </a>
-          <button type="button" disabled={uploading} aria-label="إزالة ملف السجل التجاري"
+          <button type="button" disabled={uploading} aria-label={`إزالة ${labels.doc}`}
             onClick={() => { onRemove(); setFilename(""); setError(""); }}
             className="rounded-lg p-2 text-muted-foreground hover:bg-muted">
             <X className="h-4 w-4" />
           </button>
         </div>
       )}
-      <label htmlFor={inputId}
+      <label htmlFor={inputId} data-testid={testId}
         className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed p-5 text-sm font-bold focus-within:ring-2 ${uploading ? "pointer-events-none opacity-60" : "hover:border-primary hover:bg-primary/5"}`}>
         {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5 text-primary" />}
-        {uploading ? "جارٍ رفع ملف PDF..." : existingUrl ? "استبدال ملف PDF" : "ارفع ملف السجل التجاري PDF"}
+        {uploading ? "جارٍ رفع ملف PDF..." : existingUrl ? "استبدال ملف PDF" : labels.upload}
       </label>
       {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
     </div>

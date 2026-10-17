@@ -7,10 +7,15 @@ import pino from "pino";
 import pinoHttp from "pino-http";
 import { eq, inArray } from "drizzle-orm";
 import {
-  branchMessagesTable, citiesTable, db, mealPackagesTable, ownerAccountsTable, ownerToAdminMessagesTable,
+  branchMessagesTable, citiesTable, db, mealPackagesTable, menuItemsTable, ownerAccountsTable, ownerToAdminMessagesTable,
   restaurantAnalyticsTable, restaurantsTable,
 } from "@workspace/db";
 import { parseBranchTranslations } from "../lib/branchTranslations";
+import { MENU_TEXT_LIMITS, PACKAGE_TEXT_LIMITS, parseOptionalMenuText } from "../lib/menuTranslations";
+import { validateRegulatoryDocument } from "../lib/regulatoryDocuments";
+import { GetRestaurantResponse, UpdateMealPackageResponse } from "@workspace/api-zod";
+import { ObjectStorageService } from "../lib/objectStorage";
+import { getUploadSessionFingerprint, hasUploadSessionCapability } from "../lib/uploadValidation";
 
 vi.mock("../lib/adminAuditLog", () => ({ logAudit: vi.fn(async () => {}) }));
 vi.mock("../lib/setMenuSeed", () => ({ ensureSetMenuSeeded: vi.fn(async () => {}) }));
@@ -31,6 +36,9 @@ let strangerCookie: string;
 let cityId: number;
 let branchId: number;
 let publicEtag: string;
+let packageId: number;
+const pdfPaths = [1, 2].map((n) => `/api/storage/objects/uploads/${Date.now()}${randomInt(100000, 999999)}${n}.pdf`);
+let ownerUploadSessionId: string;
 
 async function request(path: string, method = "GET", data?: unknown, cookie = ownerCookie) {
   return fetch(`${base}/api${path}`, {
@@ -73,7 +81,20 @@ beforeAll(async () => {
   app.use(session({ secret: "isolated-bilingual-tests-only", resave: false, saveUninitialized: false }));
   app.post("/test/session/:id", (req, res) => {
     req.session.ownerAccountId = Number(req.params.id);
+    req.session.stagedCommercialRegisterObjectPaths = Number(req.params.id) === ownerIds[0] ? [...pdfPaths] : [];
+    if (Number(req.params.id) === ownerIds[0]) ownerUploadSessionId = req.sessionID;
     req.session.save(() => res.json({ ok: true }));
+  });
+  // Simulate two valid object uploads even if a concurrent session save loses the staged array.
+  vi.spyOn(ObjectStorageService.prototype, "getObjectEntityFile").mockImplementation(async (path) => {
+    if (!pdfPaths.includes(`/api/storage${path}`)) throw new Error("Object not found");
+    return { getMetadata: async () => [{
+      contentType: "application/pdf",
+      metadata: {
+        setMenuUploadPurpose: "commercial_register",
+        setMenuStagingSessionHash: getUploadSessionFingerprint(ownerUploadSessionId),
+      },
+    }] } as unknown as Awaited<ReturnType<ObjectStorageService["getObjectEntityFile"]>>;
   });
   app.use("/api", ownerRouter, restaurantsRouter);
   server = app.listen(0, "127.0.0.1");
@@ -172,8 +193,157 @@ describe("Bilingual branch persistence", () => {
   });
 });
 
+describe("Bilingual menu and package text", () => {
+  it("normalizes optional text, preserves omissions, and checks every field limit and type", () => {
+    for (const limits of [MENU_TEXT_LIMITS, PACKAGE_TEXT_LIMITS]) {
+      expect(parseOptionalMenuText({}, limits)).toEqual({ data: {} });
+      for (const [field, max] of Object.entries(limits)) {
+        expect(parseOptionalMenuText({ [field]: " " }, limits).data).toEqual({ [field]: null });
+        expect(parseOptionalMenuText({ [field]: null }, limits).data).toEqual({ [field]: null });
+        expect(parseOptionalMenuText({ [field]: "  Test  " }, limits).data).toEqual({ [field]: "Test" });
+        expect(parseOptionalMenuText({ [field]: "x".repeat(max) }, limits).error).toBeUndefined();
+        expect(parseOptionalMenuText({ [field]: "x".repeat(max + 1) }, limits).error).toBeTruthy();
+        expect(parseOptionalMenuText({ [field]: 7 }, limits).error).toBeTruthy();
+      }
+    }
+  });
+  it("persists every menu field, returns them on reload, and allows Arabic-only items", async () => {
+    const response = await request(`/restaurants/${branchId}/menu-items`, "PUT", { items: [
+      { category: "breakfast", name: "فول", nameEn: "  Foul  ", description: "وصف الفول", descriptionEn: "Beans dish",
+        ingredients: "فول وليمون", ingredientsEn: "Beans and lemon", price: 20, sortOrder: 0 },
+      { category: "lunch", name: "صنف عربي", price: 25, sortOrder: 1 },
+    ] });
+    expect(response.status).toBe(200);
+    const detail = GetRestaurantResponse.parse(await response.json());
+    expect(detail.menuItems[0]).toMatchObject({
+      category: "breakfast", name: "فول", nameEn: "Foul", description: "وصف الفول",
+      descriptionEn: "Beans dish", ingredients: "فول وليمون", ingredientsEn: "Beans and lemon",
+    });
+    expect(await (await request(`/restaurants/${branchId}/menu-items`)).json()).toMatchObject([
+      { name: "فول", nameEn: "Foul", ingredientsEn: "Beans and lemon" }, { name: "صنف عربي", nameEn: null },
+    ]);
+  });
+  it("rejects invalid or foreign menu replacements without losing the stored menu", async () => {
+    const url = `/restaurants/${branchId}/menu-items`;
+    const before = await (await request(url)).json();
+    expect((await request(url, "PUT", { items: [
+      { category: "breakfast", name: "صنف", nameEn: "x".repeat(101), price: 20, sortOrder: 0 },
+    ] })).status).toBe(400);
+    expect((await request(url, "PUT", { items: [] }, strangerCookie)).status).toBe(403);
+    expect(await (await request(url)).json()).toEqual(before);
+  });
+  it("creates and edits a bilingual package while preserving omitted fields", async () => {
+    const response = await request(`/restaurants/${branchId}/packages`, "POST", {
+      mealType: "breakfast", title: "فطور", titleEn: " Breakfast ", shortDescription: "وصف الفطور",
+      shortDescriptionEn: "Morning meal", ingredients: "خبز وبيض", ingredientsEn: "Bread and eggs", price: 30, isActive: true,
+    });
+    expect(response.status).toBe(201);
+    const pkg = UpdateMealPackageResponse.parse(await response.json());
+    packageId = pkg.id;
+    expect(pkg).toMatchObject({ titleEn: "Breakfast", ingredients: "خبز وبيض", ingredientsEn: "Bread and eggs" });
+    const update = await request(`/restaurants/${branchId}/packages/${packageId}`, "PATCH", { price: 35 });
+    expect(update.status).toBe(200);
+    expect(await update.json()).toMatchObject({ titleEn: "Breakfast", shortDescriptionEn: "Morning meal", price: 35 });
+    const detail = GetRestaurantResponse.parse(await (await request(`/restaurants/${branchId}`)).json());
+    expect(detail.packages).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: packageId, title: "فطور", ingredientsEn: "Bread and eggs" }),
+    ]));
+  });
+  it("rejects malformed package text and permits clearing English without changing Arabic", async () => {
+    const url = `/restaurants/${branchId}/packages/${packageId}`;
+    expect((await request(url, "PATCH", { ingredientsEn: "x".repeat(1001) })).status).toBe(400);
+    expect((await request(url, "PATCH", { titleEn: false })).status).toBe(400);
+    expect((await request(url, "PATCH", { titleEn: "foreign" }, strangerCookie)).status).toBe(403);
+    const cleared = await request(url, "PATCH", { titleEn: null, shortDescriptionEn: "", ingredientsEn: null });
+    expect(cleared.status).toBe(200);
+    expect(await cleared.json()).toMatchObject({
+      title: "فطور", titleEn: null, shortDescription: "وصف الفطور", shortDescriptionEn: null, ingredients: "خبز وبيض", ingredientsEn: null,
+    });
+  });
+  it("clears menu translations and retains Arabic description and ingredients", async () => {
+    const response = await request(`/restaurants/${branchId}/menu-items`, "PUT", { items: [
+      { category: "breakfast", name: "فول", nameEn: null, description: "وصف الفول", descriptionEn: "",
+        ingredients: "فول وليمون", ingredientsEn: null, price: 20, sortOrder: 0 },
+    ] });
+    expect(response.status).toBe(200);
+    expect(GetRestaurantResponse.parse(await response.json()).menuItems[0]).toMatchObject({
+      name: "فول", nameEn: null, description: "وصف الفول", descriptionEn: null, ingredients: "فول وليمون", ingredientsEn: null,
+    });
+  });
+});
+
+describe("Private branch regulatory PDFs", () => {
+  it("requires a staged PDF for replacement but retains an existing legacy reference", async () => {
+    expect(await validateRegulatoryDocument(pdfPaths[0], null, pdfPaths)).toBeNull();
+    expect(await validateRegulatoryDocument(pdfPaths[0], null, [])).toBeTruthy();
+    expect(await validateRegulatoryDocument("/api/storage/objects/uploads/123.jpg", null)).toBeTruthy();
+    expect(await validateRegulatoryDocument("https://legacy.example/reg.jpg", "https://legacy.example/reg.jpg")).toBeNull();
+  });
+  it("binds both staged PDFs, rejects unauthorized files, and hides documents from visitors", async () => {
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", {
+      commercialRegImageUrl: pdfPaths[0], shopLicenseImageUrl: pdfPaths[1],
+    })).status).toBe(200);
+    expect(await (await request(`/owner/branches/${branchId}`)).json()).toMatchObject({
+      commercialRegImageUrl: pdfPaths[0], shopLicenseImageUrl: pdfPaths[1],
+    });
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", {
+      commercialRegImageUrl: "/api/storage/objects/uploads/777777777.pdf",
+    })).status).toBe(400);
+    await db.update(restaurantsTable).set({ approvalStatus: "approved", requiresReApproval: false }).where(eq(restaurantsTable.id, branchId));
+    const pub = await (await request(`/restaurants/${branchId}`, "GET", undefined, "")).json();
+    expect(pub).not.toHaveProperty("commercialRegImageUrl");
+    expect(pub).not.toHaveProperty("shopLicenseImageUrl");
+  });
+  it("keeps existing images and PDFs without triggering reapproval on unchanged document saves", async () => {
+    const legacy = "/api/storage/objects/uploads/123456789.jpg";
+    await db.update(restaurantsTable).set({
+      commercialRegImageUrl: legacy, approvalStatus: "approved", requiresReApproval: false,
+    }).where(eq(restaurantsTable.id, branchId));
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", {
+      commercialRegImageUrl: legacy, shopLicenseImageUrl: pdfPaths[1], summary: "وصف معدل",
+    })).status).toBe(200);
+    const detail = await (await request(`/owner/branches/${branchId}`)).json();
+    expect(detail).toMatchObject({ commercialRegImageUrl: legacy, approvalStatus: "approved", requiresReApproval: false });
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", {
+      commercialRegImageUrl: "/api/storage/objects/uploads/123456780.jpg",
+    })).status).toBe(400);
+  });
+  it("allows explicit removal of both documents", async () => {
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", {
+      commercialRegImageUrl: "", shopLicenseImageUrl: "",
+    })).status).toBe(200);
+    expect(await (await request(`/owner/branches/${branchId}`)).json()).toMatchObject({
+      commercialRegImageUrl: null, shopLicenseImageUrl: null,
+    });
+  });
+  it("authorizes concurrent uploads by object capability even after staged-array entries are lost", async () => {
+    const metadata = { setMenuStagingSessionHash: getUploadSessionFingerprint(ownerUploadSessionId) };
+    expect(hasUploadSessionCapability(metadata, ownerUploadSessionId)).toBe(true);
+    expect(hasUploadSessionCapability(metadata, "different-session")).toBe(false);
+    expect(hasUploadSessionCapability({}, ownerUploadSessionId)).toBe(false);
+    expect(await validateRegulatoryDocument(pdfPaths[0], null, [], ownerUploadSessionId)).toBeNull();
+    expect(await validateRegulatoryDocument(pdfPaths[1], null, [], ownerUploadSessionId)).toBeNull();
+    expect(await validateRegulatoryDocument(pdfPaths[0], null, [], "different-session")).toBeTruthy();
+    const payload = {
+      name: `Concurrent PDFs ${suffix}`, cityId, kind: "restaurant", venueType: "standalone",
+      phone: `05${randomInt(10_000_000, 99_999_999)}`,
+      commercialRegImageUrl: pdfPaths[0], shopLicenseImageUrl: pdfPaths[1],
+    };
+    const response = await request("/owner/branches", "POST", payload);
+    expect(response.status).toBe(201);
+    const id = (await response.json() as { id: number }).id;
+    expect(await (await request(`/owner/branches/${id}`)).json()).toMatchObject({
+      commercialRegImageUrl: pdfPaths[0], shopLicenseImageUrl: pdfPaths[1],
+    });
+    expect((await request("/owner/branches", "POST", {
+      ...payload, name: `Foreign PDFs ${suffix}`, phone: `05${randomInt(10_000_000, 99_999_999)}`,
+    }, strangerCookie)).status).toBe(400);
+  });
+});
+
 afterAll(async () => {
   if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
+  vi.restoreAllMocks();
   // Recover all owned fixtures even if a response assertion failed before IDs were captured.
   if (ownerIds.length) {
     const branches = await db.select({ id: restaurantsTable.id }).from(restaurantsTable)
@@ -183,6 +353,7 @@ afterAll(async () => {
       await db.delete(ownerToAdminMessagesTable).where(inArray(ownerToAdminMessagesTable.restaurantId, ids));
       await db.delete(branchMessagesTable).where(inArray(branchMessagesTable.restaurantId, ids));
       await db.delete(mealPackagesTable).where(inArray(mealPackagesTable.restaurantId, ids));
+      await db.delete(menuItemsTable).where(inArray(menuItemsTable.restaurantId, ids));
       await db.delete(restaurantAnalyticsTable).where(inArray(restaurantAnalyticsTable.restaurantId, ids));
       await db.delete(restaurantsTable).where(inArray(restaurantsTable.id, ids));
     }

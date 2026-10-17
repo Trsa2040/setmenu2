@@ -41,3 +41,8 @@ export function apiErrorMessage(err: unknown, fallback: string): string {
   const e = err as { data?: { error?: string; message?: string } | null; response?: { data?: { error?: string } } } | null;
   return e?.data?.error || e?.data?.message || e?.response?.data?.error || fallback;
 }
+
+/** Per-field authored-language pick: English only when authored, otherwise the Arabic value. Never machine-translated. */
+export function localized(ar: string | null | undefined, en: string | null | undefined, language: AppLanguage) {
+  return pick(ar, en, language).text;
+}

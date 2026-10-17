@@ -6,6 +6,8 @@ import { ObjectStorageService, ObjectNotFoundError, detectSafeImageType } from "
 import {
   canAccessCommercialRegisterUpload,
   hasStagedUploadCapability,
+  getUploadSessionFingerprint,
+  hasUploadSessionCapability,
   isImageUploadPurpose,
   isPrivateCommercialRegisterUpload,
   MAX_IMAGE_UPLOAD_BYTES,
@@ -32,7 +34,7 @@ router.post(
       return;
     }
     if ((req.session.stagedCommercialRegisterObjectPaths?.length ?? 0) >= MAX_STAGED_COMMERCIAL_REGISTER_UPLOADS) {
-      res.status(429).json({ error: "تم تجاوز عدد ملفات السجل التجاري المؤقتة" });
+      res.status(429).json({ error: "تم تجاوز عدد المستندات النظامية المؤقتة" });
       return;
     }
     const contentType = (req.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
@@ -42,7 +44,7 @@ router.post(
       return;
     }
     try {
-      const objectPath = await objectStorageService.uploadPrivatePdf(buffer);
+      const objectPath = await objectStorageService.uploadPrivatePdf(buffer, getUploadSessionFingerprint(req.sessionID));
       const stagedPaths = req.session.stagedCommercialRegisterObjectPaths ?? [];
       stagedPaths.push(`/api/storage${objectPath}`);
       req.session.stagedCommercialRegisterObjectPaths = stagedPaths;
@@ -55,7 +57,7 @@ router.post(
       });
     } catch (error) {
       req.log.error({ err: error }, "Error uploading private PDF");
-      res.status(500).json({ error: "فشل رفع ملف السجل التجاري" });
+      res.status(500).json({ error: "فشل رفع المستند النظامي" });
     }
   },
 );
@@ -245,7 +247,7 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
       const hasStagingCapability = hasStagedUploadCapability(
         apiPath,
         req.session.stagedCommercialRegisterObjectPaths,
-      );
+      ) || hasUploadSessionCapability(objectMetadata.metadata, req.sessionID);
       const authorized = privateCommercialRegisterUpload
         ? canAccessCommercialRegisterUpload({
             isBound: isBoundSensitiveObject,
