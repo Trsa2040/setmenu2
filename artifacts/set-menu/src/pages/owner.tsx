@@ -79,6 +79,8 @@ import { RegulatoryDocPreview } from "@/components/regulatory-doc-preview";
 import { BilingualRow, CuisineEnPicker, CuisinePicker, FormSection, MAPS_RE, PHONE_RE, inputCls } from "@/components/branch-fields";
 import { apiErrorMessage, emptyToNull, noTranslate, type LocalizableBranch } from "@/lib/branch-locale";
 import { useLanguage } from "@/lib/i18n";
+import { ImageLightbox, PreviewImage } from "@/components/image-preview";
+import { ImageGuidance } from "@/components/image-guidance";
 
 /* ─── Meal type metadata ─── */
 const MEAL_TYPE_META: Record<string, { label: string; color: string }> = {
@@ -2405,6 +2407,7 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
 /* ================================================================== */
 function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: number }) {
   const { t } = useLanguage();
+  const [fullPreview, setFullPreview] = useState(false);
   const [isActive,         setIsActive]         = useState<boolean>(pkg.isActive);
   const [title,            setTitle]            = useState<string>(pkg.title || "");
   const [price,            setPrice]            = useState<string>(String(pkg.price));
@@ -2471,13 +2474,17 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
       toast({ title: "يرجى رفع صورة فقط", variant: "destructive" });
       return;
     }
+    if (file.size > 5 * 1024 * 1024) {
+      toast({ title: t("حجم الصورة كبير جداً"), description: t("الحد الأقصى لحجم الصورة 5 ميجابايت"), variant: "destructive" });
+      return;
+    }
     setPreviewFile(file);
     setPreviewObjUrl(URL.createObjectURL(file));
   };
 
   const handleConfirmPreview = async () => {
     if (!previewFile) return;
-    const processed = await processImageForUpload(previewFile, { maxWidth: 800, maxHeight: 600, aspectRatio: 4 / 3 }).catch(() => previewFile);
+    const processed = await processImageForUpload(previewFile, { maxWidth: 1600, maxHeight: 1600 }).catch(() => previewFile);
     const res = await uploadFile(processed);
     if (res) {
       setImageUrl(`/api/storage/objects${res.objectPath.replace(/^\/objects/, "")}`);
@@ -2514,6 +2521,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
 
   return (
     <>
+    {fullPreview && imageUrl && <ImageLightbox images={[{ url: imageUrl, alt: title }]} onClose={() => setFullPreview(false)} />}
     {/* ── Image preview dialog ── */}
     <Dialog open={!!previewFile} onOpenChange={(open) => { if (!open) handleCancelPreview(); }}>
       <DialogContent className="max-w-sm rounded-3xl" dir="rtl">
@@ -2523,12 +2531,13 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
 
         {/* Preview area */}
         <div className="rounded-2xl bg-muted overflow-hidden h-64 flex items-center justify-center relative">
-          <img
+          <PreviewImage
             src={previewObjUrl}
             alt="preview"
             className="max-w-full max-h-full object-contain"
           />
         </div>
+        <ImageGuidance kind="package" />
 
 
         {/* Actions */}
@@ -2567,13 +2576,13 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
       />
       <button
         type="button"
-        onClick={() => imageInputRef.current?.click()}
+        onClick={() => imageUrl ? setFullPreview(true) : imageInputRef.current?.click()}
+        aria-label={t(imageUrl ? "معاينة الصورة" : "رفع صورة")}
         disabled={isImageUploading}
         className="h-36 bg-muted relative shrink-0 overflow-hidden group cursor-pointer w-full text-right"
       >
         {imageUrl ? (
           <>
-            <img src={imageUrl} aria-hidden className="absolute inset-0 w-full h-full object-cover scale-110 blur-md opacity-60" />
             <img src={imageUrl} alt={pkg.title} className="relative w-full h-full object-contain" />
           </>
         ) : (
@@ -2587,7 +2596,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
           {isImageUploading ? (
             <Loader2 className="w-7 h-7 text-white animate-spin" />
           ) : (
-            <Camera className="w-7 h-7 text-white" />
+            imageUrl ? <Eye className="w-7 h-7 text-white" /> : <Camera className="w-7 h-7 text-white" />
           )}
         </div>
         <div className={`absolute top-3 right-3 text-xs font-bold px-3 py-1 rounded-full ${meta.color}`}>
@@ -2601,6 +2610,10 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
       </button>
 
       <CardContent className="p-5 flex-1 flex flex-col gap-4">
+        <Button type="button" variant="outline" onClick={() => imageInputRef.current?.click()} disabled={isImageUploading} className="gap-2">
+          <Upload className="h-4 w-4" /> {t(imageUrl ? "استبدال الصورة" : "رفع صورة")}
+        </Button>
+        <ImageGuidance kind="package" />
         <div className="space-y-1.5">
           <Label className="font-bold text-xs text-muted-foreground">{t("packages.name")} <span className="text-destructive">*</span></Label>
           <Input
@@ -2834,8 +2847,8 @@ function VenueGalleryEditor({
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
             {gallery.map((img, idx) => (
               <div key={idx} className="relative group rounded-2xl overflow-hidden aspect-square bg-muted">
-                <img src={img.url} alt={img.alt || t("صورة المكان")} className="w-full h-full object-scale-down" data-testid={`venue-gallery-image-${idx}`} />
-                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100">
+                <PreviewImage src={img.url} alt={img.alt || t("صورة المكان")} className="w-full h-full object-contain" data-testid={`venue-gallery-image-${idx}`} />
+                <div className="absolute top-2 left-2">
                   <button onClick={() => removeImage(idx)} aria-label={t("حذف الصورة")}
                     className="w-9 h-9 rounded-full bg-destructive/90 text-white flex items-center justify-center shadow-lg hover:bg-destructive transition-colors">
                     <Trash2 className="w-4 h-4" />
@@ -2864,7 +2877,8 @@ function VenueGalleryEditor({
             <p className="text-xs opacity-60">JPG, PNG, WEBP — يمكنك اختيار أكثر من صورة</p>
           </button>
         )}
-        <Button onClick={handleSave} disabled={replaceGallery.isPending}
+        <ImageGuidance kind="venue" />
+        <Button onClick={handleSave} disabled={replaceGallery.isPending || isUploading}
           className="rounded-2xl h-12 px-8 font-bold gap-2 shadow-sm">
           {replaceGallery.isPending ? "جاري الحفظ..." : <><Save className="ml-2 w-4 h-4" /> حفظ صور المكان</>}
         </Button>
