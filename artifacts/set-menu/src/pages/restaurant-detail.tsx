@@ -20,7 +20,43 @@ const MEAL_META: Record<string, { label: string; icon: typeof Sun; bg: string; b
   coffee: { label: "قهوة", icon: Coffee, bg: "bg-amber-50", badge: "bg-amber-100 text-amber-800" },
 };
 
-import { ImageLightbox, PreviewImage } from "@/components/image-preview";
+function ImageLightbox({ images, startIdx, onClose }: { images: { url: string; alt: string }[]; startIdx: number; onClose: () => void }) {
+  const [idx, setIdx] = useState(startIdx);
+  const prev = () => setIdx((i) => (i - 1 + images.length) % images.length);
+  const next = () => setIdx((i) => (i + 1) % images.length);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowLeft") prev();
+      else if (e.key === "ArrowRight") next();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [images.length]);
+
+  return (
+    <div className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center" onClick={onClose}>
+      <button onClick={onClose} className="absolute top-4 left-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white z-10">
+        <X className="h-5 w-5" />
+      </button>
+      <p className="absolute top-4 left-1/2 -translate-x-1/2 text-white/60 text-sm font-bold">{idx + 1} / {images.length}</p>
+      <button onClick={(e) => { e.stopPropagation(); prev(); }} className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white z-10 disabled:opacity-30" disabled={images.length <= 1}>
+        <ChevronRight className="h-5 w-5" />
+      </button>
+      <img
+        src={images[idx].url}
+        alt={images[idx].alt}
+        className="max-w-[90vw] max-h-[85vh] object-contain rounded-xl shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      />
+      <button onClick={(e) => { e.stopPropagation(); next(); }} className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white z-10 disabled:opacity-30" disabled={images.length <= 1}>
+        <ArrowRight className="h-5 w-5" />
+      </button>
+    </div>
+  );
+}
 
 export default function RestaurantDetail() {
   const { id } = useParams();
@@ -567,16 +603,16 @@ function HeroCover({
               src={img.url}
               alt={img.alt || `صورة ${slideIdx + 1}`}
               loading="lazy"
-              className="w-full h-full object-contain"
+              className="w-full h-full object-scale-down"
               onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
             />
             {onImageClick && (
               <button
                 onClick={() => onImageClick(slideIdx)}
-                className="absolute inset-0 w-full h-full flex items-end justify-end p-3 text-white z-10 cursor-zoom-in"
+                className="absolute bottom-2 right-2 w-8 h-8 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center text-white opacity-0 group-hover/slide:opacity-100 transition-opacity z-10"
                 aria-label="عرض الصورة"
               >
-                <ZoomIn className="h-8 w-8 p-1.5 rounded-full bg-black/50" />
+                <ZoomIn className="h-4 w-4" />
               </button>
             )}
           </div>
@@ -654,7 +690,7 @@ function PackageCard({ pkg, language }: { pkg: MealPackage; language: AppLanguag
       style={{ width: 200, aspectRatio: "3/4" }}
     >
       {pkg.imageUrl ? (
-        <PreviewImage src={pkg.imageUrl} alt={title} loading="lazy" className="absolute inset-0 w-full h-full object-contain bg-gray-800" />
+        <img src={pkg.imageUrl} alt={title} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
       ) : (
         <div className="absolute inset-0 bg-gray-200 flex items-center justify-center"><UtensilsCrossed className="h-10 w-10 text-gray-400" /></div>
       )}
@@ -662,7 +698,7 @@ function PackageCard({ pkg, language }: { pkg: MealPackage; language: AppLanguag
         className="absolute inset-0 pointer-events-none"
         style={{ background: "linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.2) 50%, transparent 75%)" }}
       />
-      <div className="absolute bottom-0 left-0 right-0 px-4 pb-2 pointer-events-none" dir={language === "en" ? "ltr" : "rtl"} {...noTranslate}>
+      <div className="absolute bottom-0 left-0 right-0 px-4 pb-2" dir={language === "en" ? "ltr" : "rtl"} {...noTranslate}>
         <div className="flex items-end justify-between gap-2">
           <h4 className="font-black text-white text-base leading-snug drop-shadow-md">{title}</h4>
           <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{formatPrice(pkg.price)}</span>

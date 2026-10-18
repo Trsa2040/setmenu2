@@ -26,9 +26,3 @@ New commercial-register and municipal-license attachments are PDF documents, whi
 **Why:** The user requested official PDFs for both regulatory documents and a clearer advertising button, without requesting deletion of old files or changes to advertising eligibility.
 
 **How to apply:** Keep document controls purpose-specific and review/download interfaces PDF-aware. Preserve existing references unless the owner explicitly replaces or removes them.
-
-Venue and package images must retain their original proportions and complete contents. Show recommended dimensions and a 5 MB upload limit, but do not enforce recommendations by permanently cropping uploads. Clicking an existing image opens fullscreen preview; replacing a package image remains a separate action.
-
-**Why:** The user reported distorted or overly zoomed photos and explicitly requested proportional display, upload guidance and fullscreen inspection on both web and mobile.
-
-**How to apply:** Keep preview and replacement distinct, preserve uncropped image content during resizing, and apply proportional fitting consistently across management and visitor displays.

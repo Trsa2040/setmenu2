@@ -5,9 +5,6 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { processImageForUpload } from "@/lib/image-process";
 import type { ImageUploadPurpose } from "@/hooks/use-secure-image-upload";
-import { PreviewImage } from "@/components/image-preview";
-import { ImageGuidance } from "@/components/image-guidance";
-import { useLanguage } from "@/lib/i18n";
 
 export function ImageUploadButton({
   onUploaded,
@@ -20,7 +17,7 @@ export function ImageUploadButton({
   aspectRatio,
   maxWidth = 1200,
   maxHeight = 1200,
-  fit = "contain",
+  fit = "cover",
   purpose = "logo",
 }: {
   onUploaded: (url: string) => void;
@@ -36,7 +33,6 @@ export function ImageUploadButton({
   fit?: "cover" | "contain";
   purpose?: ImageUploadPurpose;
 }) {
-  const { t } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const { uploadFile, isUploading, progress } = useSecureImageUpload();
@@ -48,13 +44,9 @@ export function ImageUploadButton({
         toast({ title: "يرجى رفع صورة فقط", variant: "destructive" });
         return;
       }
-      if (file.size > 5 * 1024 * 1024) {
-        toast({ title: t("حجم الصورة كبير جداً"), description: t("الحد الأقصى لحجم الصورة 5 ميجابايت"), variant: "destructive" });
-        return;
-      }
       try {
         onUploadStart?.();
-        const processed = await processImageForUpload(file, { maxWidth, maxHeight });
+        const processed = await processImageForUpload(file, { maxWidth, maxHeight, aspectRatio });
         const res = await uploadFile(processed, purpose);
         if (res) onUploaded(`/api/storage/objects${res.objectPath.replace(/^\/objects/, "")}`);
         else toast({ title: "فشل رفع الصورة، حاول مرة أخرى", variant: "destructive" });
@@ -62,7 +54,7 @@ export function ImageUploadButton({
         toast({ title: "فشل معالجة الصورة", variant: "destructive" });
       }
     },
-    [uploadFile, onUploaded, onUploadStart, toast, maxWidth, maxHeight, purpose, t]
+    [uploadFile, onUploaded, onUploadStart, toast, maxWidth, maxHeight, aspectRatio, purpose]
   );
 
   const handleDrop = useCallback(
@@ -77,14 +69,13 @@ export function ImageUploadButton({
 
   if (existingUrl) {
     return (
-      <div className={compact ? "max-w-48 space-y-2" : "space-y-2"}>
-      <div className={cn("relative rounded-xl overflow-hidden border", compact ? "h-24 w-24" : "h-36 w-full")} style={aspectRatio ? { aspectRatio } : undefined}>
+      <div className={cn("relative rounded-xl overflow-hidden border", compact ? "h-24 w-24" : "h-36 w-full")}>
         {existingUrl.endsWith(".pdf") ? (
           <a href={existingUrl} target="_blank" rel="noopener noreferrer"
             className="flex h-full items-center justify-center p-3 text-sm font-bold text-primary underline">
             تحميل ملف السجل التجاري PDF
           </a>
-        ) : <PreviewImage
+        ) : <img
           src={existingUrl}
           alt="uploaded"
           className={cn(
@@ -101,8 +92,6 @@ export function ImageUploadButton({
             <X className="h-3 w-3" />
           </button>
         )}
-      </div>
-      <ImageGuidance />
       </div>
     );
   }
@@ -171,7 +160,6 @@ export function ImageUploadButton({
           </>
         )}
       </button>
-      <ImageGuidance />
     </>
   );
 }

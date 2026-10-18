@@ -7,32 +7,6 @@ afterEach(() => {
 });
 
 describe("image upload processing", () => {
-  it.each([
-    [2400, 800, 1600, 533],
-    [800, 2400, 533, 1600],
-    [1080, 1080, 1080, 1080],
-    [320, 240, 320, 240],
-  ])("preserves the complete %i×%i image without cropping or upscaling", async (width, height, expectedWidth, expectedHeight) => {
-    class FakeImage {
-      naturalWidth = width;
-      naturalHeight = height;
-      onload: (() => void) | null = null;
-      set src(_value: string) { queueMicrotask(() => this.onload?.()); }
-    }
-    const drawImage = vi.fn();
-    const canvas = {
-      width: 0, height: 0,
-      getContext: () => ({ drawImage }),
-      toBlob: (callback: BlobCallback) => callback(new Blob(["image"], { type: "image/webp" })),
-    };
-    vi.stubGlobal("window", { Image: FakeImage });
-    vi.stubGlobal("document", { createElement: () => canvas });
-    vi.stubGlobal("URL", { createObjectURL: () => "blob:test", revokeObjectURL: vi.fn() });
-    await processImageForUpload(new File(["image"], "photo.jpg", { type: "image/jpeg" }), { maxWidth: 1600, maxHeight: 1600 });
-    expect([canvas.width, canvas.height]).toEqual([expectedWidth, expectedHeight]);
-    expect(drawImage).toHaveBeenCalledWith(expect.any(FakeImage), 0, 0, width, height, 0, 0, expectedWidth, expectedHeight);
-  });
-
   it("uses the actual canvas fallback format and never puts a filename in request headers", async () => {
     class FakeImage {
       naturalWidth = 640;

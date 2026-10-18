@@ -1,4 +1,3 @@
-import { PreviewImage } from "@/components/image-preview";
 import { useListCities, useListCountries, useListRestaurants, useListAds, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
@@ -463,7 +462,7 @@ export default function Cafes() {
                             style={{ width: 200, aspectRatio: "3/4" }}
                           >
                             {pkg?.imageUrl ? (
-                              <PreviewImage src={pkg.imageUrl} alt={CAFE_MEAL_LABELS[mealType]} loading="lazy" className="absolute inset-0 w-full h-full object-contain bg-gray-800" />
+                              <img src={pkg.imageUrl} alt={CAFE_MEAL_LABELS[mealType]} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
                             ) : (
                               <div className="absolute inset-0 bg-amber-50 flex items-center justify-center">
                                 <Store className="h-8 w-8 text-amber-200" />
@@ -473,7 +472,7 @@ export default function Cafes() {
                               className="absolute inset-0 pointer-events-none"
                               style={{ background: "linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 45%, transparent 70%)" }}
                             />
-                            <div className="absolute bottom-0 left-0 right-0 px-4 pb-2 pointer-events-none" dir="rtl">
+                            <div className="absolute bottom-0 left-0 right-0 px-4 pb-2" dir="rtl">
                               <div className="flex items-end justify-between gap-2">
                                 <p className="font-black text-white text-base leading-snug drop-shadow-md line-clamp-1">{CAFE_MEAL_LABELS[mealType]}</p>
                                 {pkg ? (
