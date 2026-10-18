@@ -78,6 +78,7 @@ import { DocumentUploadButton } from "@/components/document-upload";
 import { RegulatoryDocPreview } from "@/components/regulatory-doc-preview";
 import { BilingualRow, CuisineEnPicker, CuisinePicker, FormSection, MAPS_RE, PHONE_RE, inputCls } from "@/components/branch-fields";
 import { apiErrorMessage, emptyToNull, noTranslate, type LocalizableBranch } from "@/lib/branch-locale";
+import { useLanguage } from "@/lib/i18n";
 
 /* ─── Meal type metadata ─── */
 const MEAL_TYPE_META: Record<string, { label: string; color: string }> = {
@@ -1298,6 +1299,7 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
 /* MAIN DASHBOARD                                                       */
 /* ================================================================== */
 export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: number } = {}) {
+  const { language, direction, t } = useLanguage();
   const { user, logout, activeBranchId, setActiveBranchId, clearActiveBranch, refetch } = useAuth();
   const [, navigate] = useLocation();
   // URL is authoritative on /vendor/branches/:id; legacy /vendor keeps the stored selection.
@@ -1457,7 +1459,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
       if (errors.phone)         messages.push("رقم الهاتف غير صالح (مثال: 05xxxxxxxx)");
       if (errors.googleMapsUrl) messages.push("رابط الخريطة غير صالح (يجب أن يكون من Google Maps)");
       if (errors.summary)       messages.push("الوصف يجب ألا يتجاوز 500 حرف");
-      toast({ variant: "destructive", title: "يرجى تصحيح البيانات", description: messages.join(" • ") });
+      toast({ variant: "destructive", title: t("يرجى تصحيح البيانات"), description: messages.map(t).join(" • ") });
       return;
     }
     setProfileErrors({});
@@ -2005,7 +2007,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                 <div>
                   <CardTitle className="font-black text-base text-amber-800">بيانات محمية</CardTitle>
                   <CardDescription className="text-amber-600/80 text-xs mt-0.5">
-                    هذه الحقول لا يمكن تعديلها — تُدار حصراً من قِبل الإدارة المركزية.{" "}
+                    {t("هذه الحقول لا يمكن تعديلها — تُدار حصراً من قِبل الإدارة المركزية.")}{" "}
                     <button
                       type="button"
                       onClick={() => {
@@ -2031,23 +2033,23 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               <div className="rounded-xl border border-amber-200 bg-white/60 p-3 space-y-2">
                 <div className="flex items-center gap-2">
                   <Lock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                  <span className="text-xs font-bold text-amber-700">صورة السجل التجاري</span>
+                  <span className="text-xs font-bold text-amber-700">{t("ملف السجل التجاري (PDF)")}</span>
                   <span className="text-[10px] text-amber-500 mr-auto">لا يُعدَّل إلا بطلب رسمي</span>
                 </div>
                 {(ownerBranchDetail?.commercialRegImageUrl || restaurant.commercialRegImageUrl) ? (
                   <RegulatoryDocPreview url={(ownerBranchDetail?.commercialRegImageUrl || restaurant.commercialRegImageUrl)!} label="السجل التجاري" testId="link-cr-document" />
                 ) : (
-                  <p className="text-sm text-amber-900/50 italic">لم يتم رفع صورة السجل التجاري بعد</p>
+                  <p className="text-sm text-amber-900/50 italic">{t("لم يتم رفع ملف السجل التجاري بعد")}</p>
                 )}
               </div>
             </CardContent>
           </Card>
 
           <div className="space-y-6" data-testid="section-branch-data">
-            <FormSection index="01" title="الأساسيات" description="تظهر للزوار في صفحة منشأتك. الإنجليزية اختيارية وتظهر لزوار الواجهة الإنجليزية فقط.">
+            <FormSection index="01" title={t("الأساسيات")} description={t("تظهر للزوار في صفحة منشأتك. الإنجليزية اختيارية وتظهر لزوار الواجهة الإنجليزية فقط.")}>
               <BilingualRow
                 label="اسم المنشأة"
-                hint={<span className="text-amber-600">تغيير الاسم العربي يعيد الفرع لقائمة الانتظار للمراجعة.</span>}
+                hint={<span className="text-amber-600">{t("تغيير الاسم العربي يعيد الفرع لقائمة الانتظار للمراجعة.")}</span>}
                 ar={<Input data-testid="input-branch-name" value={profileForm.name} onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })} className={inputCls} placeholder="اسم المطعم أو الكافيه" maxLength={100} />}
                 en={<Input data-testid="input-branch-name-en" dir="ltr" value={profileForm.nameEn} onChange={(e) => setProfileForm({ ...profileForm, nameEn: e.target.value })} className={inputCls} placeholder="Restaurant or cafe name" maxLength={100} />}
               />
@@ -2086,7 +2088,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               </div>
             </FormSection>
 
-            <FormSection index="02" title="التواصل والموقع">
+            <FormSection index="02" title={t("التواصل والموقع")}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="phone" className="font-bold">رقم التواصل</Label>
@@ -2097,18 +2099,18 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                   <Input id="map" data-testid="input-branch-maps" value={profileForm.googleMapsUrl} onChange={(e) => setProfileForm({ ...profileForm, googleMapsUrl: e.target.value })} className={cn(inputCls, "text-left", profileErrors.googleMapsUrl && "border-red-500")} dir="ltr" placeholder="https://maps.google.com/..." maxLength={500} />
                 </div>
                 <div className="space-y-2">
-                  <Label className="font-bold">المدينة</Label>
+                  <Label className="font-bold">{t("المدينة")}</Label>
                   <select
                     data-testid="select-branch-city"
                     value={profileForm.cityId || ""}
                     onChange={(e) => setProfileForm({ ...profileForm, cityId: Number(e.target.value) })}
                     className="w-full rounded-xl h-12 border-2 px-3 bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                    dir="rtl"
+                    dir={direction}
                   >
                     <option value="">-- اختر المدينة --</option>
-                    {cities?.map((c) => (<option key={c.id} value={c.id}>{c.nameAr}</option>))}
+                    {cities?.map((c) => (<option key={c.id} value={c.id} data-no-translate>{language === "en" ? c.nameEn || c.nameAr : c.nameAr}</option>))}
                   </select>
-                  <p className="text-xs text-amber-600">تغيير المدينة يعيد الفرع لقائمة الانتظار للمراجعة.</p>
+                  <p className="text-xs text-amber-600">{t("تغيير المدينة يعيد الفرع لقائمة الانتظار للمراجعة.")}</p>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
@@ -2123,7 +2125,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               </div>
             </FormSection>
 
-            <FormSection index="03" title="الشعار والمرفقات النظامية">
+            <FormSection index="03" title={t("الشعار والمرفقات النظامية")}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="flex items-center gap-4">
                   <ImageUploadButton onUploaded={(url) => setLogoUrl(url)} existingUrl={logoUrl} onRemove={() => setLogoUrl("")} label="رفع" compact fit="contain" aspectRatio={1} maxWidth={500} maxHeight={500} />
@@ -2134,14 +2136,14 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                 </div>
                 <div className="space-y-2">
                   <Label className="font-bold text-sm flex items-center gap-1.5 flex-wrap">
-                    ملف السجل التجاري (PDF)
+                    {t("ملف السجل التجاري (PDF)")}
                     <span className="text-[10px] font-normal text-amber-600 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5">يستلزم إعادة مراجعة</span>
                   </Label>
                   <DocumentUploadButton purpose="commercial_register" testId="upload-branch-cr-pdf" existingUrl={editCrFileUrl} onUploaded={setEditCrFileUrl} onRemove={() => setEditCrFileUrl("")} onUploadingChange={setCrDocUploading} />
                   <p className="text-[11px] text-muted-foreground">تحديث السجل التجاري يُرسل الفرع للمراجعة مجدداً</p>
                 </div>
                 <div className="space-y-2 md:col-start-2">
-                  <Label className="font-bold text-sm">رخصة المحل (البلدية · PDF)</Label>
+                  <Label className="font-bold text-sm">{t("رخصة المحل (البلدية · PDF)")}</Label>
                   <DocumentUploadButton purpose="shop_license" testId="upload-branch-license-pdf" existingUrl={editShopLicenseUrl} onUploaded={setEditShopLicenseUrl} onRemove={() => setEditShopLicenseUrl("")} onUploadingChange={setLicenseDocUploading} />
                 </div>
               </div>
@@ -2151,7 +2153,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               <p className="text-xs text-muted-foreground hidden sm:block">احفظ الأقسام أعلاه معاً. صور المكان تُحفظ من قسمها مباشرة.</p>
               <Button onClick={handleProfileSave} disabled={updateBranchProfile.isPending || regDocsUploading} data-testid="button-save-branch"
                 className="rounded-xl h-11 px-8 font-bold gap-2 w-full sm:w-auto">
-                {regDocsUploading ? <><Loader2 className="w-4 h-4 animate-spin" /> جاري رفع الملفات...</> : updateBranchProfile.isPending ? <><Loader2 className="w-4 h-4 animate-spin" /> جاري الحفظ...</> : <><Save className="w-4 h-4" /> حفظ بيانات الفرع</>}
+                {regDocsUploading ? <><Loader2 className="w-4 h-4 animate-spin" /> {t("جاري رفع الملفات...")}</> : updateBranchProfile.isPending ? <><Loader2 className="w-4 h-4 animate-spin" /> {t("جاري الحفظ...")}</> : <><Save className="w-4 h-4" /> {t("حفظ بيانات الفرع")}</>}
               </Button>
             </div>
 
@@ -2744,6 +2746,7 @@ function VenueGalleryEditor({
   restaurantId: number;
   images: { url: string; alt: string; sortOrder: number }[];
 }) {
+  const { language, t } = useLanguage();
   const [gallery, setGallery] = useState(images.map((img) => ({ ...img })));
   const replaceGallery = useReplaceRestaurantGallery();
   const queryClient = useQueryClient();
@@ -2764,7 +2767,7 @@ function VenueGalleryEditor({
     // File-size guard
     const oversized = files.filter((f) => f.size > MAX_FILE_SIZE_MB * 1024 * 1024);
     if (oversized.length > 0) {
-      toast({ variant: "destructive", title: "حجم الصورة كبير جداً", description: `الحد الأقصى ${MAX_FILE_SIZE_MB} ميجابايت لكل صورة` });
+      toast({ variant: "destructive", title: t("حجم الصورة كبير جداً"), description: language === "en" ? `Maximum ${MAX_FILE_SIZE_MB} MB per image` : `الحد الأقصى ${MAX_FILE_SIZE_MB} ميجابايت لكل صورة` });
       return;
     }
 
@@ -2772,12 +2775,12 @@ function VenueGalleryEditor({
     const currentCount = gallery.length;
     const allowed = MAX_GALLERY_IMAGES - currentCount;
     if (allowed <= 0) {
-      toast({ variant: "destructive", title: "وصلت للحد الأقصى", description: `لا يمكن إضافة أكثر من ${MAX_GALLERY_IMAGES} صورة في المعرض` });
+      toast({ variant: "destructive", title: t("وصلت للحد الأقصى"), description: language === "en" ? `The gallery can contain up to ${MAX_GALLERY_IMAGES} photos` : `لا يمكن إضافة أكثر من ${MAX_GALLERY_IMAGES} صورة في المعرض` });
       return;
     }
     const filesToUpload = files.slice(0, allowed);
     if (filesToUpload.length < files.length) {
-      toast({ title: "تنبيه", description: `سيتم رفع ${filesToUpload.length} صورة فقط (الحد الأقصى ${MAX_GALLERY_IMAGES})` });
+      toast({ title: t("تنبيه"), description: language === "en" ? `Only ${filesToUpload.length} photos will be uploaded (maximum ${MAX_GALLERY_IMAGES})` : `سيتم رفع ${filesToUpload.length} صورة فقط (الحد الأقصى ${MAX_GALLERY_IMAGES})` });
     }
 
     for (const file of filesToUpload) {
@@ -2829,9 +2832,9 @@ function VenueGalleryEditor({
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
             {gallery.map((img, idx) => (
               <div key={idx} className="relative group rounded-2xl overflow-hidden aspect-square bg-muted">
-                <img src={img.url} alt={img.alt || "صورة المكان"} className="w-full h-full object-cover" />
+                <img src={img.url} alt={img.alt || t("صورة المكان")} className="w-full h-full object-scale-down" data-testid={`venue-gallery-image-${idx}`} />
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100">
-                  <button onClick={() => removeImage(idx)}
+                  <button onClick={() => removeImage(idx)} aria-label={t("حذف الصورة")}
                     className="w-9 h-9 rounded-full bg-destructive/90 text-white flex items-center justify-center shadow-lg hover:bg-destructive transition-colors">
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -2871,7 +2874,7 @@ function VenueGalleryEditor({
 /* ================================================================== */
 /* MENU EDITOR — flat list of items, no meal-time grouping             */
 /* ================================================================== */
-type MenuTextField = "name" | "nameEn" | "description" | "descriptionEn" | "ingredients" | "ingredientsEn" | "price";
+type MenuTextField = "name" | "nameEn" | "price";
 interface MenuItemDraft {
   id?: number; category: string;
   name: string; nameEn: string; price: string;
@@ -2903,14 +2906,10 @@ function MenuEditor({
       }));
 
   const [items, setItems] = useState<MenuItemDraft[]>(buildDraft);
-  const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [isDirty, setIsDirty] = useState(false);
 
   const addItem = () => {
-    setItems((prev) => {
-      setExpanded((e) => ({ ...e, [prev.length]: true }));
-      return [...prev, blankMenuDraft()];
-    });
+    setItems((prev) => [...prev, blankMenuDraft()]);
     setIsDirty(true);
   };
 
@@ -2925,7 +2924,6 @@ function MenuEditor({
 
   const removeItem = (idx: number) => {
     setItems((prev) => prev.filter((_, i) => i !== idx));
-    setExpanded({});
     setIsDirty(true);
   };
 
@@ -2936,6 +2934,7 @@ function MenuEditor({
         category: r.category || "general",
         name: r.name.trim(),
         nameEn: emptyToNull(r.nameEn),
+        // Hidden legacy details must survive a name/price-only edit.
         description: emptyToNull(r.description),
         descriptionEn: emptyToNull(r.descriptionEn),
         ingredients: emptyToNull(r.ingredients),
@@ -2958,7 +2957,6 @@ function MenuEditor({
   };
 
   const filledCount = items.filter((r) => r.name.trim()).length;
-  const taCls = "rounded-xl resize-none text-sm border-2 min-h-[72px] focus-visible:ring-primary";
 
   return (
     <div className="space-y-6">
@@ -3011,8 +3009,6 @@ function MenuEditor({
           ) : (
             <div className="space-y-3">
               {items.map((item, idx) => {
-                const open = !!expanded[idx];
-                const detailCount = [item.description, item.descriptionEn, item.ingredients, item.ingredientsEn].filter((v) => v.trim()).length;
                 return (
                   <div key={item.id ?? `new-${idx}`} data-testid={`row-menu-item-${idx}`} className="rounded-2xl border-2 border-border/60 bg-background p-3 md:p-4 space-y-3">
                     <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto_auto] gap-2 md:gap-3 items-start">
@@ -3037,25 +3033,6 @@ function MenuEditor({
                         <Trash2 className="h-4 w-4" /><span className="md:hidden">حذف الصنف</span>
                       </button>
                     </div>
-                    <button type="button" onClick={() => setExpanded((e) => ({ ...e, [idx]: !open }))} data-testid={`button-toggle-menu-details-${idx}`}
-                      className="flex items-center gap-1.5 text-xs font-bold text-primary hover:underline">
-                      <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} />
-                      الوصف والمكونات {detailCount > 0 && <span className="text-muted-foreground font-medium">({detailCount})</span>}
-                    </button>
-                    {open && (
-                      <div className="space-y-3 pt-1">
-                        <BilingualRow label="الوصف" testId={`row-menu-desc-${idx}`}
-                          ar={<Textarea data-testid={`input-menu-desc-${idx}`} value={item.description} onChange={(e) => updateItem(idx, "description", e.target.value.slice(0, 500))} maxLength={500} className={taCls} placeholder="وصف مختصر للصنف" />}
-                          en={<Textarea data-testid={`input-menu-desc-en-${idx}`} dir="ltr" value={item.descriptionEn} onChange={(e) => updateItem(idx, "descriptionEn", e.target.value.slice(0, 500))} maxLength={500} className={taCls} placeholder="Short description" />}
-                          hint={<span dir="ltr" className="tabular-nums">{item.description.length}/500 · {item.descriptionEn.length}/500</span>}
-                        />
-                        <BilingualRow label="المكونات" testId={`row-menu-ingredients-${idx}`}
-                          ar={<Textarea data-testid={`input-menu-ingredients-${idx}`} value={item.ingredients} onChange={(e) => updateItem(idx, "ingredients", e.target.value.slice(0, 1000))} maxLength={1000} className={taCls} placeholder="أرز، دجاج، بهارات..." />}
-                          en={<Textarea data-testid={`input-menu-ingredients-en-${idx}`} dir="ltr" value={item.ingredientsEn} onChange={(e) => updateItem(idx, "ingredientsEn", e.target.value.slice(0, 1000))} maxLength={1000} className={taCls} placeholder="Rice, chicken, spices..." />}
-                          hint={<span dir="ltr" className="tabular-nums">{item.ingredients.length}/1000 · {item.ingredientsEn.length}/1000</span>}
-                        />
-                      </div>
-                    )}
                   </div>
                 );
               })}

@@ -15,11 +15,11 @@ Arabic remains the original branch content. English name, description and cuisin
 
 **How to apply:** Keep authored branch text outside the DOM vocabulary translator and preserve language-switch reload behavior. Treat English identity changes with the same review policy as Arabic identity changes.
 
-Menu items and packages must also support owner-authored Arabic and English names, descriptions and ingredients. English is optional, and fallback is per field rather than per item. English cuisine choices should correspond one-to-one with the Arabic choices; retain existing custom values instead of silently erasing them.
+Menu items expose Arabic and optional English names plus price only; do not reintroduce description or ingredient inputs or visitor menu details. Packages retain bilingual names, descriptions and ingredients. English is optional, and fallback is per field rather than per item. English cuisine choices should correspond one-to-one with the Arabic choices; retain existing custom values instead of silently erasing them.
 
-**Why:** The user explicitly requested bilingual menu/package entry and matching English cuisine options, not just bilingual branch identity.
+**Why:** After requesting bilingual menu/package content, the user explicitly simplified menu items to name and price only, without requesting removal of package fields or deletion of historical data.
 
-**How to apply:** Cover creation, edits, explicit clearing, reloads and visitor display. Changing branches must not carry one branch's menu drafts into another branch's save.
+**How to apply:** Preserve historical menu details during name/price edits without displaying them. Cover creation, edits, explicit clearing, reloads and visitor display. Changing branches must not carry one branch's menu drafts into another branch's save.
 
 New commercial-register and municipal-license attachments are PDF documents, while old image attachments remain available. Logos and venue/gallery photographs remain images. The prominent add-ad action must not become a mandatory approval checklist item or bypass its existing approval gate.
 

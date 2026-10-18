@@ -390,15 +390,6 @@ export default function RestaurantDetail() {
                       <li key={item.id} data-testid={`menu-item-${item.id}`} className="flex items-start justify-between py-3 gap-3">
                         <div className="min-w-0 flex-1" {...noTranslate}>
                           <span className="font-bold text-sm text-gray-800 block">{localized(item.name, item.nameEn, language)}</span>
-                          {localized(item.description, item.descriptionEn, language) && (
-                            <p className="text-xs text-gray-500 leading-relaxed mt-0.5">{localized(item.description, item.descriptionEn, language)}</p>
-                          )}
-                          {localized(item.ingredients, item.ingredientsEn, language) && (
-                            <p className="text-[11px] text-gray-400 leading-relaxed mt-0.5">
-                              <span className="font-bold">{language === "en" ? "Ingredients: " : "المكونات: "}</span>
-                              {localized(item.ingredients, item.ingredientsEn, language)}
-                            </p>
-                          )}
                         </div>
                         <span className="font-black text-primary text-sm whitespace-nowrap shrink-0">{formatPrice(Number(item.price))}</span>
                       </li>
@@ -612,7 +603,7 @@ function HeroCover({
               src={img.url}
               alt={img.alt || `صورة ${slideIdx + 1}`}
               loading="lazy"
-              className="w-full h-full object-cover"
+              className="w-full h-full object-scale-down"
               onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
             />
             {onImageClick && (
