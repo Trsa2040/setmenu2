@@ -26,3 +26,9 @@ New commercial-register and municipal-license attachments are PDF documents, whi
 **Why:** The user requested official PDFs for both regulatory documents and a clearer advertising button, without requesting deletion of old files or changes to advertising eligibility.
 
 **How to apply:** Keep document controls purpose-specific and review/download interfaces PDF-aware. Preserve existing references unless the owner explicitly replaces or removes them.
+
+The visitor venue carousel should fill a fixed 16:9 frame without side letterboxing; cropping is acceptable in the carousel, while the lightbox must retain the complete original image and aspect ratio. Keep vendor upload previews uncropped.
+
+**Why:** The user subsequently rejected large empty sides in the visitor gallery and explicitly requested object-cover with full-image lightbox viewing.
+
+**How to apply:** Distinguish the visitor carousel from upload previews and enlarged viewing; do not apply one image-fit rule indiscriminately to all three.

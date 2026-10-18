@@ -21,9 +21,16 @@ const MEAL_META: Record<string, { label: string; icon: typeof Sun; bg: string; b
 };
 
 function ImageLightbox({ images, startIdx, onClose }: { images: { url: string; alt: string }[]; startIdx: number; onClose: () => void }) {
+  const { t } = useLanguage();
   const [idx, setIdx] = useState(startIdx);
   const prev = () => setIdx((i) => (i - 1 + images.length) % images.length);
   const next = () => setIdx((i) => (i + 1) % images.length);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -37,8 +44,8 @@ function ImageLightbox({ images, startIdx, onClose }: { images: { url: string; a
   }, [images.length]);
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center" onClick={onClose}>
-      <button onClick={onClose} className="absolute top-4 left-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white z-10">
+    <div role="dialog" aria-modal="true" aria-label={t("عرض الصورة")} data-testid="venue-lightbox" className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center" onClick={onClose}>
+      <button onClick={onClose} autoFocus aria-label={t("إغلاق")} className="absolute top-4 left-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white z-10">
         <X className="h-5 w-5" />
       </button>
       <p className="absolute top-4 left-1/2 -translate-x-1/2 text-white/60 text-sm font-bold">{idx + 1} / {images.length}</p>
@@ -48,6 +55,7 @@ function ImageLightbox({ images, startIdx, onClose }: { images: { url: string; a
       <img
         src={images[idx].url}
         alt={images[idx].alt}
+        data-testid="venue-lightbox-image"
         className="max-w-[90vw] max-h-[85vh] object-contain rounded-xl shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       />
@@ -577,6 +585,7 @@ function HeroCover({
   onRating: () => void;
   onImageClick?: (idx: number) => void;
 }) {
+  const { t } = useLanguage();
   const [activeIdx, setActiveIdx] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -588,7 +597,7 @@ function HeroCover({
   };
 
   return (
-    <div className="relative w-full bg-gray-200 overflow-hidden" style={{ aspectRatio: "420/186" }}>
+    <div data-testid="venue-gallery" className="relative w-full aspect-video bg-gray-200 overflow-hidden">
       {/* Scrollable slides */}
       <div
         ref={scrollRef}
@@ -603,16 +612,20 @@ function HeroCover({
               src={img.url}
               alt={img.alt || `صورة ${slideIdx + 1}`}
               loading="lazy"
-              className="w-full h-full object-scale-down"
+              className="w-full h-full object-cover object-center"
+              data-testid={`venue-slide-${slideIdx}`}
               onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
             />
             {onImageClick && (
               <button
                 onClick={() => onImageClick(slideIdx)}
-                className="absolute bottom-2 right-2 w-8 h-8 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center text-white opacity-0 group-hover/slide:opacity-100 transition-opacity z-10"
-                aria-label="عرض الصورة"
+                data-testid={`button-open-venue-image-${slideIdx}`}
+                className="absolute inset-0 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
+                aria-label={t("عرض الصورة")}
               >
-                <ZoomIn className="h-4 w-4" />
+                <span className="absolute bottom-2 right-2 w-8 h-8 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center text-white">
+                  <ZoomIn className="h-4 w-4" />
+                </span>
               </button>
             )}
           </div>
