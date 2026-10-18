@@ -3,6 +3,7 @@ import { Check, ChevronsUpDown, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n";
 
 export const CUISINE_OPTIONS = [
   "عالمي",
@@ -27,13 +28,14 @@ export const inputCls = "rounded-xl h-12 border-2 focus-visible:ring-primary";
 export function FormSection({ index, title, description, children, id }: {
   index: string; title: string; description?: string; children: ReactNode; id?: string;
 }) {
+  const { t } = useLanguage();
   return (
     <section id={id} className="scroll-mt-24 rounded-[1.5rem] border border-border/60 bg-card shadow-sm overflow-hidden">
       <header className="flex items-start gap-3 px-5 md:px-6 py-4 border-b border-border/50 bg-muted/25">
         <span className="font-black text-xs tabular-nums text-primary bg-primary/10 rounded-lg w-8 h-8 flex items-center justify-center shrink-0" dir="ltr">{index}</span>
         <div className="min-w-0">
-          <h2 className="font-black text-base md:text-lg leading-tight">{title}</h2>
-          {description && <p className="text-xs text-muted-foreground mt-0.5">{description}</p>}
+          <h2 className="font-black text-base md:text-lg leading-tight">{t(title)}</h2>
+          {description && <p className="text-xs text-muted-foreground mt-0.5">{t(description)}</p>}
         </div>
       </header>
       <div className="p-5 md:p-6 space-y-5">{children}</div>
@@ -48,10 +50,11 @@ export function FormSection({ index, title, description, children, id }: {
 export function BilingualRow({ label, required, hint, ar, en, testId }: {
   label: string; required?: boolean; hint?: ReactNode; ar: ReactNode; en: ReactNode; testId?: string;
 }) {
+  const { t } = useLanguage();
   return (
     <div className="space-y-2" data-testid={testId}>
       <p className="font-bold text-sm">
-        {label} {required && <span className="text-destructive">*</span>}
+        {t(label)} {required && <span className="text-destructive">*</span>}
       </p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div className="space-y-1">

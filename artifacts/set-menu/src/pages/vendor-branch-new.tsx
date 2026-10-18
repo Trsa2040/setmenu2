@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/auth";
 import { apiErrorMessage } from "@/lib/branch-locale";
 import { BilingualRow, CuisineEnPicker, CuisinePicker, FormSection, MAPS_RE, PHONE_RE, inputCls } from "@/components/branch-fields";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/lib/i18n";
 
 type Form = {
   name: string; nameEn: string;
@@ -36,6 +37,7 @@ const EMPTY: Form = {
 };
 
 export default function VendorBranchNewPage() {
+  const { t } = useLanguage();
   const [, navigate] = useLocation();
   const { setActiveBranchId, refetch } = useAuth();
   const queryClient = useQueryClient();
@@ -151,7 +153,7 @@ export default function VendorBranchNewPage() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-        <FormSection index="01" title="الأساسيات" description="الاسم والوصف ونوع المطبخ كما يراها الزوار">
+        <FormSection index="01" title="branch.generalInfo" description="الاسم والوصف ونوع المطبخ كما يراها الزوار">
           <BilingualRow
             label="اسم الفرع" required testId="row-name"
             ar={<><Input data-testid="input-name" value={form.name} onChange={(e) => set("name", e.target.value)} maxLength={100} placeholder="مثال: مطعم الوادي - العليا" className={cn(inputCls, errors.name && "border-red-500")} />{errText("name")}</>}
@@ -164,7 +166,7 @@ export default function VendorBranchNewPage() {
             hint={<span dir="ltr" className="tabular-nums">{form.summary.length}/500 · {form.summaryEn.length}/500</span>}
           />
           <BilingualRow
-            label="نوع المطبخ" testId="row-cuisine"
+            label="branch.cuisine" testId="row-cuisine"
             ar={<CuisinePicker value={form.cuisineType} onChange={(v) => set("cuisineType", v)} />}
             en={<CuisineEnPicker value={form.cuisineTypeEn} onChange={(v) => set("cuisineTypeEn", v)} testId="input-cuisine-en" />}
             hint="نوع المطبخ مطلوب قبل إرسال طلب الاعتماد ويمكن تحديده لاحقاً."
@@ -193,13 +195,13 @@ export default function VendorBranchNewPage() {
           </div>
         </FormSection>
 
-        <FormSection index="02" title="التواصل والموقع">
+        <FormSection index="02" title="branch.contactLocation">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label className="font-bold text-sm">المدينة <span className="text-destructive">*</span></Label>
+              <Label className="font-bold text-sm">{t("branch.city")} <span className="text-destructive">*</span></Label>
               <Select value={form.cityId} onValueChange={(v) => set("cityId", v)} disabled={citiesLoading}>
                 <SelectTrigger data-testid="select-city" className={cn("rounded-xl h-12 border-2", errors.cityId && "border-red-500")}>
-                  <SelectValue placeholder={citiesLoading ? "جاري التحميل..." : "اختر المدينة"} />
+                  <SelectValue placeholder={citiesLoading ? t("جاري التحميل...") : t("branch.selectCity")} />
                 </SelectTrigger>
                 <SelectContent>
                   {cities?.filter((c) => c.isActive).map((c) => (
@@ -210,7 +212,7 @@ export default function VendorBranchNewPage() {
               {errText("cityId")}
             </div>
             <div className="space-y-1.5">
-              <Label className="font-bold text-sm">رقم التواصل / واتساب <span className="text-destructive">*</span></Label>
+              <Label className="font-bold text-sm">{t("branch.contactNumber")} / WhatsApp <span className="text-destructive">*</span></Label>
               <Input data-testid="input-phone" dir="ltr" value={form.phone} onChange={(e) => set("phone", e.target.value)} maxLength={15} placeholder="05XXXXXXXX" className={cn(inputCls, "text-left", errors.phone && "border-red-500")} />
               {errText("phone")}
             </div>
@@ -239,11 +241,11 @@ export default function VendorBranchNewPage() {
               {errText("commercialRegNumber")}
             </div>
             <div className="space-y-1.5">
-              <Label className="font-bold text-sm">ملف السجل التجاري <span className="text-xs font-normal text-muted-foreground">(PDF)</span></Label>
+              <Label className="font-bold text-sm">{t("branch.commercialRegister")}</Label>
               <DocumentUploadButton purpose="commercial_register" testId="upload-cr-pdf" existingUrl={crImageUrl} onUploaded={setCrImageUrl} onRemove={() => setCrImageUrl("")} onUploadingChange={setCrUploading} />
             </div>
             <div className="space-y-1.5">
-              <Label className="font-bold text-sm">رخصة المحل <span className="text-xs font-normal text-muted-foreground">(رخصة البلدية · PDF)</span></Label>
+              <Label className="font-bold text-sm">{t("branch.storeLicense")}</Label>
               <DocumentUploadButton purpose="shop_license" testId="upload-license-pdf" existingUrl={shopLicenseUrl} onUploaded={setShopLicenseUrl} onRemove={() => setShopLicenseUrl("")} onUploadingChange={setLicenseUploading} />
             </div>
           </div>

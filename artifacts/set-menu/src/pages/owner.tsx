@@ -1138,6 +1138,7 @@ function BranchSwitcher({
 }
 
 function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigger: React.ReactNode; onSuccess?: () => void }) {
+  const { t, direction } = useLanguage();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     title: "",
@@ -1209,11 +1210,11 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="rounded-[1.5rem] max-w-md" dir="rtl">
+      <DialogContent className="rounded-[1.5rem] max-w-md" dir={direction}>
         <DialogHeader>
           <DialogTitle className="font-black text-xl flex items-center gap-2">
             <Megaphone className="h-5 w-5 text-primary" />
-            إضافة إعلان
+            {t("ads.add")}
           </DialogTitle>
           <DialogDescription>سيتم مراجعة الإعلان من قبل الإدارة قبل ظهوره للزوار</DialogDescription>
         </DialogHeader>
@@ -1796,7 +1797,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
           <ClipboardList className="h-5 w-5 text-primary" />
         </div>
         <div>
-          <p className="font-black text-base text-primary">أكمل إعداد الفرع قبل إرسال طلب الاعتماد</p>
+          <p className="font-black text-base text-primary">{t("branch.completeSetup")}</p>
           <p className="text-xs text-muted-foreground mt-0.5">يجب إكمال البنود الستة أدناه قبل إرسال الطلب</p>
         </div>
       </div>
@@ -1952,7 +1953,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
           branchId={restaurantId}
           trigger={
             <Button data-testid="button-add-ad" disabled={isNotApproved} className="w-full sm:w-auto h-12 px-6 rounded-xl font-black text-base gap-2 shadow-md shadow-primary/20 disabled:opacity-50 disabled:cursor-not-allowed">
-              <Megaphone className="h-5 w-5" /> إضافة إعلان
+              <Megaphone className="h-5 w-5" /> {t("ads.add")}
             </Button>
           }
         />
@@ -1966,8 +1967,8 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
           {[
             { value: "data",     icon: UserCog,            label: "بيانات الفرع" },
             { value: "overview", icon: LayoutDashboard,    label: "نظرة عامة" },
-            { value: "packages", icon: UtensilsCrossed,    label: "العروض" },
-            { value: "menu",     icon: ClipboardList,      label: "المنيو" },
+            { value: "packages", icon: UtensilsCrossed,    label: t("packages.title") },
+            { value: "menu",     icon: ClipboardList,      label: t("menu.title") },
           ].map(({ value, icon: Icon, label }) => (
             <TabsTrigger key={value} value={value}
               className="flex-1 md:flex-none rounded-[1rem] gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md data-[state=active]:shadow-primary/20 font-bold">
@@ -2007,7 +2008,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                 <div>
                   <CardTitle className="font-black text-base text-amber-800">بيانات محمية</CardTitle>
                   <CardDescription className="text-amber-600/80 text-xs mt-0.5">
-                    {t("هذه الحقول لا يمكن تعديلها — تُدار حصراً من قِبل الإدارة المركزية.")}{" "}
+                    {t("branch.protectedFields")}{" "}
                     <button
                       type="button"
                       onClick={() => {
@@ -2046,10 +2047,10 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
           </Card>
 
           <div className="space-y-6" data-testid="section-branch-data">
-            <FormSection index="01" title={t("الأساسيات")} description={t("تظهر للزوار في صفحة منشأتك. الإنجليزية اختيارية وتظهر لزوار الواجهة الإنجليزية فقط.")}>
+            <FormSection index="01" title={t("branch.generalInfo")} description={t("branch.generalInfoHint")}>
               <BilingualRow
                 label="اسم المنشأة"
-                hint={<span className="text-amber-600">{t("تغيير الاسم العربي يعيد الفرع لقائمة الانتظار للمراجعة.")}</span>}
+                hint={<span className="text-amber-600">{t("branch.nameReviewWarning")}</span>}
                 ar={<Input data-testid="input-branch-name" value={profileForm.name} onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })} className={inputCls} placeholder="اسم المطعم أو الكافيه" maxLength={100} />}
                 en={<Input data-testid="input-branch-name-en" dir="ltr" value={profileForm.nameEn} onChange={(e) => setProfileForm({ ...profileForm, nameEn: e.target.value })} className={inputCls} placeholder="Restaurant or cafe name" maxLength={100} />}
               />
@@ -2060,7 +2061,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                 en={<Textarea data-testid="input-branch-summary-en" dir="ltr" value={profileForm.summaryEn} onChange={(e) => setProfileForm({ ...profileForm, summaryEn: e.target.value.slice(0, 500) })} className="rounded-xl resize-none min-h-[100px] border-2" placeholder="Short description in English" maxLength={500} />}
               />
               <BilingualRow
-                label="نوع المطبخ" required
+                label="branch.cuisine" required
                 ar={<CuisinePicker value={profileForm.cuisineType} invalid={profileErrors.cuisineType} onChange={(v) => { setProfileForm({ ...profileForm, cuisineType: v }); setProfileErrors((e) => ({ ...e, cuisineType: false })); }} />}
                 en={<CuisineEnPicker testId="input-branch-cuisine-en" value={profileForm.cuisineTypeEn} onChange={(v) => setProfileForm((f) => ({ ...f, cuisineTypeEn: v }))} />}
               />
@@ -2088,10 +2089,10 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               </div>
             </FormSection>
 
-            <FormSection index="02" title={t("التواصل والموقع")}>
+            <FormSection index="02" title={t("branch.contactLocation")}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="phone" className="font-bold">رقم التواصل</Label>
+                  <Label htmlFor="phone" className="font-bold">{t("branch.contactNumber")}</Label>
                   <Input id="phone" data-testid="input-branch-phone" value={profileForm.phone} onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })} className={cn(inputCls, "text-left", profileErrors.phone && "border-red-500")} dir="ltr" placeholder="05xxxxxxxx أو +966xxxxxxxxx" maxLength={15} />
                 </div>
                 <div className="space-y-2">
@@ -2099,7 +2100,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                   <Input id="map" data-testid="input-branch-maps" value={profileForm.googleMapsUrl} onChange={(e) => setProfileForm({ ...profileForm, googleMapsUrl: e.target.value })} className={cn(inputCls, "text-left", profileErrors.googleMapsUrl && "border-red-500")} dir="ltr" placeholder="https://maps.google.com/..." maxLength={500} />
                 </div>
                 <div className="space-y-2">
-                  <Label className="font-bold">{t("المدينة")}</Label>
+                  <Label className="font-bold">{t("branch.city")}</Label>
                   <select
                     data-testid="select-branch-city"
                     value={profileForm.cityId || ""}
@@ -2107,10 +2108,10 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                     className="w-full rounded-xl h-12 border-2 px-3 bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                     dir={direction}
                   >
-                    <option value="">-- اختر المدينة --</option>
+                    <option value="">{t("branch.selectCity")}</option>
                     {cities?.map((c) => (<option key={c.id} value={c.id} data-no-translate>{language === "en" ? c.nameEn || c.nameAr : c.nameAr}</option>))}
                   </select>
-                  <p className="text-xs text-amber-600">{t("تغيير المدينة يعيد الفرع لقائمة الانتظار للمراجعة.")}</p>
+                  <p className="text-xs text-amber-600">{t("branch.cityReviewWarning")}</p>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
@@ -2125,7 +2126,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               </div>
             </FormSection>
 
-            <FormSection index="03" title={t("الشعار والمرفقات النظامية")}>
+            <FormSection index="03" title={t("branch.legalDocuments")}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="flex items-center gap-4">
                   <ImageUploadButton onUploaded={(url) => setLogoUrl(url)} existingUrl={logoUrl} onRemove={() => setLogoUrl("")} label="رفع" compact fit="contain" aspectRatio={1} maxWidth={500} maxHeight={500} />
@@ -2136,14 +2137,14 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                 </div>
                 <div className="space-y-2">
                   <Label className="font-bold text-sm flex items-center gap-1.5 flex-wrap">
-                    {t("ملف السجل التجاري (PDF)")}
+                    {t("branch.commercialRegister")}
                     <span className="text-[10px] font-normal text-amber-600 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5">يستلزم إعادة مراجعة</span>
                   </Label>
                   <DocumentUploadButton purpose="commercial_register" testId="upload-branch-cr-pdf" existingUrl={editCrFileUrl} onUploaded={setEditCrFileUrl} onRemove={() => setEditCrFileUrl("")} onUploadingChange={setCrDocUploading} />
                   <p className="text-[11px] text-muted-foreground">تحديث السجل التجاري يُرسل الفرع للمراجعة مجدداً</p>
                 </div>
                 <div className="space-y-2 md:col-start-2">
-                  <Label className="font-bold text-sm">{t("رخصة المحل (البلدية · PDF)")}</Label>
+                  <Label className="font-bold text-sm">{t("branch.storeLicense")}</Label>
                   <DocumentUploadButton purpose="shop_license" testId="upload-branch-license-pdf" existingUrl={editShopLicenseUrl} onUploaded={setEditShopLicenseUrl} onRemove={() => setEditShopLicenseUrl("")} onUploadingChange={setLicenseDocUploading} />
                 </div>
               </div>
@@ -2153,11 +2154,11 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               <p className="text-xs text-muted-foreground hidden sm:block">احفظ الأقسام أعلاه معاً. صور المكان تُحفظ من قسمها مباشرة.</p>
               <Button onClick={handleProfileSave} disabled={updateBranchProfile.isPending || regDocsUploading} data-testid="button-save-branch"
                 className="rounded-xl h-11 px-8 font-bold gap-2 w-full sm:w-auto">
-                {regDocsUploading ? <><Loader2 className="w-4 h-4 animate-spin" /> {t("جاري رفع الملفات...")}</> : updateBranchProfile.isPending ? <><Loader2 className="w-4 h-4 animate-spin" /> {t("جاري الحفظ...")}</> : <><Save className="w-4 h-4" /> {t("حفظ بيانات الفرع")}</>}
+                {regDocsUploading ? <><Loader2 className="w-4 h-4 animate-spin" /> {t("جاري رفع الملفات...")}</> : updateBranchProfile.isPending ? <><Loader2 className="w-4 h-4 animate-spin" /> {t("جاري الحفظ...")}</> : <><Save className="w-4 h-4" /> {t("branch.save")}</>}
               </Button>
             </div>
 
-            <FormSection index="04" title="صور المكان" description="معرض الصور الذي يظهر أعلى صفحة منشأتك">
+            <FormSection index="04" title="branch.photos" description="معرض الصور الذي يظهر أعلى صفحة منشأتك">
               <VenueGalleryEditor key={restaurantId} restaurantId={restaurantId} images={restaurant.venueGallery || []} />
             </FormSection>
           </div>
@@ -2403,6 +2404,7 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
 /* PACKAGE EDITOR                                                       */
 /* ================================================================== */
 function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: number }) {
+  const { t } = useLanguage();
   const [isActive,         setIsActive]         = useState<boolean>(pkg.isActive);
   const [title,            setTitle]            = useState<string>(pkg.title || "");
   const [price,            setPrice]            = useState<string>(String(pkg.price));
@@ -2600,7 +2602,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
 
       <CardContent className="p-5 flex-1 flex flex-col gap-4">
         <div className="space-y-1.5">
-          <Label className="font-bold text-xs text-muted-foreground">اسم البكيج <span className="text-destructive">*</span></Label>
+          <Label className="font-bold text-xs text-muted-foreground">{t("packages.name")} <span className="text-destructive">*</span></Label>
           <Input
             value={title} onChange={(e) => setTitle(e.target.value.slice(0, 100))}
             className={`rounded-xl h-10 border-2 text-sm font-bold ${!title.trim() ? "border-destructive/50" : ""}`}
@@ -2812,7 +2814,7 @@ function VenueGalleryEditor({
       <CardHeader className="pb-4">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <CardTitle className="font-black text-xl">صور المكان</CardTitle>
+            <CardTitle className="font-black text-xl">{t("branch.photos")}</CardTitle>
             <CardDescription className="mt-1">الصور التي تظهر في معرض منشأتك للزوار</CardDescription>
           </div>
           <Button onClick={() => fileInputRef.current?.click()} disabled={isUploading} variant="outline"
@@ -2891,6 +2893,7 @@ function MenuEditor({
   packages: MealPackage[];
   menuItems: MenuItem[];
 }) {
+  const { t } = useLanguage();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const replaceItems = useReplaceMenuItems();
@@ -2966,7 +2969,7 @@ function MenuEditor({
             <ClipboardList className="h-6 w-6 text-primary" />
           </div>
           <div className="flex-1">
-            <h2 className="font-black text-lg">المنيو التفصيلي للأصناف</h2>
+            <h2 className="font-black text-lg">{t("menu.title")}</h2>
             <p className="text-sm text-muted-foreground mt-0.5 leading-6">
               أضف أصناف منشأتك مع أسعارها. الحقول الإنجليزية اختيارية وتظهر لزوار الواجهة الإنجليزية، وإلا يظهر النص العربي.
             </p>
@@ -2991,7 +2994,7 @@ function MenuEditor({
             </CardTitle>
             <Button variant="outline" size="sm" onClick={addItem} data-testid="button-add-menu-item"
               className="rounded-xl gap-1.5 text-xs font-bold border-primary/30 text-primary hover:bg-primary/5">
-              <Plus className="h-3.5 w-3.5" /> إضافة صنف
+              <Plus className="h-3.5 w-3.5" /> {t("menu.addItem")}
             </Button>
           </div>
         </CardHeader>
@@ -3013,7 +3016,7 @@ function MenuEditor({
                   <div key={item.id ?? `new-${idx}`} data-testid={`row-menu-item-${idx}`} className="rounded-2xl border-2 border-border/60 bg-background p-3 md:p-4 space-y-3">
                     <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto_auto] gap-2 md:gap-3 items-start">
                       <div className="space-y-1">
-                        <span className="text-[11px] font-bold text-muted-foreground">اسم الصنف (العربية)</span>
+                        <span className="text-[11px] font-bold text-muted-foreground">{t("menu.itemName")} ({t("العربية")})</span>
                         <Input data-testid={`input-menu-name-${idx}`} value={item.name} onChange={(e) => updateItem(idx, "name", e.target.value)}
                           className="rounded-xl h-11 border-2 text-sm focus-visible:ring-primary" placeholder="مثال: كبسة دجاج" maxLength={100} />
                       </div>
@@ -3023,7 +3026,7 @@ function MenuEditor({
                           className="rounded-xl h-11 border-2 text-sm focus-visible:ring-primary" placeholder="e.g. Chicken Kabsa" maxLength={100} />
                       </div>
                       <div className="space-y-1">
-                        <span className="text-[11px] font-bold text-muted-foreground">السعر</span>
+                        <span className="text-[11px] font-bold text-muted-foreground">{t("menu.price")}</span>
                         <Input data-testid={`input-menu-price-${idx}`} type="number" min="0" max="99999" value={item.price}
                           onChange={(e) => updateItem(idx, "price", e.target.value)}
                           className="rounded-xl h-11 border-2 text-sm font-bold text-left md:w-28 focus-visible:ring-primary" placeholder="0" dir="ltr" />

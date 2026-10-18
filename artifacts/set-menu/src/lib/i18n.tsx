@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import translations from "./translations.json";
+import { dictionary, translateLabel } from "./locale-dictionary";
 import { cn } from "@/lib/utils";
 
 export type AppLanguage = "ar" | "en";
@@ -41,7 +41,7 @@ const manualTranslations: Record<string, string> = {
 };
 const translationMap = new Map(
   [
-    ...translations.map(({ ar, en }) => [ar.trim(), en.trim()] as const),
+    ...dictionary.entries(),
     ...Object.entries(manualTranslations),
   ],
 );
@@ -143,8 +143,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }, [language, setLanguage]);
 
   const t = useCallback(
-    (arabicText: string) =>
-      language === "en" ? translationMap.get(arabicText.trim()) ?? arabicText : arabicText,
+    (text: string) => {
+      const translated = translateLabel(text, language);
+      return translated === text && language === "en"
+        ? translationMap.get(text.trim()) ?? text
+        : translated;
+    },
     [language],
   );
 
