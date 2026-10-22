@@ -37,6 +37,7 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<{ error?: string; code?: string }>;
   logout: () => Promise<void>;
   refetch: () => Promise<void>;
+  updateBranchSubscription: (id: number, fields: Pick<Branch, "subscriptionStatus" | "subscriptionEndsAt">) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -57,6 +58,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const clearActiveBranch = useCallback(() => {
     localStorage.removeItem(ACTIVE_BRANCH_KEY);
     setActiveBranchIdState(null);
+  }, []);
+
+  const updateBranchSubscription = useCallback((id: number, fields: Pick<Branch, "subscriptionStatus" | "subscriptionEndsAt">) => {
+    setUser((current) => current ? {
+      ...current, branches: current.branches.map((branch) => branch.id === id ? { ...branch, ...fields } : branch),
+    } : current);
   }, []);
 
   const fetchMe = useCallback(async () => {
@@ -117,7 +124,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider value={{
       user, loading, activeBranchId,
       setActiveBranchId, clearActiveBranch,
-      login, logout, refetch: fetchMe,
+      login, logout, refetch: fetchMe, updateBranchSubscription,
     }}>
       {children}
     </AuthContext.Provider>

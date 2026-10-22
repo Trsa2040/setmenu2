@@ -79,6 +79,7 @@ import { RegulatoryDocPreview } from "@/components/regulatory-doc-preview";
 import { BilingualRow, CuisineEnPicker, CuisinePicker, FormSection, MAPS_RE, PHONE_RE, inputCls } from "@/components/branch-fields";
 import { apiErrorMessage, branchName, emptyToNull, noTranslate, type LocalizableBranch } from "@/lib/branch-locale";
 import { vendorDate, subscriptionDaysLeft, remainingDaysLabel } from "@/lib/vendor-format";
+import { syncSubscriptionCache, type SubscriptionSnapshot } from "@/lib/subscription-cache";
 import { useLanguage } from "@/lib/i18n";
 
 /* ─── Meal type metadata ─── */
@@ -1304,10 +1305,12 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
 /* ================================================================== */
 export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: number } = {}) {
   const { language, direction, t } = useLanguage();
-  const { user, logout, activeBranchId, setActiveBranchId, clearActiveBranch, refetch } = useAuth();
+  const { user, logout, activeBranchId, setActiveBranchId, clearActiveBranch, refetch, updateBranchSubscription } = useAuth();
   const [, navigate] = useLocation();
   // URL is authoritative on /vendor/branches/:id; legacy /vendor keeps the stored selection.
   const restaurantId = routeBranchId ?? activeBranchId ?? 0;
+  const currentBranchId = useRef(restaurantId);
+  currentBranchId.current = restaurantId;
   useEffect(() => {
     if (routeBranchId && routeBranchId !== activeBranchId) setActiveBranchId(routeBranchId);
   }, [routeBranchId, activeBranchId, setActiveBranchId]);
@@ -1321,6 +1324,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   };
 
   const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, {
+    request: { cache: "no-store" },
     query: { enabled: restaurantId > 0, queryKey: getGetRestaurantQueryKey(restaurantId) },
   });
   // Fetch owner-specific fields not available in the public endpoint
@@ -1338,6 +1342,19 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   const [confirmPending, setConfirmPending] = useState(false);
   const [activationResult, setActivationResult] = useState<{ startsAt: string; endsAt: string; days: number } | null>(null);
   const subscriptionDailyRate = 10;
+  useEffect(() => {
+    setConfirmPending(false);
+    setActivationResult(null);
+  }, [restaurantId]);
+
+  const commitSubscriptionResult = async (updated: SubscriptionSnapshot) => {
+    updateBranchSubscription(updated.id, {
+      subscriptionStatus: updated.subscriptionStatus,
+      subscriptionEndsAt: updated.subscriptionEndsAt,
+    });
+    await syncSubscriptionCache(queryClient, updated);
+    void refetch();
+  };
 
   // All useState/useRef MUST be above any early returns (Rules of Hooks)
   const updateBranchProfile = useUpdateOwnerBranchProfile();
@@ -1667,9 +1684,9 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                 updateOwnSubscription.mutate(
                   { branchId: restaurantId, data: { action: "stop" } },
                   {
-                    onSuccess: () => {
-                      void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
-                      toast({ title: "تم الإيقاف", description: "تم إيقاف الاشتراك" });
+                    onSuccess: async (updated) => {
+                      await commitSubscriptionResult(updated);
+                      toast({ title: language === "en" ? "Subscription stopped" : "تم إيقاف الاشتراك" });
                     },
                     onError: (error) => handleSubscriptionError(error),
                   }
@@ -1732,10 +1749,17 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                   updateOwnSubscription.mutate(
                     { branchId: restaurantId, data: { action: "extend", days: subscriptionDays } },
                     {
-                      onSuccess: () => {
-                        void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
-                        setConfirmPending(false);
-                        setActivationResult({ startsAt: new Date().toISOString(), endsAt: new Date(tomorrow.getTime() + (subscriptionDays - 1) * 86400000).toISOString(), days: subscriptionDays });
+                      onSuccess: async (updated, variables) => {
+                        await commitSubscriptionResult(updated);
+                        if (currentBranchId.current === updated.id) {
+                          setConfirmPending(false);
+                          setActivationResult({
+                            startsAt: new Date().toISOString(),
+                            endsAt: updated.subscriptionEndsAt,
+                            days: variables.data.days ?? 30,
+                          });
+                        }
+                        toast({ title: language === "en" ? "Subscription activated successfully!" : "تم تفعيل الاشتراك بنجاح!" });
                       },
                       onError: (error) => { setConfirmPending(false); handleSubscriptionError(error); },
                     }
