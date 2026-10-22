@@ -2,7 +2,7 @@ import { useGetRestaurant, useRecordRestaurantEvent, useRateRestaurant, getGetRe
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams, useLocation } from "wouter";
 import { useRef, useState, useEffect } from "react";
-import { Heart, MapPin, Phone, Share2, CheckCircle2, Star, UtensilsCrossed, Sun, Moon, Coffee, BookOpen, ArrowRight, ChevronRight, X, ZoomIn } from "lucide-react";
+import { Heart, MapPin, Phone, Mail, Share2, CheckCircle2, Star, UtensilsCrossed, Sun, Moon, Coffee, BookOpen, ArrowRight, ChevronRight, X, ZoomIn } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -311,6 +311,14 @@ export default function RestaurantDetail() {
           </div>
         </div>
 
+        {restaurant.email && (
+          <a href={`mailto:${restaurant.email}`} data-testid="link-venue-email"
+            className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2 text-sm min-w-0 hover:bg-gray-50">
+            <Mail aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
+            <span className="shrink-0 text-muted-foreground">{t("branch.email")}</span>
+            <span dir="ltr" {...noTranslate} className="truncate">{restaurant.email}</span>
+          </a>
+        )}
         {/* Description */}
         {displaySummary ? (
           <p className="text-gray-400 text-[11px] leading-relaxed mt-2.5 line-clamp-2" {...noTranslate}>{displaySummary}</p>

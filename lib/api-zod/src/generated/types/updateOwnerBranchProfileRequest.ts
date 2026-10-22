@@ -17,8 +17,11 @@ export interface UpdateOwnerBranchProfileRequest {
   cuisineTypeEn?: string | null;
   /** @maxLength 100 */
   name?: string;
-  /** @maxLength 254 */
-  email?: string;
+  /**
+   * @maxLength 254
+   * @nullable
+   */
+  email?: string | null;
   /** @maxLength 500 */
   summary?: string;
   phone?: string;

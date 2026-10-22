@@ -628,6 +628,12 @@ export const GetRestaurantResponse = zod
   })
   .and(
     zod.object({
+      email: zod
+        .string()
+        .nullish()
+        .describe(
+          "Branch contact email displayed to visitors; not the owner account login.",
+        ),
       venueGallery: zod.array(
         zod.object({
           id: zod.number(),
@@ -872,6 +878,12 @@ export const UpdateRestaurantProfileResponse = zod
   })
   .and(
     zod.object({
+      email: zod
+        .string()
+        .nullish()
+        .describe(
+          "Branch contact email displayed to visitors; not the owner account login.",
+        ),
       venueGallery: zod.array(
         zod.object({
           id: zod.number(),
@@ -1075,6 +1087,12 @@ export const ReplaceRestaurantGalleryResponse = zod
   })
   .and(
     zod.object({
+      email: zod
+        .string()
+        .nullish()
+        .describe(
+          "Branch contact email displayed to visitors; not the owner account login.",
+        ),
       venueGallery: zod.array(
         zod.object({
           id: zod.number(),
@@ -1276,6 +1294,12 @@ export const ReplaceMenuGalleryResponse = zod
   })
   .and(
     zod.object({
+      email: zod
+        .string()
+        .nullish()
+        .describe(
+          "Branch contact email displayed to visitors; not the owner account login.",
+        ),
       venueGallery: zod.array(
         zod.object({
           id: zod.number(),
@@ -1579,6 +1603,12 @@ export const ReplaceMenuItemsResponse = zod
   })
   .and(
     zod.object({
+      email: zod
+        .string()
+        .nullish()
+        .describe(
+          "Branch contact email displayed to visitors; not the owner account login.",
+        ),
       venueGallery: zod.array(
         zod.object({
           id: zod.number(),
@@ -2265,7 +2295,7 @@ export const UpdateOwnerBranchProfileBody = zod.object({
     .string()
     .email()
     .max(updateOwnerBranchProfileBodyEmailMax)
-    .optional(),
+    .nullish(),
   summary: zod.string().max(updateOwnerBranchProfileBodySummaryMax).optional(),
   phone: zod.string().optional(),
   googleMapsUrl: zod
@@ -4713,6 +4743,12 @@ export const UpdateRestaurantApprovalResponse = zod
   })
   .and(
     zod.object({
+      email: zod
+        .string()
+        .nullish()
+        .describe(
+          "Branch contact email displayed to visitors; not the owner account login.",
+        ),
       venueGallery: zod.array(
         zod.object({
           id: zod.number(),
@@ -5429,6 +5465,12 @@ export const UpdateRestaurantSubscriptionResponse = zod
   })
   .and(
     zod.object({
+      email: zod
+        .string()
+        .nullish()
+        .describe(
+          "Branch contact email displayed to visitors; not the owner account login.",
+        ),
       venueGallery: zod.array(
         zod.object({
           id: zod.number(),

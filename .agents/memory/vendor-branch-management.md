@@ -9,6 +9,12 @@ Adding a branch must use a standalone page, not a popup. Branch data editing mus
 
 **How to apply:** Route all new-branch entry points to the same page and open the created branch's data page immediately. Keep separate menu/package business tools without scattering the branch profile across them. Use “رقم التواصل” for vendor phone labels.
 
+Draft creation may remain incomplete, but saving the branch profile requires a logo. Any subsequent subscription activation requires a logo and both commercial-register and municipal-license PDFs; legacy image documents remain readable but do not satisfy activation requirements.
+
+**Why:** The user explicitly made the logo mandatory on profile save and all three attachments mandatory before activation.
+
+**How to apply:** Keep the full editing page accessible without a logo, explain save failures, and enforce activation requirements on the server across owner and administrative activation paths, not only on the button.
+
 Arabic remains the original branch content. English name, description and cuisine/specialty are optional, owner-authored translations. Visitors see the selected language, falling back to Arabic when an English value is absent. Clearing a translation must not erase Arabic.
 
 **Why:** The user wants to enter bilingual content ahead of time, not rely on automatic translation of branch text.

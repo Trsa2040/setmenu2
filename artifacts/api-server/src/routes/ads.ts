@@ -1,3 +1,4 @@
+import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
 import { Router, type IRouter } from "express";
 import { and, asc, count, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
@@ -907,6 +908,12 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
   if (body.data.amount !== undefined) updates.amount = body.data.amount;
   if (body.data.status === "paid") updates.paidAt = new Date();
 
+  if (body.data.status === "paid") {
+    const [branch] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, existing.restaurantId)).limit(1);
+    if (!branch) { res.status(404).json({ error: "الفرع غير موجود" }); return; }
+    const attachmentsError = await subscriptionRequirementsError(branch);
+    if (attachmentsError) { res.status(400).json({ error: attachmentsError }); return; }
+  }
   await db.update(subscriptionInvoicesTable).set(updates).where(eq(subscriptionInvoicesTable.id, params.data.invoiceId));
 
   // When marked as paid: activate the restaurant subscription (only for approved restaurants)

@@ -572,8 +572,11 @@ export interface UpdateOwnerBranchProfileRequest {
   cuisineTypeEn?: string | null;
   /** @maxLength 100 */
   name?: string;
-  /** @maxLength 254 */
-  email?: string;
+  /**
+   * @maxLength 254
+   * @nullable
+   */
+  email?: string | null;
   /** @maxLength 500 */
   summary?: string;
   phone?: string;
@@ -859,6 +862,11 @@ export interface AnalyticsSummary {
 }
 
 export type RestaurantDetail = RestaurantCard & {
+  /**
+   * Branch contact email displayed to visitors; not the owner account login.
+   * @nullable
+   */
+  email?: string | null;
   venueGallery: ImageItem[];
   menuGallery: ImageItem[];
   menuItems: MenuItem[];

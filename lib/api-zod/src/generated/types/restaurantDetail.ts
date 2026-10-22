@@ -14,6 +14,11 @@ import type { RestaurantCard } from "./restaurantCard";
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export type RestaurantDetail = RestaurantCard & {
+  /**
+   * Branch contact email displayed to visitors; not the owner account login.
+   * @nullable
+   */
+  email?: string | null;
   venueGallery: ImageItem[];
   menuGallery: ImageItem[];
   menuItems: MenuItem[];

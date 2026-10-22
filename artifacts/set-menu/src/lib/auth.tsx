@@ -3,6 +3,7 @@ import { createContext, useContext, useState, useEffect, useCallback } from "rea
 export interface Branch {
   id: number;
   name: string;
+  nameEn?: string | null;
   kind: string;
   cityId: number;
   logoUrl?: string | null;

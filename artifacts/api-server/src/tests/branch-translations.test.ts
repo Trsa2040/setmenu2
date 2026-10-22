@@ -8,7 +8,7 @@ import pinoHttp from "pino-http";
 import { eq, inArray } from "drizzle-orm";
 import {
   branchMessagesTable, citiesTable, db, mealPackagesTable, menuItemsTable, ownerAccountsTable, ownerToAdminMessagesTable,
-  restaurantAnalyticsTable, restaurantsTable,
+  restaurantAnalyticsTable, restaurantsTable, subscriptionInvoicesTable,
 } from "@workspace/db";
 import { parseBranchTranslations } from "../lib/branchTranslations";
 import { MENU_TEXT_LIMITS, PACKAGE_TEXT_LIMITS, parseOptionalMenuText } from "../lib/menuTranslations";
@@ -133,11 +133,28 @@ describe("Bilingual branch persistence", () => {
   });
 
   it("persists edits and preserves translations omitted from PATCH", async () => {
+    // Draft creation remains possible; saving its profile now requires a logo.
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", { summaryEn: "Blocked" })).status).toBe(400);
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", { logoUrl: "https://example.com/logo.jpg" })).status).toBe(200);
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", { logoUrl: "" })).status).toBe(400);
     expect((await request(`/owner/branches/${branchId}`, "PATCH", { summaryEn: "Updated English" })).status).toBe(200);
     expect((await request(`/owner/branches/${branchId}`, "PATCH", { summary: "تحديث عربي" })).status).toBe(200);
     expect(await (await request(`/owner/branches/${branchId}`)).json()).toMatchObject({
       summary: "تحديث عربي", summaryEn: "Updated English", nameEn: "English branch",
     });
+  });
+
+  it("validates, normalizes, persists and clears branch contact email without changing the owner login", async () => {
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", { email: "not-email" })).status).toBe(400);
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", { email: 123 })).status).toBe(400);
+    const email = `venue-${suffix}@test.invalid`;
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", { email: `  ${email.toUpperCase()}  ` })).status).toBe(200);
+    expect(await (await request(`/owner/branches/${branchId}`)).json()).toMatchObject({ email });
+    const [owner] = await db.select().from(ownerAccountsTable).where(eq(ownerAccountsTable.id, ownerIds[0]));
+    expect(owner.email).toBe(`bilingual-0-${suffix}@test.invalid`);
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", { email: null })).status).toBe(200);
+    expect(await (await request(`/owner/branches/${branchId}`)).json()).toMatchObject({ email: null });
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", { email })).status).toBe(200);
   });
 
   it("rejects overlong/malformed translations and cross-owner edits", async () => {
@@ -164,7 +181,7 @@ describe("Bilingual branch persistence", () => {
     expect(response.headers.get("Cache-Control")).toBe("public, no-cache");
     publicEtag = response.headers.get("ETag")!;
     const publicDetail = await response.json();
-    expect(publicDetail).toMatchObject({ nameEn: "New English identity", summaryEn: "Updated English" });
+    expect(publicDetail).toMatchObject({ nameEn: "New English identity", summaryEn: "Updated English", email: `venue-${suffix}@test.invalid` });
     expect(publicDetail).not.toHaveProperty("commercialRegImageUrl");
     const list = await request("/restaurants", "GET", undefined, "");
     expect(await list.json()).toEqual(expect.arrayContaining([expect.objectContaining({ id: branchId, nameEn: "New English identity" })]));
@@ -341,6 +358,35 @@ describe("Private branch regulatory PDFs", () => {
   });
 });
 
+describe("Owner subscription activation safeguards", () => {
+  it("does not activate or issue an invoice when documents are incomplete", async () => {
+    await db.update(restaurantsTable).set({
+      approvalStatus: "approved", subscriptionStatus: "expired", subscriptionEndsAt: "2020-01-01",
+      commercialRegImageUrl: null, shopLicenseImageUrl: null,
+    }).where(eq(restaurantsTable.id, branchId));
+    const response = await request(`/owner/branches/${branchId}/subscription`, "PATCH", { action: "extend", days: 9 });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: expect.stringContaining("PDF") });
+    expect(await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId))).toHaveLength(0);
+    const [stored] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, branchId));
+    expect(stored.subscriptionStatus).toBe("expired");
+  });
+  it("activates with validated attachments, creates one invoice and rejects repeat activation", async () => {
+    await db.update(restaurantsTable).set({
+      commercialRegImageUrl: pdfPaths[0], shopLicenseImageUrl: pdfPaths[1],
+    }).where(eq(restaurantsTable.id, branchId));
+    const response = await request(`/owner/branches/${branchId}/subscription`, "PATCH", { action: "extend", days: 9 });
+    expect(response.status).toBe(200);
+    const [stored] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, branchId));
+    expect(stored.subscriptionStatus).toBe("active");
+    const invoices = await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId));
+    expect(invoices).toHaveLength(1);
+    expect(invoices[0]).toMatchObject({ amount: 90, status: "pending" });
+    expect((await request(`/owner/branches/${branchId}/subscription`, "PATCH", { action: "extend", days: 9 })).status).toBe(409);
+    expect(await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId))).toHaveLength(1);
+  });
+});
+
 afterAll(async () => {
   if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
   vi.restoreAllMocks();
@@ -350,6 +396,7 @@ afterAll(async () => {
       .where(inArray(restaurantsTable.ownerAccountId, ownerIds));
     const ids = branches.map((branch) => branch.id);
     if (ids.length) {
+      await db.delete(subscriptionInvoicesTable).where(inArray(subscriptionInvoicesTable.restaurantId, ids));
       await db.delete(ownerToAdminMessagesTable).where(inArray(ownerToAdminMessagesTable.restaurantId, ids));
       await db.delete(branchMessagesTable).where(inArray(branchMessagesTable.restaurantId, ids));
       await db.delete(mealPackagesTable).where(inArray(mealPackagesTable.restaurantId, ids));

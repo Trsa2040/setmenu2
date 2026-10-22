@@ -77,7 +77,8 @@ import { cn } from "@/lib/utils";
 import { DocumentUploadButton } from "@/components/document-upload";
 import { RegulatoryDocPreview } from "@/components/regulatory-doc-preview";
 import { BilingualRow, CuisineEnPicker, CuisinePicker, FormSection, MAPS_RE, PHONE_RE, inputCls } from "@/components/branch-fields";
-import { apiErrorMessage, emptyToNull, noTranslate, type LocalizableBranch } from "@/lib/branch-locale";
+import { apiErrorMessage, branchName, emptyToNull, noTranslate, type LocalizableBranch } from "@/lib/branch-locale";
+import { vendorDate, subscriptionDaysLeft, remainingDaysLabel } from "@/lib/vendor-format";
 import { useLanguage } from "@/lib/i18n";
 
 /* ─── Meal type metadata ─── */
@@ -232,6 +233,7 @@ function MainAccountDashboard({
   onBranchesChanged: () => void;
 }) {
   const { data: profile, error: profileError, refetch: refetchProfile } = useGetOwnerProfile();
+  const { language } = useLanguage();
   const updateProfile = useUpdateOwnerProfile();
   const deleteOwnerBranchMut = useDeleteOwnerBranch();
   const { data: cities } = useListCities();
@@ -495,7 +497,7 @@ function MainAccountDashboard({
                 )}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-black text-base" {...noTranslate}>{branch.name}</span>
+                    <span className="font-black text-base" {...noTranslate}>{branchName(branch, language)}</span>
                     <span className="text-xs text-muted-foreground font-medium">
                       {kindLabel[branch.kind] ?? branch.kind}
                     </span>
@@ -537,12 +539,12 @@ function MainAccountDashboard({
                     {branch.createdAt && (
                       <span className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
                         <Calendar className="h-3 w-3" />
-                        {new Date(branch.createdAt).toLocaleDateString("ar-SA", { year: "numeric", month: "short", day: "numeric" })}
+                        {vendorDate(branch.createdAt)}
                       </span>
                     )}
                     {branch.approvalStatus === "approved" && (() => {
                       const endsAt = branch.subscriptionEndsAt ? new Date(branch.subscriptionEndsAt) : null;
-                      const isReallyActive = branch.subscriptionStatus === "active" && endsAt !== null && endsAt.getTime() >= Date.now();
+                      const isReallyActive = branch.subscriptionStatus === "active" && !!branch.subscriptionEndsAt && subscriptionDaysLeft(branch.subscriptionEndsAt) >= 0;
                       return (
                         <>
                           <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${isReallyActive ? "text-emerald-600 bg-emerald-50 border-emerald-200" : "text-red-600 bg-red-50 border-red-200"}`}>
@@ -551,7 +553,7 @@ function MainAccountDashboard({
                           {endsAt && !isNaN(endsAt.getTime()) && (
                             <span className="text-xs text-muted-foreground flex items-center gap-1">
                               <Clock className="h-3 w-3" />
-                              {isReallyActive ? "ينتهي" : "انتهى"} {endsAt.toLocaleDateString("ar-SA", { year: "numeric", month: "short", day: "numeric" })}
+                              {isReallyActive ? "ينتهي" : "انتهى"} {vendorDate(endsAt)}
                             </span>
                           )}
                         </>
@@ -770,7 +772,7 @@ function MainAccountDashboard({
                 >
                   <option value="">اختر المنشأة</option>
                   {branches.map((b) => (
-                    <option key={b.id} value={String(b.id)}>{b.name}</option>
+                    <option key={b.id} value={String(b.id)} {...noTranslate}>{branchName(b, language)}</option>
                   ))}
                 </select>
                 <div className="space-y-1">
@@ -860,7 +862,7 @@ function MainAccountDashboard({
                         <span className="font-black text-sm truncate">{msg.subject}</span>
                       </div>
                       <span className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0">
-                        {new Date(msg.createdAt).toLocaleDateString("ar-SA")}
+                        {vendorDate(msg.createdAt)}
                       </span>
                     </div>
                     <p className="text-sm text-muted-foreground leading-relaxed pr-4 line-clamp-3">{msg.body}</p>
@@ -883,7 +885,7 @@ function MainAccountDashboard({
                     <div className="flex items-start justify-between gap-2">
                       <span className="font-black text-sm truncate">{msg.subject}</span>
                       <span className="text-[10px] text-muted-foreground whitespace-nowrap shrink-0">
-                        {new Date(msg.createdAt).toLocaleDateString("ar-SA")}
+                        {vendorDate(msg.createdAt)}
                       </span>
                     </div>
                     <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">{msg.body}</p>
@@ -929,7 +931,7 @@ function MainAccountDashboard({
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <span className="text-[10px] text-muted-foreground whitespace-nowrap">
-                            {new Date(ad.createdAt).toLocaleDateString("ar-SA")}
+                            {vendorDate(ad.createdAt)}
                           </span>
                           {canEdit && !isEditingThis && (
                             <button
@@ -987,7 +989,7 @@ function MainAccountDashboard({
                         <>
                           {ad.description && <p className="text-xs text-muted-foreground line-clamp-2">{ad.description}</p>}
                           <div className="flex items-center gap-3 text-[11px] text-muted-foreground pt-1">
-                            <span>{new Date(ad.startDate).toLocaleDateString("ar-SA")} — {new Date(ad.endDate).toLocaleDateString("ar-SA")}</span>
+                            <span>{vendorDate(ad.startDate)} — {vendorDate(ad.endDate)}</span>
                             <span className="font-bold text-foreground">{ad.price} ريال</span>
                           </div>
                         </>
@@ -1021,7 +1023,7 @@ function MainAccountDashboard({
                       </div>
                       <div className="text-left shrink-0">
                         <p className="font-black text-lg">
-                          {Number.isFinite(Number(inv.amount)) ? Number(inv.amount).toLocaleString("ar-SA", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) : "—"}{" "}
+                          {Number.isFinite(Number(inv.amount)) ? Number(inv.amount).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) : "—"}{" "}
                           <span className="text-xs font-bold">
                             {inv.type === "subscription" && inv.notes?.includes("USD") ? "دولار" : "ر.س"}
                           </span>
@@ -1039,12 +1041,12 @@ function MainAccountDashboard({
                     <div className="flex items-center gap-3 text-[11px] text-muted-foreground pt-1.5 border-t">
                       <span className="flex items-center gap-1">
                         <Clock className="h-3 w-3" />
-                        الاستحقاق: {(() => { const d = new Date(inv.dueDate); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })()}
+                        الاستحقاق: {vendorDate(inv.dueDate)}
                       </span>
                       {inv.paidAt && (
                         <span className="flex items-center gap-1 text-emerald-600">
                           <CheckCircle2 className="h-3 w-3" />
-                          مدفوع {(() => { const d = new Date(inv.paidAt); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })()}
+                          مدفوع {vendorDate(inv.paidAt)}
                         </span>
                       )}
                     </div>
@@ -1077,6 +1079,7 @@ function BranchSwitcher({
 }) {
   const [open, setOpen] = useState(false);
   const active = branches.find((b) => b.id === activeBranchId);
+  const { language, t } = useLanguage();
   const [, navigate] = useLocation();
 
   return (
@@ -1086,7 +1089,7 @@ function BranchSwitcher({
         className="flex items-center gap-2 rounded-xl border border-border/60 bg-background px-3 py-2 text-sm font-bold hover:bg-muted/50 transition-colors"
       >
         <Building2 className="h-4 w-4 text-primary" />
-        <span className="max-w-[120px] truncate">{active?.name ?? "اختر فرع"}</span>
+        <span className="max-w-[120px] truncate" {...noTranslate}>{active ? branchName(active, language) : t("اختر فرع")}</span>
         <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
 
@@ -1115,7 +1118,7 @@ function BranchSwitcher({
                   )}
                 >
                   <Building2 className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{b.name}</span>
+                  <span className="truncate" {...noTranslate}>{branchName(b, language)}</span>
                   {b.approvalStatus === "pending" && <Clock className="h-3.5 w-3.5 shrink-0 opacity-70" />}
                 </button>
               ))}
@@ -1344,6 +1347,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
     summary: "",
     summaryEn: "",
     phone: "",
+    email: "",
     googleMapsUrl: "",
     cuisineType: "",
     cuisineTypeEn: "",
@@ -1375,6 +1379,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
         summary: restaurant.summary || "",
         summaryEn: (restaurant as LocalizableBranch).summaryEn || "",
         phone: restaurant.phone || "",
+        email: restaurant.email || "",
         googleMapsUrl: restaurant.googleMapsUrl || "",
         cuisineType: restaurant.cuisineType || "",
         cuisineTypeEn: (restaurant as LocalizableBranch).cuisineTypeEn || "",
@@ -1412,15 +1417,17 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
       return;
     }
     if (status === 409) {
-      const msg = (error as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "";
+      const msg = apiErrorMessage(error, "");
       if (msg.includes("نشط بالفعل")) {
         toast({ variant: "destructive", title: "الاشتراك نشط", description: "الاشتراك الحالي لم ينته بعد. لا يمكن إرسال طلب جديد حتى يقترب الانتهاء." });
-      } else {
+      } else if (msg.includes("قيد المراجعة")) {
         toast({ variant: "destructive", title: "طلب قيد المراجعة", description: "يوجد طلب تجديد اشتراك قيد المراجعة. يرجى انتظار معالجة الطلب الحالي." });
+      } else {
+        toast({ variant: "destructive", title: t("خطأ"), description: t(msg || "تعذّر تحديث الاشتراك، حاول مرة أخرى") });
       }
       return;
     }
-    toast({ variant: "destructive", title: "خطأ", description: "تعذّر تحديث الاشتراك، حاول مرة أخرى" });
+    toast({ variant: "destructive", title: t("خطأ"), description: t(apiErrorMessage(error, "تعذّر تحديث الاشتراك، حاول مرة أخرى")) });
   };
 
   // Show main account dashboard if no branch is selected
@@ -1445,6 +1452,8 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
     const errors: Record<string, boolean> = {};
 
     if (!profileForm.cuisineType) errors.cuisineType = true;
+    if (!logoUrl.trim()) errors.logo = true;
+    if (profileForm.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profileForm.email.trim())) errors.email = true;
 
     if (trimmedPhone && !PHONE_RE.test(trimmedPhone)) errors.phone = true;
 
@@ -1456,6 +1465,8 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
     if (Object.keys(errors).length > 0) {
       setProfileErrors(errors);
       const messages: string[] = [];
+      if (errors.logo) messages.push("يرجى رفع شعار الفرع قبل حفظ البيانات.");
+      if (errors.email) messages.push("البريد الإلكتروني غير صالح");
       if (errors.cuisineType)   messages.push("نوع المطبخ مطلوب");
       if (errors.phone)         messages.push("رقم الهاتف غير صالح (مثال: 05xxxxxxxx)");
       if (errors.googleMapsUrl) messages.push("رابط الخريطة غير صالح (يجب أن يكون من Google Maps)");
@@ -1472,8 +1483,9 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
         summaryEn: emptyToNull(profileForm.summaryEn),
         cuisineTypeEn: emptyToNull(profileForm.cuisineTypeEn),
         phone: trimmedPhone || undefined,
+        email: profileForm.email.trim().toLowerCase() || null,
         googleMapsUrl: trimmedMap || undefined,
-        logoUrl: logoUrl || undefined,
+        logoUrl: logoUrl.trim(),
         // Empty string clears the document; omitting would preserve it.
         commercialRegImageUrl: editCrFileUrl,
         shopLicenseImageUrl: editShopLicenseUrl,
@@ -1541,8 +1553,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   const isRejected        = restaurant.approvalStatus === "rejected";
   const isPendingApproval = restaurant.approvalStatus === "pending";
   const isNotApproved     = restaurant.approvalStatus !== "approved";
-  const _subEndsAt        = restaurant.subscriptionEndsAt ? new Date(restaurant.subscriptionEndsAt) : null;
-  const isReallyActive    = isActive && _subEndsAt !== null && _subEndsAt.getTime() >= Date.now();
+  const isReallyActive    = isActive && !!restaurant.subscriptionEndsAt && subscriptionDaysLeft(restaurant.subscriptionEndsAt) >= 0;
 
   /* ── Header card (shared between wizard and normal dashboard) ── */
   const headerEl = (
@@ -1574,7 +1585,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               <img src={restaurant.logoUrl} alt={restaurant.name ?? ""} className="w-14 h-14 rounded-2xl object-contain bg-white p-1 border border-border/40 shadow-sm shrink-0" />
             ) : null}
             <div>
-              <h1 className="text-3xl font-black tracking-tight" {...noTranslate}>{restaurant.name}</h1>
+              <h1 className="text-3xl font-black tracking-tight" {...noTranslate}>{branchName(restaurant, language)}</h1>
               <p className="text-muted-foreground">أهلاً بك — إدارة عروضك اليومية وبيانات منشأتك من هنا</p>
             </div>
           </div>
@@ -1603,20 +1614,19 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
             </div>
           </div>
           {isActive && !isPendingApproval && restaurant.subscriptionEndsAt && (() => {
-            const endsAt = new Date(restaurant.subscriptionEndsAt);
-            const daysLeft = Math.ceil((endsAt.getTime() - Date.now()) / 86400000);
+            const daysLeft = subscriptionDaysLeft(restaurant.subscriptionEndsAt);
             const isExpired = daysLeft < 0;
             return (
               <div className="text-xs text-muted-foreground border-r border-border pr-4 mr-1">
-                <span className="block">{isExpired ? "انتهى في" : "ينتهي في"}</span>
-                <span className={`font-bold ${isExpired ? "text-destructive" : "text-foreground"}`}>{endsAt.toLocaleDateString("ar-SA")}</span>
+                <span className="block">{language === "en" ? (isExpired ? "Ended on" : "Ends on") : (isExpired ? "انتهى في" : "ينتهي في")}</span>
+                <span dir="ltr" data-no-translate className={`font-bold ${isExpired ? "text-destructive" : "text-foreground"}`}>{vendorDate(restaurant.subscriptionEndsAt)}</span>
                 {isExpired ? (
                   <span className="block font-bold mt-0.5 text-destructive">انتهى الاشتراك</span>
                 ) : daysLeft === 0 ? (
                   <span className="block font-bold mt-0.5 text-amber-600">ينتهي اليوم</span>
                 ) : (
                   <span className={`block font-bold mt-0.5 ${daysLeft <= 7 ? "text-amber-600" : "text-emerald-600"}`}>
-                    {daysLeft} يوم متبقي
+                    {remainingDaysLabel(daysLeft, language)}
                   </span>
                 )}
               </div>
@@ -1639,7 +1649,13 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               title="عدد أيام الاشتراك (حتى 365 يومًا)"
             />
             <button
-              onClick={() => { setConfirmPending(true); setActivationResult(null); }}
+              onClick={() => {
+                if (!restaurant.logoUrl || !restaurant.commercialRegImageUrl?.endsWith(".pdf") || !restaurant.shopLicenseImageUrl?.endsWith(".pdf")) {
+                  toast({ variant: "destructive", title: t("خطأ"), description: t("يرجى رفع الشعار، السجل التجاري (PDF)، ورخصة المحل (PDF) قبل تفعيل الاشتراك.") });
+                  return;
+                }
+                setConfirmPending(true); setActivationResult(null);
+              }}
               disabled={updateOwnSubscription.isPending || isNotApproved || isReallyActive || isPendingApproval}
               title={isReallyActive ? "الاشتراك نشط بالفعل" : isPendingApproval ? "طلبك قيد المراجعة" : undefined}
               className="h-9 px-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
@@ -1684,11 +1700,11 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               </div>
               <div className="flex items-center gap-2 text-sm text-amber-700">
                 <span className="font-bold">من:</span>
-                <span>{tomorrow.toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
+                <span dir="ltr" data-no-translate>{vendorDate(tomorrow)}</span>
               </div>
               <div className="flex items-center gap-2 text-sm text-amber-700">
                 <span className="font-bold">إلى:</span>
-                <span>{new Date(tomorrow.getTime() + (subscriptionDays - 1) * 86400000).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
+                <span dir="ltr" data-no-translate>{vendorDate(new Date(tomorrow.getTime() + (subscriptionDays - 1) * 86400000))}</span>
               </div>
               <div className="mt-2 pt-2 border-t border-amber-200 space-y-1">
                 <div className="flex items-center gap-2 text-sm text-amber-700">
@@ -1760,11 +1776,11 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               </div>
               <div className="flex items-center gap-2 text-sm text-emerald-700">
                 <span className="font-bold">من:</span>
-                <span>{new Date(activationResult.startsAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
+                <span dir="ltr" data-no-translate>{vendorDate(activationResult.startsAt)}</span>
               </div>
               <div className="flex items-center gap-2 text-sm text-emerald-700">
                 <span className="font-bold">إلى:</span>
-                <span>{new Date(activationResult.endsAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })}</span>
+                <span dir="ltr" data-no-translate>{vendorDate(activationResult.endsAt)}</span>
               </div>
             </div>
           </div>
@@ -2092,6 +2108,11 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
             <FormSection index="02" title={t("branch.contactLocation")}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
+                  <Label htmlFor="branch-email" className="font-bold">{t("branch.email")}</Label>
+                  <Input id="branch-email" data-testid="input-branch-email" type="email" dir="ltr" maxLength={254} value={profileForm.email} onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })} className={cn(inputCls, profileErrors.email && "border-red-500")} placeholder="contact@example.com" />
+                  <p className="text-xs text-muted-foreground">{t("branch.emailHint")}</p>
+                </div>
+                <div className="space-y-2">
                   <Label htmlFor="phone" className="font-bold">{t("branch.contactNumber")}</Label>
                   <Input id="phone" data-testid="input-branch-phone" value={profileForm.phone} onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })} className={cn(inputCls, "text-left", profileErrors.phone && "border-red-500")} dir="ltr" placeholder="05xxxxxxxx أو +966xxxxxxxxx" maxLength={15} />
                 </div>
@@ -2131,7 +2152,8 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                 <div className="flex items-center gap-4">
                   <ImageUploadButton onUploaded={(url) => setLogoUrl(url)} existingUrl={logoUrl} onRemove={() => setLogoUrl("")} label="رفع" compact fit="contain" aspectRatio={1} maxWidth={500} maxHeight={500} />
                   <div>
-                    <p className="font-bold text-sm">الشعار</p>
+                    <p className={cn("font-bold text-sm", profileErrors.logo && "text-destructive")}>{t("الشعار")} <span className="text-destructive">*</span></p>
+                    {profileErrors.logo && <p role="alert" className="text-xs text-destructive">{t("يرجى رفع شعار الفرع قبل حفظ البيانات.")}</p>}
                     <p className="text-xs text-muted-foreground mt-0.5">صورة مربّعة · PNG أو JPG</p>
                   </div>
                 </div>

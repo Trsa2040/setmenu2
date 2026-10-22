@@ -1,0 +1,94 @@
+تقرير التحديثات والمواصفات البرمجية المطلوبة (Replit Prompt)
+الهدف: معالجة الملاحظات الإدارية وتحديثات الواجهة في لوحة تحكم المنشأة، إدارة الفرع، وصفحة الزوار العامة، وضبط الترجمة المزدوجة والأرقام وإلزامية الشعار.
+
+1. إضافة حقل البريد الإلكتروني (Email Field)
+في لوحة تحكم المنشأة (إدارة الفرع - التواصل والموقع):
+
+إضافة حقل إدخال جديد باسم: "البريد الإلكتروني / Email".
+
+جعل الحقل يقبل صيغ الإيميل الصحيحة (Validation: Email format).
+
+في صفحة الزوار العامة (Public Venue/Branch Page):
+
+عرض إيقونة وخانة البريد الإلكتروني ضمن قسم معلومات التواصل (Contact Info) للزوار إلى جانب رقم الهاتف والموقع.
+
+2. قسم الشعار والمرفقات النظامية (Logo & Legal Documents)
+إلزامية الشعار (Required Field):
+
+جعل رفع "الشعار / Logo" خياراً إلزامياً (required) عند حفظ بيانات الفرع، مثل ملف السجل التجاري (PDF) ورخصة المحل (PDF).
+
+إضافة خيار تلقائي عند تفعيل الاشتراك:
+
+عند النقر على زر "تفعيل الاشتراك / Activate Subscription" وتغيير الحالة إلى Active تلقائياً، ينبغي للربط البرمجي التأكد من اكتمال المرفقات الثلاثة (السجل التجاري PDF + رخصة المحل PDF + الشعار) ومنع التفعيل في حال نقص أي مرفق.
+
+3. معالجة الترجمة والأرقام في كارت الاشتراك (Subscription Status Card)
+(بناءً على الملاحظة الموضحة في الصورة)
+
+نصوص الأيام المتبقية (Remaining Days):
+
+عند تحويل الواجهة إلى اللغة الإنجليزية، يجب تحويل النص العربي "متبقي 9 يوم" إلى الإنجليزية تلقائياً لتصبح: 9 Days Remaining (أو 1 Day Remaining في حال كان المتبقي يوماً واحداً).
+
+توحيد صيغة الأرقام والتواريخ (English / Western Arabic Digits):
+
+تحويل جميع الأرقام والتواريخ في لوحة التحكم إلى الأرقام الإنجليزية/العالمية (0, 1, 2, 3... بدلاً من ٠, ١, ٢, ٣...).
+
+تعديل تاريخ الانتهاء الموضح في الصورة من ٢٠٢٦/١٠/٣١ إلى: 2026/10/31.
+
+تعديل قيمة الأيام في المربع المخصص من ٣٠ إلى: 30.
+
+4. دعم اسم المنشأة ثنائي اللغة (Bilingual Facility / Branch Name)
+توفير حقلين لاسم المنشأة/الفرع:
+
+إضافة حقل اسم المنشأة باللغة العربية (Name - Arabic).
+
+إضافة حقل اسم المنشأة باللغة الإنجليزية (Name - English).
+
+السلوك أثناء التبديل بين اللغات:
+
+عند تحويل واجهة الصفحة إلى اللغة الإنجليزية (EN)، يظهر اسم المنشأة باللغة الإنجليزية في أعلى القائمة وفي الهيدر (بدلاً من بقاء الاسم باللغة العربية مثل "التل" الموضح في الصورة).
+
+عند تحويل الصفحة إلى اللغة العربية (AR)، يظهر الاسم باللغة العربية.
+
+🛠️ الكود والإصلاح المباشر (Implementation Instructions)
+أ) تحديث واجهة كارت حالة الاشتراك والترجمة (React/Tailwind Example):
+TypeScript
+// Helper function to format numbers to standard English digits
+const formatToEngDigits = (num: string | number) => {
+  return String(num).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d).toString());
+};
+
+// Subscription Card Rendering
+const isEn = currentLang === 'en';
+const remainingDaysFormatted = formatToEngDigits(subscription.remainingDays);
+const endDateFormatted = formatToEngDigits(subscription.endDate); // e.g., "2026/10/31"
+
+return (
+  <div className="flex items-center space-x-4">
+    <div>
+      <p className="text-xs text-gray-500">
+        {isEn ? 'Ends on' : 'ينتهي في'} <span className="font-semibold">{endDateFormatted}</span>
+      </p>
+      <p className="text-sm font-bold text-emerald-600">
+        {isEn 
+          ? `${remainingDaysFormatted} ${subscription.remainingDays === 1 ? 'Day Remaining' : 'Days Remaining'}`
+          : `متبقي ${remainingDaysFormatted} يوم`
+        }
+      </p>
+    </div>
+  </div>
+);
+ب) التحقق من الشعار والمرفقات قبل التفعيل (Validation Check):
+TypeScript
+const handleActivateSubscription = async () => {
+  if (!branch.logoUrl || !branch.commercialRegisterPdf || !branch.storeLicensePdf) {
+    toast.error(
+      isEn 
+        ? "Please upload Logo, CR (PDF), and Store License (PDF) before activating." 
+        : "يرجى رفع الشعار، السجل التجاري (PDF)، ورخصة المحل (PDF) قبل تفعيل الاشتراك."
+    );
+    return;
+  }
+
+  // Proceed with automatic activation
+  await activateSubscriptionApi(branch.id);
+};

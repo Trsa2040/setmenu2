@@ -4125,7 +4125,7 @@ components:
           type: string
           maxLength: 100
         email:
-          type: string
+          type: ["string", "null"]
           format: email
           maxLength: 254
         summary:
@@ -4486,6 +4486,9 @@ components:
         - $ref: "#/components/schemas/RestaurantCard"
         - type: object
           properties:
+            email:
+              type: ["string", "null"]
+              description: Branch contact email displayed to visitors; not the owner account login.
             venueGallery:
               type: array
               items:

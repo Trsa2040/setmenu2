@@ -38,6 +38,7 @@ async function getBranches(ownerAccountId: number) {
     .select({
       id: restaurantsTable.id,
       name: restaurantsTable.name,
+      nameEn: restaurantsTable.nameEn,
       kind: restaurantsTable.kind,
       cityId: restaurantsTable.cityId,
       approvalStatus: restaurantsTable.approvalStatus,

@@ -1,3 +1,4 @@
+import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
 import { Router, type IRouter } from "express";
 import { PACKAGE_TEXT_LIMITS, parseOptionalMenuText } from "../lib/menuTranslations";
 import { and, asc, count, desc, eq, gte, inArray, isNull, isNotNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
@@ -1337,6 +1338,9 @@ router.patch("/admin/restaurants/:restaurantId/approval", requireAdmin(["super_a
 
   const [beforeUpdate] = await db.select({
     name: restaurantsTable.name,
+    logoUrl: restaurantsTable.logoUrl,
+    commercialRegImageUrl: restaurantsTable.commercialRegImageUrl,
+    shopLicenseImageUrl: restaurantsTable.shopLicenseImageUrl,
     deletedAt: restaurantsTable.deletedAt,
     approvalStatus: restaurantsTable.approvalStatus,
     subscriptionStatus: restaurantsTable.subscriptionStatus,
@@ -1356,6 +1360,10 @@ router.patch("/admin/restaurants/:restaurantId/approval", requireAdmin(["super_a
 
   // Only activate/reset subscription when approving an inactive/expired restaurant
   const alreadyActive = beforeUpdate.subscriptionStatus === "active";
+  if (isApproving && !alreadyActive) {
+    const attachmentsError = await subscriptionRequirementsError(beforeUpdate);
+    if (attachmentsError) { res.status(400).json({ error: attachmentsError }); return; }
+  }
   await db.update(restaurantsTable).set({
     approvalStatus: body.data.approvalStatus,
     rejectionReason: body.data.approvalStatus === "rejected" ? (body.data.rejectionReason ?? null) : null,
@@ -1775,7 +1783,7 @@ router.patch("/admin/restaurants/:restaurantId/subscription", requireAdmin(["sup
     return;
   }
 
-  const [subRestaurant] = await db.select({ name: restaurantsTable.name, approvalStatus: restaurantsTable.approvalStatus, subscriptionEndsAt: restaurantsTable.subscriptionEndsAt, subscriptionStatus: restaurantsTable.subscriptionStatus }).from(restaurantsTable).where(eq(restaurantsTable.id, params.data.restaurantId)).limit(1);
+  const [subRestaurant] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, params.data.restaurantId)).limit(1);
   if (!subRestaurant) {
     res.status(404).json({ error: "المنشأة غير موجودة" });
     return;
@@ -1783,6 +1791,10 @@ router.patch("/admin/restaurants/:restaurantId/subscription", requireAdmin(["sup
 
   // Derive effective status: prefer request value; for month-only requests default to "active"
   const effectiveStatus = requestedStatus ?? "active";
+  if (effectiveStatus === "active") {
+    const attachmentsError = await subscriptionRequirementsError(subRestaurant);
+    if (attachmentsError) { res.status(400).json({ error: attachmentsError }); return; }
+  }
 
   // Prevent activating subscription for unapproved restaurants
   if (effectiveStatus === "active" && subRestaurant.approvalStatus !== "approved") {
@@ -2537,6 +2549,10 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
 
   let paidAtValue: string | null = null;
   if (newStatus === "paid") {
+    const [branch] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, inv.restaurantId)).limit(1);
+    if (!branch) { res.status(404).json({ error: "الفرع غير موجود" }); return; }
+    const attachmentsError = await subscriptionRequirementsError(branch);
+    if (attachmentsError) { res.status(400).json({ error: attachmentsError }); return; }
     if (typeof rawPaidAt === "string" && rawPaidAt.trim()) {
       const parsedPaidAt = new Date(rawPaidAt.trim());
       if (isNaN(parsedPaidAt.getTime())) {

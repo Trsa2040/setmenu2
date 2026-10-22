@@ -21,5 +21,9 @@
   "packages.title": "Packages & Bundles",
   "packages.name": "Package Name",
   "branch.completeSetup": "Complete branch setup before submitting for approval",
-  "ads.add": "Add Announcement / Ad"
+  "ads.add": "Add Announcement / Ad",
+  "branch.email": "Email",
+  "branch.emailHint": "Displayed to visitors for branch enquiries. Does not change your account sign-in email.",
+  "branch.logoRequired": "Please upload the branch logo before saving.",
+  "branch.activationAttachments": "Please upload the logo, commercial register (PDF), and store license (PDF) before activating the subscription."
 }

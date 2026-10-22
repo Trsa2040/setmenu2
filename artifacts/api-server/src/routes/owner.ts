@@ -27,6 +27,7 @@ import { hasStagedUploadCapability, isAllowedImageUrl, isManagedPrivateObjectPat
 import { isManagedPdfObjectPath } from "../lib/pdfUploadValidation";
 import { parseBranchTranslations } from "../lib/branchTranslations";
 import { validateRegulatoryDocument } from "../lib/regulatoryDocuments";
+import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
 
 const router: IRouter = Router();
 
@@ -1125,6 +1126,10 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
   const translations = parseBranchTranslations(req.body as Record<string, unknown>);
   if (!translations.data) { res.status(400).json({ error: translations.error }); return; }
   Object.assign(updates, translations.data);
+  const effectiveLogo = typeof logoUrl === "string" ? logoUrl.trim() : branch.logoUrl?.trim();
+  if (!effectiveLogo) {
+    res.status(400).json({ error: "يرجى رفع شعار الفرع قبل حفظ البيانات." }); return;
+  }
   // Track whether significant fields that require re-approval were changed
   let requiresReApproval = false;
   if (
@@ -1166,6 +1171,13 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
       updates.cityId = cid;
       requiresReApproval = true;
     }
+  }
+  if (branchEmail !== undefined && typeof branchEmail !== "string" && branchEmail !== null) {
+    res.status(400).json({ error: "البريد الإلكتروني غير صالح" }); return;
+  }
+  if (branchEmail === null || (typeof branchEmail === "string" && !branchEmail.trim())) {
+    updates.email = null;
+    if (branch.email) requiresReApproval = true;
   }
   if (typeof branchEmail === "string" && branchEmail.trim()) {
     const normalizedEmail = branchEmail.trim().toLowerCase();
@@ -1605,10 +1617,15 @@ router.patch("/owner/branches/:branchId/subscription", ownerSessionOnly, async (
   const todayStr = new Date().toISOString().slice(0, 10);
 
   if (body.data.action === "extend") {
+    if (branch.approvalStatus !== "approved") {
+      res.status(409).json({ error: "لا يمكن تفعيل الاشتراك قبل الموافقة على المنشأة" }); return;
+    }
+    const attachmentsError = await subscriptionRequirementsError(branch);
+    if (attachmentsError) { res.status(400).json({ error: attachmentsError }); return; }
     // Reject if subscription is still genuinely active (status=active and not yet expired)
     if (branch.subscriptionStatus === "active" && branch.subscriptionEndsAt) {
       const endsAtMs = new Date(branch.subscriptionEndsAt).getTime();
-      if (!isNaN(endsAtMs) && endsAtMs >= Date.now()) {
+      if (!isNaN(endsAtMs) && branch.subscriptionEndsAt.slice(0, 10) >= todayStr) {
         res.status(409).json({ error: "الاشتراك نشط بالفعل ولم ينته بعد. لا يمكن إرسال طلب تجديد حتى قرب انتهاء الاشتراك الحالي." });
         return;
       }

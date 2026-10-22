@@ -129,6 +129,7 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[], { includeIna
     logoUrl: restaurant.logoUrl,
     summary: restaurant.summary,
     phone: restaurant.phone,
+    email: restaurant.email ?? null,
     googleMapsUrl: restaurant.googleMapsUrl,
     latitude: restaurant.latitude,
     longitude: restaurant.longitude,
