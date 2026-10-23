@@ -27,8 +27,8 @@ export async function branchBilling(branchId: number, today = businessDate()) {
   const usage = usageForPeriod(sessions, monthStart(today), today);
   return {
     branchId, mode: preferences?.mode ?? "monthly_auto", customDays: preferences?.customDays ?? null,
-    dailyRateUsd: DAILY_RATE_USD, currency: "USD" as const, nextInvoiceOn: nextMonth(today),
-    currentMonthDays: usage.days, currentMonthAmount: usage.amount,
+    dailyRateUsd: DAILY_RATE_USD, currency: "USD" as const, nextInvoiceOn: DAILY_RATE_USD > 0 ? nextMonth(today) : null,
+    currentMonthDays: usage.days, currentMonthAmount: DAILY_RATE_USD > 0 ? usage.amount : 0,
     activeSession: active ? {
       id: active.id, mode: active.mode, startsOn: active.startsOn, endsOn: active.plannedEndsOn,
       daysUsed: usageForPeriod([active], active.startsOn, today).days,
@@ -104,7 +104,9 @@ export async function settleUsageBilling(today = businessDate(), onlyBranchIds?:
       if (automatic && !branch.deletedAt && branch.subscriptionStatus === "active") {
         await tx.update(restaurantsTable).set({ subscriptionEndsAt: monthEnd(nextMonth(today)) }).where(eq(restaurantsTable.id, branchId));
       }
-      if (!sessions.length) return;
+      // Still maintain automatic renewal/expiry, but never bill free subscriptions,
+      // including older sessions whose saved rate was nonzero.
+      if (!sessions.length || DAILY_RATE_USD === 0) return;
       const currentMonth = monthStart(today);
       for (let from = monthStart(sessions[0].startsOn); from < currentMonth; from = nextMonth(from)) {
         const [issued] = await tx.select({ id: monthlyBillingInvoicesTable.invoiceId }).from(monthlyBillingInvoicesTable)

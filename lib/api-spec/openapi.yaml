@@ -4289,7 +4289,7 @@ components:
         customDays: { type: [integer, "null"] }
         dailyRateUsd: { type: integer }
         currency: { type: string, enum: [USD] }
-        nextInvoiceOn: { type: string, format: date }
+        nextInvoiceOn: { type: [string, "null"], format: date, description: Null when subscriptions are free and no invoice is scheduled. }
         currentMonthDays: { type: integer }
         currentMonthAmount: { type: integer }
         activeSession:

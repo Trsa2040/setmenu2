@@ -1,4 +1,5 @@
-export const DAILY_RATE_USD = 10;
+// Subscriptions are free. Historical invoice amounts remain unchanged.
+export const DAILY_RATE_USD = 0;
 export type UsageSession = {
   startsOn: string;
   plannedEndsOn: string | null;

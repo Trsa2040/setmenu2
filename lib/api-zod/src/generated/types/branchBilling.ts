@@ -16,7 +16,11 @@ export interface BranchBilling {
   customDays: number | null;
   dailyRateUsd: number;
   currency: BranchBillingCurrency;
-  nextInvoiceOn: Date;
+  /**
+   * Null when subscriptions are free and no invoice is scheduled.
+   * @nullable
+   */
+  nextInvoiceOn: Date | null;
   currentMonthDays: number;
   currentMonthAmount: number;
   activeSession: BillingSession | null;

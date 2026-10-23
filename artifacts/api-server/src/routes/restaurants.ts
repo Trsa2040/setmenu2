@@ -543,15 +543,16 @@ router.post("/restaurants", async (req, res): Promise<void> => {
       }))
     );
 
-    // Create initial pending subscription invoice for admin billing workflow
-    const dueDate = firstOfNextMonth();
-    await tx.insert(subscriptionInvoicesTable).values({
-      restaurantId: restaurant.id,
-      amount: DAILY_SUBSCRIPTION_PRICE_USD * 30,
-      dueDate,
-      notes: `فاتورة تسجيل أولية — ${restaurant.name}`,
-      status: "pending",
-    });
+    if (DAILY_SUBSCRIPTION_PRICE_USD > 0) {
+      const dueDate = firstOfNextMonth();
+      await tx.insert(subscriptionInvoicesTable).values({
+        restaurantId: restaurant.id,
+        amount: DAILY_SUBSCRIPTION_PRICE_USD * 30,
+        dueDate,
+        notes: `فاتورة تسجيل أولية — ${restaurant.name}`,
+        status: "pending",
+      });
+    }
 
       return restaurant;
     });

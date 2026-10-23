@@ -3,7 +3,7 @@ import { Router, type IRouter } from "express";
 import { and, asc, count, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { adInvoicesTable, adsTable, branchMessagesTable, citiesTable, db, ownerAccountsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
-import { firstOfNextMonth } from "../lib/billingCron";
+import { DAILY_SUBSCRIPTION_PRICE_USD, firstOfNextMonth } from "../lib/billingCron";
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
 import { isAllowedImageUrl } from "../lib/uploadValidation";
@@ -780,6 +780,9 @@ router.get("/admin/subscription-invoices", requireAdmin(["super_admin", "finance
 });
 
 router.post("/admin/subscription-invoices", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
+  if (DAILY_SUBSCRIPTION_PRICE_USD === 0) {
+    res.status(409).json({ error: "الاشتراكات مجانية؛ لا يمكن إصدار فاتورة اشتراك جديدة." }); return;
+  }
   const adsSubInvPostRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   if (!allowRequest(ipKey("ads_sub_inv_post", adsSubInvPostRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const body = CreateSubscriptionInvoiceBody.safeParse(req.body);
@@ -889,12 +892,16 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
 
   // Fetch invoice first to get restaurantId and notes for subscription activation
   const [existing] = await db
-    .select({ restaurantId: subscriptionInvoicesTable.restaurantId, notes: subscriptionInvoicesTable.notes })
+    .select({ restaurantId: subscriptionInvoicesTable.restaurantId, notes: subscriptionInvoicesTable.notes, amount: subscriptionInvoicesTable.amount })
     .from(subscriptionInvoicesTable)
     .where(eq(subscriptionInvoicesTable.id, params.data.invoiceId))
     .limit(1);
 
   if (!existing) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
+
+  if (DAILY_SUBSCRIPTION_PRICE_USD === 0 && body.data.amount !== undefined && body.data.amount !== existing.amount) {
+    res.status(409).json({ error: "الاشتراكات مجانية؛ تُحفظ مبالغ الفواتير السابقة دون تعديل." }); return;
+  }
 
   if (body.data.notes !== undefined && body.data.notes.length > 500) {
     res.status(400).json({ error: "الملاحظات لا تتجاوز 500 حرف" }); return;

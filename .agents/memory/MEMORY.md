@@ -34,5 +34,5 @@
 - [Currency semantics](admin-currency-semantics.md) — stored prices and administration use USD; visitors see GeoIP/localStorage-selected converted display values without changing stored amounts.
 - [Country-city hierarchy](country-city-hierarchy.md) — every city belongs to a country; legacy cities were assigned to Saudi Arabia when the relationship was introduced.
 - [Owner deletion policy](owner-deletion-policy.md) — confirmed archiving is separate from email-gated review; never require approving an unverified registration to delete it.
-- [Vendor billing policy](vendor-billing-policy.md) — automatic mode is explicit; invoices on the 1st cover prior-month actual use; preserve historical prepaid invoices.
+- [Vendor billing policy](vendor-billing-policy.md) — subscriptions are free with no new subscription invoices; automatic mode remains explicit and historical invoices are preserved.
 - [Arabic invoice PDFs](arabic-invoice-pdf.md) — verify shaping visually; do not force RTL after jsPDF Arabic processing.

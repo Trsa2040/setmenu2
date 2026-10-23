@@ -1304,7 +1304,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   const [subscriptionClock, setSubscriptionClock] = useState(() => new Date());
   const [confirmPending, setConfirmPending] = useState(false);
   const [activationResult, setActivationResult] = useState<{ startsAt: string; endsAt: string | null; days: number | null } | null>(null);
-  const subscriptionDailyRate = 10;
+  const subscriptionDailyRate = branchBilling?.dailyRateUsd ?? 0;
   useEffect(() => {
     setConfirmPending(false);
     setActivationResult(null);
@@ -1664,6 +1664,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                 testId="input-subscription-days"
               />
             )}
+            {branchBilling?.dailyRateUsd === 0 && <span className="text-xs font-black text-emerald-700" data-testid="free-subscription">{language === "en" ? "Free" : "مجاني"}</span>}
             <button
               onClick={() => {
                 if (nextBillingMode === "custom_days" && subscriptionDays === null) {
@@ -1734,16 +1735,18 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                   : <>{language === "en" ? "Chosen days: " : "أيام محددة: "}<span dir="ltr" data-no-translate>{subscriptionDays}</span>{language === "en" ? ", then stops automatically" : " يوم ثم يتوقف تلقائياً"}</>}
               </p>
               <p>
-                <span className="font-bold">{language === "en" ? "Daily rate: " : "السعر اليومي: "}</span>
-                <span dir="ltr" data-no-translate>${branchBilling?.dailyRateUsd ?? subscriptionDailyRate} USD</span>
+                <span className="font-bold">{language === "en" ? "Subscription fees: " : "رسوم الاشتراك: "}</span>
+                {subscriptionDailyRate === 0 ? (language === "en" ? "Free — no daily or monthly fees" : "مجاني — بدون رسوم يومية أو شهرية") : <span dir="ltr" data-no-translate>${subscriptionDailyRate} USD</span>}
               </p>
               <p>
                 <span className="font-bold">{language === "en" ? "Next invoice: " : "الفاتورة القادمة: "}</span>
-                <span dir="ltr" data-no-translate>{branchBilling ? vendorDate(branchBilling.nextInvoiceOn) : "—"}</span>
+                {subscriptionDailyRate === 0 ? (language === "en" ? "None" : "لا توجد") : <span dir="ltr" data-no-translate>{branchBilling?.nextInvoiceOn ? vendorDate(branchBilling.nextInvoiceOn) : "—"}</span>}
               </p>
             </div>
             <p className="mt-3 text-xs text-amber-700 bg-amber-100 rounded-lg px-3 py-2 leading-relaxed">
-              {language === "en"
+              {subscriptionDailyRate === 0
+                ? (language === "en" ? "Your subscription is completely free. No fees or new subscription invoices." : "اشتراكك مجاني بالكامل. لا توجد أي رسوم ولا تصدر فواتير اشتراك جديدة.")
+                : language === "en"
                 ? "Nothing is charged now and no invoice is issued at activation. On the 1st of each month you receive an invoice for the actual days used in the previous month."
                 : "لا يُحصّل أي مبلغ الآن ولا تصدر فاتورة عند التفعيل. في أول كل شهر تصدر فاتورة عن الأيام الفعلية المستخدمة في الشهر السابق."}
             </p>
@@ -1801,9 +1804,11 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
           <div className="flex-1 min-w-0">
             <p className="font-black text-emerald-800 text-base">{language === "en" ? "Subscription activated" : "تم تفعيل الاشتراك"}</p>
             <p className="text-xs text-emerald-700 mt-1 leading-relaxed">
-              {language === "en"
-                ? "Your branch is live now. Usage is invoiced on the 1st of next month for actual days used."
-                : "فرعك ظاهر الآن. تصدر الفاتورة في أول الشهر القادم عن الأيام الفعلية المستخدمة."}
+              {subscriptionDailyRate === 0
+                ? (language === "en" ? "Your branch is live now. Your subscription is free, with no fees or new subscription invoices." : "فرعك ظاهر الآن. اشتراكك مجاني دون أي رسوم أو فواتير اشتراك جديدة.")
+                : language === "en"
+                  ? "Your branch is live now. Usage is invoiced on the 1st of next month for actual days used."
+                  : "فرعك ظاهر الآن. تصدر الفاتورة في أول الشهر القادم عن الأيام الفعلية المستخدمة."}
             </p>
             <div className="mt-2 space-y-1 text-sm text-emerald-700">
               <p><span className="font-bold">{language === "en" ? "Started: " : "البداية: "}</span><span dir="ltr" data-no-translate>{vendorDate(activationResult.startsAt)}</span></p>

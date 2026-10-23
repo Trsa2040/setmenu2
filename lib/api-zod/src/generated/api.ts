@@ -2458,7 +2458,10 @@ export const GetOwnerBranchBillingResponse = zod.object({
   customDays: zod.number().nullable(),
   dailyRateUsd: zod.number(),
   currency: zod.enum(["USD"]),
-  nextInvoiceOn: zod.coerce.date(),
+  nextInvoiceOn: zod.coerce
+    .date()
+    .nullable()
+    .describe("Null when subscriptions are free and no invoice is scheduled."),
   currentMonthDays: zod.number(),
   currentMonthAmount: zod.number(),
   activeSession: zod
@@ -2493,7 +2496,10 @@ export const UpdateOwnerBranchBillingResponse = zod.object({
   customDays: zod.number().nullable(),
   dailyRateUsd: zod.number(),
   currency: zod.enum(["USD"]),
-  nextInvoiceOn: zod.coerce.date(),
+  nextInvoiceOn: zod.coerce
+    .date()
+    .nullable()
+    .describe("Null when subscriptions are free and no invoice is scheduled."),
   currentMonthDays: zod.number(),
   currentMonthAmount: zod.number(),
   activeSession: zod

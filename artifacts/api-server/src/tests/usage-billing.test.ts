@@ -82,7 +82,9 @@ describe("Persisted arrears billing and authorization", () => {
     expect(await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId))).toHaveLength(0);
     const billing = await branchBilling(branchId);
     expect(billing.activeSession).toMatchObject({ mode: "monthly_auto", endsOn: null, daysUsed: 1 });
-    expect(billing.currentMonthAmount).toBe(10);
+    expect(billing).toMatchObject({ dailyRateUsd: 0, currentMonthAmount: 0, nextInvoiceOn: null });
+    const [session] = await db.select().from(billingSessionsTable).where(eq(billingSessionsTable.branchId, branchId));
+    expect(session.dailyRateUsd).toBe(0);
   });
   it("serializes concurrent activation requests so only one session is created", async () => {
     const results = await Promise.allSettled([
@@ -104,18 +106,17 @@ describe("Persisted arrears billing and authorization", () => {
     expect((await branchBilling(branchId)).activeSession).toBeNull();
     expect(await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId))).toHaveLength(0);
   });
-  it("issues only completed months, catches up missed months, and is idempotent under concurrency", async () => {
+  it("never bills free subscriptions, even for older paid-rate sessions or concurrent catch-up", async () => {
     await db.update(restaurantsTable).set({ subscriptionStatus: "active" }).where(eq(restaurantsTable.id, branchId));
     await db.insert(billingSessionsTable).values({ branchId, mode: "custom_days", startsOn: "2024-01-30", plannedEndsOn: "2024-02-02", stoppedOn: "2024-02-02", dailyRateUsd: 10 });
     await settleUsageBilling("2024-01-31", [branchId]);
     expect(await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId))).toHaveLength(0);
     await Promise.all([settleUsageBilling("2024-03-01", [branchId]), settleUsageBilling("2024-03-01", [branchId])]);
     const invoices = await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId));
-    expect(invoices).toHaveLength(2);
-    expect(invoices.map(i => i.amount)).toEqual([20, 20]);
+    expect(invoices).toHaveLength(0);
     const periods = await db.select().from(monthlyBillingInvoicesTable).where(eq(monthlyBillingInvoicesTable.branchId, branchId));
-    expect(periods.map(p => p.issueDate)).toEqual(["2024-02-01", "2024-03-01"]);
-    expect(periods.every(p => p.usageDays === 2)).toBe(true);
+    expect(periods).toHaveLength(0);
+    expect(await branchBilling(branchId, "2024-02-01")).toMatchObject({ dailyRateUsd: 0, currentMonthAmount: 0, nextInvoiceOn: null });
   });
   it("carries automatic usage across a month boundary without expiring it", async () => {
     await db.update(restaurantsTable).set({ subscriptionStatus: "active", subscriptionEndsAt: "2024-01-31" }).where(eq(restaurantsTable.id, branchId));
@@ -124,8 +125,18 @@ describe("Persisted arrears billing and authorization", () => {
     const [branch] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, branchId));
     expect(branch.subscriptionStatus).toBe("active");
     expect(branch.subscriptionEndsAt).toBe("2024-03-31");
-    const [invoice] = await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId));
-    expect(invoice.amount).toBe(10);
+    expect(await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId))).toHaveLength(0);
+  });
+  it("preserves historical invoices and their amounts when free maintenance runs", async () => {
+    await db.update(restaurantsTable).set({ subscriptionStatus: "active" }).where(eq(restaurantsTable.id, branchId));
+    await db.insert(billingSessionsTable).values({ branchId, mode: "monthly_auto", startsOn: "2024-01-01", dailyRateUsd: 10 });
+    const [original] = await db.insert(subscriptionInvoicesTable).values({
+      restaurantId: branchId, amount: 310, dueDate: "2024-02-01", status: "pending", notes: "Historical invoice",
+    }).returning();
+    await settleUsageBilling("2024-03-01", [branchId]);
+    const invoices = await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId));
+    expect(invoices).toHaveLength(1);
+    expect(invoices[0]).toMatchObject({ id: original.id, amount: 310, status: "pending", notes: "Historical invoice" });
   });
   it("persists preferences, validates custom days, and denies foreign owner access", async () => {
     const url = `${base}/owner/branches/${branchId}/billing`;

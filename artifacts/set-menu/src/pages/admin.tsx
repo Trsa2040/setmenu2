@@ -1865,8 +1865,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [printInvoice, setPrintInvoice] = useState<SubInvoice | null>(null);
   const [defaultAdPrice, setDefaultAdPrice] = useState<string>(() => localStorage.getItem("adDefaultPrice") ?? "");
   const [defaultAdPriceInput, setDefaultAdPriceInput] = useState<string>(() => localStorage.getItem("adDefaultPrice") ?? "");
-  const [subscriptionDailyRate, setSubscriptionDailyRate] = useState<string>(() => localStorage.getItem("subscriptionDailyRate") ?? "25");
-  const [subscriptionDailyRateInput, setSubscriptionDailyRateInput] = useState<string>(() => localStorage.getItem("subscriptionDailyRate") ?? "25");
   const [invoiceDialog, setInvoiceDialog] = useState<{ adId: number; restaurantId: number; title: string; amount: string } | null>(null);
   const [previewAdAmount, setPreviewAdAmount] = useState<string>("");
   const [showMsgForm, setShowMsgForm] = useState(false);
@@ -2220,7 +2218,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     const inv = (subscriptionInvoices ?? []).find((i) => i.id === invoiceId);
     const daysMatch = inv?.notes?.match(/(\d+)\s*يوم/);
     const days = daysMatch ? Number(daysMatch[1]) : 30;
-    const amount = status === "paid" ? days * Number(subscriptionDailyRate || 25) : undefined;
+    const amount = status === "paid" ? inv?.amount : undefined;
     if (status === "paid") {
       setSubPayConfirm({ invoiceId, restaurantName: inv?.restaurantName ?? "المنشأة", days, amount: amount ?? 0 });
       return;
@@ -2668,7 +2666,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           { label: "إجمالي الزيارات", value: (overview as { totalVisitClicks?: number }).totalVisitClicks ?? 0, icon: Eye, action: "interactions", color: "bg-violet-100 text-violet-600", numColor: "text-violet-600", format: "number" },
           { label: "نقرات التفاعل", value: overview.totalCallClicks + overview.totalLocationClicks + (overview.totalShareClicks ?? 0), icon: Activity, action: "interactions", color: "bg-blue-100 text-blue-600", numColor: "text-blue-600", format: "number" },
           { label: "تفاعلات اليوم", value: (overview as { todayEvents?: number }).todayEvents ?? 0, icon: TrendingUp, action: "interactions", color: "bg-cyan-100 text-cyan-600", numColor: "text-cyan-600", format: "number" },
-          { label: "سعر الاشتراك/شهر", value: overview.subscriptionPriceUsd ?? 0, icon: DollarSign, action: "subscription-invoices", color: "bg-indigo-100 text-indigo-600", numColor: "text-indigo-600", format: "currency" },
+          { label: "الاشتراك الشهري", value: overview.subscriptionPriceUsd ?? 0, icon: DollarSign, action: "subscription-invoices", color: "bg-indigo-100 text-indigo-600", numColor: "text-indigo-600", format: (overview.subscriptionPriceUsd ?? 0) === 0 ? "free" : "currency" },
           { label: "طلبات معلقة", value: overview.pendingApprovals, icon: Calendar, action: "pending-approvals", color: "bg-amber-100 text-amber-600", numColor: "text-amber-600", format: "number" },
           { label: "تحتاج مراجعة", value: overview.pendingReApprovals ?? 0, icon: AlertTriangle, action: "needs-review", color: "bg-orange-100 text-orange-600", numColor: "text-orange-600", format: "number" },
           { label: "إجمالي الكفيهات", value: (overview.restaurants ?? []).filter((r) => r.kind === "cafe").length, icon: Store, action: "cafes", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "number" },
@@ -2688,7 +2686,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           { label: "إيرادات اشتراك معلقة", value: (overview as { pendingSubscriptionRevenue?: number }).pendingSubscriptionRevenue ?? 0, icon: DollarSign, action: "subscription-invoices-pending", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "currency" },
         ] as const).map((kpi) => {
           const Icon = kpi.icon;
-          const displayValue = kpi.format === "currency"
+          const displayValue = kpi.format === "free" ? "مجاني" : kpi.format === "currency"
             ? `$${Number(kpi.value).toLocaleString("en-US")}`
             : kpi.format === "percent"
             ? `${Number(kpi.value).toLocaleString("ar-SA")}%`
@@ -2945,7 +2943,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
             {pendingSubRequests.map((req) => {
               const daysMatch = req.notes?.match(/(\d+)\s*يوم/);
               const days = daysMatch ? Number(daysMatch[1]) : 30;
-              const amount = days * Number(subscriptionDailyRate || 25);
+              const amount = req.amount;
               return (
                 <div key={req.id} className="flex items-center justify-between gap-3 bg-white rounded-xl px-4 py-2.5 border border-amber-100">
                   <div className="flex items-center gap-3 min-w-0">
@@ -3544,8 +3542,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                                 <button
                                   onClick={() => {
                                     // The PATCH route activates subscription + calculates end date automatically.
-                                    // We only need to pass the amount (days × daily rate).
-                                    const amount = days * Number(subscriptionDailyRate || 25);
+                                    // Preserve the historical invoice amount; never recalculate it from today's free price.
+                                    const amount = req.amount;
                                     updateSubscriptionInvoice.mutate(
                                       { invoiceId: req.id, data: { status: "paid", amount } },
                                       { onSuccess: () => { invalidateAll(); toast({ title: `تمت الموافقة — ${days} يوم | المبلغ: $${amount}` }); } }
@@ -4124,33 +4122,13 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               <Badge variant="outline" className="rounded-full text-xs mr-2">{(subscriptionInvoices ?? []).length}</Badge>
             </CardTitle>
             <div className="flex items-center gap-2 flex-wrap">
-              {/* Subscription daily rate control */}
-              <div className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 rounded-xl px-3 h-9">
-                <span className="text-xs font-bold text-emerald-700 whitespace-nowrap">سعر اليوم:</span>
-                <input
-                  type="number"
-                  min="0"
-                  placeholder="25"
-                  value={subscriptionDailyRateInput}
-                  onChange={(e) => setSubscriptionDailyRateInput(e.target.value)}
-                  className="w-16 bg-transparent text-sm font-black text-emerald-800 outline-none text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-                <span className="text-xs text-emerald-600">USD</span>
-                <button
-                  onClick={() => {
-                    const v = subscriptionDailyRateInput.trim();
-                    setSubscriptionDailyRate(v);
-                    localStorage.setItem("subscriptionDailyRate", v);
-                    toast({ title: `تم حفظ سعر اليوم: $${v}` });
-                  }}
-                  className="h-6 px-2 bg-emerald-500 text-white rounded-lg text-[10px] font-black hover:bg-emerald-600 transition-colors"
-                >
-                  حفظ
-                </button>
+              <div className="flex items-center bg-emerald-50 border border-emerald-200 rounded-xl px-3 h-9 text-xs font-bold text-emerald-700">
+                الاشتراكات مجانية — بدون رسوم يومية أو شهرية
               </div>
               <button
+                disabled={(overview?.subscriptionPriceUsd ?? 0) === 0}
                 onClick={() => setShowSubscriptionInvoiceForm((v) => !v)}
-                className="h-10 px-4 rounded-xl bg-primary text-primary-foreground font-black text-sm hover:opacity-90 transition-opacity"
+                className="h-10 px-4 rounded-xl bg-primary text-primary-foreground font-black text-sm hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {showSubscriptionInvoiceForm ? "إلغاء" : "+ إصدار فاتورة اشتراك"}
               </button>
@@ -4208,6 +4186,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           </CardHeader>
 
           {subInvoiceFilter === "all" && !subInvoiceSearch.trim() && !subInvoiceRestaurantId && (() => {
+            if ((overview?.subscriptionPriceUsd ?? 0) === 0) return null;
             const invoicedRestaurantIds = new Set((subscriptionInvoices ?? []).map((invoice) => invoice.restaurantId));
             const activeWithoutInvoice = overview.restaurants.filter(
               (restaurant) => restaurant.subscriptionStatus === "active" && !invoicedRestaurantIds.has(restaurant.id),
@@ -4240,7 +4219,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
             );
           })()}
 
-          {showSubscriptionInvoiceForm && (
+          {showSubscriptionInvoiceForm && (overview?.subscriptionPriceUsd ?? 0) > 0 && (
             <div className="p-6 border-b bg-muted/10 grid grid-cols-1 md:grid-cols-4 gap-3">
               <div className="md:col-span-1">
                 <label className="text-xs font-bold text-muted-foreground mb-1 block">المنشأة</label>

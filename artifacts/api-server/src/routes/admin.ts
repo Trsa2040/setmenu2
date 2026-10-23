@@ -1445,7 +1445,7 @@ router.patch("/admin/restaurants/:restaurantId/approval", requireAdmin(["super_a
 
   // Auto-create a pending subscription invoice when approving,
   // unless one already exists as pending for the current billing period.
-  if (isApproving) {
+  if (isApproving && DAILY_SUBSCRIPTION_PRICE_USD > 0) {
     const dueDate = firstOfNextMonth();
     const existing = await db
       .select({ id: subscriptionInvoicesTable.id })
@@ -1908,7 +1908,7 @@ router.patch("/admin/restaurants/:restaurantId/subscription", requireAdmin(["sup
     }
   }
 
-  if (invoicesToCreate.length > 0 && !usageBillingSession) {
+  if (DAILY_SUBSCRIPTION_PRICE_USD > 0 && invoicesToCreate.length > 0 && !usageBillingSession) {
     await db.insert(subscriptionInvoicesTable).values(
       invoicesToCreate.map((inv) => ({ restaurantId: params.data.restaurantId, ...inv }))
     );
@@ -2458,6 +2458,9 @@ router.get("/admin/subscription-invoices", requireAdmin(), async (req, res): Pro
 
 /* ── Manually create a subscription invoice ── */
 router.post("/admin/subscription-invoices", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
+  if (DAILY_SUBSCRIPTION_PRICE_USD === 0) {
+    res.status(409).json({ error: "الاشتراكات مجانية؛ لا يمكن إصدار فاتورة اشتراك جديدة." }); return;
+  }
   const subInvPostRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   if (!allowRequest(ipKey("admin_sub_invoice_post", subInvPostRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const { restaurantId, amount, dueDate, notes } = req.body as Record<string, unknown>;
@@ -2554,7 +2557,7 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
   if (!inv) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
   const [usagePeriod] = await db.select({ id: monthlyBillingInvoicesTable.invoiceId }).from(monthlyBillingInvoicesTable)
     .where(eq(monthlyBillingInvoicesTable.invoiceId, invoiceId));
-  if (usagePeriod && newAmount !== undefined && newAmount !== inv.amount) {
+  if ((usagePeriod || DAILY_SUBSCRIPTION_PRICE_USD === 0) && newAmount !== undefined && newAmount !== inv.amount) {
     res.status(409).json({ error: "لا يمكن تعديل مبلغ فاتورة الاستخدام المحسوب آليًا" }); return;
   }
   if (inv.status === "paid" && newStatus !== "paid") { res.status(409).json({ error: "لا يمكن تغيير حالة فاتورة مدفوعة" }); return; }
@@ -3336,7 +3339,7 @@ router.patch("/admin/agreements/:agreementId", requireAdmin(["super_admin"]), as
       })
       .where(inArray(restaurantsTable.id, restaurantIds));
 
-    if (decisionStatus === "approved") {
+    if (decisionStatus === "approved" && DAILY_SUBSCRIPTION_PRICE_USD > 0) {
       const dueDate = firstOfNextMonth();
       const monthlyRateUSD = parseFloat(process.env.SUBSCRIPTION_MONTHLY_RATE_USD ?? process.env.SUBSCRIPTION_MONTHLY_RATE_SAR ?? "0");
       const invoiceAmount = Number.isFinite(monthlyRateUSD) && monthlyRateUSD > 0 ? monthlyRateUSD : 0;

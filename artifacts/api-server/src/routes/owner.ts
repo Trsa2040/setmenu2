@@ -1625,7 +1625,7 @@ router.patch("/owner/branches/:branchId/subscription", ownerSessionOnly, async (
       const updated = await updateUsageSubscription(branchId, req.session.ownerAccountId!, body.data.action, body.data.billingMode, body.data.days);
       await logAudit(req, body.data.action === "extend" ? "owner_subscription_extend_request" : "owner_subscription_stop", {
         targetType: "restaurant", targetId: branchId, targetName: updated.name,
-        details: `فوترة شهرية لاحقة حسب الاستخدام الفعلي — ${body.data.action}`,
+        details: `${DAILY_SUBSCRIPTION_PRICE_USD === 0 ? "اشتراك مجاني" : "فوترة شهرية لاحقة حسب الاستخدام الفعلي"} — ${body.data.action}`,
       });
       res.json({
         id: updated.id, name: updated.name, kind: updated.kind, cityId: updated.cityId,
@@ -1649,7 +1649,7 @@ router.patch("/owner/branches/:branchId/subscription", ownerSessionOnly, async (
         ))
         .orderBy(desc(subscriptionInvoicesTable.createdAt))
         .limit(1);
-      if (currentInvoice) {
+      if (currentInvoice && DAILY_SUBSCRIPTION_PRICE_USD > 0) {
         const startMatch = currentInvoice.notes.match(/يبدأ:\s*(\d{4}-\d{2}-\d{2})/);
         const start = startMatch?.[1] ?? currentInvoice.createdAt.toISOString().slice(0, 10);
         const elapsed = Math.floor((Date.parse(`${todayStr}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000) + 1;

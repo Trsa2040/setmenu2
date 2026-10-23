@@ -1,13 +1,13 @@
 ---
 name: Vendor usage billing
-description: Confirmed billing timing, automatic mode wording, and legacy financial history policy.
+description: Subscriptions are free; automatic mode and historical invoice preservation.
 ---
 
-Vendor recurring invoices issue on the first Gregorian day of each month for actual calendar days used in the previous month, not payment in advance for the upcoming month. Automatic subscription continues until stopped; custom-day subscriptions are a separate explicit choice.
+Subscriptions are free, with no daily or monthly fees and no new subscription invoices. Automatic subscription continues until stopped; custom-day subscriptions are a separate explicit duration choice, not a paid package.
 
-**Why:** The user explicitly selected “الاستخدام الفعلي للشهر السابق” after supplying the invoices-center requirements.
+**Why:** After learning that the old policy charged USD 10/day, the user explicitly said “انا اريده بدون رسوم اريده مجاني”. This overrides the earlier paid usage-billing request.
 
-**How to apply:** New usage-based activation must not issue an upfront fixed-duration invoice. Count activation and stop days inclusively, but charge a calendar day only once after same-day stop/restart. Preserve the existing USD daily rate and never reinterpret historical prepaid invoices as arrears.
+**How to apply:** Enforce free subscriptions in the server, not just displayed prices. Never generate new subscription invoices from activation, registration, approval, maintenance, or manual invoice endpoints. Suppress charges from older sessions even if their saved rates were nonzero. Preserve already-issued invoice amounts and history. Advertising fees are a separate product and were not included in this request.
 
 The default vendor subscription selector must literally display “تلقائي” / “Automatic”, not a numeric spinner with an assumed 30 or 1. Custom-day inputs and all billing numbers use Western digits 0–9 in both languages.
 
