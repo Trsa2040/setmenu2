@@ -2,6 +2,8 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { startBillingCron } from "./lib/billingCron";
 import { ensureSetMenuSeeded } from "./lib/setMenuSeed";
+import { ensureBillingSchema } from "./lib/usage-billing";
+import { runDailySubscriptionMaintenance } from "./lib/billingCron";
 
 const rawPort = process.env["PORT"];
 
@@ -19,6 +21,8 @@ if (Number.isNaN(port) || port <= 0) {
 
 async function startServer(): Promise<void> {
   await ensureSetMenuSeeded();
+  await ensureBillingSchema();
+  await runDailySubscriptionMaintenance();
 
   app.listen(port, (err) => {
     if (err) {

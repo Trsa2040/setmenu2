@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { OwnerInvoiceItemCurrency } from "./ownerInvoiceItemCurrency";
 import type { OwnerInvoiceItemType } from "./ownerInvoiceItemType";
 
 export interface OwnerInvoiceItem {
@@ -22,4 +23,15 @@ export interface OwnerInvoiceItem {
   adId?: number | null;
   /** Ad title (only set for ad invoice type) */
   adTitle?: string | null;
+  invoiceNumber?: string;
+  issueDate?: Date;
+  /** @nullable */
+  periodStart?: Date | null;
+  /** @nullable */
+  periodEnd?: Date | null;
+  /** @nullable */
+  usageDays?: number | null;
+  /** @nullable */
+  dailyRateUsd?: number | null;
+  currency?: OwnerInvoiceItemCurrency;
 }

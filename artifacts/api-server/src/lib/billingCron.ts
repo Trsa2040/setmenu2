@@ -2,9 +2,11 @@ import cron from "node-cron";
 import { eq, and, isNull, lt, sql } from "drizzle-orm";
 import { db, restaurantsTable, branchMessagesTable } from "@workspace/db";
 import { logger } from "./logger";
+import { settleUsageBilling } from "./usage-billing";
+import { DAILY_RATE_USD } from "./billing-calendar";
 
 /** Authoritative subscription price per calendar day in USD. */
-export const DAILY_SUBSCRIPTION_PRICE_USD = 10;
+export const DAILY_SUBSCRIPTION_PRICE_USD = DAILY_RATE_USD;
 
 export function firstOfNextMonth(): string {
   // Use Riyadh local date (UTC+3) so invoice dueDate matches the business calendar
@@ -46,8 +48,9 @@ export async function expireOverdueSubscriptions(): Promise<void> {
 }
 
 export async function runDailySubscriptionMaintenance(): Promise<void> {
-  // Day-based invoices are created at activation time. The scheduled job
-  // only expires elapsed periods and must never create duplicate invoices.
+  // Monthly arrears invoices are emitted only for completed months.
+  // Reentrant catch-up also covers downtime over a month boundary.
+  await settleUsageBilling();
   await expireOverdueSubscriptions();
   logger.info("billingCron: daily subscription maintenance completed");
 }

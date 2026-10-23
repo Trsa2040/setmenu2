@@ -1,0 +1,36 @@
+import { Router, type IRouter } from "express";
+import { and, eq } from "drizzle-orm";
+import { adInvoicesTable, db, monthlyBillingInvoicesTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
+import { requireOwner } from "../middlewares/requireOwner";
+import { allowRequest, ipKey } from "../lib/ipRateLimiter";
+import { businessDate } from "../lib/billing-calendar";
+import { createInvoicePdf } from "../lib/invoice-pdf";
+
+const router: IRouter = Router();
+router.get("/owner/invoices/:type/:invoiceId/pdf", requireOwner({ checkOwnership: false }), async (req, res) => {
+  if (!allowRequest(ipKey("invoice_pdf", req.ip ?? ""), 40, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const id = Number(req.params.invoiceId);
+  const type = req.params.type;
+  if (!Number.isSafeInteger(id) || id < 1 || (type !== "subscription" && type !== "ad")) { res.status(400).json({ error: "الفاتورة غير صحيحة" }); return; }
+  const table = type === "subscription" ? subscriptionInvoicesTable : adInvoicesTable;
+  const [record] = await db.select({ invoice: table, branchName: restaurantsTable.name })
+    .from(table).innerJoin(restaurantsTable, eq(restaurantsTable.id, table.restaurantId))
+    .where(and(eq(table.id, id), eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId ?? 0)));
+  if (!record) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
+  const [period] = type === "subscription" ? await db.select().from(monthlyBillingInvoicesTable).where(eq(monthlyBillingInvoicesTable.invoiceId, id)) : [];
+  const invoice = record.invoice;
+  const number = `SM-${type === "subscription" ? "SUB" : "AD"}-${String(id).padStart(6, "0")}`;
+  const status = invoice.status === "pending" && invoice.dueDate < businessDate() ? "overdue" : invoice.status;
+  const bytes = await createInvoicePdf({
+    number, branchName: record.branchName, amount: invoice.amount, status,
+    issueDate: period?.issueDate ?? businessDate(invoice.createdAt), dueDate: invoice.dueDate,
+    periodStart: period?.periodStart, periodEnd: period?.periodEnd, usageDays: period?.usageDays,
+    dailyRateUsd: period?.dailyRateUsd, notes: invoice.notes,
+  }, req.query.language === "en" ? "en" : "ar");
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `inline; filename="${number}.pdf"`);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.send(Buffer.from(bytes));
+});
+export default router;

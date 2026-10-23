@@ -35,6 +35,8 @@ import type {
   AnalyticsSummary,
   ApiError,
   ArchivedRestaurantItem,
+  BranchBilling,
+  BranchBillingPreferences,
   BranchMessage,
   BranchSummary,
   ChangeAdminPasswordRequest,
@@ -62,6 +64,7 @@ import type {
   DeleteOwnerBranch200,
   DeleteRestaurantParams,
   DocumentUploadResult,
+  DownloadOwnerInvoicePdfParams,
   ExportAdminInvoicesParams,
   ExportAdminRestaurantsParams,
   GetAdminAnalytics200,
@@ -4255,6 +4258,170 @@ export const useRequestBranchApproval = <
   TContext
 > => {
   return useMutation(getRequestBranchApprovalMutationOptions(options));
+};
+
+export const getGetOwnerBranchBillingUrl = (branchId: number) => {
+  return `/api/owner/branches/${branchId}/billing`;
+};
+
+export const getOwnerBranchBilling = async (
+  branchId: number,
+  options?: RequestInit,
+): Promise<BranchBilling> => {
+  return customFetch<BranchBilling>(getGetOwnerBranchBillingUrl(branchId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetOwnerBranchBillingQueryKey = (branchId: number) => {
+  return [`/api/owner/branches/${branchId}/billing`] as const;
+};
+
+export const getGetOwnerBranchBillingQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOwnerBranchBilling>>,
+  TError = ErrorType<unknown>,
+>(
+  branchId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOwnerBranchBilling>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetOwnerBranchBillingQueryKey(branchId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getOwnerBranchBilling>>
+  > = ({ signal }) =>
+    getOwnerBranchBilling(branchId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!branchId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOwnerBranchBilling>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetOwnerBranchBillingQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOwnerBranchBilling>>
+>;
+export type GetOwnerBranchBillingQueryError = ErrorType<unknown>;
+
+export function useGetOwnerBranchBilling<
+  TData = Awaited<ReturnType<typeof getOwnerBranchBilling>>,
+  TError = ErrorType<unknown>,
+>(
+  branchId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOwnerBranchBilling>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOwnerBranchBillingQueryOptions(branchId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getUpdateOwnerBranchBillingUrl = (branchId: number) => {
+  return `/api/owner/branches/${branchId}/billing`;
+};
+
+export const updateOwnerBranchBilling = async (
+  branchId: number,
+  branchBillingPreferences: BranchBillingPreferences,
+  options?: RequestInit,
+): Promise<BranchBilling> => {
+  return customFetch<BranchBilling>(getUpdateOwnerBranchBillingUrl(branchId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(branchBillingPreferences),
+  });
+};
+
+export const getUpdateOwnerBranchBillingMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOwnerBranchBilling>>,
+    TError,
+    { branchId: number; data: BodyType<BranchBillingPreferences> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateOwnerBranchBilling>>,
+  TError,
+  { branchId: number; data: BodyType<BranchBillingPreferences> },
+  TContext
+> => {
+  const mutationKey = ["updateOwnerBranchBilling"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateOwnerBranchBilling>>,
+    { branchId: number; data: BodyType<BranchBillingPreferences> }
+  > = (props) => {
+    const { branchId, data } = props ?? {};
+
+    return updateOwnerBranchBilling(branchId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateOwnerBranchBillingMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateOwnerBranchBilling>>
+>;
+export type UpdateOwnerBranchBillingMutationBody =
+  BodyType<BranchBillingPreferences>;
+export type UpdateOwnerBranchBillingMutationError = ErrorType<unknown>;
+
+export const useUpdateOwnerBranchBilling = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOwnerBranchBilling>>,
+    TError,
+    { branchId: number; data: BodyType<BranchBillingPreferences> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateOwnerBranchBilling>>,
+  TError,
+  { branchId: number; data: BodyType<BranchBillingPreferences> },
+  TContext
+> => {
+  return useMutation(getUpdateOwnerBranchBillingMutationOptions(options));
 };
 
 /**
@@ -10066,6 +10233,129 @@ export const useMarkMessageRead = <
 > => {
   return useMutation(getMarkMessageReadMutationOptions(options));
 };
+
+export const getDownloadOwnerInvoicePdfUrl = (
+  type: "subscription" | "ad",
+  invoiceId: number,
+  params?: DownloadOwnerInvoicePdfParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/owner/invoices/${type}/${invoiceId}/pdf?${stringifiedParams}`
+    : `/api/owner/invoices/${type}/${invoiceId}/pdf`;
+};
+
+export const downloadOwnerInvoicePdf = async (
+  type: "subscription" | "ad",
+  invoiceId: number,
+  params?: DownloadOwnerInvoicePdfParams,
+  options?: RequestInit,
+): Promise<Blob> => {
+  return customFetch<Blob>(
+    getDownloadOwnerInvoicePdfUrl(type, invoiceId, params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getDownloadOwnerInvoicePdfQueryKey = (
+  type: "subscription" | "ad",
+  invoiceId: number,
+  params?: DownloadOwnerInvoicePdfParams,
+) => {
+  return [
+    `/api/owner/invoices/${type}/${invoiceId}/pdf`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getDownloadOwnerInvoicePdfQueryOptions = <
+  TData = Awaited<ReturnType<typeof downloadOwnerInvoicePdf>>,
+  TError = ErrorType<void>,
+>(
+  type: "subscription" | "ad",
+  invoiceId: number,
+  params?: DownloadOwnerInvoicePdfParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof downloadOwnerInvoicePdf>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getDownloadOwnerInvoicePdfQueryKey(type, invoiceId, params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof downloadOwnerInvoicePdf>>
+  > = ({ signal }) =>
+    downloadOwnerInvoicePdf(type, invoiceId, params, {
+      signal,
+      ...requestOptions,
+    });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!(type && invoiceId),
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof downloadOwnerInvoicePdf>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type DownloadOwnerInvoicePdfQueryResult = NonNullable<
+  Awaited<ReturnType<typeof downloadOwnerInvoicePdf>>
+>;
+export type DownloadOwnerInvoicePdfQueryError = ErrorType<void>;
+
+export function useDownloadOwnerInvoicePdf<
+  TData = Awaited<ReturnType<typeof downloadOwnerInvoicePdf>>,
+  TError = ErrorType<void>,
+>(
+  type: "subscription" | "ad",
+  invoiceId: number,
+  params?: DownloadOwnerInvoicePdfParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof downloadOwnerInvoicePdf>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getDownloadOwnerInvoicePdfQueryOptions(
+    type,
+    invoiceId,
+    params,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary List all invoices (subscription + ad) for the owner's branches

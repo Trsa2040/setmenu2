@@ -19,6 +19,8 @@ import {
   restaurantAnalyticsDailyTable,
   restaurantImagesTable,
   restaurantsTable,
+  monthlyBillingInvoicesTable,
+  billingSessionsTable,
   subscriptionInvoicesTable,
 } from "@workspace/db";
 import { DAILY_SUBSCRIPTION_PRICE_USD, firstOfNextMonth } from "../lib/billingCron";
@@ -1791,6 +1793,11 @@ router.patch("/admin/restaurants/:restaurantId/subscription", requireAdmin(["sup
 
   // Derive effective status: prefer request value; for month-only requests default to "active"
   const effectiveStatus = requestedStatus ?? "active";
+  const [usageBillingSession] = await db.select({ id: billingSessionsTable.id }).from(billingSessionsTable)
+    .where(eq(billingSessionsTable.branchId, params.data.restaurantId)).limit(1);
+  if (effectiveStatus === "active" && usageBillingSession) {
+    res.status(409).json({ error: "هذا الفرع يستخدم الفوترة حسب الاستخدام. يُدار التفعيل ونمط الفوترة من إعدادات فوترة الفرع، وليس بتمديد اشتراك مدفوع مقدمًا." }); return;
+  }
   if (effectiveStatus === "active") {
     const attachmentsError = await subscriptionRequirementsError(subRestaurant);
     if (attachmentsError) { res.status(400).json({ error: attachmentsError }); return; }
@@ -1853,6 +1860,7 @@ router.patch("/admin/restaurants/:restaurantId/subscription", requireAdmin(["sup
       .where(and(
         eq(subscriptionInvoicesTable.restaurantId, params.data.restaurantId),
         eq(subscriptionInvoicesTable.status, "pending"),
+        sql`NOT EXISTS (SELECT 1 FROM set_menu_monthly_billing_invoices mb WHERE mb.invoice_id = ${subscriptionInvoicesTable.id})`,
       ));
   }
 
@@ -1900,7 +1908,7 @@ router.patch("/admin/restaurants/:restaurantId/subscription", requireAdmin(["sup
     }
   }
 
-  if (invoicesToCreate.length > 0) {
+  if (invoicesToCreate.length > 0 && !usageBillingSession) {
     await db.insert(subscriptionInvoicesTable).values(
       invoicesToCreate.map((inv) => ({ restaurantId: params.data.restaurantId, ...inv }))
     );
@@ -2544,6 +2552,11 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
     .where(eq(subscriptionInvoicesTable.id, invoiceId))
     .limit(1);
   if (!inv) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
+  const [usagePeriod] = await db.select({ id: monthlyBillingInvoicesTable.invoiceId }).from(monthlyBillingInvoicesTable)
+    .where(eq(monthlyBillingInvoicesTable.invoiceId, invoiceId));
+  if (usagePeriod && newAmount !== undefined && newAmount !== inv.amount) {
+    res.status(409).json({ error: "لا يمكن تعديل مبلغ فاتورة الاستخدام المحسوب آليًا" }); return;
+  }
   if (inv.status === "paid" && newStatus !== "paid") { res.status(409).json({ error: "لا يمكن تغيير حالة فاتورة مدفوعة" }); return; }
   if (inv.status === newStatus) { res.status(409).json({ error: "الفاتورة في هذه الحالة بالفعل" }); return; }
 
@@ -2551,7 +2564,7 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
   if (newStatus === "paid") {
     const [branch] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, inv.restaurantId)).limit(1);
     if (!branch) { res.status(404).json({ error: "الفرع غير موجود" }); return; }
-    const attachmentsError = await subscriptionRequirementsError(branch);
+    const attachmentsError = usagePeriod ? null : await subscriptionRequirementsError(branch);
     if (attachmentsError) { res.status(400).json({ error: attachmentsError }); return; }
     if (typeof rawPaidAt === "string" && rawPaidAt.trim()) {
       const parsedPaidAt = new Date(rawPaidAt.trim());
@@ -2578,7 +2591,7 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
   const [restaurant] = await db.select({ name: restaurantsTable.name, subscriptionStatus: restaurantsTable.subscriptionStatus }).from(restaurantsTable).where(eq(restaurantsTable.id, inv.restaurantId)).limit(1);
 
   // When marking paid, reactivate an expired/inactive restaurant subscription
-  if (newStatus === "paid" && restaurant && restaurant.subscriptionStatus !== "active") {
+  if (newStatus === "paid" && !usagePeriod && restaurant && restaurant.subscriptionStatus !== "active") {
     await db.update(restaurantsTable).set({
       subscriptionStatus: "active",
       subscriptionEndsAt: lastOfCurrentMonth(),

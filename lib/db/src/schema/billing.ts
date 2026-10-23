@@ -1,0 +1,31 @@
+import { date, index, integer, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { restaurantsTable, subscriptionInvoicesTable } from "./set-menu";
+
+// Separate from legacy prepaid subscriptions: historical invoices are never reinterpreted.
+export const branchBillingPreferencesTable = pgTable("set_menu_branch_billing_preferences", {
+  branchId: integer("branch_id").primaryKey().references(() => restaurantsTable.id, { onDelete: "cascade" }),
+  mode: text("mode").notNull().default("monthly_auto"),
+  customDays: integer("custom_days"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const billingSessionsTable = pgTable("set_menu_billing_sessions", {
+  id: serial("id").primaryKey(),
+  branchId: integer("branch_id").notNull().references(() => restaurantsTable.id, { onDelete: "cascade" }),
+  mode: text("mode").notNull(),
+  startsOn: date("starts_on").notNull(),
+  plannedEndsOn: date("planned_ends_on"),
+  stoppedOn: date("stopped_on"),
+  dailyRateUsd: integer("daily_rate_usd").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [index("idx_billing_sessions_branch").on(t.branchId)]);
+
+export const monthlyBillingInvoicesTable = pgTable("set_menu_monthly_billing_invoices", {
+  invoiceId: integer("invoice_id").primaryKey().references(() => subscriptionInvoicesTable.id, { onDelete: "cascade" }),
+  branchId: integer("branch_id").notNull().references(() => restaurantsTable.id, { onDelete: "cascade" }),
+  periodStart: date("period_start").notNull(),
+  periodEnd: date("period_end").notNull(),
+  issueDate: date("issue_date").notNull(),
+  usageDays: integer("usage_days").notNull(),
+  dailyRateUsd: integer("daily_rate_usd").notNull(),
+}, t => [uniqueIndex("uq_monthly_billing_branch_period").on(t.branchId, t.periodStart)]);

@@ -1,0 +1,389 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useGetOwnerBranchBilling,
+  getGetOwnerBranchBillingQueryKey,
+  useUpdateOwnerBranchBilling,
+  useListOwnerInvoices,
+  getListOwnerInvoicesQueryKey,
+  type OwnerInvoiceItem,
+  type ListOwnerInvoicesParams,
+} from "@workspace/api-client-react";
+import {
+  CalendarClock, CalendarRange, Download, Eye, FileText, Loader2, Printer, Receipt,
+  RefreshCw, X, ChevronLeft, ChevronRight, Infinity as InfinityIcon, AlertTriangle,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
+import { useLanguage } from "@/lib/i18n";
+import { vendorDate } from "@/lib/vendor-format";
+import { branchName, type LocalizableBranch } from "@/lib/branch-locale";
+import {
+  pick, parseDays, sanitizeDaysInput, usd, invoiceStatus, STATUS_META, periodDays, fetchInvoicePdf, type Lang,
+} from "@/lib/billing-format";
+
+const FRESH = { staleTime: 30_000, refetchOnWindowFocus: true } as const;
+
+/* ───────────── Days input (Western digits always) ───────────── */
+export function DaysInput({
+  value, onChange, disabled, testId, className,
+}: { value: string; onChange: (v: string) => void; disabled?: boolean; testId?: string; className?: string }) {
+  const { language } = useLanguage();
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      dir="ltr"
+      lang="en"
+      data-no-translate
+      autoComplete="off"
+      maxLength={3}
+      value={value}
+      disabled={disabled}
+      placeholder="1-365"
+      onChange={(e) => onChange(sanitizeDaysInput(e.target.value))}
+      aria-label={pick(language, "عدد الأيام (1-365)", "Number of days (1-365)")}
+      data-testid={testId}
+      className={cn(
+        "h-9 w-16 rounded-xl border-2 border-border bg-background px-1 text-center text-xs font-black tabular-nums focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50",
+        className,
+      )}
+    />
+  );
+}
+
+/* ───────────── Branch billing preferences ───────────── */
+export function BillingPreferencesPanel({ branchId, compact }: { branchId: number; compact?: boolean }) {
+  const { language } = useLanguage();
+  const lang = language as Lang;
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const billingQ = useGetOwnerBranchBilling(branchId, {
+    query: { queryKey: getGetOwnerBranchBillingQueryKey(branchId), enabled: branchId > 0, ...FRESH },
+  });
+  const update = useUpdateOwnerBranchBilling();
+  const billing = billingQ.data;
+
+  const [mode, setMode] = useState<"monthly_auto" | "custom_days">("monthly_auto");
+  const [days, setDays] = useState("");
+  const initFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (billing && initFor.current !== branchId) {
+      initFor.current = branchId;
+      setMode(billing.mode);
+      setDays(billing.customDays ? String(billing.customDays) : "");
+    }
+  }, [billing, branchId]);
+
+  const parsed = parseDays(days);
+  const dirty = !!billing && (mode !== billing.mode || (mode === "custom_days" && parsed !== billing.customDays));
+  const canSave = dirty && (mode === "monthly_auto" || parsed !== null) && !update.isPending;
+
+  const save = async () => {
+    if (mode === "custom_days" && parsed === null) {
+      toast({ variant: "destructive", title: pick(lang, "أدخل عدد أيام بين 1 و 365", "Enter a number of days between 1 and 365") });
+      return;
+    }
+    try {
+      const result = await update.mutateAsync({
+        branchId,
+        data: mode === "custom_days" ? { mode, customDays: parsed } : { mode },
+      });
+      qc.setQueryData(getGetOwnerBranchBillingQueryKey(branchId), result);
+      setMode(result.mode);
+      setDays(result.customDays ? String(result.customDays) : "");
+      toast({ title: pick(lang, "تم حفظ تفضيلات الفوترة", "Billing preferences saved") });
+    } catch {
+      toast({ variant: "destructive", title: pick(lang, "تعذر حفظ التفضيلات", "Could not save preferences") });
+    }
+  };
+
+  if (billingQ.isLoading) {
+    return <div className="rounded-2xl border bg-card p-5 space-y-3 animate-pulse" data-testid="billing-prefs-loading">
+      <div className="h-4 w-40 rounded bg-muted" /><div className="h-16 rounded-xl bg-muted" /><div className="h-10 rounded-xl bg-muted" />
+    </div>;
+  }
+  if (billingQ.isError || !billing) {
+    return <div className="rounded-2xl border border-red-200 bg-red-50/60 p-5 flex items-center justify-between gap-3" data-testid="billing-prefs-error">
+      <p className="text-sm font-bold text-red-700">{pick(lang, "تعذر تحميل بيانات الفوترة", "Could not load billing data")}</p>
+      <button onClick={() => void billingQ.refetch()} className="h-9 px-3 rounded-xl border bg-background text-xs font-bold flex items-center gap-1.5" data-testid="button-retry-billing">
+        <RefreshCw className="h-3.5 w-3.5" /> {pick(lang, "إعادة المحاولة", "Retry")}
+      </button>
+    </div>;
+  }
+
+  const session = billing.activeSession;
+  const options = [
+    { value: "monthly_auto" as const, icon: InfinityIcon, title: pick(lang, "تلقائي شهري", "Monthly automatic"),
+      desc: pick(lang, "يبقى الاشتراك فعالاً حتى توقفه، وتصدر فاتورة في أول كل شهر بالأيام الفعلية فقط.", "Runs until you stop it. Invoiced on the 1st of each month for actual days used.") },
+    { value: "custom_days" as const, icon: CalendarRange, title: pick(lang, "عدد أيام محدد", "Chosen number of days"),
+      desc: pick(lang, "يتوقف الاشتراك تلقائياً بعد عدد الأيام الذي تحدده (1-365).", "Stops automatically after the days you choose (1-365).") },
+  ];
+
+  return (
+    <section className={cn("rounded-[1.5rem] border bg-card overflow-hidden", compact && "rounded-2xl")} data-testid={`billing-prefs-${branchId}`}>
+      <div className="grid sm:grid-cols-3 border-b bg-[linear-gradient(120deg,hsl(var(--primary)/0.08),transparent)]">
+        <Stat label={pick(lang, "استخدام هذا الشهر", "Used this month")} value={<span dir="ltr" data-no-translate>{billing.currentMonthDays} {pick(lang, "يوم", billing.currentMonthDays === 1 ? "day" : "days")}</span>} />
+        <Stat label={pick(lang, "المبلغ المتراكم", "Accrued so far")} value={<span dir="ltr" data-no-translate>{usd(billing.currentMonthAmount)}</span>} hint={<span dir="ltr" data-no-translate>{usd(billing.dailyRateUsd)} / {pick(lang, "يوم", "day")}</span>} />
+        <Stat label={pick(lang, "الفاتورة القادمة", "Next invoice")} value={<span dir="ltr" data-no-translate>{vendorDate(billing.nextInvoiceOn)}</span>} />
+      </div>
+      <div className="p-5 space-y-4">
+        {session && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-800 leading-relaxed" data-testid="text-active-session">
+            <span className="font-black">{pick(lang, "الجلسة الحالية: ", "Current session: ")}</span>
+            {session.mode === "monthly_auto" ? pick(lang, "تلقائي", "Automatic") : pick(lang, "أيام محددة", "Chosen days")}
+            {" · "}{pick(lang, "منذ ", "since ")}<span dir="ltr" data-no-translate>{vendorDate(session.startsOn)}</span>
+            {session.mode === "custom_days" && session.endsOn && <> {" · "}{pick(lang, "حتى ", "until ")}<span dir="ltr" data-no-translate>{vendorDate(session.endsOn)}</span></>}
+            {" · "}<span dir="ltr" data-no-translate>{session.daysUsed}</span> {pick(lang, "يوم مستخدم", "days used")}
+            <p className="mt-1 text-emerald-700/80">{pick(lang, "تحتفظ الجلسة الجارية بنمطها حتى الإيقاف؛ أي تغيير هنا يطبق عند التفعيل القادم.", "The running session keeps its mode until stopped; changes here apply on the next activation.")}</p>
+          </div>
+        )}
+        <div className="grid sm:grid-cols-2 gap-3" role="radiogroup">
+          {options.map((o) => (
+            <button key={o.value} type="button" role="radio" aria-checked={mode === o.value} onClick={() => setMode(o.value)}
+              data-testid={`radio-billing-${o.value}`}
+              className={cn("text-start rounded-2xl border-2 p-4 transition-all",
+                mode === o.value ? "border-primary bg-primary/5 shadow-[0_8px_24px_-16px_hsl(var(--primary))]" : "border-border hover:border-primary/40")}>
+              <div className="flex items-center gap-2 font-black text-sm">
+                <o.icon className={cn("h-4 w-4", mode === o.value ? "text-primary" : "text-muted-foreground")} /> {o.title}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">{o.desc}</p>
+              {o.value === "custom_days" && mode === "custom_days" && (
+                <div className="mt-3 flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                  <DaysInput value={days} onChange={setDays} testId="input-billing-custom-days" />
+                  <span className="text-xs text-muted-foreground">{pick(lang, "يوم", "days")}</span>
+                  {days && parsed === null && <span className="text-[11px] text-red-600 font-bold">1-365</span>}
+                </div>
+              )}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <p className="text-[11px] text-muted-foreground max-w-md leading-relaxed">
+            {pick(lang, "لا تصدر فاتورة عند التفعيل. تصدر الفواتير في أول كل شهر ميلادي عن أيام الشهر السابق الفعلية. الفواتير السابقة لا تتغير.",
+              "No invoice is issued at activation. Invoices are issued on the 1st of each Gregorian month for the prior month's actual days. Past invoices never change.")}
+          </p>
+          <button onClick={() => void save()} disabled={!canSave} data-testid="button-save-billing-prefs"
+            className="h-10 px-4 rounded-xl bg-primary text-primary-foreground text-xs font-black disabled:opacity-40 flex items-center gap-1.5">
+            {update.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {pick(lang, "حفظ للتفعيل القادم", "Save for next activation")}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: React.ReactNode }) {
+  return (
+    <div className="px-5 py-4 border-b sm:border-b-0 sm:border-e last:border-0">
+      <p className="text-[11px] font-bold text-muted-foreground">{label}</p>
+      <p className="font-black text-lg mt-0.5 tabular-nums">{value}</p>
+      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+/* ───────────── Invoices center ───────────── */
+const PAGE = 100;
+
+export function InvoicesCenter({ branches }: { branches: (LocalizableBranch & { id: number })[] }) {
+  const { language } = useLanguage();
+  const lang = language as Lang;
+  const [offset, setOffset] = useState(0);
+  const [prefsBranch, setPrefsBranch] = useState<number>(branches[0]?.id ?? 0);
+  const [preview, setPreview] = useState<OwnerInvoiceItem | null>(null);
+  const params: ListOwnerInvoicesParams = { limit: PAGE, offset };
+  const q = useListOwnerInvoices(params, { query: { queryKey: getListOwnerInvoicesQueryKey(params), ...FRESH } });
+  const rows = useMemo(() => q.data ?? [], [q.data]);
+  const hasNext = rows.length === PAGE;
+
+  return (
+    <div className="space-y-5" data-testid="invoices-center">
+      {branches.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-black text-sm flex items-center gap-1.5"><CalendarClock className="h-4 w-4 text-primary" />{pick(lang, "تفضيلات الفوترة للفرع", "Branch billing preferences")}</h3>
+            {branches.length > 1 && (
+              <select value={prefsBranch} onChange={(e) => setPrefsBranch(Number(e.target.value))} data-testid="select-billing-branch"
+                className="h-8 rounded-lg border bg-background px-2 text-xs font-bold max-w-[50%]">
+                {branches.map((b) => <option key={b.id} value={b.id}>{branchName(b, language)}</option>)}
+              </select>
+            )}
+          </div>
+          {prefsBranch > 0 && <BillingPreferencesPanel key={prefsBranch} branchId={prefsBranch} compact />}
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <h3 className="font-black text-sm flex items-center gap-1.5"><Receipt className="h-4 w-4 text-primary" />{pick(lang, "الفواتير", "Invoices")}</h3>
+        {q.isLoading ? (
+          <div className="space-y-2" data-testid="invoices-loading">
+            {[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-2xl bg-muted animate-pulse" />)}
+          </div>
+        ) : q.isError ? (
+          <div className="rounded-2xl border border-red-200 bg-red-50/60 p-6 text-center space-y-3" data-testid="invoices-error">
+            <AlertTriangle className="h-8 w-8 text-red-400 mx-auto" />
+            <p className="text-sm font-bold text-red-700">{pick(lang, "تعذر تحميل الفواتير", "Could not load invoices")}</p>
+            <button onClick={() => void q.refetch()} className="h-9 px-4 rounded-xl border bg-background text-xs font-bold inline-flex items-center gap-1.5" data-testid="button-retry-invoices">
+              <RefreshCw className="h-3.5 w-3.5" /> {pick(lang, "إعادة المحاولة", "Retry")}
+            </button>
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="rounded-2xl border-2 border-dashed p-8 text-center space-y-2" data-testid="invoices-empty">
+            <FileText className="h-9 w-9 text-muted-foreground/40 mx-auto" />
+            <p className="font-bold text-muted-foreground">{offset > 0 ? pick(lang, "لا مزيد من الفواتير", "No more invoices") : pick(lang, "لا توجد فواتير بعد", "No invoices yet")}</p>
+            <p className="text-xs text-muted-foreground/70 max-w-xs mx-auto leading-relaxed">
+              {pick(lang, "تصدر أول فاتورة اشتراك في أول الشهر القادم عن الأيام الفعلية المستخدمة.", "Your first subscription invoice is issued on the 1st of next month for actual days used.")}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {rows.map((inv) => <InvoiceRow key={`${inv.type}-${inv.id}`} inv={inv} onPreview={() => setPreview(inv)} />)}
+          </div>
+        )}
+        {(offset > 0 || hasNext) && (
+          <div className="flex items-center justify-between pt-2" data-testid="invoices-pagination">
+            <button disabled={offset === 0 || q.isFetching} onClick={() => setOffset(Math.max(0, offset - PAGE))} className="h-9 px-3 rounded-xl border text-xs font-bold disabled:opacity-40 flex items-center gap-1" data-testid="button-invoices-prev">
+              <ChevronRight className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" /> {pick(lang, "السابق", "Previous")}
+            </button>
+            <span className="text-[11px] text-muted-foreground" dir="ltr" data-no-translate>{offset + 1}–{offset + rows.length}</span>
+            <button disabled={!hasNext || q.isFetching} onClick={() => setOffset(offset + PAGE)} className="h-9 px-3 rounded-xl border text-xs font-bold disabled:opacity-40 flex items-center gap-1" data-testid="button-invoices-next">
+              {pick(lang, "التالي", "Next")} <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" />
+            </button>
+          </div>
+        )}
+      </div>
+      {preview && <InvoicePreviewDialog inv={preview} onClose={() => setPreview(null)} />}
+    </div>
+  );
+}
+
+function InvoiceRow({ inv, onPreview }: { inv: OwnerInvoiceItem; onPreview: () => void }) {
+  const { language } = useLanguage();
+  const lang = language as Lang;
+  const st = invoiceStatus(inv);
+  const days = inv.usageDays ?? periodDays(inv.periodStart, inv.periodEnd);
+  return (
+    <div className={cn("rounded-2xl border bg-card p-4 space-y-2", st === "overdue" && "border-red-200")} data-testid={`card-invoice-${inv.type}-${inv.id}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className={cn("text-[10px] font-black px-2 py-0.5 rounded-full", inv.type === "subscription" ? "bg-primary/10 text-primary" : "bg-rose-100 text-rose-700")}>
+              {inv.type === "subscription" ? pick(lang, "اشتراك", "Subscription") : pick(lang, "إعلان", "Ad")}
+            </span>
+            {inv.invoiceNumber && <span className="text-[11px] font-mono text-muted-foreground" dir="ltr" data-no-translate>{inv.invoiceNumber}</span>}
+          </div>
+          <p className="font-bold text-sm truncate" data-no-translate>{inv.restaurantName}</p>
+          {inv.periodStart && inv.periodEnd && (
+            <p className="text-[11px] text-muted-foreground">
+              {pick(lang, "الفترة ", "Period ")}<span dir="ltr" data-no-translate>{vendorDate(inv.periodStart)} – {vendorDate(inv.periodEnd)}</span>
+              {days != null && <> · <span dir="ltr" data-no-translate>{days}</span> {pick(lang, "يوم", "days")}</>}
+            </p>
+          )}
+        </div>
+        <div className="text-end shrink-0">
+          <p className="font-black text-lg tabular-nums" dir="ltr" data-no-translate>{usd(inv.amount)}</p>
+          <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full border inline-block mt-0.5", STATUS_META[st].cls)} data-testid={`status-invoice-${inv.id}`}>
+            {STATUS_META[st][lang]}
+          </span>
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-2 pt-2 border-t text-[11px] text-muted-foreground flex-wrap">
+        <span>
+          {pick(lang, "الإصدار ", "Issued ")}<span dir="ltr" data-no-translate>{vendorDate(inv.issueDate ?? inv.createdAt)}</span>
+          {" · "}{pick(lang, "الاستحقاق ", "Due ")}<span dir="ltr" data-no-translate>{vendorDate(inv.dueDate)}</span>
+          {inv.paidAt && <> {" · "}{pick(lang, "دفعت ", "Paid ")}<span dir="ltr" data-no-translate>{vendorDate(inv.paidAt)}</span></>}
+        </span>
+        <button onClick={onPreview} className="h-8 px-3 rounded-lg bg-muted hover:bg-muted/70 font-bold flex items-center gap-1 text-foreground" data-testid={`button-preview-invoice-${inv.id}`}>
+          <Eye className="h-3.5 w-3.5" /> {pick(lang, "عرض", "View")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function InvoicePreviewDialog({ inv, onClose }: { inv: OwnerInvoiceItem; onClose: () => void }) {
+  const { language } = useLanguage();
+  const lang = language as Lang;
+  const { toast } = useToast();
+  const [url, setUrl] = useState<string | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.stopPropagation(); onClose(); }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
+
+  useEffect(() => {
+    let alive = true;
+    let objectUrl: string | null = null;
+    setState("loading");
+    fetchInvoicePdf(inv.type, inv.id, lang)
+      .then((blob) => {
+        if (!alive) return;
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
+        setState("ready");
+      })
+      .catch(() => alive && setState("error"));
+    return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [inv.type, inv.id, lang, attempt]);
+
+  const fileName = `${inv.invoiceNumber || `invoice-${inv.type}-${inv.id}`}.pdf`;
+  const download = () => {
+    if (!url) return;
+    const a = document.createElement("a");
+    a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
+  };
+  const print = () => {
+    try { frameRef.current?.contentWindow?.focus(); frameRef.current?.contentWindow?.print(); }
+    catch { if (url) window.open(url, "_blank", "noopener"); else toast({ variant: "destructive", title: pick(lang, "تعذرت الطباعة", "Could not print") }); }
+  };
+
+  const st = invoiceStatus(inv);
+  const days = inv.usageDays ?? periodDays(inv.periodStart, inv.periodEnd);
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label={pick(lang, "معاينة الفاتورة", "Invoice preview")} className="fixed inset-0 z-[100] flex items-end md:items-center justify-center bg-black/60 backdrop-blur-sm p-0 md:p-4" dir={lang === "en" ? "ltr" : "rtl"}>
+      <div className="w-full max-w-3xl bg-background rounded-t-[2rem] md:rounded-[1.5rem] shadow-2xl flex flex-col max-h-[94dvh] overflow-hidden">
+        <div className="flex items-center justify-between gap-3 px-5 py-3 border-b">
+          <div className="min-w-0">
+            <p className="font-black text-sm truncate">{pick(lang, "فاتورة", "Invoice")} <span dir="ltr" data-no-translate className="font-mono">{inv.invoiceNumber ?? `#${inv.id}`}</span></p>
+            <p className="text-[11px] text-muted-foreground">
+              <span dir="ltr" data-no-translate>{usd(inv.amount)}</span> · {STATUS_META[st][lang]}
+              {days != null && inv.dailyRateUsd != null && <> · <span dir="ltr" data-no-translate>{days} × {usd(inv.dailyRateUsd)}</span></>}
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button onClick={print} disabled={state !== "ready"} className="h-9 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 disabled:opacity-40" data-testid="button-print-invoice">
+              <Printer className="h-3.5 w-3.5" /> {pick(lang, "طباعة", "Print")}
+            </button>
+            <button onClick={download} disabled={state !== "ready"} className="h-9 px-3 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 disabled:opacity-40" data-testid="button-download-invoice">
+              <Download className="h-3.5 w-3.5" /> PDF
+            </button>
+            <button type="button" onClick={onClose} aria-label={pick(lang, "إغلاق المعاينة", "Close preview")} className="w-9 h-9 rounded-full bg-muted flex items-center justify-center" data-testid="button-close-invoice"><X className="h-4 w-4" /></button>
+          </div>
+        </div>
+        <div className="flex-1 min-h-[60dvh] bg-muted/40">
+          {state === "loading" && <div className="h-[60dvh] flex items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>}
+          {state === "error" && (
+            <div className="h-[60dvh] flex flex-col items-center justify-center gap-3 text-center p-6">
+              <AlertTriangle className="h-8 w-8 text-red-400" />
+              <p className="text-sm font-bold">{pick(lang, "تعذر تحميل ملف الفاتورة", "Could not load the invoice file")}</p>
+              <button onClick={() => setAttempt((n) => n + 1)} className="h-9 px-4 rounded-xl border text-xs font-bold flex items-center gap-1.5" data-testid="button-retry-pdf">
+                <RefreshCw className="h-3.5 w-3.5" /> {pick(lang, "إعادة المحاولة", "Retry")}
+              </button>
+            </div>
+          )}
+          {state === "ready" && url && <iframe ref={frameRef} src={url} title="invoice" className="w-full h-[70dvh] border-0" />}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}

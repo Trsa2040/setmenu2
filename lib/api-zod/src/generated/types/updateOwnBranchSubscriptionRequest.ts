@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { UpdateOwnBranchSubscriptionRequestAction } from "./updateOwnBranchSubscriptionRequestAction";
+import type { UpdateOwnBranchSubscriptionRequestBillingMode } from "./updateOwnBranchSubscriptionRequestBillingMode";
 
 export interface UpdateOwnBranchSubscriptionRequest {
   action: UpdateOwnBranchSubscriptionRequestAction;
@@ -14,4 +15,5 @@ export interface UpdateOwnBranchSubscriptionRequest {
    * @maximum 365
    */
   days?: number;
+  billingMode?: UpdateOwnBranchSubscriptionRequestBillingMode;
 }

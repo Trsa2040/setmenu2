@@ -23,6 +23,8 @@ import {
   getListOwnerSentMessagesQueryKey,
   useMarkMessageRead,
   useListOwnerInvoices,
+  useGetOwnerBranchBilling,
+  getGetOwnerBranchBillingQueryKey,
   useSendOwnerMessage,
   getListOwnerMessagesQueryKey,
   useChangeOwnerPassword,
@@ -81,6 +83,8 @@ import { apiErrorMessage, branchName, emptyToNull, noTranslate, type Localizable
 import { vendorDate, subscriptionDaysLeft, remainingDaysLabel } from "@/lib/vendor-format";
 import { syncSubscriptionCache, type SubscriptionSnapshot } from "@/lib/subscription-cache";
 import { useLanguage } from "@/lib/i18n";
+import { InvoicesCenter, BillingPreferencesPanel, DaysInput } from "@/components/vendor-billing";
+import { parseDays } from "@/lib/billing-format";
 
 /* ─── Meal type metadata ─── */
 const MEAL_TYPE_META: Record<string, { label: string; color: string }> = {
@@ -999,60 +1003,7 @@ function MainAccountDashboard({
                   );
                 })
               ) : (
-                ownerInvoices.length === 0 ? (
-                  <div className="text-center py-12 space-y-2">
-                    <Receipt className="h-10 w-10 text-muted-foreground/30 mx-auto" />
-                    <p className="text-muted-foreground font-bold">لا يوجد فواتير بعد</p>
-                    <p className="text-xs text-muted-foreground/70">ستظهر هنا فواتير الاشتراكات والإعلانات</p>
-                  </div>
-                ) : ownerInvoices.map((inv) => (
-                  <div key={`${inv.type}-${inv.id}`} className="rounded-2xl border bg-card p-4 space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className={cn(
-                            "text-[10px] font-black px-2 py-0.5 rounded-full",
-                            inv.type === "subscription" ? "bg-blue-100 text-blue-700" : "bg-rose-100 text-rose-700"
-                          )}>
-                            {inv.type === "subscription" ? "اشتراك" : "إعلان"}
-                          </span>
-                          <span className="text-xs text-muted-foreground truncate">{inv.restaurantName}</span>
-                        </div>
-                        <p className="font-bold text-sm">
-                          {inv.notes || (inv.type === "subscription" ? "فاتورة اشتراك" : "فاتورة إعلان")}
-                        </p>
-                      </div>
-                      <div className="text-left shrink-0">
-                        <p className="font-black text-lg">
-                          {Number.isFinite(Number(inv.amount)) ? Number(inv.amount).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) : "—"}{" "}
-                          <span className="text-xs font-bold">
-                            {inv.type === "subscription" && inv.notes?.includes("USD") ? "دولار" : "ر.س"}
-                          </span>
-                        </p>
-                        <span className={cn(
-                          "text-[10px] font-bold px-2 py-0.5 rounded-full block text-center mt-0.5",
-                          inv.status === "paid" ? "bg-emerald-100 text-emerald-700"
-                          : inv.status === "cancelled" ? "bg-gray-100 text-gray-500"
-                          : "bg-amber-100 text-amber-700"
-                        )}>
-                          {inv.status === "paid" ? "مدفوعة" : inv.status === "cancelled" ? "ملغاة" : "معلقة"}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3 text-[11px] text-muted-foreground pt-1.5 border-t">
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        الاستحقاق: {vendorDate(inv.dueDate)}
-                      </span>
-                      {inv.paidAt && (
-                        <span className="flex items-center gap-1 text-emerald-600">
-                          <CheckCircle2 className="h-3 w-3" />
-                          مدفوع {vendorDate(inv.paidAt)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))
+                <InvoicesCenter branches={branches} />
               )}
             </div>
           </div>
@@ -1338,11 +1289,21 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   const { data: cities } = useListCities();
   const { toast } = useToast();
   const tomorrow = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })();
-  const [selectedSubscriptionDays, setSelectedSubscriptionDays] = useState<{ branchId: number; days: number | "" }>({ branchId: 0, days: "" });
-  const subscriptionDays = selectedSubscriptionDays.branchId === restaurantId ? selectedSubscriptionDays.days : "";
+  const { data: branchBilling } = useGetOwnerBranchBilling(restaurantId, {
+    query: { queryKey: getGetOwnerBranchBillingQueryKey(restaurantId), enabled: restaurantId > 0, staleTime: 30_000, refetchInterval: 30_000, refetchOnWindowFocus: true },
+  });
+  const [billingPrefsOpen, setBillingPrefsOpen] = useState(false);
+  const [selectedSubscriptionDays, setSelectedSubscriptionDays] = useState<{ branchId: number; text: string }>({ branchId: 0, text: "" });
+  const nextBillingMode: "monthly_auto" | "custom_days" = branchBilling?.mode ?? "monthly_auto";
+  const subscriptionDaysText = selectedSubscriptionDays.branchId === restaurantId
+    ? selectedSubscriptionDays.text
+    : (branchBilling?.customDays ? String(branchBilling.customDays) : "");
+  const subscriptionDays = parseDays(subscriptionDaysText);
+  const activeSession = branchBilling?.activeSession ?? null;
+  const sessionIsAuto = activeSession?.mode === "monthly_auto";
   const [subscriptionClock, setSubscriptionClock] = useState(() => new Date());
   const [confirmPending, setConfirmPending] = useState(false);
-  const [activationResult, setActivationResult] = useState<{ startsAt: string; endsAt: string; days: number } | null>(null);
+  const [activationResult, setActivationResult] = useState<{ startsAt: string; endsAt: string | null; days: number | null } | null>(null);
   const subscriptionDailyRate = 10;
   useEffect(() => {
     setConfirmPending(false);
@@ -1364,11 +1325,16 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   }, []);
 
   const commitSubscriptionResult = async (updated: SubscriptionSnapshot) => {
+    if (currentBranchId.current === updated.id && updated.subscriptionStatus !== "active") {
+      setActivationResult(null);
+      setConfirmPending(false);
+    }
     updateBranchSubscription(updated.id, {
       subscriptionStatus: updated.subscriptionStatus,
       subscriptionEndsAt: updated.subscriptionEndsAt,
     });
     await syncSubscriptionCache(queryClient, updated);
+    void queryClient.invalidateQueries({ queryKey: getGetOwnerBranchBillingQueryKey(updated.id) });
     void refetch();
   };
 
@@ -1636,7 +1602,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
             <LogOut className="h-4 w-4" /> خروج
           </Button>
         </div>
-        <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 bg-card/80 backdrop-blur shadow-sm shrink-0 ${isPendingApproval ? "border-amber-200" : isActive ? "border-emerald-200" : "border-destructive/20"}`}>
+        <div className={`flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-4 bg-card/80 backdrop-blur shadow-sm w-full min-w-0 md:w-auto md:shrink-0 ${isPendingApproval ? "border-amber-200" : isActive ? "border-emerald-200" : "border-destructive/20"}`}>
           <div className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${isPendingApproval ? "bg-amber-100 text-amber-600" : isActive ? "bg-emerald-100 text-emerald-600" : "bg-destructive/10 text-destructive"}`}>
             {isPendingApproval ? <Clock className="w-6 h-6" /> : <CheckCircle2 className="w-6 h-6" />}
           </div>
@@ -1646,7 +1612,14 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               {isPendingApproval ? "معلقة" : isActive ? "نشط" : "غير مشترك"}
             </div>
           </div>
-          {isActive && !isPendingApproval && restaurant.subscriptionEndsAt && (() => {
+          {isActive && !isPendingApproval && sessionIsAuto && (
+            <div className="text-xs text-muted-foreground border-r border-border pr-4 mr-1" data-testid="text-session-auto">
+              <span className="block">{language === "en" ? "Billing" : "الفوترة"}</span>
+              <span className="font-bold text-foreground">{language === "en" ? "Monthly, actual usage" : "شهرية حسب الاستخدام"}</span>
+              {activeSession && <span className="block mt-0.5"><span dir="ltr" data-no-translate>{activeSession.daysUsed}</span> {language === "en" ? "days used" : "يوم مستخدم"}</span>}
+            </div>
+          )}
+          {isActive && !isPendingApproval && !sessionIsAuto && restaurant.subscriptionEndsAt && (() => {
             const daysLeft = subscriptionDaysLeft(restaurant.subscriptionEndsAt, subscriptionClock);
             const isExpired = daysLeft < 0;
             return (
@@ -1670,36 +1643,31 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               <span className="block font-bold">بانتظار اعتماد الإدارة</span>
             </div>
           )}
-          <div className="flex items-center gap-1.5 border-r border-border pr-4 mr-1">
+          <div className="flex flex-wrap items-center gap-1.5 basis-full md:basis-auto border-t md:border-t-0 md:border-r border-border pt-3 md:pt-0 md:pr-4 md:mr-1">
             {isReallyActive ? (
-              <span dir="ltr" data-no-translate className="min-w-12 text-center text-xs font-black" title="الأيام المتبقية في الاشتراك">
-                {restaurant.subscriptionEndsAt ? subscriptionDaysLeft(restaurant.subscriptionEndsAt, subscriptionClock) : "—"}
-              </span>
+              sessionIsAuto ? (
+                <span className="min-w-12 text-center text-xs font-black text-primary" data-testid="text-billing-auto">{language === "en" ? "Automatic" : "تلقائي"}</span>
+              ) : (
+                <span dir="ltr" data-no-translate className="min-w-12 text-center text-xs font-black" title="الأيام المتبقية في الاشتراك">
+                  {restaurant.subscriptionEndsAt ? subscriptionDaysLeft(restaurant.subscriptionEndsAt, subscriptionClock) : "—"}
+                </span>
+              )
+            ) : nextBillingMode === "monthly_auto" ? (
+              <button type="button" onClick={() => setBillingPrefsOpen(true)} className="min-w-12 h-9 px-2 rounded-xl border-2 border-dashed border-primary/30 text-center text-xs font-black text-primary" data-testid="text-billing-auto" title={language === "en" ? "Change billing mode" : "تغيير نمط الفوترة"}>
+                {language === "en" ? "Automatic" : "تلقائي"}
+              </button>
             ) : (
-              <input
-                type="number"
-                min={1}
-                max={365}
-                lang="en"
-                dir="ltr"
-                inputMode="numeric"
-                data-no-translate
-                value={subscriptionDays}
-                onChange={(e) => setSelectedSubscriptionDays({
-                  branchId: restaurantId,
-                  days: e.target.value === "" ? "" : Math.min(365, Math.max(1, Number(e.target.value) || 1)),
-                })}
+              <DaysInput
+                value={subscriptionDaysText}
+                onChange={(text) => setSelectedSubscriptionDays({ branchId: restaurantId, text })}
                 disabled={isPendingApproval || updateOwnSubscription.isPending}
-                className="h-9 w-14 rounded-xl border-2 border-border bg-white px-1 text-center text-xs font-black focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50"
-                placeholder="—"
-                aria-label="عدد أيام الاشتراك المطلوب"
-                title="حدد عدد أيام الاشتراك (حتى 365 يومًا)"
+                testId="input-subscription-days"
               />
             )}
             <button
               onClick={() => {
-                if (subscriptionDays === "") {
-                  toast({ variant: "destructive", title: t("خطأ"), description: "يرجى تحديد عدد أيام الاشتراك قبل التفعيل." });
+                if (nextBillingMode === "custom_days" && subscriptionDays === null) {
+                  toast({ variant: "destructive", title: t("خطأ"), description: language === "en" ? "Enter a number of days between 1 and 365." : "يرجى إدخال عدد أيام بين 1 و 365." });
                   return;
                 }
                 if (!restaurant.logoUrl || !restaurant.commercialRegImageUrl?.endsWith(".pdf") || !restaurant.shopLicenseImageUrl?.endsWith(".pdf")) {
@@ -1708,7 +1676,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                 }
                 setConfirmPending(true); setActivationResult(null);
               }}
-              disabled={updateOwnSubscription.isPending || isNotApproved || isReallyActive || isPendingApproval}
+              disabled={!branchBilling || updateOwnSubscription.isPending || isNotApproved || isReallyActive || isPendingApproval}
               title={isReallyActive ? "الاشتراك نشط بالفعل" : isPendingApproval ? "طلبك قيد المراجعة" : undefined}
               className="h-9 px-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
             >
@@ -1732,57 +1700,61 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
             >
               إيقاف
             </button>
+            <button
+              type="button"
+              onClick={() => setBillingPrefsOpen((v) => !v)}
+              className="h-9 px-2.5 rounded-xl border text-xs font-bold hover:bg-muted transition-colors whitespace-nowrap"
+              data-testid="button-toggle-billing-prefs"
+            >
+              {language === "en" ? "Billing" : "الفوترة"}
+            </button>
           </div>
         </div>
       </div>
 
       {/* ── Step 1: Confirm subscription request ── */}
-      {confirmPending && subscriptionDays !== "" && !activationResult && (
+      {billingPrefsOpen && restaurantId > 0 && (
+        <div className="animate-in fade-in slide-in-from-top-2 duration-200">
+          <BillingPreferencesPanel branchId={restaurantId} />
+        </div>
+      )}
+
+      {confirmPending && !activationResult && (nextBillingMode === "monthly_auto" || subscriptionDays !== null) && (
         <div className="rounded-2xl border-2 border-amber-200 bg-amber-50 p-5 flex items-start gap-4 animate-in fade-in slide-in-from-bottom-2 duration-300" dir="rtl">
           <div className="w-11 h-11 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
             <Bell className="h-5 w-5 text-amber-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-black text-amber-800 text-base">تأكيد تفعيل الاشتراك</p>
-            <p className="text-xs text-amber-700 mt-1 leading-relaxed">سيُفعّل الاشتراك تلقائيًا وتصدر فاتورة حسب عدد الأيام المختار</p>
-            <div className="mt-3 space-y-1">
-              <div className="flex items-center gap-2 text-sm text-amber-700">
-                <span className="font-bold">المدة المطلوبة:</span>
-                <span>{subscriptionDays} {subscriptionDays === 1 ? "يوم" : "أيام"}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm text-amber-700">
-                <span className="font-bold">من:</span>
-                <span dir="ltr" data-no-translate>{vendorDate(tomorrow)}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm text-amber-700">
-                <span className="font-bold">إلى:</span>
-                <span dir="ltr" data-no-translate>{vendorDate(new Date(tomorrow.getTime() + (subscriptionDays - 1) * 86400000))}</span>
-              </div>
-              <div className="mt-2 pt-2 border-t border-amber-200 space-y-1">
-                <div className="flex items-center gap-2 text-sm text-amber-700">
-                  <span className="font-bold">سعر اليوم:</span>
-                  <span>{subscriptionDailyRate} دولار</span>
-                </div>
-                {subscriptionDays > 1 && (
-                  <div className="flex items-center gap-2 text-sm text-amber-700">
-                    <span className="font-bold">الحساب:</span>
-                    <span>{subscriptionDailyRate} × {subscriptionDays} يوم</span>
-                  </div>
-                )}
-                <div className="flex items-center gap-2 text-base text-amber-800">
-                  <span className="font-black">الإجمالي:</span>
-                  <span className="font-black text-lg">{subscriptionDailyRate * subscriptionDays} دولار</span>
-                </div>
-              </div>
-              <p className="mt-2 text-xs text-amber-600 bg-amber-100 rounded-lg px-3 py-1.5 leading-relaxed">
-                عند الإيقاف المبكر تُعدّل الفاتورة تلقائيًا حسب الأيام المستخدمة
+            <p className="font-black text-amber-800 text-base">{language === "en" ? "Confirm activation" : "تأكيد تفعيل الاشتراك"}</p>
+            <div className="mt-2 space-y-1.5 text-sm text-amber-800">
+              <p>
+                <span className="font-bold">{language === "en" ? "Mode: " : "النمط: "}</span>
+                {nextBillingMode === "monthly_auto"
+                  ? (language === "en" ? "Automatic — runs until you stop it" : "تلقائي — يستمر حتى توقفه")
+                  : <>{language === "en" ? "Chosen days: " : "أيام محددة: "}<span dir="ltr" data-no-translate>{subscriptionDays}</span>{language === "en" ? ", then stops automatically" : " يوم ثم يتوقف تلقائياً"}</>}
+              </p>
+              <p>
+                <span className="font-bold">{language === "en" ? "Daily rate: " : "السعر اليومي: "}</span>
+                <span dir="ltr" data-no-translate>${branchBilling?.dailyRateUsd ?? subscriptionDailyRate} USD</span>
+              </p>
+              <p>
+                <span className="font-bold">{language === "en" ? "Next invoice: " : "الفاتورة القادمة: "}</span>
+                <span dir="ltr" data-no-translate>{branchBilling ? vendorDate(branchBilling.nextInvoiceOn) : "—"}</span>
               </p>
             </div>
+            <p className="mt-3 text-xs text-amber-700 bg-amber-100 rounded-lg px-3 py-2 leading-relaxed">
+              {language === "en"
+                ? "Nothing is charged now and no invoice is issued at activation. On the 1st of each month you receive an invoice for the actual days used in the previous month."
+                : "لا يُحصّل أي مبلغ الآن ولا تصدر فاتورة عند التفعيل. في أول كل شهر تصدر فاتورة عن الأيام الفعلية المستخدمة في الشهر السابق."}
+            </p>
             <div className="flex gap-2 mt-3">
               <button
                 onClick={() => {
+                  const data = nextBillingMode === "custom_days" && subscriptionDays !== null
+                    ? { action: "extend" as const, billingMode: "custom_days" as const, days: subscriptionDays }
+                    : { action: "extend" as const, billingMode: "monthly_auto" as const };
                   updateOwnSubscription.mutate(
-                    { branchId: restaurantId, data: { action: "extend", days: subscriptionDays } },
+                    { branchId: restaurantId, data },
                     {
                       onSuccess: async (updated, variables) => {
                         await commitSubscriptionResult(updated);
@@ -1790,11 +1762,11 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                           setConfirmPending(false);
                           setActivationResult({
                             startsAt: new Date().toISOString(),
-                            endsAt: updated.subscriptionEndsAt,
-                            days: variables.data.days ?? subscriptionDays,
+                            endsAt: variables.data.billingMode === "custom_days" ? updated.subscriptionEndsAt : null,
+                            days: variables.data.billingMode === "custom_days" ? (variables.data.days ?? null) : null,
                           });
                         }
-                        toast({ title: language === "en" ? "Subscription activated successfully!" : "تم تفعيل الاشتراك بنجاح!" });
+                        toast({ title: language === "en" ? "Subscription activated" : "تم تفعيل الاشتراك" });
                       },
                       onError: (error) => { setConfirmPending(false); handleSubscriptionError(error); },
                     }
@@ -1802,17 +1774,18 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                 }}
                 disabled={updateOwnSubscription.isPending}
                 className="h-9 px-4 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white rounded-xl text-xs font-black transition-colors flex items-center gap-1.5"
+                data-testid="button-confirm-activation"
               >
                 {updateOwnSubscription.isPending
-                  ? <><div className="w-3 h-3 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الإرسال…</>
-                  : <><Send className="h-3 w-3" /> تفعيل وإصدار الفاتورة</>}
+                  ? <><Loader2 className="w-3 h-3 animate-spin" /> {language === "en" ? "Activating…" : "جاري التفعيل…"}</>
+                  : <><CheckCircle2 className="h-3 w-3" /> {language === "en" ? "Activate" : "تفعيل الآن"}</>}
               </button>
               <button
                 onClick={() => setConfirmPending(false)}
                 disabled={updateOwnSubscription.isPending}
                 className="h-9 px-4 rounded-xl bg-white border text-xs font-bold text-muted-foreground hover:bg-muted transition-colors"
               >
-                إلغاء
+                {language === "en" ? "Cancel" : "إلغاء"}
               </button>
             </div>
           </div>
@@ -1826,21 +1799,19 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
             <CheckCircle2 className="h-5 w-5 text-emerald-600" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-black text-emerald-800 text-base">تم إرسال طلب الاشتراك ✓</p>
-            <p className="text-xs text-emerald-700 mt-1 leading-relaxed">تم إرسال طلبك للإدارة المركزية — سيتم مراجعته وتفعيل الاشتراك قريباً</p>
-            <div className="mt-2 space-y-1">
-              <div className="flex items-center gap-2 text-sm text-emerald-700">
-                <span className="font-bold">المدة المطلوبة:</span>
-                <span>{activationResult.days} {activationResult.days === 1 ? "يوم" : "أيام"}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm text-emerald-700">
-                <span className="font-bold">من:</span>
-                <span dir="ltr" data-no-translate>{vendorDate(activationResult.startsAt)}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm text-emerald-700">
-                <span className="font-bold">إلى:</span>
-                <span dir="ltr" data-no-translate>{vendorDate(activationResult.endsAt)}</span>
-              </div>
+            <p className="font-black text-emerald-800 text-base">{language === "en" ? "Subscription activated" : "تم تفعيل الاشتراك"}</p>
+            <p className="text-xs text-emerald-700 mt-1 leading-relaxed">
+              {language === "en"
+                ? "Your branch is live now. Usage is invoiced on the 1st of next month for actual days used."
+                : "فرعك ظاهر الآن. تصدر الفاتورة في أول الشهر القادم عن الأيام الفعلية المستخدمة."}
+            </p>
+            <div className="mt-2 space-y-1 text-sm text-emerald-700">
+              <p><span className="font-bold">{language === "en" ? "Started: " : "البداية: "}</span><span dir="ltr" data-no-translate>{vendorDate(activationResult.startsAt)}</span></p>
+              {activationResult.days != null && activationResult.endsAt ? (
+                <p><span className="font-bold">{language === "en" ? "Stops automatically: " : "يتوقف تلقائياً: "}</span><span dir="ltr" data-no-translate>{vendorDate(activationResult.endsAt)}</span> (<span dir="ltr" data-no-translate>{activationResult.days}</span> {language === "en" ? "days" : "يوم"})</p>
+              ) : (
+                <p><span className="font-bold">{language === "en" ? "Mode: " : "النمط: "}</span>{language === "en" ? "Automatic, until you stop it" : "تلقائي حتى الإيقاف"}</p>
+              )}
             </div>
           </div>
           <button

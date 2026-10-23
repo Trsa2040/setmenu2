@@ -2448,6 +2448,65 @@ export const RequestBranchApprovalResponse = zod.object({
   updatedAt: zod.coerce.date().optional(),
 });
 
+export const GetOwnerBranchBillingParams = zod.object({
+  branchId: zod.coerce.number(),
+});
+
+export const GetOwnerBranchBillingResponse = zod.object({
+  branchId: zod.number(),
+  mode: zod.enum(["monthly_auto", "custom_days"]),
+  customDays: zod.number().nullable(),
+  dailyRateUsd: zod.number(),
+  currency: zod.enum(["USD"]),
+  nextInvoiceOn: zod.coerce.date(),
+  currentMonthDays: zod.number(),
+  currentMonthAmount: zod.number(),
+  activeSession: zod
+    .object({
+      id: zod.number(),
+      mode: zod.enum(["monthly_auto", "custom_days"]),
+      startsOn: zod.coerce.date(),
+      endsOn: zod.coerce.date().nullable(),
+      daysUsed: zod.number(),
+    })
+    .nullable(),
+});
+
+export const UpdateOwnerBranchBillingParams = zod.object({
+  branchId: zod.coerce.number(),
+});
+
+export const updateOwnerBranchBillingBodyCustomDaysMax = 365;
+
+export const UpdateOwnerBranchBillingBody = zod.object({
+  mode: zod.enum(["monthly_auto", "custom_days"]),
+  customDays: zod
+    .number()
+    .min(1)
+    .max(updateOwnerBranchBillingBodyCustomDaysMax)
+    .nullish(),
+});
+
+export const UpdateOwnerBranchBillingResponse = zod.object({
+  branchId: zod.number(),
+  mode: zod.enum(["monthly_auto", "custom_days"]),
+  customDays: zod.number().nullable(),
+  dailyRateUsd: zod.number(),
+  currency: zod.enum(["USD"]),
+  nextInvoiceOn: zod.coerce.date(),
+  currentMonthDays: zod.number(),
+  currentMonthAmount: zod.number(),
+  activeSession: zod
+    .object({
+      id: zod.number(),
+      mode: zod.enum(["monthly_auto", "custom_days"]),
+      startsOn: zod.coerce.date(),
+      endsOn: zod.coerce.date().nullable(),
+      daysUsed: zod.number(),
+    })
+    .nullable(),
+});
+
 /**
  * @summary Owner extends or stops their own branch subscription
  */
@@ -2464,6 +2523,7 @@ export const UpdateOwnBranchSubscriptionBody = zod.object({
     .min(1)
     .max(updateOwnBranchSubscriptionBodyDaysMax)
     .optional(),
+  billingMode: zod.enum(["monthly_auto", "custom_days"]).optional(),
 });
 
 export const UpdateOwnBranchSubscriptionResponse = zod.object({
@@ -5148,6 +5208,15 @@ export const MarkMessageReadResponse = zod.object({
   createdAt: zod.coerce.date(),
 });
 
+export const DownloadOwnerInvoicePdfParams = zod.object({
+  type: zod.enum(["subscription", "ad"]),
+  invoiceId: zod.coerce.number(),
+});
+
+export const DownloadOwnerInvoicePdfQueryParams = zod.object({
+  language: zod.enum(["ar", "en"]).optional(),
+});
+
 /**
  * @summary List all invoices (subscription + ad) for the owner's branches
  */
@@ -5195,6 +5264,13 @@ export const ListOwnerInvoicesResponseItem = zod.object({
     .string()
     .nullish()
     .describe("Ad title (only set for ad invoice type)"),
+  invoiceNumber: zod.string().optional(),
+  issueDate: zod.coerce.date().optional(),
+  periodStart: zod.coerce.date().nullish(),
+  periodEnd: zod.coerce.date().nullish(),
+  usageDays: zod.number().nullish(),
+  dailyRateUsd: zod.number().nullish(),
+  currency: zod.enum(["USD"]).optional(),
 });
 export const ListOwnerInvoicesResponse = zod.array(
   ListOwnerInvoicesResponseItem,

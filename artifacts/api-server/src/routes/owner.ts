@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import bcrypt from "bcrypt";
-import { adsTable, adInvoicesTable, adminAuditLogTable, agreementsTable, branchMessagesTable, citiesTable, companySettingsTable, db, menuItemsTable, pool, mealPackagesTable, ownerAccountsTable, ownerToAdminMessagesTable, restaurantAnalyticsTable, restaurantAnalyticsDailyTable, restaurantImagesTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
+import { adsTable, adInvoicesTable, adminAuditLogTable, agreementsTable, billingSessionsTable, monthlyBillingInvoicesTable, branchMessagesTable, citiesTable, companySettingsTable, db, menuItemsTable, pool, mealPackagesTable, ownerAccountsTable, ownerToAdminMessagesTable, restaurantAnalyticsTable, restaurantAnalyticsDailyTable, restaurantImagesTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import {
   ChangeOwnerPasswordBody,
   CreateOwnerAdBody,
@@ -28,6 +28,8 @@ import { isManagedPdfObjectPath } from "../lib/pdfUploadValidation";
 import { parseBranchTranslations } from "../lib/branchTranslations";
 import { validateRegulatoryDocument } from "../lib/regulatoryDocuments";
 import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
+import { BillingError, updateUsageSubscription } from "../lib/usage-billing";
+import { businessDate } from "../lib/billing-calendar";
 
 const router: IRouter = Router();
 
@@ -1616,54 +1618,28 @@ router.patch("/owner/branches/:branchId/subscription", ownerSessionOnly, async (
 
   const todayStr = new Date().toISOString().slice(0, 10);
 
-  if (body.data.action === "extend") {
-    if (branch.approvalStatus !== "approved") {
-      res.status(409).json({ error: "لا يمكن تفعيل الاشتراك قبل الموافقة على المنشأة" }); return;
-    }
-    const attachmentsError = await subscriptionRequirementsError(branch);
-    if (attachmentsError) { res.status(400).json({ error: attachmentsError }); return; }
-    // Reject if subscription is still genuinely active (status=active and not yet expired)
-    if (branch.subscriptionStatus === "active" && branch.subscriptionEndsAt) {
-      const endsAtMs = new Date(branch.subscriptionEndsAt).getTime();
-      if (!isNaN(endsAtMs) && branch.subscriptionEndsAt.slice(0, 10) >= todayStr) {
-        res.status(409).json({ error: "الاشتراك نشط بالفعل ولم ينته بعد. لا يمكن إرسال طلب تجديد حتى قرب انتهاء الاشتراك الحالي." });
-        return;
-      }
-    }
-    // Guard against duplicate pending subscription requests
-    const [existingPending] = await db
-      .select({ id: subscriptionInvoicesTable.id })
-      .from(subscriptionInvoicesTable)
-      .where(and(eq(subscriptionInvoicesTable.restaurantId, branchId), eq(subscriptionInvoicesTable.status, "pending")))
-      .limit(1);
-    if (existingPending) {
-      res.status(409).json({ error: "يوجد طلب تجديد اشتراك قيد المراجعة. يرجى انتظار معالجة الطلب الحالي." });
-      return;
-    }
-
-    const days = body.data.days && body.data.days > 0 ? Math.min(body.data.days, 365) : 30;
-    const endsPreview = new Date(`${todayStr}T00:00:00.000Z`);
-    endsPreview.setUTCDate(endsPreview.getUTCDate() + days - 1);
-    const endsPreviewStr = endsPreview.toISOString().slice(0, 10);
-    await db.transaction(async (tx) => {
-      await tx.update(restaurantsTable)
-        .set({ subscriptionStatus: "active", subscriptionEndsAt: endsPreviewStr, updatedAt: new Date() })
-        .where(eq(restaurantsTable.id, branchId));
-      await tx.insert(subscriptionInvoicesTable).values({
-        restaurantId: branchId,
-        amount: days * DAILY_SUBSCRIPTION_PRICE_USD,
-        dueDate: todayStr,
-        notes: `اشتراك يومي بالدولار | السعر: ${DAILY_SUBSCRIPTION_PRICE_USD} USD | الأيام: ${days} | يبدأ: ${todayStr} | ينتهي: ${endsPreviewStr}`,
-        status: "pending",
+  const [usageSession] = await db.select({ id: billingSessionsTable.id }).from(billingSessionsTable)
+    .where(eq(billingSessionsTable.branchId, branchId)).limit(1);
+  if (body.data.action === "extend" || usageSession) {
+    try {
+      const updated = await updateUsageSubscription(branchId, req.session.ownerAccountId!, body.data.action, body.data.billingMode, body.data.days);
+      await logAudit(req, body.data.action === "extend" ? "owner_subscription_extend_request" : "owner_subscription_stop", {
+        targetType: "restaurant", targetId: branchId, targetName: updated.name,
+        details: `فوترة شهرية لاحقة حسب الاستخدام الفعلي — ${body.data.action}`,
       });
-    });
-    await logAudit(req, "owner_subscription_extend_request", {
-      targetType: "restaurant",
-      targetId: branchId,
-      targetName: branch.name,
-      details: `تفعيل اشتراك ذاتي — ${days} يوم — ${days * DAILY_SUBSCRIPTION_PRICE_USD} USD`,
-    });
-  } else if (body.data.action === "stop") {
+      res.json({
+        id: updated.id, name: updated.name, kind: updated.kind, cityId: updated.cityId,
+        approvalStatus: updated.approvalStatus, subscriptionStatus: updated.subscriptionStatus, subscriptionEndsAt: updated.subscriptionEndsAt,
+      });
+    } catch (error) {
+      if (error instanceof BillingError) { res.status(error.status).json({ error: error.message }); return; }
+      throw error;
+    }
+    return;
+  }
+
+  // Legacy prepaid subscriptions retain their original early-stop reconciliation.
+  if (body.data.action === "stop") {
     await db.transaction(async (tx) => {
       const [currentInvoice] = await tx.select()
         .from(subscriptionInvoicesTable)
@@ -2318,14 +2294,24 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
   const fetchSub = typeFilter !== "ad";
   const fetchAd  = typeFilter !== "subscription";
 
-  // Cap per-type at a generous limit to avoid unbounded memory; real pagination happens after merge
-  const perTypeCap = Math.min((invOffset + invLimit) * 5 + 200, 2000);
+  // Filter before merging so deep pagination and status filters never lose older invoices.
+  const perTypeCap = invOffset + invLimit;
+  const filterToday = businessDate();
+  const subWhere = and(inArray(subscriptionInvoicesTable.restaurantId, branchIds),
+    statusFilter === "overdue" ? and(eq(subscriptionInvoicesTable.status, "pending"), sql`${subscriptionInvoicesTable.dueDate} < ${filterToday}`)
+      : statusFilter ? eq(subscriptionInvoicesTable.status, statusFilter) : undefined);
+  const adWhere = and(inArray(adInvoicesTable.restaurantId, branchIds),
+    statusFilter === "overdue" ? and(eq(adInvoicesTable.status, "pending"), sql`${adInvoicesTable.dueDate} < ${filterToday}`)
+      : statusFilter ? eq(adInvoicesTable.status, statusFilter) : undefined);
   const [subInvoices, adInvs] = await Promise.all([
-    fetchSub ? db.select().from(subscriptionInvoicesTable).where(inArray(subscriptionInvoicesTable.restaurantId, branchIds)).orderBy(desc(subscriptionInvoicesTable.createdAt)).limit(perTypeCap) : Promise.resolve([]),
-    fetchAd  ? db.select({ id: adInvoicesTable.id, adId: adInvoicesTable.adId, restaurantId: adInvoicesTable.restaurantId, amount: adInvoicesTable.amount, status: adInvoicesTable.status, dueDate: adInvoicesTable.dueDate, paidAt: adInvoicesTable.paidAt, notes: adInvoicesTable.notes, createdAt: adInvoicesTable.createdAt, adTitle: adsTable.title }).from(adInvoicesTable).innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId)).where(inArray(adInvoicesTable.restaurantId, branchIds)).orderBy(desc(adInvoicesTable.createdAt)).limit(perTypeCap) : Promise.resolve([] as { id: number; adId: number; restaurantId: number; amount: number; status: string; dueDate: unknown; paidAt: unknown; notes: string | null; createdAt: Date; adTitle: string }[]),
+    fetchSub ? db.select().from(subscriptionInvoicesTable).where(subWhere).orderBy(desc(subscriptionInvoicesTable.createdAt), desc(subscriptionInvoicesTable.id)).limit(perTypeCap) : Promise.resolve([]),
+    fetchAd  ? db.select({ id: adInvoicesTable.id, adId: adInvoicesTable.adId, restaurantId: adInvoicesTable.restaurantId, amount: adInvoicesTable.amount, status: adInvoicesTable.status, dueDate: adInvoicesTable.dueDate, paidAt: adInvoicesTable.paidAt, notes: adInvoicesTable.notes, createdAt: adInvoicesTable.createdAt, adTitle: adsTable.title }).from(adInvoicesTable).innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId)).where(adWhere).orderBy(desc(adInvoicesTable.createdAt), desc(adInvoicesTable.id)).limit(perTypeCap) : Promise.resolve([] as { id: number; adId: number; restaurantId: number; amount: number; status: string; dueDate: unknown; paidAt: unknown; notes: string | null; createdAt: Date; adTitle: string }[]),
   ]);
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = businessDate();
+  const invoicePeriods = subInvoices.length ? await db.select().from(monthlyBillingInvoicesTable)
+    .where(inArray(monthlyBillingInvoicesTable.invoiceId, subInvoices.map(i => i.id))) : [];
+  const periodByInvoice = new Map(invoicePeriods.map(period => [period.invoiceId, period]));
   const combined = [
     ...subInvoices.map((i) => ({
       id: i.id,
@@ -2340,6 +2326,13 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
       createdAt: i.createdAt,
       adId: null,
       adTitle: null,
+      invoiceNumber: `SM-SUB-${String(i.id).padStart(6, "0")}`,
+      issueDate: periodByInvoice.get(i.id)?.issueDate ?? businessDate(i.createdAt),
+      periodStart: periodByInvoice.get(i.id)?.periodStart ?? null,
+      periodEnd: periodByInvoice.get(i.id)?.periodEnd ?? null,
+      usageDays: periodByInvoice.get(i.id)?.usageDays ?? null,
+      dailyRateUsd: periodByInvoice.get(i.id)?.dailyRateUsd ?? null,
+      currency: "USD",
     })),
     ...adInvs.map((i) => ({
       id: i.id,
@@ -2354,8 +2347,11 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
       createdAt: i.createdAt,
       adId: i.adId ?? null,
       adTitle: "adTitle" in i ? (i.adTitle as string | null) : null,
+      invoiceNumber: `SM-AD-${String(i.id).padStart(6, "0")}`,
+      issueDate: businessDate(i.createdAt),
+      periodStart: null, periodEnd: null, usageDays: null, dailyRateUsd: null, currency: "USD",
     })),
-  ].sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
+  ].sort((a, b) => Number(b.createdAt) - Number(a.createdAt) || b.id - a.id || a.type.localeCompare(b.type));
 
   // Apply status filter (including derived 'overdue' = pending past due date)
   const filtered = statusFilter
@@ -2364,7 +2360,11 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
       : combined.filter((i) => i.status === statusFilter)
     : combined;
 
-  res.setHeader("X-Total-Count", String(filtered.length));
+  const [subCount, adCount] = await Promise.all([
+    fetchSub ? db.select({ total: count() }).from(subscriptionInvoicesTable).where(subWhere) : Promise.resolve([{ total: 0 }]),
+    fetchAd ? db.select({ total: count() }).from(adInvoicesTable).where(adWhere) : Promise.resolve([{ total: 0 }]),
+  ]);
+  res.setHeader("X-Total-Count", String(subCount[0].total + adCount[0].total));
   res.json(filtered.slice(invOffset, invOffset + invLimit));
 });
 

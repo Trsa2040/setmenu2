@@ -622,12 +622,83 @@ export interface OwnerBranchAnalytics {
   daily: OwnerBranchAnalyticsDailyItem[];
 }
 
+export type BranchBillingPreferencesMode =
+  (typeof BranchBillingPreferencesMode)[keyof typeof BranchBillingPreferencesMode];
+
+export const BranchBillingPreferencesMode = {
+  monthly_auto: "monthly_auto",
+  custom_days: "custom_days",
+} as const;
+
+export interface BranchBillingPreferences {
+  mode: BranchBillingPreferencesMode;
+  /**
+   * @minimum 1
+   * @maximum 365
+   * @nullable
+   */
+  customDays?: number | null;
+}
+
+export type BillingSessionMode =
+  (typeof BillingSessionMode)[keyof typeof BillingSessionMode];
+
+export const BillingSessionMode = {
+  monthly_auto: "monthly_auto",
+  custom_days: "custom_days",
+} as const;
+
+export interface BillingSession {
+  id: number;
+  mode: BillingSessionMode;
+  startsOn: string;
+  /** @nullable */
+  endsOn: string | null;
+  daysUsed: number;
+}
+
+export type BranchBillingMode =
+  (typeof BranchBillingMode)[keyof typeof BranchBillingMode];
+
+export const BranchBillingMode = {
+  monthly_auto: "monthly_auto",
+  custom_days: "custom_days",
+} as const;
+
+export type BranchBillingCurrency =
+  (typeof BranchBillingCurrency)[keyof typeof BranchBillingCurrency];
+
+export const BranchBillingCurrency = {
+  USD: "USD",
+} as const;
+
+export interface BranchBilling {
+  branchId: number;
+  mode: BranchBillingMode;
+  /** @nullable */
+  customDays: number | null;
+  dailyRateUsd: number;
+  currency: BranchBillingCurrency;
+  nextInvoiceOn: string;
+  currentMonthDays: number;
+  currentMonthAmount: number;
+  activeSession: BillingSession | null;
+}
+
 export type UpdateOwnBranchSubscriptionRequestAction =
   (typeof UpdateOwnBranchSubscriptionRequestAction)[keyof typeof UpdateOwnBranchSubscriptionRequestAction];
 
 export const UpdateOwnBranchSubscriptionRequestAction = {
   extend: "extend",
   stop: "stop",
+} as const;
+
+export type UpdateOwnBranchSubscriptionRequestBillingMode =
+  (typeof UpdateOwnBranchSubscriptionRequestBillingMode)[keyof typeof UpdateOwnBranchSubscriptionRequestBillingMode];
+
+export const UpdateOwnBranchSubscriptionRequestBillingMode = {
+  monthly_auto: "monthly_auto",
+  custom_days: "custom_days",
 } as const;
 
 export interface UpdateOwnBranchSubscriptionRequest {
@@ -637,6 +708,7 @@ export interface UpdateOwnBranchSubscriptionRequest {
    * @maximum 365
    */
   days?: number;
+  billingMode?: UpdateOwnBranchSubscriptionRequestBillingMode;
 }
 
 export interface OwnerProfile {
@@ -1421,6 +1493,13 @@ export const OwnerInvoiceItemType = {
   ad: "ad",
 } as const;
 
+export type OwnerInvoiceItemCurrency =
+  (typeof OwnerInvoiceItemCurrency)[keyof typeof OwnerInvoiceItemCurrency];
+
+export const OwnerInvoiceItemCurrency = {
+  USD: "USD",
+} as const;
+
 export interface OwnerInvoiceItem {
   id: number;
   type: OwnerInvoiceItemType;
@@ -1436,6 +1515,17 @@ export interface OwnerInvoiceItem {
   adId?: number | null;
   /** Ad title (only set for ad invoice type) */
   adTitle?: string | null;
+  invoiceNumber?: string;
+  issueDate?: string;
+  /** @nullable */
+  periodStart?: string | null;
+  /** @nullable */
+  periodEnd?: string | null;
+  /** @nullable */
+  usageDays?: number | null;
+  /** @nullable */
+  dailyRateUsd?: number | null;
+  currency?: OwnerInvoiceItemCurrency;
 }
 
 export interface OwnerToAdminMessage {
@@ -2666,6 +2756,18 @@ export type MarkAllMessagesReadParams = {
 export type MarkAllMessagesRead200 = {
   updated?: number;
 };
+
+export type DownloadOwnerInvoicePdfParams = {
+  language?: DownloadOwnerInvoicePdfLanguage;
+};
+
+export type DownloadOwnerInvoicePdfLanguage =
+  (typeof DownloadOwnerInvoicePdfLanguage)[keyof typeof DownloadOwnerInvoicePdfLanguage];
+
+export const DownloadOwnerInvoicePdfLanguage = {
+  ar: "ar",
+  en: "en",
+} as const;
 
 export type ListOwnerInvoicesParams = {
   /**

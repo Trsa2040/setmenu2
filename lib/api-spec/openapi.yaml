@@ -1010,6 +1010,40 @@ paths:
           description: Branch is not in draft status
         "403":
           description: Branch does not belong to this owner
+  /owner/branches/{branchId}/billing:
+    get:
+      operationId: getOwnerBranchBilling
+      tags: [restaurants]
+      parameters:
+        - in: path
+          name: branchId
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Billing preferences and current usage
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BranchBilling" }
+    patch:
+      operationId: updateOwnerBranchBilling
+      tags: [restaurants]
+      parameters:
+        - in: path
+          name: branchId
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BranchBillingPreferences" }
+      responses:
+        "200":
+          description: Saved preferences; apply to the next activation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BranchBilling" }
   /owner/branches/{branchId}/subscription:
     patch:
       operationId: updateOwnBranchSubscription
@@ -2744,6 +2778,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BranchMessage"
+  /owner/invoices/{type}/{invoiceId}/pdf:
+    get:
+      operationId: downloadOwnerInvoicePdf
+      tags: [restaurants]
+      parameters:
+        - in: path
+          name: type
+          required: true
+          schema: { type: string, enum: [subscription, ad] }
+        - in: path
+          name: invoiceId
+          required: true
+          schema: { type: integer }
+        - in: query
+          name: language
+          schema: { type: string, enum: [ar, en] }
+      responses:
+        "200":
+          description: Authorized invoice PDF
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "404":
+          description: Invoice not found or not owned
   /owner/invoices:
     get:
       operationId: listOwnerInvoices
@@ -4203,6 +4261,42 @@ components:
                 type: integer
             required: [day, visitClicks, callClicks, locationClicks, shareClicks]
       required: [from, to, lifetime, daily]
+    BranchBillingPreferences:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum: [monthly_auto, custom_days]
+        customDays:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 365
+      required: [mode]
+    BillingSession:
+      type: object
+      properties:
+        id: { type: integer }
+        mode: { type: string, enum: [monthly_auto, custom_days] }
+        startsOn: { type: string, format: date }
+        endsOn: { type: [string, "null"], format: date }
+        daysUsed: { type: integer }
+      required: [id, mode, startsOn, endsOn, daysUsed]
+    BranchBilling:
+      type: object
+      properties:
+        branchId: { type: integer }
+        mode: { type: string, enum: [monthly_auto, custom_days] }
+        customDays: { type: [integer, "null"] }
+        dailyRateUsd: { type: integer }
+        currency: { type: string, enum: [USD] }
+        nextInvoiceOn: { type: string, format: date }
+        currentMonthDays: { type: integer }
+        currentMonthAmount: { type: integer }
+        activeSession:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/BillingSession"
+      required: [branchId, mode, customDays, dailyRateUsd, currency, nextInvoiceOn, currentMonthDays, currentMonthAmount, activeSession]
     UpdateOwnBranchSubscriptionRequest:
       type: object
       properties:
@@ -4213,6 +4307,9 @@ components:
           type: integer
           minimum: 1
           maximum: 365
+        billingMode:
+          type: string
+          enum: [monthly_auto, custom_days]
       required: [action]
     OwnerProfile:
       type: object
@@ -5424,6 +5521,24 @@ components:
           type: string
           nullable: true
           description: Ad title (only set for ad invoice type)
+        invoiceNumber:
+          type: string
+        issueDate:
+          type: string
+          format: date
+        periodStart:
+          type: [string, "null"]
+          format: date
+        periodEnd:
+          type: [string, "null"]
+          format: date
+        usageDays:
+          type: [integer, "null"]
+        dailyRateUsd:
+          type: [integer, "null"]
+        currency:
+          type: string
+          enum: [USD]
       required: [id, type, restaurantId, restaurantName, amount, status, dueDate, createdAt]
     OwnerToAdminMessage:
       type: object
