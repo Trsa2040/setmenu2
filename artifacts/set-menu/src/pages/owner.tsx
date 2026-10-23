@@ -1338,7 +1338,9 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   const { data: cities } = useListCities();
   const { toast } = useToast();
   const tomorrow = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })();
-  const [subscriptionDays, setSubscriptionDays] = useState(30);
+  const [selectedSubscriptionDays, setSelectedSubscriptionDays] = useState<{ branchId: number; days: number | "" }>({ branchId: 0, days: "" });
+  const subscriptionDays = selectedSubscriptionDays.branchId === restaurantId ? selectedSubscriptionDays.days : "";
+  const [subscriptionClock, setSubscriptionClock] = useState(() => new Date());
   const [confirmPending, setConfirmPending] = useState(false);
   const [activationResult, setActivationResult] = useState<{ startsAt: string; endsAt: string; days: number } | null>(null);
   const subscriptionDailyRate = 10;
@@ -1346,6 +1348,20 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
     setConfirmPending(false);
     setActivationResult(null);
   }, [restaurantId]);
+  useEffect(() => {
+    const refreshSubscriptionClock = () => {
+      const now = new Date();
+      setSubscriptionClock(previous =>
+        previous.toDateString() === now.toDateString() ? previous : now
+      );
+    };
+    const interval = window.setInterval(refreshSubscriptionClock, 60_000);
+    window.addEventListener("focus", refreshSubscriptionClock);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshSubscriptionClock);
+    };
+  }, []);
 
   const commitSubscriptionResult = async (updated: SubscriptionSnapshot) => {
     updateBranchSubscription(updated.id, {
@@ -1570,7 +1586,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   const isRejected        = restaurant.approvalStatus === "rejected";
   const isPendingApproval = restaurant.approvalStatus === "pending";
   const isNotApproved     = restaurant.approvalStatus !== "approved";
-  const isReallyActive    = isActive && !!restaurant.subscriptionEndsAt && subscriptionDaysLeft(restaurant.subscriptionEndsAt) >= 0;
+  const isReallyActive    = isActive && !!restaurant.subscriptionEndsAt && subscriptionDaysLeft(restaurant.subscriptionEndsAt, subscriptionClock) >= 0;
 
   /* ── Header card (shared between wizard and normal dashboard) ── */
   const headerEl = (
@@ -1631,7 +1647,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
             </div>
           </div>
           {isActive && !isPendingApproval && restaurant.subscriptionEndsAt && (() => {
-            const daysLeft = subscriptionDaysLeft(restaurant.subscriptionEndsAt);
+            const daysLeft = subscriptionDaysLeft(restaurant.subscriptionEndsAt, subscriptionClock);
             const isExpired = daysLeft < 0;
             return (
               <div className="text-xs text-muted-foreground border-r border-border pr-4 mr-1">
@@ -1655,18 +1671,37 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
             </div>
           )}
           <div className="flex items-center gap-1.5 border-r border-border pr-4 mr-1">
-            <input
-              type="number"
-              min={1}
-              max={365}
-              value={subscriptionDays}
-              onChange={(e) => setSubscriptionDays(Math.min(365, Math.max(1, Number(e.target.value) || 1)))}
-              disabled={isPendingApproval}
-              className="h-9 w-12 rounded-xl border-2 border-border bg-white px-1 text-center text-xs font-black focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50"
-              title="عدد أيام الاشتراك (حتى 365 يومًا)"
-            />
+            {isReallyActive ? (
+              <span dir="ltr" data-no-translate className="min-w-12 text-center text-xs font-black" title="الأيام المتبقية في الاشتراك">
+                {restaurant.subscriptionEndsAt ? subscriptionDaysLeft(restaurant.subscriptionEndsAt, subscriptionClock) : "—"}
+              </span>
+            ) : (
+              <input
+                type="number"
+                min={1}
+                max={365}
+                lang="en"
+                dir="ltr"
+                inputMode="numeric"
+                data-no-translate
+                value={subscriptionDays}
+                onChange={(e) => setSelectedSubscriptionDays({
+                  branchId: restaurantId,
+                  days: e.target.value === "" ? "" : Math.min(365, Math.max(1, Number(e.target.value) || 1)),
+                })}
+                disabled={isPendingApproval || updateOwnSubscription.isPending}
+                className="h-9 w-14 rounded-xl border-2 border-border bg-white px-1 text-center text-xs font-black focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50"
+                placeholder="—"
+                aria-label="عدد أيام الاشتراك المطلوب"
+                title="حدد عدد أيام الاشتراك (حتى 365 يومًا)"
+              />
+            )}
             <button
               onClick={() => {
+                if (subscriptionDays === "") {
+                  toast({ variant: "destructive", title: t("خطأ"), description: "يرجى تحديد عدد أيام الاشتراك قبل التفعيل." });
+                  return;
+                }
                 if (!restaurant.logoUrl || !restaurant.commercialRegImageUrl?.endsWith(".pdf") || !restaurant.shopLicenseImageUrl?.endsWith(".pdf")) {
                   toast({ variant: "destructive", title: t("خطأ"), description: t("يرجى رفع الشعار، السجل التجاري (PDF)، ورخصة المحل (PDF) قبل تفعيل الاشتراك.") });
                   return;
@@ -1702,7 +1737,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
       </div>
 
       {/* ── Step 1: Confirm subscription request ── */}
-      {confirmPending && !activationResult && (
+      {confirmPending && subscriptionDays !== "" && !activationResult && (
         <div className="rounded-2xl border-2 border-amber-200 bg-amber-50 p-5 flex items-start gap-4 animate-in fade-in slide-in-from-bottom-2 duration-300" dir="rtl">
           <div className="w-11 h-11 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
             <Bell className="h-5 w-5 text-amber-600" />
@@ -1756,7 +1791,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                           setActivationResult({
                             startsAt: new Date().toISOString(),
                             endsAt: updated.subscriptionEndsAt,
-                            days: variables.data.days ?? 30,
+                            days: variables.data.days ?? subscriptionDays,
                           });
                         }
                         toast({ title: language === "en" ? "Subscription activated successfully!" : "تم تفعيل الاشتراك بنجاح!" });
