@@ -4,7 +4,7 @@ description: How admin authentication, roles, and audit logging work in Set Menu
 ---
 
 ## Admin accounts table
-`set_menu_admin_accounts` — stores all staff accounts. Password stored in plaintext (same pattern as owner_accounts). Default super admin seeded: `admin@setmenu.app` / `Admin@2026`.
+Credentials must not be recorded in project memory. Inspect current authentication code when working on account access; do not rely on historical seed-account assumptions.
 
 ## Roles
 `super_admin` | `verifier` | `finance_manager` | `ads_specialist` | `support_agent`

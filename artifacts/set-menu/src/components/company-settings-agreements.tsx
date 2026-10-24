@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Building2, ExternalLink, FileSignature, Pencil, Plus, Printer, Save, Trash2, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { adminDate, adminDateTime } from "@/lib/admin-format";
 import {
   getGetAdminCompanySettingsQueryKey,
   getGetAdminOverviewQueryKey,
@@ -207,10 +208,10 @@ function printAgreement(agreement: Agreement): void {
     ["تاريخ النهاية", agreement.endDate],
     ["الخطة / الباقة", agreement.subscriptionPlan],
     ["المبلغ (USD)", agreement.amountSar],
-    ["تاريخ التوقيع", agreement.signedAt ? new Date(agreement.signedAt).toLocaleString("ar-SA") : null],
+    ["تاريخ التوقيع", agreement.signedAt ? adminDateTime(agreement.signedAt) : null],
     ["اسم الموقّع", agreement.signedByName],
     ["صفة الموقّع", agreement.signedByTitle],
-    ["تاريخ قبول التسجيل", agreement.acceptedAt ? new Date(agreement.acceptedAt).toLocaleString("ar-SA") : null],
+    ["تاريخ قبول التسجيل", agreement.acceptedAt ? adminDateTime(agreement.acceptedAt) : null],
     ["إصدار الشروط المقبول", agreement.acceptedTermsVersion],
   ].filter(([label, value]) => value !== null && value !== undefined && value !== "" && !(isRegistration && registrationHiddenLabels.has(String(label))));
 
@@ -255,7 +256,7 @@ function printAgreement(agreement: Agreement): void {
   <table><tbody>${rows.map(([label, value]) => `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join("")}</tbody></table>
   ${sections.map(([title, value]) => `<section><h2>${escapeHtml(title)}</h2><p>${escapeHtml(value)}</p></section>`).join("")}
   ${agreement.documentUrl ? `<section><h2>مرجع المستند</h2><p>${escapeHtml(agreement.documentUrl)}</p></section>` : ""}
-  <footer>طُبع من لوحة إدارة Set Menu في ${escapeHtml(new Date().toLocaleString("ar-SA"))}</footer>
+  <footer>طُبع من لوحة إدارة Set Menu في ${escapeHtml(adminDateTime(new Date()))}</footer>
   <script>window.addEventListener("load", () => { window.print(); });</script>
 </body>
 </html>`);
@@ -718,7 +719,7 @@ export function CompanySettingsAndAgreementsTab({
                       </td>
                       <td className="px-4 py-3">{isRegistration ? "موافقة شروط التسجيل" : agreement.agreementType}</td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">{agreement.startDate} {agreement.endDate ? `— ${agreement.endDate}` : "— مفتوحة"}</td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">{agreement.acceptedAt ? <span>الإصدار {agreement.acceptedTermsVersion ?? "—"}<br />{new Date(agreement.acceptedAt).toLocaleDateString("ar-SA")}</span> : "—"}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">{agreement.acceptedAt ? <span>الإصدار {agreement.acceptedTermsVersion ?? "—"}<br />{adminDate(agreement.acceptedAt)}</span> : "—"}</td>
                       <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-black ${statusClasses[agreement.status]}`}>{statusLabel(agreement)}</span></td>
                       <td className="px-4 py-3">
                         {agreement.documentUrl ? <a href={agreement.documentUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="h-3.5 w-3.5" />فتح</a> : <span className="text-xs text-muted-foreground">—</span>}
@@ -755,7 +756,7 @@ export function CompanySettingsAndAgreementsTab({
                 {editingAgreement?.acceptedAt && (
                   <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
                     <h4 className="font-black text-sm text-emerald-900">توثيق قبول اتفاقية التسجيل</h4>
-                    <p className="mt-1 text-xs leading-5 text-emerald-800">تمت الموافقة على الإصدار {editingAgreement.acceptedTermsVersion ?? "—"} في {new Date(editingAgreement.acceptedAt).toLocaleString("ar-SA")}.</p>
+                    <p className="mt-1 text-xs leading-5 text-emerald-800">تمت الموافقة على الإصدار {editingAgreement.acceptedTermsVersion ?? "—"} في {adminDateTime(editingAgreement.acceptedAt)}.</p>
                     <div className="mt-3 grid grid-cols-1 gap-2 text-xs text-emerald-900 md:grid-cols-2">
                       <span>عنوان IP: {editingAgreement.acceptedIp ?? "—"}</span>
                       <span className="truncate">المتصفح: {editingAgreement.acceptedUserAgent ?? "—"}</span>

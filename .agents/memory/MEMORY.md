@@ -36,3 +36,4 @@
 - [Owner deletion policy](owner-deletion-policy.md) — confirmed archiving is separate from email-gated review; never require approving an unverified registration to delete it.
 - [Vendor billing policy](vendor-billing-policy.md) — subscriptions are free with no new subscription invoices; automatic mode remains explicit and historical invoices are preserved.
 - [Arabic invoice PDFs](arabic-invoice-pdf.md) — verify shaping visually; do not force RTL after jsPDF Arabic processing.
+- [Central admin priorities](admin-dashboard-priorities.md) — operational review comes before finance; preserve secondary capabilities and use Western digits/Gregorian dates.

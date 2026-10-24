@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ShieldCheck, Lock, UserPlus, FileText, CheckCircle, XCircle, Trash2, Edit, KeyRound, X, Users, Store, Eye, RefreshCw, Ban, MessageSquare, Send, Pencil, Save, MapPin, Plus, DollarSign, Download, Globe2 } from "lucide-react";
 import { ACTION_LABELS, ROLE_LABELS, apiErrorMsg, syncApiErrorMsg, checkPasswordStrength } from "./admin-constants";
 import { cn } from "@/lib/utils";
+import { adminDate, adminDateTime } from "@/lib/admin-format";
 import {
   useAdminLogin,
   useListAdminStaff,
@@ -625,7 +626,7 @@ export function AuditTab() {
             {(logs ?? []).map((l) => (
               <TableRow key={l.id}>
                 <TableCell className="text-sm text-muted-foreground whitespace-nowrap" dir="ltr">
-                  {new Date(l.createdAt).toLocaleString("ar-SA")}
+                  {adminDateTime(l.createdAt)}
                 </TableCell>
                 <TableCell>
                   <div className="flex flex-col gap-0.5">
@@ -1060,7 +1061,7 @@ function OwnerDetailDialog({
                 { label: "الهاتف", value: owner.phone ?? "—" },
                 { label: "رقم السجل التجاري", value: owner.commercialRegNumber ?? "—" },
                 { label: "الرقم الضريبي", value: owner.vatNumber ?? "—" },
-                { label: "تاريخ التسجيل", value: new Date(owner.createdAt).toLocaleDateString("ar-SA") },
+                { label: "تاريخ التسجيل", value: adminDate(owner.createdAt) },
                 { label: "إجمالي الإيرادات المدفوعة", value: (owner as { totalRevenuePaid?: number }).totalRevenuePaid != null ? `$${Number((owner as { totalRevenuePaid?: number }).totalRevenuePaid).toLocaleString("en-US")}` : "—" },
               ].map((item) => (
                 <div key={item.label} className="rounded-xl bg-muted/40 p-3">
@@ -1129,7 +1130,7 @@ function OwnerDetailDialog({
                       <div key={inv.id} className="flex items-center justify-between gap-3 rounded-xl bg-muted/30 border px-4 py-2.5">
                         <div>
                           <p className="font-bold text-sm">SUB-{String(inv.id).padStart(4, "0")}</p>
-                          <p className="text-xs text-muted-foreground">استحقاق: {new Date(inv.dueDate).toLocaleDateString("ar-SA")}</p>
+                          <p className="text-xs text-muted-foreground">استحقاق: {adminDate(inv.dueDate)}</p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <span className="font-black text-sm">${inv.amount}</span>
@@ -1480,7 +1481,7 @@ export function OwnerAccountsTab({
                       : "—"}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                    {new Date(owner.createdAt).toLocaleDateString("ar-SA")}
+                    {adminDate(owner.createdAt)}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
@@ -1560,9 +1561,9 @@ export function OwnerAccountsTab({
                 : `سيُحذف حساب "${ownerPendingDeletion?.name ?? ""}" (${ownerPendingDeletion?.email ?? ""}) نهائياً ولا يمكن التراجع عن هذا الإجراء.`}
               {linkedRestaurantCount > 0 && (
                 <span className="mt-3 block space-y-1">
-                  <span className="block">١. أرشف المنشآت غير المؤرشفة من القائمة أدناه. الأرشيف يكون فارغاً إذا لم تُؤرشف أي منشأة بعد.</span>
-                  <span className="block">٢. احذف المنشآت المؤرشفة نهائياً من القائمة أدناه أو من الأرشيف. الأرشفة وحدها لا تكفي، والحذف النهائي لا يمكن التراجع عنه.</span>
-                  <span className="block">٣. عُد إلى الحسابات المشتركة وأعد حذف الحساب.</span>
+                  <span className="block">1. أرشف المنشآت غير المؤرشفة من القائمة أدناه. الأرشيف يكون فارغاً إذا لم تُؤرشف أي منشأة بعد.</span>
+                  <span className="block">2. احذف المنشآت المؤرشفة نهائياً من القائمة أدناه أو من الأرشيف. الأرشفة وحدها لا تكفي، والحذف النهائي لا يمكن التراجع عنه.</span>
+                  <span className="block">3. عُد إلى الحسابات المشتركة وأعد حذف الحساب.</span>
                 </span>
               )}
             </AlertDialogDescription>
