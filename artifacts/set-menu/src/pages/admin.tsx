@@ -135,7 +135,7 @@ function RestaurantInvoicesTab({ restaurantId, restaurantName, adminRole }: { re
   const { data: adInvoices, isLoading: adLoading } = useListAdInvoices({ restaurantId });
   const SUB_STATUS: Record<string, string> = { pending: "معلقة", paid: "مدفوعة", cancelled: "ملغية" };
   const SUB_STATUS_COLOR: Record<string, string> = { pending: "text-amber-700 bg-amber-50 border-amber-200", paid: "text-green-700 bg-green-50 border-green-200", cancelled: "text-gray-500 bg-gray-50 border-gray-200" };
-  const fmt = (d?: string | null) => d ? new Date(d).toLocaleDateString("ar-SA", { year: "numeric", month: "short", day: "numeric" }) : "—";
+  const fmt = (d?: string | null) => d ? new Date(d).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "short", day: "numeric" }) : "—";
   return (
     <div className="p-5 space-y-6">
       <div>
@@ -210,7 +210,7 @@ function buildInvoiceHTML(invoice: InvoicePDFData): string {
   const prefix = invoice.type === "AD" ? "AD" : "SUB";
   const invoiceNo = `${prefix}-${String(invoice.id).padStart(4, "0")}`;
   const fmt = (d: string | Date) =>
-    new Date(d).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" });
+    new Date(d).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" });
   const statusLabel =
     invoice.status === "paid" ? "مدفوعة" : invoice.status === "cancelled" ? "ملغاة" : "معلقة";
   const statusBg =
@@ -300,7 +300,7 @@ function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: 
   const invoiceNo = `SUB-${String(invoice.id).padStart(4, "0")}`;
   const statusLabel = invoice.status === "paid" ? "مدفوعة" : invoice.status === "cancelled" ? "ملغاة" : "معلقة";
   const statusColor = invoice.status === "paid" ? "#059669" : invoice.status === "cancelled" ? "#6b7280" : "#d97706";
-  const fmt = (d: string) => new Date(d).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" });
+  const fmt = (d: string) => new Date(d).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" });
 
   return (
     <>
@@ -1095,7 +1095,7 @@ function AdminRestaurantDetailPanel({
                     const days = Math.ceil((new Date(r.subscriptionEndsAt).getTime() - Date.now()) / 86_400_000);
                     return days < 0 ? "text-red-600" : days <= 7 ? "text-amber-600" : "text-muted-foreground";
                   })())}>
-                    · ينتهي {new Date(r.subscriptionEndsAt).toLocaleDateString("ar-SA")}
+                    · ينتهي {new Date(r.subscriptionEndsAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}
                   </span>
                 )}
               </p>
@@ -1327,8 +1327,8 @@ function AdminRestaurantDetailPanel({
                 )}
                 <InfoRow icon={Star}      label="التقييم"               value={`${parseFloat(r.rating).toFixed(1)} ⭐ (${r.ratingCount} تقييم)`} />
                 {isSuperAdmin && <RatingResetButton restaurantId={r.id} restaurantName={r.name} />}
-                <InfoRow icon={Calendar}  label="تاريخ التسجيل"         value={new Date(r.createdAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })} />
-                <InfoRow icon={Calendar}  label="انتهاء الاشتراك"       value={new Date(r.subscriptionEndsAt).toLocaleDateString("ar-SA", { year: "numeric", month: "long", day: "numeric" })} />
+                <InfoRow icon={Calendar}  label="تاريخ التسجيل"         value={new Date(r.createdAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" })} />
+                <InfoRow icon={Calendar}  label="انتهاء الاشتراك"       value={new Date(r.subscriptionEndsAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" })} />
                 <InfoRow icon={ShieldCheck} label="حالة الاشتراك" value={r.subscriptionStatus === "active" ? "نشط ✅" : r.subscriptionStatus === "expired" ? "منتهي ❌" : "غير نشط"} />
               </div>
 
@@ -1518,7 +1518,7 @@ function AdminRestaurantDetailPanel({
                       <div className="w-9 h-9 rounded-xl flex items-center justify-center mx-auto mb-2 text-teal-700 bg-teal-50">
                         <DollarSign className="h-4 w-4" />
                       </div>
-                      <p className="text-xl font-black text-teal-700">{Number((r as { totalPaidRevenue?: number }).totalPaidRevenue).toLocaleString("ar-SA")}</p>
+                      <p className="text-xl font-black text-teal-700">{Number((r as { totalPaidRevenue?: number }).totalPaidRevenue).toLocaleString("en-US")}</p>
                       <p className="text-xs text-muted-foreground">إيرادات مدفوعة (USD)</p>
                     </div>
                   )}
@@ -1626,7 +1626,7 @@ function AdminRestaurantDetailPanel({
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">الانتهاء</p>
-                    <p className="text-sm font-black">{new Date(r.subscriptionEndsAt).toLocaleDateString("ar-SA")}</p>
+                    <p className="text-sm font-black">{new Date(r.subscriptionEndsAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}</p>
                   </div>
                 </div>
                 <SubscriptionActivationControl
@@ -2689,8 +2689,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           const displayValue = kpi.format === "free" ? "مجاني" : kpi.format === "currency"
             ? `$${Number(kpi.value).toLocaleString("en-US")}`
             : kpi.format === "percent"
-            ? `${Number(kpi.value).toLocaleString("ar-SA")}%`
-            : Number(kpi.value).toLocaleString("ar-SA");
+            ? `${Number(kpi.value).toLocaleString("en-US")}%`
+            : Number(kpi.value).toLocaleString("en-US");
           const cardContent = (
             <CardContent className="p-4 flex items-center justify-between gap-3">
               <div className="min-w-0">
@@ -2860,7 +2860,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     <Badge variant="outline" className={`text-[10px] rounded-full px-2 ${r.approvalStatus === "approved" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : r.approvalStatus === "pending" ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-muted text-muted-foreground"}`}>
                       {r.approvalStatus === "approved" ? "معتمد" : r.approvalStatus === "pending" ? "معلق" : r.approvalStatus}
                     </Badge>
-                    <span className="text-[10px] text-muted-foreground">{new Date(r.createdAt).toLocaleDateString("ar-SA", { month: "short", day: "numeric" })}</span>
+                    <span className="text-[10px] text-muted-foreground">{new Date(r.createdAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { month: "short", day: "numeric" })}</span>
                   </div>
                 </div>
               ))}
@@ -2888,8 +2888,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     <div className="text-[10px] text-muted-foreground">{r.cityNameAr}</div>
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="text-xs font-bold flex items-center gap-1"><Eye className="h-3 w-3 text-primary" />{r.visitClicks.toLocaleString("ar-SA")}</div>
-                    <div className="text-[10px] text-muted-foreground flex items-center gap-1"><PhoneCall className="h-2.5 w-2.5" />{r.callClicks.toLocaleString("ar-SA")}</div>
+                    <div className="text-xs font-bold flex items-center gap-1"><Eye className="h-3 w-3 text-primary" />{r.visitClicks.toLocaleString("en-US")}</div>
+                    <div className="text-[10px] text-muted-foreground flex items-center gap-1"><PhoneCall className="h-2.5 w-2.5" />{r.callClicks.toLocaleString("en-US")}</div>
                   </div>
                 </div>
               ))}
@@ -3414,7 +3414,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                                   onClick={() => { setTab("subscription-invoices"); setSubInvoiceRestaurantId(String(restaurant.id)); setSubInvoiceSearch(""); }}
                                   title="عرض فواتير الاشتراك"
                                 >{badge.label}</button>
-                                {endsAt && <span className="block text-[10px] text-muted-foreground">{endsAt.toLocaleDateString("ar-SA")}</span>}
+                                {endsAt && <span className="block text-[10px] text-muted-foreground">{endsAt.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}</span>}
                               </div>
                             );
                           })()}
@@ -3438,7 +3438,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           </div>
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                          {restaurant.createdAt ? new Date(restaurant.createdAt).toLocaleDateString("ar-SA") : "—"}
+                          {restaurant.createdAt ? new Date(restaurant.createdAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn") : "—"}
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-col gap-2">
@@ -3577,7 +3577,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               </Table>
               {rows.length > 0 && (
                 <div className="px-4 py-2 border-t text-xs text-muted-foreground text-right">
-                  {rows.length !== allRows.length ? `${rows.length.toLocaleString("ar-SA")} من ${allRows.length.toLocaleString("ar-SA")} نتيجة` : `${rows.length.toLocaleString("ar-SA")} منشأة`}
+                  {rows.length !== allRows.length ? `${rows.length.toLocaleString("en-US")} من ${allRows.length.toLocaleString("en-US")} نتيجة` : `${rows.length.toLocaleString("en-US")} منشأة`}
                 </div>
               )}
             </div>
@@ -3853,8 +3853,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                          <div>{new Date(ad.startDate).toLocaleDateString("ar-SA")}</div>
-                          <div>← {new Date(ad.endDate).toLocaleDateString("ar-SA")}</div>
+                          <div>{new Date(ad.startDate).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}</div>
+                          <div>← {new Date(ad.endDate).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}</div>
                         </TableCell>
                         <TableCell className="font-black text-primary whitespace-nowrap">{ad.price} ر</TableCell>
                         <TableCell>
@@ -4015,10 +4015,10 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       <TableCell className="text-muted-foreground max-w-[140px] truncate">{inv.adTitle}</TableCell>
                       <TableCell className="font-black whitespace-nowrap">{Number.isFinite(Number(inv.amount)) ? `$${Number(inv.amount).toLocaleString("en-US")}` : "—"}</TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {(() => { const d = new Date(inv.dueDate); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })()}
+                        {(() => { const d = new Date(inv.dueDate); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn"); })()}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {inv.paidAt ? (() => { const d = new Date(inv.paidAt); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })() : "—"}
+                        {inv.paidAt ? (() => { const d = new Date(inv.paidAt); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn"); })() : "—"}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground max-w-[120px] truncate">{inv.notes || "—"}</TableCell>
                       <TableCell>
@@ -4321,13 +4321,13 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{inv.cityNameAr ?? "—"}</TableCell>
                       <TableCell className="font-black whitespace-nowrap">{Number.isFinite(Number(inv.amount)) ? `$${Number(inv.amount).toLocaleString("en-US")}` : "—"}</TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {(() => { const d = new Date(inv.dueDate); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })()}
+                        {(() => { const d = new Date(inv.dueDate); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn"); })()}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {inv.paidAt ? (() => { const d = new Date(inv.paidAt); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })() : "—"}
+                        {inv.paidAt ? (() => { const d = new Date(inv.paidAt); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn"); })() : "—"}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {inv.subscriptionEndsAt ? (() => { const d = new Date(inv.subscriptionEndsAt); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA"); })() : "—"}
+                        {inv.subscriptionEndsAt ? (() => { const d = new Date(inv.subscriptionEndsAt); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn"); })() : "—"}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground max-w-[120px] truncate">{inv.notes || "—"}</TableCell>
                       <TableCell>
@@ -4490,7 +4490,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         ) : <span className="text-muted-foreground text-xs">—</span>}
                       </TableCell>
                       <TableCell className="text-xs text-red-500 font-bold whitespace-nowrap">
-                        {new Date(r.deletedAt).toLocaleDateString("ar-SA", { year: "numeric", month: "short", day: "numeric" })}
+                        {new Date(r.deletedAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "short", day: "numeric" })}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
@@ -4624,7 +4624,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     )}
                     {acc.latestAt && (
                       <p className="text-[10px] text-muted-foreground/60 mt-0.5">
-                        {new Date(acc.latestAt).toLocaleDateString("ar-SA")}
+                        {new Date(acc.latestAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}
                       </p>
                     )}
                   </div>
@@ -4766,7 +4766,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           </div>
                           <div className={cn("flex items-center gap-1.5 px-1", msg.from === "admin" ? "justify-end" : "justify-start")}>
                             <span className="text-[10px] text-muted-foreground">
-                              {new Date(msg.createdAt).toLocaleDateString("ar-SA", { year: "numeric", month: "short", day: "numeric" })}
+                              {new Date(msg.createdAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "short", day: "numeric" })}
                             </span>
                             {msg.from === "admin" && (
                               msg.isRead
@@ -5195,7 +5195,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 <div className="rounded-xl bg-muted/40 p-3">
                   <div className="text-xs text-muted-foreground">الفترة</div>
                   <div className="font-bold">
-                    {new Date(previewAd.startDate).toLocaleDateString("ar-SA")} ← {new Date(previewAd.endDate).toLocaleDateString("ar-SA")}
+                    {new Date(previewAd.startDate).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")} ← {new Date(previewAd.endDate).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}
                   </div>
                 </div>
                 <div className="rounded-xl bg-muted/40 p-3">
