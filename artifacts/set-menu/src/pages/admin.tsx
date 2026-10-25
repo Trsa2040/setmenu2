@@ -1,4 +1,5 @@
 import React from "react";
+import { applyConfirmedInboxReads } from "@/lib/admin-inbox-cache";
 import {
   useGetAdminMe,
   useAdminLogout,
@@ -1757,7 +1758,31 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     { query: { queryKey: getListAdminInboxQueryKey(), refetchInterval: 30_000, refetchOnWindowFocus: true } },
   );
   const sendMessage = useSendAdminMessage();
-  const markInboxRead = useMarkInboxMessageRead();
+  const pendingInboxReads = React.useRef(new Set<number>());
+  const refreshInboxBadges = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: getListAdminInboxQueryKey() }),
+    queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }),
+  ]);
+  const markInboxRead = useMarkInboxMessageRead({
+    mutation: {
+      mutationKey: ["admin-inbox-read"],
+      onMutate: async () => {
+        await Promise.all([
+          queryClient.cancelQueries({ queryKey: getListAdminInboxQueryKey() }),
+          queryClient.cancelQueries({ queryKey: getGetAdminOverviewQueryKey() }),
+        ]);
+      },
+      onSuccess: (message) => applyConfirmedInboxReads(queryClient, [message.id]),
+      onError: () => toast({ title: "تعذر حفظ قراءة الرسالة. يرجى المحاولة مجددًا.", variant: "destructive" }),
+      onSettled: (_data, _error, variables) => {
+        pendingInboxReads.current.delete(variables.messageId);
+        if (queryClient.isMutating({ mutationKey: ["admin-inbox-read"] }) === 1) {
+          void refreshInboxBadges();
+        }
+      },
+    },
+  });
+  const [markAllInboxPending, setMarkAllInboxPending] = useState(false);
 
   const [restaurantSearch, setRestaurantSearch] = useState("");
   const [restaurantStatusFilter, setRestaurantStatusFilter] = useState<"all" | "pending" | "approved" | "rejected" | "hidden" | "draft">("all");
@@ -1830,6 +1855,51 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [msgTab, setMsgTab] = useState<"outbox" | "inbox">("inbox");
   const [selectedConvId, setSelectedConvId] = useState<number | null>(null);
   const inboxUnread = adminInbox.filter((m) => !m.isRead).length;
+  const totalInboxUnread = overview?.unreadMessages ?? inboxUnread;
+  const [inboxPageVisible, setInboxPageVisible] = useState(() => document.visibilityState === "visible");
+
+  React.useEffect(() => {
+    const update = () => setInboxPageVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+
+  const markConversationRead = React.useCallback((restaurantId: number) => {
+    for (const message of adminInbox) {
+      if (message.restaurantId !== restaurantId || message.isRead || pendingInboxReads.current.has(message.id)) continue;
+      pendingInboxReads.current.add(message.id);
+      markInboxRead.mutate({ messageId: message.id });
+    }
+  }, [adminInbox, markInboxRead.mutate]);
+
+  React.useEffect(() => {
+    if (tab === "messages" && inboxPageVisible && selectedConvId !== null) {
+      markConversationRead(selectedConvId);
+    }
+  }, [tab, selectedConvId, inboxPageVisible, markConversationRead]);
+
+  const markAllInboxRead = async () => {
+    if (markAllInboxPending) return;
+    const ids = adminInbox.filter((m) => !m.isRead).map((m) => m.id);
+    setMarkAllInboxPending(true);
+    try {
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: getListAdminInboxQueryKey() }),
+        queryClient.cancelQueries({ queryKey: getGetAdminOverviewQueryKey() }),
+      ]);
+      const response = await fetch(`${import.meta.env.BASE_URL}api/admin/messages/inbox/read-all`, {
+        method: "PATCH", credentials: "include",
+      });
+      const result = await response.json() as { ok?: boolean };
+      if (!response.ok || result.ok !== true) throw new Error("Inbox read request failed");
+      applyConfirmedInboxReads(queryClient, ids);
+      await refreshInboxBadges();
+    } catch {
+      toast({ title: "تعذر تعيين الرسائل كمقروءة. يرجى المحاولة مجددًا.", variant: "destructive" });
+    } finally {
+      setMarkAllInboxPending(false);
+    }
+  };
 
   // Per-account conversation data
   const accountList = useMemo(() => {
@@ -4482,23 +4552,20 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 <CardTitle className="font-black text-base flex items-center gap-2">
                   <MessageSquare className="h-4 w-4 text-primary" />
                   صناديق الحسابات
-                  {inboxUnread > 0 && (
+                  {totalInboxUnread > 0 && (
                     <span className="min-w-[20px] h-5 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center px-1">
-                      {inboxUnread}
+                      {totalInboxUnread}
                     </span>
                   )}
                 </CardTitle>
-                {inboxUnread > 0 && (
+                {totalInboxUnread > 0 && (
                   <button
-                    onClick={() => {
-                      fetch(`${import.meta.env.BASE_URL}api/admin/messages/inbox/read-all`, { method: "PATCH", credentials: "include" })
-                        .then(() => queryClient.invalidateQueries({ queryKey: ["adminInbox"] }))
-                        .catch(() => {});
-                    }}
+                    onClick={() => { void markAllInboxRead(); }}
+                    disabled={markAllInboxPending}
                     className="text-[10px] font-bold text-muted-foreground hover:text-foreground border rounded-lg px-2 py-1 hover:bg-muted/40 transition-colors shrink-0"
                     title="تعيين الكل كمقروء"
                   >
-                    ✓ قراءة الكل
+                    {markAllInboxPending ? "جارٍ الحفظ..." : "✓ قراءة الكل"}
                   </button>
                 )}
               </div>
@@ -4535,10 +4602,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     setSelectedConvId(acc.id);
                     setShowMsgForm(false);
                     setMsgForm((f) => ({ ...f, restaurantId: String(acc.id) }));
-                    // Mark unread inbox messages for this restaurant as read
-                    adminInbox
-                      .filter((m) => m.restaurantId === acc.id && !m.isRead)
-                      .forEach((m) => markInboxRead.mutate({ messageId: m.id }, { onSuccess: () => { void refetchAdminInbox(); queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); } }));
+                    markConversationRead(acc.id);
                   }}
                   className={cn(
                     "w-full text-right px-5 py-3.5 transition-colors flex items-start gap-3",

@@ -2013,15 +2013,19 @@ router.patch("/admin/messages/inbox/read-all", requireAdmin(), async (req, res):
   if (!allowRequest(ipKey("admin_inbox_read_all", rdAllInboxRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const updated = await db
     .update(ownerToAdminMessagesTable)
-    .set({ isRead: true, updatedAt: new Date() })
+    .set({ isRead: true })
     .where(eq(ownerToAdminMessagesTable.isRead, false))
     .returning({ id: ownerToAdminMessagesTable.id });
-  await logAudit(req, "mark_all_inbox_read", {
-    targetType: "message",
-    targetId: 0,
-    targetName: "all",
-    details: `تم تعيين ${updated.length} رسالة كمقروءة`,
-  });
+  try {
+    await logAudit(req, "mark_all_inbox_read", {
+      targetType: "message",
+      targetId: 0,
+      targetName: "all",
+      details: `تم تعيين ${updated.length} رسالة كمقروءة`,
+    });
+  } catch (error) {
+    req.log.error({ err: error }, "Could not audit inbox bulk read");
+  }
   res.json({ ok: true, markedCount: updated.length });
 });
 
@@ -2030,24 +2034,42 @@ router.patch("/admin/messages/inbox/:messageId/read", requireAdmin(), async (req
   if (!id) { res.status(400).json({ error: "معرّف غير صالح" }); return; }
   const [msg] = await db
     .update(ownerToAdminMessagesTable)
-    .set({ isRead: true, updatedAt: new Date() })
+    .set({ isRead: true })
     .where(and(eq(ownerToAdminMessagesTable.id, id), eq(ownerToAdminMessagesTable.isRead, false)))
-    .returning();
+    .returning({
+      id: ownerToAdminMessagesTable.id,
+      restaurantId: ownerToAdminMessagesTable.restaurantId,
+      subject: ownerToAdminMessagesTable.subject,
+      body: ownerToAdminMessagesTable.body,
+      isRead: ownerToAdminMessagesTable.isRead,
+      createdAt: ownerToAdminMessagesTable.createdAt,
+    });
   if (!msg) {
     // Either not found or already read — return current state
-    const [existing] = await db.select().from(ownerToAdminMessagesTable).where(eq(ownerToAdminMessagesTable.id, id)).limit(1);
+    const [existing] = await db.select({
+      id: ownerToAdminMessagesTable.id,
+      restaurantId: ownerToAdminMessagesTable.restaurantId,
+      subject: ownerToAdminMessagesTable.subject,
+      body: ownerToAdminMessagesTable.body,
+      isRead: ownerToAdminMessagesTable.isRead,
+      createdAt: ownerToAdminMessagesTable.createdAt,
+    }).from(ownerToAdminMessagesTable).where(eq(ownerToAdminMessagesTable.id, id)).limit(1);
     if (!existing) { res.status(404).json({ error: "الرسالة غير موجودة" }); return; }
     const [restaurant] = await db.select({ name: restaurantsTable.name }).from(restaurantsTable).where(eq(restaurantsTable.id, existing.restaurantId)).limit(1);
     res.json({ ...existing, restaurantName: restaurant?.name ?? "" });
     return;
   }
   const [restaurant] = await db.select({ name: restaurantsTable.name }).from(restaurantsTable).where(eq(restaurantsTable.id, msg.restaurantId)).limit(1);
-  await logAudit(req, "mark_inbox_read", {
-    targetType: "message",
-    targetId: id,
-    targetName: restaurant?.name ?? String(msg.restaurantId),
-    details: `تم تعيين رسالة المنشأة كمقروءة`,
-  });
+  try {
+    await logAudit(req, "mark_inbox_read", {
+      targetType: "message",
+      targetId: id,
+      targetName: restaurant?.name ?? String(msg.restaurantId),
+      details: `تم تعيين رسالة المنشأة كمقروءة`,
+    });
+  } catch (error) {
+    req.log.error({ err: error, messageId: id }, "Could not audit inbox read");
+  }
   res.json({ ...msg, restaurantName: restaurant?.name ?? "" });
 });
 
