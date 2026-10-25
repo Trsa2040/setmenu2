@@ -84,7 +84,7 @@ import { vendorDate, subscriptionDaysLeft, remainingDaysLabel } from "@/lib/vend
 import { syncSubscriptionCache, type SubscriptionSnapshot } from "@/lib/subscription-cache";
 import { useLanguage } from "@/lib/i18n";
 import { InvoicesCenter, BillingPreferencesPanel, DaysInput } from "@/components/vendor-billing";
-import { parseDays } from "@/lib/billing-format";
+import { normalizeDigits, parseDays } from "@/lib/billing-format";
 
 /* ─── Meal type metadata ─── */
 const MEAL_TYPE_META: Record<string, { label: string; color: string }> = {
@@ -2974,6 +2974,10 @@ function MenuEditor({
   };
 
   const updateItem = (idx: number, field: MenuTextField, val: string) => {
+    if (field === "price") {
+      val = normalizeDigits(val).replace(/\u066B/g, ".");
+      if (!/^\d*(?:\.\d*)?$/.test(val)) return;
+    }
     setItems((prev) => {
       const arr = [...prev];
       arr[idx] = { ...arr[idx], [field]: val };
@@ -3084,7 +3088,7 @@ function MenuEditor({
                       </div>
                       <div className="space-y-1">
                         <span className="text-[11px] font-bold text-muted-foreground">{t("menu.price")}</span>
-                        <Input data-testid={`input-menu-price-${idx}`} type="number" min="0" max="99999" value={item.price}
+                        <Input data-testid={`input-menu-price-${idx}`} type="text" inputMode="decimal" lang="en" data-no-translate value={normalizeDigits(item.price)}
                           onChange={(e) => updateItem(idx, "price", e.target.value)}
                           className="rounded-xl h-11 border-2 text-sm font-bold text-left md:w-28 focus-visible:ring-primary" placeholder="0" dir="ltr" />
                       </div>

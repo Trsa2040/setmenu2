@@ -38,3 +38,9 @@ The visitor venue carousel should fill a fixed 16:9 frame without side letterbox
 **Why:** The user subsequently rejected large empty sides in the visitor gallery and explicitly requested object-cover with full-image lightbox viewing.
 
 **How to apply:** Distinguish the visitor carousel from upload previews and enlarged viewing; do not apply one image-fit rule indiscriminately to all three.
+
+Editable menu prices must display Western digits 0–9 in the Arabic interface as well.
+
+**Why:** The user supplied a screenshot rejecting Arabic-Indic price digits. Native numeric inputs can localize their display even when the stored string uses Western digits and the direction is LTR.
+
+**How to apply:** For strictly Western-digit price entry, use a text input with a decimal keyboard hint and normalize Arabic-Indic/Persian digits, including pasted values. Preserve numeric validation and existing saved amounts.
