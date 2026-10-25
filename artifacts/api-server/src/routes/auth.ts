@@ -265,12 +265,18 @@ router.post("/auth/verify-email", async (req, res): Promise<void> => {
     return;
   }
 
-  await logAudit(req, "owner_email_verified", {
-    targetType: "owner_account",
-    targetId: owner.id,
-    targetName: owner.email,
-    details: "تم تأكيد البريد الإلكتروني عبر رابط التحقق",
-  });
+  try {
+    await logAudit(req, "owner_email_verified", {
+      targetType: "owner_account",
+      targetId: owner.id,
+      targetName: owner.email,
+      details: "تم تأكيد البريد الإلكتروني عبر رابط التحقق",
+    });
+  } catch (error) {
+    // Verification is already committed. A secondary audit failure must not
+    // report an invalid link after the account has been successfully verified.
+    req.log.error({ err: error, ownerAccountId: owner.id }, "Could not audit verified owner email");
+  }
   res.json({ verified: true, message: "تم تأكيد بريدك الإلكتروني بنجاح. طلبك الآن بانتظار موافقة الإدارة، وسيصلك القرار عبر البريد الإلكتروني." });
 });
 

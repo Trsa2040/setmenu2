@@ -31,6 +31,8 @@ Email-link paths must match the frontend's actual mount, not its artifact direct
 
 Once registration is committed, email delivery failure must be reported separately from account-creation success. Keep a persistent recovery message rather than a disappearing registration-error toast.
 
-**Why:** The user reported a failed-registration notice despite the owner and establishment being saved, which encouraged unnecessary repeat registrations.
+Once email verification is committed, a secondary audit-log failure must not be reported as an invalid activation link. Record the operational failure without reversing the successful verification response.
 
-**How to apply:** Keep the committed account and its verification gate intact; let the UI consume delivery status explicitly and recover through resend without deleting or recreating the account.
+**Why:** The user reported a failed-registration notice despite the owner and establishment being saved, which encouraged unnecessary repeat registrations. Reporting an audit failure after successful verification creates the same false-failure problem and sends users back into resend unnecessarily.
+
+**How to apply:** Keep the committed account and its verification gate intact; let the UI consume delivery status explicitly and recover through resend without deleting or recreating the account. Apply the same committed-success boundary to verification audit side effects.

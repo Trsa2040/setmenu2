@@ -182,9 +182,15 @@ describe.each(["development", "production"])("owner credentials in %s", (environ
       emailVerificationTokenHash: hashEmailVerificationToken(token),
       emailVerificationExpiresAt: new Date(Date.now() + 60_000),
     }).where(eq(ownerAccountsTable.id, owner.id));
+    writeAudit.mockRejectedValueOnce(new Error("verification audit temporarily unavailable"));
     const confirmation = await post("/auth/verify-email", { token });
     expect(confirmation.status).toBe(200);
     expect(await confirmation.json()).toMatchObject({ verified: true });
+    const [persistedOwner] = await db.select().from(ownerAccountsTable).where(eq(ownerAccountsTable.id, owner.id));
+    expect(persistedOwner.emailVerifiedAt).toBeInstanceOf(Date);
+    const replay = await post("/auth/verify-email", { token });
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toMatchObject({ verified: true });
     deliverVerification.mockClear();
     const verified = await post("/auth/resend-email-verification", { email, password });
     expect(verified.status).toBe(200);
