@@ -23,6 +23,34 @@ tags:
   - name: Storage
     description: Object storage upload and serving endpoints.
 paths:
+  /owner/support/chat:
+    post:
+      operationId: sendOwnerSupportMessage
+      tags: [owner]
+      summary: Ask the read-only assistant using fresh, owner-scoped knowledge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnerSupportRequest'
+      responses:
+        '200':
+          description: Grounded support reply
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerSupportReply'
+        '400':
+          description: Invalid request
+        '401':
+          description: Owner session required
+        '403':
+          description: Account or branch unavailable
+        '429':
+          description: Rate limited
+        '503':
+          description: Assistant temporarily unavailable
   /healthz:
     get:
       operationId: healthCheck
@@ -3435,6 +3463,49 @@ components:
       schema:
         type: integer
   schemas:
+    OwnerSupportRequest:
+      type: object
+      required: [message, language, history]
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        language:
+          type: string
+          enum: [ar, en]
+        branchId:
+          type: integer
+          minimum: 1
+        history:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/OwnerSupportTurn'
+    OwnerSupportTurn:
+      type: object
+      required: [role, content]
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+          minLength: 1
+          maxLength: 4000
+    OwnerSupportReply:
+      type: object
+      required: [reply, knowledgeUpdatedAt, branchCount, menuItemCount]
+      properties:
+        reply:
+          type: string
+        knowledgeUpdatedAt:
+          type: string
+          format: date-time
+        branchCount:
+          type: integer
+        menuItemCount:
+          type: integer
     OkResponse:
       type: object
       properties:

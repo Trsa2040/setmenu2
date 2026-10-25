@@ -5,6 +5,51 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type OwnerSupportRequestLanguage =
+  (typeof OwnerSupportRequestLanguage)[keyof typeof OwnerSupportRequestLanguage];
+
+export const OwnerSupportRequestLanguage = {
+  ar: "ar",
+  en: "en",
+} as const;
+
+export type OwnerSupportTurnRole =
+  (typeof OwnerSupportTurnRole)[keyof typeof OwnerSupportTurnRole];
+
+export const OwnerSupportTurnRole = {
+  user: "user",
+  assistant: "assistant",
+} as const;
+
+export interface OwnerSupportTurn {
+  role: OwnerSupportTurnRole;
+  /**
+   * @minLength 1
+   * @maxLength 4000
+   */
+  content: string;
+}
+
+export interface OwnerSupportRequest {
+  /**
+   * @minLength 1
+   * @maxLength 2000
+   */
+  message: string;
+  language: OwnerSupportRequestLanguage;
+  /** @minimum 1 */
+  branchId?: number;
+  /** @maxItems 20 */
+  history: OwnerSupportTurn[];
+}
+
+export interface OwnerSupportReply {
+  reply: string;
+  knowledgeUpdatedAt: string;
+  branchCount: number;
+  menuItemCount: number;
+}
+
 export interface OkResponse {
   ok: boolean;
 }

@@ -14,12 +14,14 @@ import staffRouter from "./staff";
 import ownerAccountsRouter from "./ownerAccounts";
 import visitorRouter from "./visitor";
 import currencyRouter from "./currency";
+import ownerSupportRouter from "./owner-support";
 
 const router: IRouter = Router();
 
 router.use(authRouter);
 router.use(adminAuthRouter);
 router.use(ownerRouter);
+router.use(ownerSupportRouter);
 router.use(ownerBillingRouter);
 router.use(ownerInvoicePdfRouter);
 router.use(healthRouter);

@@ -11,6 +11,7 @@
     "test": "vitest run src/tests/"
   },
   "dependencies": {
+    "@workspace/integrations-openai-ai-server": "workspace:*",
     "@google-cloud/storage": "^7.21.0",
     "@replit/connectors-sdk": "^0.4.2",
     "@types/express-session": "^1.19.0",

@@ -114,6 +114,8 @@ import type {
   OwnerInvoiceItem,
   OwnerProfile,
   OwnerRegistrationPendingResponse,
+  OwnerSupportReply,
+  OwnerSupportRequest,
   OwnerToAdminMessage,
   RateRestaurantRequest,
   RatingResult,
@@ -168,6 +170,92 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Ask the read-only assistant using fresh, owner-scoped knowledge
+ */
+export const getSendOwnerSupportMessageUrl = () => {
+  return `/api/owner/support/chat`;
+};
+
+export const sendOwnerSupportMessage = async (
+  ownerSupportRequest: OwnerSupportRequest,
+  options?: RequestInit,
+): Promise<OwnerSupportReply> => {
+  return customFetch<OwnerSupportReply>(getSendOwnerSupportMessageUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(ownerSupportRequest),
+  });
+};
+
+export const getSendOwnerSupportMessageMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendOwnerSupportMessage>>,
+    TError,
+    { data: BodyType<OwnerSupportRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendOwnerSupportMessage>>,
+  TError,
+  { data: BodyType<OwnerSupportRequest> },
+  TContext
+> => {
+  const mutationKey = ["sendOwnerSupportMessage"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendOwnerSupportMessage>>,
+    { data: BodyType<OwnerSupportRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return sendOwnerSupportMessage(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SendOwnerSupportMessageMutationResult = NonNullable<
+  Awaited<ReturnType<typeof sendOwnerSupportMessage>>
+>;
+export type SendOwnerSupportMessageMutationBody = BodyType<OwnerSupportRequest>;
+export type SendOwnerSupportMessageMutationError = ErrorType<void>;
+
+/**
+ * @summary Ask the read-only assistant using fresh, owner-scoped knowledge
+ */
+export const useSendOwnerSupportMessage = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendOwnerSupportMessage>>,
+    TError,
+    { data: BodyType<OwnerSupportRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof sendOwnerSupportMessage>>,
+  TError,
+  { data: BodyType<OwnerSupportRequest> },
+  TContext
+> => {
+  return useMutation(getSendOwnerSupportMessageMutationOptions(options));
+};
 
 /**
  * @summary Health check

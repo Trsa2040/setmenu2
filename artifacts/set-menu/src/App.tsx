@@ -14,6 +14,7 @@ import Contact from "@/pages/contact";
 import { VisitorAuthProvider } from "@/components/visitor-auth";
 import { LanguageProvider, useLanguage } from "@/lib/i18n";
 import { CurrencyProvider } from "@/lib/currency";
+import { VendorSupportAssistant } from "@/components/vendor-support-assistant";
 
 const OwnerDashboard = lazy(() => import("@/pages/owner"));
 const VendorBranchNewPage = lazy(() => import("@/pages/vendor-branch-new"));
@@ -33,7 +34,12 @@ function RequireOwner({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (!user) return <Redirect to="/vendor/login" />;
-  return <Suspense fallback={<PortalLoading />}>{children}</Suspense>;
+  return (
+    <>
+      <Suspense fallback={<PortalLoading />}>{children}</Suspense>
+      <VendorSupportAssistant key={user.id} />
+    </>
+  );
 }
 
 function ProtectedOwnerRoute() {

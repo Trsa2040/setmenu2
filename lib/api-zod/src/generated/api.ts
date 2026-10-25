@@ -8,6 +8,39 @@
 import * as zod from "zod";
 
 /**
+ * @summary Ask the read-only assistant using fresh, owner-scoped knowledge
+ */
+export const sendOwnerSupportMessageBodyMessageMax = 2000;
+
+export const sendOwnerSupportMessageBodyHistoryItemContentMax = 4000;
+
+export const sendOwnerSupportMessageBodyHistoryMax = 20;
+
+export const SendOwnerSupportMessageBody = zod.object({
+  message: zod.string().min(1).max(sendOwnerSupportMessageBodyMessageMax),
+  language: zod.enum(["ar", "en"]),
+  branchId: zod.number().min(1).optional(),
+  history: zod
+    .array(
+      zod.object({
+        role: zod.enum(["user", "assistant"]),
+        content: zod
+          .string()
+          .min(1)
+          .max(sendOwnerSupportMessageBodyHistoryItemContentMax),
+      }),
+    )
+    .max(sendOwnerSupportMessageBodyHistoryMax),
+});
+
+export const SendOwnerSupportMessageResponse = zod.object({
+  reply: zod.string(),
+  knowledgeUpdatedAt: zod.coerce.date(),
+  branchCount: zod.number(),
+  menuItemCount: zod.number(),
+});
+
+/**
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
