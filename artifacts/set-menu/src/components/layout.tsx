@@ -16,7 +16,7 @@ interface LayoutProps {
 export function VisitorLayout({ children }: LayoutProps) {
   const [location] = useLocation();
   const { favorites } = useFavorites();
-  const { direction, t } = useLanguage();
+  const { language, direction, t } = useLanguage();
   const favCount = favorites.length;
   const showVisitorPreferences = location === "/";
 
@@ -32,22 +32,24 @@ export function VisitorLayout({ children }: LayoutProps) {
 
   return (
     <div className="relative min-h-[100dvh] flex flex-col bg-[#f8f8f8] text-foreground font-sans" dir={direction}>
-      {showVisitorPreferences && (
-        <header data-testid="mobile-visitor-header" className="flex min-w-0 items-center justify-between gap-3 bg-white px-3 py-3 lg:hidden">
-          <Link href="/" className="flex min-w-0 items-center gap-2 font-black">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-sm text-primary-foreground">SM</span>
-            <span className="truncate">{t("سيت منيو")}</span>
-          </Link>
-          <div className="flex shrink-0 items-center gap-2">
-            <LanguageToggle compact className="h-11 min-w-11 px-2" />
-            <CurrencySwitcher compact className="[&_summary]:h-11 [&_summary]:min-w-11 [&_summary]:px-2" />
-          </div>
-        </header>
-      )}
+      {showVisitorPreferences && <LanguageToggle
+        compact
+        className={cn(
+          "fixed top-5 z-[70] md:hidden",
+          language === "ar" ? "left-16" : "right-16",
+        )}
+      />}
+      {showVisitorPreferences && <CurrencySwitcher
+        compact
+        className={cn(
+          "fixed top-5 z-[70] md:hidden",
+          language === "ar" ? "left-3" : "right-3",
+        )}
+      />}
 
       {/* Desktop header */}
-      <header className="hidden lg:flex sticky top-0 z-50 w-full bg-white border-b border-gray-100 shadow-sm">
-        <div className="container flex min-w-0 h-16 items-center justify-between gap-4 px-4">
+      <header className="hidden md:flex sticky top-0 z-50 w-full bg-white border-b border-gray-100 shadow-sm">
+        <div className="container flex h-16 items-center justify-between">
           <details className="relative group">
             <summary
               className="list-none appearance-none cursor-pointer flex items-center gap-2.5 rounded-xl [&::-webkit-details-marker]:hidden [&::marker]:hidden"
@@ -94,7 +96,7 @@ export function VisitorLayout({ children }: LayoutProps) {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "text-sm font-bold px-3 py-2 rounded-xl transition-all flex items-center gap-2 whitespace-nowrap",
+                    "text-sm font-bold px-4 py-2 rounded-xl transition-all flex items-center gap-2",
                      active
                        ? "text-primary"
                       : "text-muted-foreground hover:text-foreground hover:bg-gray-100"
@@ -119,12 +121,12 @@ export function VisitorLayout({ children }: LayoutProps) {
         </div>
       </header>
 
-      <main className="flex-1 min-w-0 w-full max-w-7xl mx-auto pb-24 lg:pb-8 md:px-8 md:pt-8">
+      <main className="flex-1 w-full max-w-7xl mx-auto pb-24 md:pb-8 md:p-8">
         {children}
       </main>
 
       {/* Mobile bottom nav */}
-      <nav aria-label={t("التنقل الرئيسي")} className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-100 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(0,0,0,0.07)]">
+      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-100 shadow-[0_-4px_20px_rgba(0,0,0,0.07)]">
         <div className="flex items-center justify-around h-[68px] px-1">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -134,7 +136,7 @@ export function VisitorLayout({ children }: LayoutProps) {
               <Link
                 key={item.href}
                 href={item.href}
-                className="flex min-w-0 flex-1 flex-col items-center justify-center h-full gap-1 px-1"
+                className="flex flex-col items-center justify-center w-full h-full gap-1"
               >
                 <div className={cn(
                   "w-11 h-7 flex items-center justify-center rounded-full transition-all relative",
@@ -150,14 +152,14 @@ export function VisitorLayout({ children }: LayoutProps) {
                     </span>
                   )}
                 </div>
-                <span className={cn("max-w-full text-center text-[10px] min-[390px]:text-[11px] leading-tight break-words transition-colors", active ? "font-black text-primary" : "font-bold text-gray-600")}>
+                <span className={cn("text-[10px] min-[390px]:text-[11px] transition-colors", active ? "font-black text-primary" : "font-bold text-gray-600")}>
                   {item.label}
                 </span>
               </Link>
             );
           })}
         </div>
-      </nav>
+      </div>
     </div>
   );
 }

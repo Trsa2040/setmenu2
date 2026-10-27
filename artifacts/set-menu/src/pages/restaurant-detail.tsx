@@ -266,6 +266,9 @@ export default function RestaurantDetail() {
                         </span>
                       </div>
                     </div>
+                    {packages.length > 1 && (
+                      <span className="text-xs text-gray-400 hidden sm:block">اسحب لتصفح</span>
+                    )}
                   </div>
 
                   {packages.length === 0 ? (
@@ -275,7 +278,8 @@ export default function RestaurantDetail() {
                   ) : (
                     <div
                       dir="rtl"
-                      className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                      className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 scroll-smooth"
+                      style={{ scrollbarWidth: "none" }}
                     >
                       {packages.map((pkg) => (
                         <PackageCard key={pkg.id} pkg={pkg} language={language} />
@@ -599,7 +603,8 @@ function PackageCard({ pkg, language }: { pkg: MealPackage; language: AppLanguag
   return (
     <div
       data-testid={`card-package-${pkg.id}`}
-      className="relative min-w-0 w-full aspect-[4/3] sm:aspect-[3/4] rounded-[1.5rem] overflow-hidden shadow-lg"
+      className="snap-start shrink-0 relative rounded-[1.5rem] overflow-hidden shadow-lg"
+      style={{ width: 200, aspectRatio: "3/4" }}
     >
       {pkg.imageUrl ? (
         <img src={pkg.imageUrl} alt={title} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
@@ -611,8 +616,8 @@ function PackageCard({ pkg, language }: { pkg: MealPackage; language: AppLanguag
         style={{ background: "linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.2) 50%, transparent 75%)" }}
       />
       <div className="absolute bottom-0 left-0 right-0 px-4 pb-2" dir={language === "en" ? "ltr" : "rtl"} {...noTranslate}>
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <h4 className="min-w-0 break-words font-black text-white text-base leading-snug drop-shadow-md">{title}</h4>
+        <div className="flex items-end justify-between gap-2">
+          <h4 className="font-black text-white text-base leading-snug drop-shadow-md">{title}</h4>
           <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{formatPrice(pkg.price)}</span>
         </div>
         {desc ? <p className="text-white/80 text-[11px] leading-relaxed mt-0.5 line-clamp-2 drop-shadow">{desc}</p> : null}
