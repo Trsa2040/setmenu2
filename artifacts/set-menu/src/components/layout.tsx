@@ -18,6 +18,7 @@ export function VisitorLayout({ children }: LayoutProps) {
   const { favorites } = useFavorites();
   const { language, direction, t } = useLanguage();
   const favCount = favorites.length;
+  const hasCoverControls = /^\/restaurant\/[^/]+\/?$/.test(location);
 
   const navItems = [
     { href: "/", icon: UtensilsCrossed, label: t("مطاعم") },
@@ -31,20 +32,20 @@ export function VisitorLayout({ children }: LayoutProps) {
 
   return (
     <div className="relative min-h-[100dvh] flex flex-col bg-[#f8f8f8] text-foreground font-sans" dir={direction}>
-      <LanguageToggle
+      {!hasCoverControls && <LanguageToggle
         compact
         className={cn(
           "fixed top-5 z-[70] md:hidden",
           language === "ar" ? "left-16" : "right-16",
         )}
-      />
-      <CurrencySwitcher
+      />}
+      {!hasCoverControls && <CurrencySwitcher
         compact
         className={cn(
           "fixed top-5 z-[70] md:hidden",
           language === "ar" ? "left-3" : "right-3",
         )}
-      />
+      />}
 
       {/* Desktop header */}
       <header className="hidden md:flex sticky top-0 z-50 w-full bg-white border-b border-gray-100 shadow-sm">

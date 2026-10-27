@@ -6,7 +6,8 @@ import { Heart, MapPin, Phone, Mail, Share2, CheckCircle2, Star, UtensilsCrossed
 import { useFavorites } from "@/hooks/use-favorites";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { useLanguage, type AppLanguage } from "@/lib/i18n";
+import { LanguageToggle, useLanguage, type AppLanguage } from "@/lib/i18n";
+import { CurrencySwitcher } from "@/lib/currency";
 import { branchCuisine, branchName, branchSummary, localized, noTranslate } from "@/lib/branch-locale";
 import { useVisitorAuth } from "@/components/visitor-auth";
 import { useCurrency } from "@/lib/currency-context";
@@ -601,11 +602,11 @@ function HeroCover({
     if (!scrollRef.current) return;
     const el = scrollRef.current;
     const idx = Math.round(el.scrollLeft / el.offsetWidth);
-    setActiveIdx(idx);
+    setActiveIdx(Math.max(0, Math.min(idx, slides.length - 1)));
   };
 
   return (
-    <div data-testid="venue-gallery" className="relative w-full aspect-video bg-gray-200 overflow-hidden">
+    <div data-testid="venue-gallery" className="relative w-full aspect-video bg-gray-200">
       {/* Scrollable slides */}
       <div
         ref={scrollRef}
@@ -631,9 +632,6 @@ function HeroCover({
                 className="absolute inset-0 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
                 aria-label={t("عرض الصورة")}
               >
-                <span className="absolute bottom-2 right-2 w-8 h-8 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center text-white">
-                  <ZoomIn className="h-4 w-4" />
-                </span>
               </button>
             )}
           </div>
@@ -645,24 +643,30 @@ function HeroCover({
       {/* Gradient overlay */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-black/20 pointer-events-none" />
 
-      {/* Back button */}
-      <button onClick={onBack}
-        className="absolute top-4 right-4 w-10 h-10 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/50 transition-all z-10"
-      >
-        <ChevronRight className="h-5 w-5" />
-      </button>
-
-      {/* Fav + Share */}
-      <div className="absolute top-4 left-4 flex gap-2 z-10">
-        <button onClick={onFav}
-          className="w-10 h-10 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center hover:bg-black/50 transition-all"
+      {/* One shared toolbar owns mobile settings and cover actions. No fixed
+          layout controls can occupy these same coordinates on detail pages. */}
+      <div data-testid="cover-top-controls" dir="ltr"
+        className="absolute top-3 left-3 right-3 z-20 flex items-start justify-between gap-2 pointer-events-none">
+        <div className="flex min-w-0 items-center gap-2 pointer-events-auto">
+          <div className="flex items-center gap-2 md:hidden">
+            <CurrencySwitcher compact className="rounded-full bg-white/95 shadow-sm backdrop-blur-sm [&_summary]:h-11 [&_summary]:min-w-11 [&_summary]:px-2 [&>div]:!left-0 [&>div]:!right-auto" />
+            <LanguageToggle compact className="h-11 min-w-11 rounded-full bg-white/95 px-2 shadow-sm backdrop-blur-sm" />
+          </div>
+        <button onClick={onFav} aria-label={t("المفضلة")}
+          className="h-11 w-11 shrink-0 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center hover:bg-black/60 transition-all"
         >
           <Heart className={cn("h-5 w-5", isFav ? "fill-red-500 text-red-500" : "text-white")} />
         </button>
-        <button onClick={onShare}
-          className="w-10 h-10 rounded-full bg-black/30 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/50 transition-all"
+        <button onClick={onShare} aria-label={t("مشاركة")}
+          className="h-11 w-11 shrink-0 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/60 transition-all"
         >
           <Share2 className="h-4 w-4" />
+        </button>
+        </div>
+        <button onClick={onBack} aria-label={t("الصفحة الرئيسية")}
+          className="pointer-events-auto h-11 w-11 shrink-0 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/60 transition-all"
+        >
+          <ChevronRight className="h-5 w-5" />
         </button>
       </div>
 
@@ -671,7 +675,7 @@ function HeroCover({
         onClick={onRating}
         title={hasRated ? "لقد قيّمت هذه المنشأة بالفعل" : "قيّم المنشأة"}
         className={cn(
-          "absolute bottom-4 left-4 flex items-center gap-1 backdrop-blur-sm rounded-full px-2.5 h-10 z-10 transition-all",
+          "absolute bottom-3 left-3 flex items-center gap-1 backdrop-blur-sm rounded-full px-2.5 h-11 z-10 transition-all",
           hasRated
             ? "bg-amber-500/70 cursor-default"
             : "bg-black/30 active:scale-95 hover:bg-black/50"
@@ -684,16 +688,23 @@ function HeroCover({
 
       {/* Dot indicators — only when multiple images */}
       {slides.length > 1 && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+        <div className="absolute bottom-[1.9375rem] left-1/2 -translate-x-1/2 flex max-w-[35%] gap-1.5 overflow-hidden z-10 pointer-events-none">
           {slides.map((_, idx) => (
             <div key={idx}
               className={cn(
-                "rounded-full transition-all duration-300",
+                "shrink-0 rounded-full transition-all duration-300",
                 idx === activeIdx ? "w-5 h-1.5 bg-white" : "w-1.5 h-1.5 bg-white/50"
               )}
             />
           ))}
         </div>
+      )}
+      {onImageClick && slides.length > 0 && (
+        <button onClick={() => onImageClick(activeIdx)}
+          aria-label={t("عرض الصورة")} data-testid="button-cover-zoom"
+          className="absolute bottom-3 right-3 z-10 h-11 w-11 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/60 transition-all">
+          <ZoomIn className="h-5 w-5" />
+        </button>
       )}
     </div>
   );
