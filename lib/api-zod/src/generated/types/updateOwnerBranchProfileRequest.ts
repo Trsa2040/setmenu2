@@ -6,7 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { RestaurantKind } from "./restaurantKind";
-import type { UpdateOwnerBranchProfileRequestVenueType } from "./updateOwnerBranchProfileRequestVenueType";
 
 export interface UpdateOwnerBranchProfileRequest {
   /** @maxLength 100 */
@@ -30,7 +29,6 @@ export interface UpdateOwnerBranchProfileRequest {
   latitude?: string;
   longitude?: string;
   cuisineType?: string;
-  venueType?: UpdateOwnerBranchProfileRequestVenueType;
   /** @maxLength 1000 */
   logoUrl?: string;
   cityId?: number;

@@ -5,7 +5,6 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { CreateRestaurantRequestVenueType } from "./createRestaurantRequestVenueType";
 import type { RegisterPackageInput } from "./registerPackageInput";
 import type { RestaurantKind } from "./restaurantKind";
 
@@ -22,8 +21,6 @@ export interface CreateRestaurantRequest {
   cuisineType?: string;
   email: string;
   password: string;
-  /** Type of venue (standalone or hotel-based) */
-  venueType: CreateRestaurantRequestVenueType;
   commercialRegImageUrl: string;
   commercialRegName: string;
   commercialRegNumber: string;

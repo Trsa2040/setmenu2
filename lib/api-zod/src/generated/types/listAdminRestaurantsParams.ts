@@ -8,7 +8,6 @@
 import type { ApprovalStatus } from "./approvalStatus";
 import type { ListAdminRestaurantsKind } from "./listAdminRestaurantsKind";
 import type { ListAdminRestaurantsSort } from "./listAdminRestaurantsSort";
-import type { ListAdminRestaurantsVenueType } from "./listAdminRestaurantsVenueType";
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export type ListAdminRestaurantsParams = {
@@ -21,10 +20,6 @@ export type ListAdminRestaurantsParams = {
    * Filter by restaurant kind
    */
   kind?: ListAdminRestaurantsKind;
-  /**
-   * Filter by venue type
-   */
-  venueType?: ListAdminRestaurantsVenueType;
   /**
    * Filter restaurants whose subscription ends within N days (e.g. 7 or 30)
    * @minimum 1

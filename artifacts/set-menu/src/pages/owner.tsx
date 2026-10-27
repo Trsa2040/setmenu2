@@ -1350,7 +1350,6 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
     googleMapsUrl: "",
     cuisineType: "",
     cuisineTypeEn: "",
-    venueType: "standalone" as "standalone" | "hotel",
     latitude: "",
     longitude: "",
     cityId: 0,
@@ -1382,7 +1381,6 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
         googleMapsUrl: restaurant.googleMapsUrl || "",
         cuisineType: restaurant.cuisineType || "",
         cuisineTypeEn: (restaurant as LocalizableBranch).cuisineTypeEn || "",
-        venueType: (restaurant.venueType as "standalone" | "hotel") || "standalone",
         latitude: restaurant.latitude || "",
         longitude: restaurant.longitude || "",
         cityId: restaurant.cityId || 0,
@@ -1489,7 +1487,6 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
         commercialRegImageUrl: editCrFileUrl,
         shopLicenseImageUrl: editShopLicenseUrl,
         cuisineType: profileForm.cuisineType || undefined,
-        venueType: profileForm.venueType,
         latitude: profileForm.latitude.trim() || undefined,
         longitude: profileForm.longitude.trim() || undefined,
         cityId: profileForm.cityId || undefined,
@@ -2116,28 +2113,6 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                 ar={<CuisinePicker value={profileForm.cuisineType} invalid={profileErrors.cuisineType} onChange={(v) => { setProfileForm({ ...profileForm, cuisineType: v }); setProfileErrors((e) => ({ ...e, cuisineType: false })); }} />}
                 en={<CuisineEnPicker testId="input-branch-cuisine-en" value={profileForm.cuisineTypeEn} onChange={(v) => setProfileForm((f) => ({ ...f, cuisineTypeEn: v }))} />}
               />
-              <div className="space-y-2">
-                <Label className="font-bold">{restaurant?.kind === "cafe" ? "تصنيف الكافيه" : "تصنيف المطعم"}</Label>
-                <div className="grid grid-cols-2 gap-3">
-                  {(restaurant?.kind === "cafe"
-                    ? [{ value: "standalone", label: "كافيه مستقل" }, { value: "hotel", label: "كافيه داخل فندق" }]
-                    : [{ value: "standalone", label: "مطعم مستقل" }, { value: "hotel", label: "مطعم داخل فندق" }]
-                  ).map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      data-testid={`button-venue-${opt.value}`}
-                      onClick={() => setProfileForm({ ...profileForm, venueType: opt.value as "standalone" | "hotel" })}
-                      className={cn(
-                        "rounded-xl h-12 px-4 border-2 font-bold text-sm transition-all",
-                        profileForm.venueType === opt.value ? "border-primary bg-primary/5 text-primary" : "border-border text-muted-foreground hover:border-primary/30"
-                      )}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
             </FormSection>
 
             <FormSection index="02" title={t("branch.contactLocation")}>

@@ -22,7 +22,6 @@ export interface AdminRestaurantFull {
   cityId: number;
   cityNameAr: string;
   kind: string;
-  venueType: string;
   cuisineType?: string | null;
   summary: string;
   googleMapsUrl: string | null;

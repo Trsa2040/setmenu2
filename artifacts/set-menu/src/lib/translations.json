@@ -1968,14 +1968,6 @@
     "en": "Filter by meal type"
   },
   {
-    "ar": "تصنيف الكافيه",
-    "en": "Cafe classification"
-  },
-  {
-    "ar": "تصنيف المطعم",
-    "en": "Restaurant classification"
-  },
-  {
     "ar": "تظهر هذه الاتفاقية لكل مالك جديد، ويُحفظ نصها وإصدارها مع موافقته عند إنشاء الحساب.",
     "en": "This agreement is shown to every new owner, and its text, version, and acceptance are saved upon account creation."
   },
@@ -2944,10 +2936,6 @@
     "en": "Khaleeji"
   },
   {
-    "ar": "داخل فندق",
-    "en": "Inside hotel"
-  },
-  {
     "ar": "دخول",
     "en": "Login"
   },
@@ -3672,10 +3660,6 @@
     "en": "Hotel"
   },
   {
-    "ar": "فندقي",
-    "en": "Hotel-based"
-  },
-  {
     "ar": "فواتير إعلانات متأخرة",
     "en": "Overdue ad invoices"
   },
@@ -3758,14 +3742,6 @@
   {
     "ar": "كافيه / مقهى",
     "en": "Cafe / Coffee shop"
-  },
-  {
-    "ar": "كافيه داخل فندق",
-    "en": "Hotel cafe"
-  },
-  {
-    "ar": "كافيه مستقل",
-    "en": "Independent cafe"
   },
   {
     "ar": "كفيه",
@@ -4280,14 +4256,6 @@
     "en": "Al-Aseel Restaurant"
   },
   {
-    "ar": "مطعم داخل فندق",
-    "en": "Restaurant inside a hotel"
-  },
-  {
-    "ar": "مطعم مستقل",
-    "en": "Independent restaurant"
-  },
-  {
     "ar": "معاينة الإعلان",
     "en": "Preview ad"
   },
@@ -4642,10 +4610,6 @@
   {
     "ar": "نوع المنشأة",
     "en": "Entity type"
-  },
-  {
-    "ar": "نوع الموقع",
-    "en": "Location type"
   },
   {
     "ar": "نوع الوجبة",

@@ -209,7 +209,6 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
         ownerEmail: ownerAccountsTable.email,
         ownerPhone: ownerAccountsTable.phone,
         requiresReApproval: restaurantsTable.requiresReApproval,
-        venueType: restaurantsTable.venueType,
         createdAt: restaurantsTable.createdAt,
         phone: restaurantsTable.phone,
         commercialRegNumber: restaurantsTable.commercialRegNumber,
@@ -289,7 +288,6 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
     ownerEmail: row.ownerEmail ?? null,
     ownerPhone: row.ownerPhone ?? null,
     requiresReApproval: row.requiresReApproval ?? false,
-    venueType: row.venueType ?? null,
     createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt,
     phone: row.phone ?? null,
     commercialRegNumber: row.commercialRegNumber ?? null,
@@ -614,8 +612,6 @@ router.get("/admin/restaurants", requireAdmin(), async (req, res): Promise<void>
     res.status(400).json({ error: "kind يجب أن يكون restaurant أو cafe أو both" }); return;
   }
   const filterKind           = validKinds.includes(rawKind as typeof validKinds[number]) ? rawKind as typeof validKinds[number] : null;
-  const rawVenueType         = typeof req.query.venueType === "string" ? req.query.venueType.trim() : "";
-  const filterVenueType      = rawVenueType === "standalone" || rawVenueType === "hotel" ? rawVenueType : null;
   const rawExpireDays        = req.query.subscriptionExpiringSoon ? parseInt(String(req.query.subscriptionExpiringSoon), 10) : null;
   const filterExpireDays     = rawExpireDays !== null && Number.isFinite(rawExpireDays) && rawExpireDays > 0 ? rawExpireDays : null;
 
@@ -627,7 +623,6 @@ router.get("/admin/restaurants", requireAdmin(), async (req, res): Promise<void>
   if (filterApproval) conditions.push(eq(restaurantsTable.approvalStatus, filterApproval as "draft" | "pending" | "approved" | "rejected" | "hidden"));
   if (filterSub) conditions.push(eq(restaurantsTable.subscriptionStatus, filterSub as "active" | "expired" | "inactive"));
   if (filterKind) conditions.push(eq(restaurantsTable.kind, filterKind));
-  if (filterVenueType) conditions.push(eq(restaurantsTable.venueType, filterVenueType));
   if (filterExpireDays !== null) conditions.push(sql`${restaurantsTable.subscriptionEndsAt}::date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '1 day' * ${filterExpireDays}`);
   if (filterCityId && !isNaN(filterCityId)) conditions.push(eq(restaurantsTable.cityId, filterCityId));
   if (filterReApproval !== null) conditions.push(eq(restaurantsTable.requiresReApproval, filterReApproval));
@@ -675,7 +670,6 @@ router.get("/admin/restaurants", requireAdmin(), async (req, res): Promise<void>
         ownerEmail: ownerAccountsTable.email,
         ownerPhone: ownerAccountsTable.phone,
         ownerAccountId: restaurantsTable.ownerAccountId,
-        venueType: restaurantsTable.venueType,
         createdAt: restaurantsTable.createdAt,
         commercialRegNumber: restaurantsTable.commercialRegNumber,
         phone: restaurantsTable.phone,
@@ -734,7 +728,6 @@ router.get("/admin/restaurants", requireAdmin(), async (req, res): Promise<void>
     ownerEmail: row.ownerEmail ?? null,
     ownerPhone: row.ownerPhone ?? null,
     ownerAccountId: row.ownerAccountId ?? null,
-    venueType: row.venueType ?? null,
     createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt,
     commercialRegNumber: row.commercialRegNumber ?? null,
     phone: row.phone ?? null,
@@ -760,7 +753,7 @@ router.post("/admin/restaurants", requireAdmin(["super_admin"]), async (req, res
   const {
     cityId: rawCityId, name: rawName, phone: rawPhone, googleMapsUrl: rawMaps,
     logoUrl: rawLogo, summary: rawSummary, subscriptionEndsAt: rawSubEnds,
-    kind: rawKind, venueType: rawVenueType, cuisineType: rawCuisineType,
+    kind: rawKind, cuisineType: rawCuisineType,
     email: rawEmail, ownerAccountId: rawOwnerId,
     commercialRegImageUrl: rawCrImg, commercialRegNumber: rawCrNum, commercialRegName: rawCrName,
     shopLicenseImageUrl: rawShopLic, adminNotes: rawAdminNotes,
@@ -788,8 +781,6 @@ router.post("/admin/restaurants", requireAdmin(["super_admin"]), async (req, res
   // Optional validated fields
   const validKinds = ["restaurant", "cafe"] as const;
   const kind = typeof rawKind === "string" && validKinds.includes(rawKind as typeof validKinds[number]) ? rawKind as typeof validKinds[number] : "restaurant";
-  const validVenueTypes = ["standalone", "hotel"] as const;
-  const venueType = typeof rawVenueType === "string" && validVenueTypes.includes(rawVenueType as typeof validVenueTypes[number]) ? rawVenueType as typeof validVenueTypes[number] : "standalone";
   const cuisineType = typeof rawCuisineType === "string" ? rawCuisineType.trim().slice(0, 100) || null : null;
   const email = typeof rawEmail === "string" && rawEmail.trim() ? rawEmail.trim().toLowerCase() : null;
   if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)) {
@@ -836,7 +827,7 @@ router.post("/admin/restaurants", requireAdmin(["super_admin"]), async (req, res
   }
 
   const [restaurant] = await db.insert(restaurantsTable).values({
-    cityId, name, phone, googleMapsUrl, logoUrl, summary, kind, venueType,
+    cityId, name, phone, googleMapsUrl, logoUrl, summary, kind,
     cuisineType, email: email ?? null, ownerAccountId: ownerId,
     commercialRegImageUrl, commercialRegNumber, commercialRegName,
     shopLicenseImageUrl, adminNotes,
@@ -916,7 +907,6 @@ router.get("/admin/restaurants/:restaurantId/full", requireAdmin(), async (req, 
       cityId: restaurantsTable.cityId,
       cityNameAr: citiesTable.nameAr,
       kind: restaurantsTable.kind,
-      venueType: restaurantsTable.venueType,
       cuisineType: restaurantsTable.cuisineType,
       summary: restaurantsTable.summary,
       googleMapsUrl: restaurantsTable.googleMapsUrl,
@@ -1276,7 +1266,6 @@ router.get("/admin/restaurants/archived", requireAdmin(), async (req, res): Prom
         name: restaurantsTable.name,
         kind: restaurantsTable.kind,
         cuisineType: restaurantsTable.cuisineType,
-        venueType: restaurantsTable.venueType,
         email: restaurantsTable.email,
         cityNameAr: citiesTable.nameAr,
         deletedAt: restaurantsTable.deletedAt,
@@ -1303,7 +1292,6 @@ router.get("/admin/restaurants/archived", requireAdmin(), async (req, res): Prom
   res.json(rows.map(r => ({
     ...r,
     cuisineType: r.cuisineType ?? null,
-    venueType: r.venueType ?? null,
     subscriptionStatus: r.subscriptionStatus,
     subscriptionEndsAt: r.subscriptionEndsAt ? String(r.subscriptionEndsAt) : null,
     deletedAt: r.deletedAt instanceof Date ? r.deletedAt.toISOString() : r.deletedAt,
@@ -1629,12 +1617,6 @@ router.patch("/admin/restaurants/:restaurantId/profile", requireAdmin(["super_ad
   // cuisineType
   if (typeof b.cuisineType === "string") {
     updates.cuisineType = b.cuisineType.trim().slice(0, 100) || null;
-  }
-  // venueType — empty string clears the field
-  if (typeof b.venueType === "string") {
-    if (b.venueType === "") { updates.venueType = null; }
-    else if (!["standalone", "hotel"].includes(b.venueType)) { res.status(400).json({ error: "venueType يجب أن يكون standalone أو hotel أو فارغاً لإلغاء التحديد" }); return; }
-    else { updates.venueType = b.venueType as "standalone" | "hotel"; }
   }
   // cityId
   if (b.cityId != null) {
@@ -2281,7 +2263,6 @@ router.get("/admin/export/restaurants", requireAdmin(["super_admin"]), async (re
   const filterApproval = typeof req.query.approvalStatus === "string" && req.query.approvalStatus.trim() ? req.query.approvalStatus.trim() : null;
   const filterKind     = typeof req.query.kind === "string" && ["restaurant", "cafe", "both"].includes(req.query.kind.trim()) ? req.query.kind.trim() as "restaurant" | "cafe" | "both" : null;
   const filterSubStatus = typeof req.query.subscriptionStatus === "string" && req.query.subscriptionStatus.trim() ? req.query.subscriptionStatus.trim() : null;
-  const filterVenueType = typeof req.query.venueType === "string" && ["standalone", "hotel"].includes(req.query.venueType.trim()) ? req.query.venueType.trim() : null;
   const filterSearch    = typeof req.query.search === "string" ? req.query.search.trim() : "";
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const exportConditions: any[] = [
@@ -2292,7 +2273,6 @@ router.get("/admin/export/restaurants", requireAdmin(["super_admin"]), async (re
   if (filterApproval) exportConditions.push(eq(restaurantsTable.approvalStatus, filterApproval as "draft" | "pending" | "approved" | "rejected" | "hidden"));
   if (filterKind) exportConditions.push(eq(restaurantsTable.kind, filterKind));
   if (filterSubStatus) exportConditions.push(eq(restaurantsTable.subscriptionStatus, filterSubStatus as "active" | "expired" | "inactive"));
-  if (filterVenueType) exportConditions.push(eq(restaurantsTable.venueType, filterVenueType as "standalone" | "hotel"));
   if (filterSearch) { const fq = `%${filterSearch.replace(/[\\%_]/g, "\\$&")}%`; exportConditions.push(sql`(${restaurantsTable.name} ilike ${fq} ESCAPE '\\' OR ${restaurantsTable.email} ilike ${fq} ESCAPE '\\')`); }
   const filterCreatedFrom = typeof req.query.createdFrom === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.createdFrom) ? req.query.createdFrom : null;
   const filterCreatedTo   = typeof req.query.createdTo   === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.createdTo)   ? req.query.createdTo   : null;
@@ -2321,7 +2301,6 @@ router.get("/admin/export/restaurants", requireAdmin(["super_admin"]), async (re
       rating: restaurantsTable.rating,
       ratingCount: restaurantsTable.ratingCount,
       cuisineType: restaurantsTable.cuisineType,
-      venueType: restaurantsTable.venueType,
       commercialRegNumber: restaurantsTable.commercialRegNumber,
       shopLicenseImageUrl: restaurantsTable.shopLicenseImageUrl,
       rejectionReason: restaurantsTable.rejectionReason,
@@ -2341,7 +2320,7 @@ router.get("/admin/export/restaurants", requireAdmin(["super_admin"]), async (re
     .orderBy(asc(restaurantsTable.id))
     .limit(10000);
 
-  const headers = ["id", "name", "email", "kind", "venueType", "cityId", "cityNameAr", "cityNameEn", "phone", "approvalStatus", "subscriptionStatus", "subscriptionEndsAt", "requiresReApproval", "rating", "ratingCount", "cuisineType", "commercialRegNumber", "shopLicenseImageUrl", "rejectionReason", "adminNotes", "latitude", "longitude", "googleMapsUrl", "createdAt", "ownerName", "ownerEmail", "ownerPhone"];
+  const headers = ["id", "name", "email", "kind", "cityId", "cityNameAr", "cityNameEn", "phone", "approvalStatus", "subscriptionStatus", "subscriptionEndsAt", "requiresReApproval", "rating", "ratingCount", "cuisineType", "commercialRegNumber", "shopLicenseImageUrl", "rejectionReason", "adminNotes", "latitude", "longitude", "googleMapsUrl", "createdAt", "ownerName", "ownerEmail", "ownerPhone"];
   const escape = (v: unknown) => {
     const s = v == null ? "" : String(v instanceof Date ? v.toISOString() : v);
     return `"${s.replace(/"/g, '""')}"`;

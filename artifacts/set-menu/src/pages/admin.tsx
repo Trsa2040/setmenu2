@@ -992,7 +992,7 @@ function AdminRestaurantDetailPanel({
   const [ownerSearchQuery, setOwnerSearchQuery] = useState("");
   const [showOwnerSearch, setShowOwnerSearch] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
-  const [editProfileForm, setEditProfileForm] = useState({ name: "", email: "", phone: "", commercialRegImageUrl: "", shopLicenseImageUrl: "", latitude: "", longitude: "", googleMapsUrl: "", commercialRegName: "", commercialRegNumber: "", cityId: "", kind: "restaurant", venueType: "", subscriptionEndsAt: "" });
+  const [editProfileForm, setEditProfileForm] = useState({ name: "", email: "", phone: "", commercialRegImageUrl: "", shopLicenseImageUrl: "", latitude: "", longitude: "", googleMapsUrl: "", commercialRegName: "", commercialRegNumber: "", cityId: "", kind: "restaurant", subscriptionEndsAt: "" });
   // Reset edit state when switching restaurants
   useEffect(() => { setEditProfileOpen(false); }, [restaurantId]);
   const updateNotes = useUpdateRestaurantAdminNotes();
@@ -1012,7 +1012,6 @@ function AdminRestaurantDetailPanel({
   }, [r?.adminNotes]);
 
   const kindLabel = r?.kind === "cafe" ? "مقهى" : "مطعم";
-  const venueLabel = r?.venueType === "hotel" ? "فندقي" : "مستقل";
   const mealTypes = r?.kind === "cafe" ? ["breakfast", "evening"] : ["breakfast", "lunch", "dinner"];
   
   const canManageApproval = ["super_admin", "verifier"].includes(adminRole || "");
@@ -1119,7 +1118,7 @@ function AdminRestaurantDetailPanel({
                   اشتراك: {r.approvalStatus === "pending" ? "معلق" : (SUB_LABELS[r.subscriptionStatus]?.label ?? r.subscriptionStatus)}
                 </span>
                 <span className="text-xs font-black px-3 py-1.5 rounded-full bg-blue-50 text-blue-700">
-                  {kindLabel} · {venueLabel}
+                  {kindLabel}
                 </span>
                 {!r.requiresReApproval && canManageApproval && (
                   <button
@@ -1162,7 +1161,7 @@ function AdminRestaurantDetailPanel({
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="font-black text-sm flex items-center gap-2"><Building2 className="h-4 w-4 text-primary" /> البيانات الأساسية</h3>
                   {isSuperAdmin && !editProfileOpen && (
-                    <button onClick={() => { setEditProfileOpen(true); setEditProfileForm({ name: r.name ?? "", email: r.email ?? "", phone: r.phone ?? "", commercialRegImageUrl: r.commercialRegImageUrl ?? "", shopLicenseImageUrl: r.shopLicenseImageUrl ?? "", latitude: r.latitude != null ? String(r.latitude) : "", longitude: r.longitude != null ? String(r.longitude) : "", googleMapsUrl: r.googleMapsUrl ?? "", commercialRegName: r.commercialRegName ?? "", commercialRegNumber: r.commercialRegNumber ?? "", cityId: r.cityId != null ? String(r.cityId) : "", kind: r.kind ?? "restaurant", venueType: r.venueType ?? "", subscriptionEndsAt: r.subscriptionEndsAt ? new Date(r.subscriptionEndsAt).toISOString().slice(0, 10) : "" }); }} className="h-7 px-2.5 rounded-lg bg-primary/10 text-primary text-[10px] font-black hover:bg-primary/20 transition-colors flex items-center gap-1">
+                    <button onClick={() => { setEditProfileOpen(true); setEditProfileForm({ name: r.name ?? "", email: r.email ?? "", phone: r.phone ?? "", commercialRegImageUrl: r.commercialRegImageUrl ?? "", shopLicenseImageUrl: r.shopLicenseImageUrl ?? "", latitude: r.latitude != null ? String(r.latitude) : "", longitude: r.longitude != null ? String(r.longitude) : "", googleMapsUrl: r.googleMapsUrl ?? "", commercialRegName: r.commercialRegName ?? "", commercialRegNumber: r.commercialRegNumber ?? "", cityId: r.cityId != null ? String(r.cityId) : "", kind: r.kind ?? "restaurant", subscriptionEndsAt: r.subscriptionEndsAt ? new Date(r.subscriptionEndsAt).toISOString().slice(0, 10) : "" }); }} className="h-7 px-2.5 rounded-lg bg-primary/10 text-primary text-[10px] font-black hover:bg-primary/20 transition-colors flex items-center gap-1">
                       <Edit className="h-3 w-3" /> تعديل
                     </button>
                   )}
@@ -1191,14 +1190,6 @@ function AdminRestaurantDetailPanel({
                         <select value={editProfileForm.kind} onChange={(e) => setEditProfileForm(f => ({ ...f, kind: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="rtl">
                           <option value="restaurant">مطعم</option>
                           <option value="cafe">كفيه</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="text-[10px] font-bold text-muted-foreground">نوع الموقع</label>
-                        <select value={editProfileForm.venueType} onChange={(e) => setEditProfileForm(f => ({ ...f, venueType: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="rtl">
-                          <option value="">— غير محدد —</option>
-                          <option value="standalone">مستقل</option>
-                          <option value="hotel">فندق</option>
                         </select>
                       </div>
                     </div>
@@ -1246,7 +1237,7 @@ function AdminRestaurantDetailPanel({
                         disabled={updateProfile.isPending || !editProfileForm.name.trim()}
                         onClick={() => {
                           updateProfile.mutate(
-                            { restaurantId: r.id, data: { name: editProfileForm.name.trim(), email: editProfileForm.email.trim() || undefined, phone: editProfileForm.phone.trim() || undefined, commercialRegImageUrl: editProfileForm.commercialRegImageUrl.trim() || null, shopLicenseImageUrl: editProfileForm.shopLicenseImageUrl.trim() || null, latitude: editProfileForm.latitude.trim() ? parseFloat(editProfileForm.latitude) : undefined, longitude: editProfileForm.longitude.trim() ? parseFloat(editProfileForm.longitude) : undefined, googleMapsUrl: editProfileForm.googleMapsUrl.trim() || null, commercialRegName: editProfileForm.commercialRegName.trim() || undefined, commercialRegNumber: editProfileForm.commercialRegNumber.trim() || undefined, cityId: editProfileForm.cityId.trim() ? parseInt(editProfileForm.cityId, 10) : undefined, kind: editProfileForm.kind as "restaurant" | "cafe", venueType: editProfileForm.venueType as unknown as "standalone" | "hotel" | undefined, ...(editProfileForm.subscriptionEndsAt.trim() ? { subscriptionEndsAt: editProfileForm.subscriptionEndsAt.trim() } : {}) } },
+                            { restaurantId: r.id, data: { name: editProfileForm.name.trim(), email: editProfileForm.email.trim() || undefined, phone: editProfileForm.phone.trim() || undefined, commercialRegImageUrl: editProfileForm.commercialRegImageUrl.trim() || null, shopLicenseImageUrl: editProfileForm.shopLicenseImageUrl.trim() || null, latitude: editProfileForm.latitude.trim() ? parseFloat(editProfileForm.latitude) : undefined, longitude: editProfileForm.longitude.trim() ? parseFloat(editProfileForm.longitude) : undefined, googleMapsUrl: editProfileForm.googleMapsUrl.trim() || null, commercialRegName: editProfileForm.commercialRegName.trim() || undefined, commercialRegNumber: editProfileForm.commercialRegNumber.trim() || undefined, cityId: editProfileForm.cityId.trim() ? parseInt(editProfileForm.cityId, 10) : undefined, kind: editProfileForm.kind as "restaurant" | "cafe", ...(editProfileForm.subscriptionEndsAt.trim() ? { subscriptionEndsAt: editProfileForm.subscriptionEndsAt.trim() } : {}) } },
                             {
                               onSuccess: () => {
                                 toast({ title: "✓ تم تحديث البيانات" });
@@ -1272,7 +1263,7 @@ function AdminRestaurantDetailPanel({
                 )}
                 <InfoRow icon={Building2} label="الاسم التجاري"        value={r.name} />
                 <InfoRow icon={MapPin}    label="المدينة"               value={r.cityNameAr} />
-                <InfoRow icon={Info}      label="النوع"                 value={`${kindLabel} · ${venueLabel}`} />
+                <InfoRow icon={Info}      label="النوع"                 value={kindLabel} />
                 <InfoRow icon={Star}      label="نوع المطبخ"            value={r.cuisineType ?? undefined} />
                 {r.commercialRegName && <InfoRow icon={Building2} label="اسم السجل التجاري" value={r.commercialRegName} />}
                 {r.commercialRegNumber && <InfoRow icon={Hash} label="رقم السجل التجاري" value={r.commercialRegNumber} />}
@@ -1787,7 +1778,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [restaurantSearch, setRestaurantSearch] = useState("");
   const [restaurantStatusFilter, setRestaurantStatusFilter] = useState<"all" | "pending" | "approved" | "rejected" | "hidden" | "draft">("all");
   const [restaurantSubStatusFilter, setRestaurantSubStatusFilter] = useState<"all" | "active" | "expired" | "inactive">("all");
-  const [restaurantVenueTypeFilter, setRestaurantVenueTypeFilter] = useState<"all" | "standalone" | "hotel">("all");
   const [restaurantCityFilter, setRestaurantCityFilter] = useState<string>("");
   const [restaurantCuisineFilter, setRestaurantCuisineFilter] = useState<string>("");
   const [restaurantCreatedFrom, setRestaurantCreatedFrom] = useState("");
@@ -1831,7 +1821,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [showCreateRestaurant, setShowCreateRestaurant] = useState(false);
   const [createRestaurantForm, setCreateRestaurantForm] = useState({
     name: "", cityId: "", kind: "restaurant" as "restaurant" | "cafe",
-    venueType: "standalone" as "standalone" | "hotel",
     phone: "", googleMapsUrl: "", logoUrl: "", summary: "",
     cuisineType: "", email: "", subscriptionEndsAt: "",
     approvalStatus: "approved" as "approved" | "pending" | "draft" | "rejected" | "hidden",
@@ -2421,7 +2410,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     setTab("restaurants");
     setRestaurantStatusFilter(filters.status ?? "all");
     setRestaurantSubStatusFilter(filters.subStatus ?? "all");
-    setRestaurantVenueTypeFilter("all");
     setRestaurantCityFilter("");
     setRestaurantCuisineFilter("");
     setRestaurantCreatedFrom(filters.createdFrom ?? "");
@@ -2439,7 +2427,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     setTab("cafes");
     setRestaurantStatusFilter("all");
     setRestaurantSubStatusFilter("all");
-    setRestaurantVenueTypeFilter("all");
     setRestaurantCityFilter("");
     setRestaurantCuisineFilter("");
     setRestaurantCreatedFrom("");
@@ -2607,7 +2594,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               <div className="flex basis-full xl:basis-auto flex-wrap items-center gap-2">
                 {me.role === "super_admin" && (
                   <a
-                    href={(() => { const p = new URLSearchParams(); if (restaurantStatusFilter !== "all") p.set("approvalStatus", restaurantStatusFilter); if (restaurantSubStatusFilter !== "all") p.set("subscriptionStatus", restaurantSubStatusFilter); if (restaurantVenueTypeFilter !== "all") p.set("venueType", restaurantVenueTypeFilter); if (restaurantCityFilter) p.set("cityId", restaurantCityFilter); if (restaurantSearch.trim()) p.set("search", restaurantSearch.trim()); if (restaurantCreatedFrom) p.set("createdFrom", restaurantCreatedFrom); if (restaurantCreatedTo) p.set("createdTo", restaurantCreatedTo); if (restaurantMinRating) p.set("minRating", restaurantMinRating); const qs = p.toString(); return `${import.meta.env.BASE_URL}api/admin/export/restaurants${qs ? `?${qs}` : ""}`;})()}
+                    href={(() => { const p = new URLSearchParams(); if (restaurantStatusFilter !== "all") p.set("approvalStatus", restaurantStatusFilter); if (restaurantSubStatusFilter !== "all") p.set("subscriptionStatus", restaurantSubStatusFilter); if (restaurantCityFilter) p.set("cityId", restaurantCityFilter); if (restaurantSearch.trim()) p.set("search", restaurantSearch.trim()); if (restaurantCreatedFrom) p.set("createdFrom", restaurantCreatedFrom); if (restaurantCreatedTo) p.set("createdTo", restaurantCreatedTo); if (restaurantMinRating) p.set("minRating", restaurantMinRating); const qs = p.toString(); return `${import.meta.env.BASE_URL}api/admin/export/restaurants${qs ? `?${qs}` : ""}`;})()}
                     download
                     className="h-9 px-3 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-black text-[11px] transition-colors flex items-center gap-1.5"
                   >
@@ -2687,7 +2674,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         {tabs.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
-            onClick={() => { if (key === "owners") { setOwnerCreatedSince(null); setOwnersInitialFilter("all"); setOwnersTabKey((k) => k + 1); } setTab(key); if (key !== "restaurants" && key !== "cafes") { setUnreadMsgFilter(false); setHasAdminNotesFilter(false); setRestaurantSubStatusFilter("all"); setRestaurantVenueTypeFilter("all"); setRequiresReApprovalFilter(false); setExpiryFilter("all"); setRestaurantStatusFilter("all"); setRestaurantCityFilter(""); setRestaurantSearch(""); setRestaurantCreatedFrom(""); setRestaurantCreatedTo(""); } }}
+            onClick={() => { if (key === "owners") { setOwnerCreatedSince(null); setOwnersInitialFilter("all"); setOwnersTabKey((k) => k + 1); } setTab(key); if (key !== "restaurants" && key !== "cafes") { setUnreadMsgFilter(false); setHasAdminNotesFilter(false); setRestaurantSubStatusFilter("all"); setRequiresReApprovalFilter(false); setExpiryFilter("all"); setRestaurantStatusFilter("all"); setRestaurantCityFilter(""); setRestaurantSearch(""); setRestaurantCreatedFrom(""); setRestaurantCreatedTo(""); } }}
             className={cn(
               "relative shrink-0 flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-sm font-bold transition-all whitespace-nowrap",
               tab === key ? "bg-white shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
@@ -3063,8 +3050,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         const byKind = overview.restaurants.filter((r) => tab === "restaurants" ? r.kind !== "cafe" : r.kind === "cafe");
         const byStatus = restaurantStatusFilter === "all" ? byKind : byKind.filter((r) => r.approvalStatus === restaurantStatusFilter);
         const bySubStatus = restaurantSubStatusFilter === "all" ? byStatus : byStatus.filter((r) => r.subscriptionStatus === restaurantSubStatusFilter);
-        const byVenueType = restaurantVenueTypeFilter === "all" ? bySubStatus : bySubStatus.filter((r) => (r.venueType ?? "standalone") === restaurantVenueTypeFilter);
-        const byCity = restaurantCityFilter ? byVenueType.filter((r) => String(r.cityId) === restaurantCityFilter) : byVenueType;
+        const byCity = restaurantCityFilter ? bySubStatus.filter((r) => String(r.cityId) === restaurantCityFilter) : bySubStatus;
         const byCuisine = restaurantCuisineFilter ? byCity.filter((r) => r.cuisineType === restaurantCuisineFilter) : byCity;
         const byRating = restaurantMinRating ? byCuisine.filter((r) => parseFloat(String(r.rating)) >= parseFloat(restaurantMinRating)) : byCuisine;
         const byCreated = (() => {
@@ -3130,7 +3116,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   ...(restaurantStatusFilter !== "all" ? [{ key: "st", label: `الحالة: ${STATUS_L[restaurantStatusFilter] ?? restaurantStatusFilter}`, clear: () => setRestaurantStatusFilter("all") }] : []),
                   ...(expiryFilter !== "all" ? [{ key: "ex", label: expiryFilter === "expiring30" ? "تنتهي خلال 30 يوم" : "اشتراكات منتهية", clear: () => setExpiryFilter("all") }] : []),
                   ...(restaurantSubStatusFilter !== "all" ? [{ key: "sub", label: SUB_L[restaurantSubStatusFilter] ?? restaurantSubStatusFilter, clear: () => setRestaurantSubStatusFilter("all") }] : []),
-                  ...(restaurantVenueTypeFilter !== "all" ? [{ key: "vt", label: restaurantVenueTypeFilter === "hotel" ? "فندق" : "مستقل", clear: () => setRestaurantVenueTypeFilter("all") }] : []),
                   ...(restaurantCityFilter ? [{ key: "city", label: `المدينة: ${cityName}`, clear: () => setRestaurantCityFilter("") }] : []),
                   ...(restaurantMinRating ? [{ key: "rt", label: `التقييم ${restaurantMinRating}+`, clear: () => setRestaurantMinRating("") }] : []),
                   ...(restaurantCuisineFilter ? [{ key: "cu", label: `المطبخ: ${restaurantCuisineFilter}`, clear: () => setRestaurantCuisineFilter("") }] : []),
@@ -3141,7 +3126,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   ...(hasAdminNotesFilter ? [{ key: "an", label: "لها ملاحظات", clear: () => setHasAdminNotesFilter(false) }] : []),
                 ];
                 const advancedCount = chips.filter((c) => c.key !== "q").length;
-                const resetAll = () => { setRestaurantStatusFilter("all"); setRestaurantSubStatusFilter("all"); setRestaurantVenueTypeFilter("all"); setRestaurantCityFilter(""); setRestaurantCuisineFilter(""); setRestaurantMinRating(""); setExpiryFilter("all"); setRequiresReApprovalFilter(false); setUnreadMsgFilter(false); setHasAdminNotesFilter(false); setRestaurantSearch(""); setRestaurantCreatedFrom(""); setRestaurantCreatedTo(""); };
+                const resetAll = () => { setRestaurantStatusFilter("all"); setRestaurantSubStatusFilter("all"); setRestaurantCityFilter(""); setRestaurantCuisineFilter(""); setRestaurantMinRating(""); setExpiryFilter("all"); setRequiresReApprovalFilter(false); setUnreadMsgFilter(false); setHasAdminNotesFilter(false); setRestaurantSearch(""); setRestaurantCreatedFrom(""); setRestaurantCreatedTo(""); };
                 return (
                   <>
                     <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
@@ -3155,7 +3140,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       {me.role === "super_admin" && (
                         <button
                           data-testid="button-create-venue"
-                          onClick={() => { setShowCreateRestaurant(true); setCreateRestaurantForm({ name: "", cityId: "", kind: tab === "restaurants" ? "restaurant" : "cafe", venueType: "standalone", phone: "", googleMapsUrl: "", logoUrl: "", summary: "", cuisineType: "", email: "", subscriptionEndsAt: "", approvalStatus: "approved" }); }}
+                          onClick={() => { setShowCreateRestaurant(true); setCreateRestaurantForm({ name: "", cityId: "", kind: tab === "restaurants" ? "restaurant" : "cafe", phone: "", googleMapsUrl: "", logoUrl: "", summary: "", cuisineType: "", email: "", subscriptionEndsAt: "", approvalStatus: "approved" }); }}
                           className="h-10 px-4 bg-primary text-primary-foreground rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 hover:bg-primary/90 transition-colors shrink-0"
                         >
                           <Plus className="h-4 w-4" /> إضافة منشأة
@@ -3238,16 +3223,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     <option value="active">اشتراك نشط</option>
                     <option value="expired">اشتراك منتهٍ</option>
                     <option value="inactive">غير نشط</option>
-                  </select>
-                  <select
-                    value={restaurantVenueTypeFilter}
-                    onChange={(e) => setRestaurantVenueTypeFilter(e.target.value as typeof restaurantVenueTypeFilter)}
-                    className="h-10 w-full pr-3 pl-2 rounded-xl border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                    dir="rtl"
-                  >
-                    <option value="all">النوع: الكل</option>
-                    <option value="standalone">مستقل</option>
-                    <option value="hotel">فندق</option>
                   </select>
                   <select
                     value={restaurantCityFilter}
@@ -3426,11 +3401,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             </Badge>
                             {restaurant.kind === "restaurant" && restaurant.cuisineType && (
                               <span className="text-[10px] text-muted-foreground">{restaurant.cuisineType}</span>
-                            )}
-                            {restaurant.venueType === "hotel" ? (
-                              <Badge className="bg-indigo-100 text-indigo-700 border-none rounded-full text-[10px] px-1.5 w-fit">فندق</Badge>
-                            ) : (
-                              <Badge className="bg-slate-100 text-slate-500 border-none rounded-full text-[10px] px-1.5 w-fit">مستقل</Badge>
                             )}
                           </div>
                         </TableCell>
@@ -5337,13 +5307,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     <option value="cafe">كفيه</option>
                   </select>
                 </div>
-                <div>
-                  <label className="text-xs font-bold text-muted-foreground mb-1 block">نوع الموقع</label>
-                  <select value={createRestaurantForm.venueType} onChange={e => setCreateRestaurantForm(f => ({ ...f, venueType: e.target.value as "standalone" | "hotel" }))} className="w-full h-10 rounded-xl border px-3 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30">
-                    <option value="standalone">مستقل</option>
-                    <option value="hotel">فندقي</option>
-                  </select>
-                </div>
               </div>
               <div>
                 <label className="text-xs font-bold text-muted-foreground mb-1 block">حالة الاعتماد</label>
@@ -5397,7 +5360,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   }
                   if (!f.logoUrl.startsWith("https://")) { toast({ title: "رابط الشعار يجب أن يبدأ بـ https://", variant: "destructive" }); return; }
                   if (!f.googleMapsUrl.startsWith("https://")) { toast({ title: "رابط الخريطة يجب أن يبدأ بـ https://", variant: "destructive" }); return; }
-                  adminCreateRestaurant.mutate({ data: { cityId: Number(f.cityId), name: f.name.trim(), phone: f.phone.trim(), logoUrl: f.logoUrl.trim(), googleMapsUrl: f.googleMapsUrl.trim(), summary: f.summary.trim(), subscriptionEndsAt: f.subscriptionEndsAt, kind: f.kind, venueType: f.venueType, approvalStatus: f.approvalStatus, ...(f.cuisineType ? { cuisineType: f.cuisineType } : {}), ...(f.email ? { email: f.email.trim() } : {}) } }, {
+                  adminCreateRestaurant.mutate({ data: { cityId: Number(f.cityId), name: f.name.trim(), phone: f.phone.trim(), logoUrl: f.logoUrl.trim(), googleMapsUrl: f.googleMapsUrl.trim(), summary: f.summary.trim(), subscriptionEndsAt: f.subscriptionEndsAt, kind: f.kind, approvalStatus: f.approvalStatus, ...(f.cuisineType ? { cuisineType: f.cuisineType } : {}), ...(f.email ? { email: f.email.trim() } : {}) } }, {
                     onSuccess: () => { toast({ title: "✅ تمت إضافة المنشأة بنجاح" }); setShowCreateRestaurant(false); queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); queryClient.invalidateQueries({ queryKey: getListAdminRestaurantsQueryKey() }); },
                     onError: (err: Error) => { const isDup = err.message.includes("409") || err.message.toLowerCase().includes("duplicate") || err.message.toLowerCase().includes("email"); toast({ title: isDup ? "البريد الإلكتروني مسجل مسبقاً" : "خطأ في الإضافة", description: isDup ? "يوجد حساب آخر بنفس البريد الإلكتروني، جرّب بريداً آخر" : err.message, variant: "destructive" }); },
                   });

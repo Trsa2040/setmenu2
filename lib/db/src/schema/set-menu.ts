@@ -80,7 +80,6 @@ export const restaurantsTable = pgTable("set_menu_restaurants", {
   subscriptionStatus: text("subscription_status").notNull().default("expired"),
   subscriptionEndsAt: date("subscription_ends_at").notNull(),
   cuisineType: text("cuisine_type"),
-  venueType: text("venue_type").notNull().default("standalone"),
   email: text("email").unique(),
   passwordHash: text("password_hash"),
   commercialRegImageUrl: text("commercial_reg_image_url"),
@@ -107,8 +106,6 @@ export const restaurantsTable = pgTable("set_menu_restaurants", {
   index("idx_restaurants_approval_sub_deleted").on(t.approvalStatus, t.subscriptionStatus, t.deletedAt),
   // Sorting by popularity (ratingCount) for sort=popular
   index("idx_restaurants_rating_count").on(t.ratingCount),
-  // venueType equality filter on public list
-  index("idx_restaurants_venue_type").on(t.venueType),
 ]);
 
 export const restaurantImagesTable = pgTable("set_menu_restaurant_images", {

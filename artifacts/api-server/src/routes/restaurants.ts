@@ -121,7 +121,6 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[], { includeIna
     cityNameEn: cityMap.get(restaurant.cityId)?.nameEn ?? "",
     kind: restaurant.kind,
     cuisineType: restaurant.cuisineType,
-    venueType: restaurant.venueType,
     name: restaurant.name,
     nameEn: restaurant.nameEn ?? null,
     summaryEn: restaurant.summaryEn ?? null,
@@ -268,9 +267,6 @@ router.get("/restaurants", async (req, res): Promise<void> => {
     } else if (cuisineValues.length > 1) {
       filters.push(sql`${restaurantsTable.cuisineType} ILIKE ANY (ARRAY[${sql.join(cuisineValues.map((v) => sql`${v}`), sql`, `)}])`);
     }
-  }
-  if (parsed.data.venueType) {
-    filters.push(eq(restaurantsTable.venueType, parsed.data.venueType));
   }
   if (parsed.data.minRating !== undefined) {
     filters.push(sql`CAST(${restaurantsTable.rating} AS NUMERIC) >= ${parsed.data.minRating}`);
@@ -492,11 +488,6 @@ router.post("/restaurants", async (req, res): Promise<void> => {
       latitude: null,
       longitude: null,
       cuisineType: null,
-      venueType: (() => {
-        const vt = (body.data as Record<string, unknown>).venueType;
-        if (vt !== "standalone" && vt !== "hotel") throw Object.assign(new Error("invalid_venue_type"), { status: 400 });
-        return vt;
-      })(),
       email: regEmail,
       passwordHash: restaurantPasswordHash,
       commercialRegImageUrl: body.data.commercialRegImageUrl?.trim() ?? null,
@@ -572,10 +563,6 @@ router.post("/restaurants", async (req, res): Promise<void> => {
     }
     if (e?.message === "max_branches_exceeded") {
       res.status(409).json({ error: "لا يمكن إضافة أكثر من 10 فروع لحساب واحد" });
-      return;
-    }
-    if (e?.message === "invalid_venue_type") {
-      res.status(400).json({ error: "نوع المكان غير صالح — يجب أن يكون standalone أو hotel" });
       return;
     }
     // Catch DB-level unique constraint violations (e.g. duplicate commercial reg number)
@@ -801,7 +788,7 @@ router.patch("/restaurants/:restaurantId/profile", ownerOnly, async (req, res): 
     (sanitized as Record<string, unknown>).longitude = String(lon);
   }
   const [existing] = await db
-    .select({ id: restaurantsTable.id, name: restaurantsTable.name, nameEn: restaurantsTable.nameEn, cuisineTypeEn: restaurantsTable.cuisineTypeEn, kind: restaurantsTable.kind, email: restaurantsTable.email, phone: restaurantsTable.phone, logoUrl: restaurantsTable.logoUrl, googleMapsUrl: restaurantsTable.googleMapsUrl, latitude: restaurantsTable.latitude, longitude: restaurantsTable.longitude, cuisineType: restaurantsTable.cuisineType, venueType: restaurantsTable.venueType, approvalStatus: restaurantsTable.approvalStatus, commercialRegNumber: restaurantsTable.commercialRegNumber })
+    .select({ id: restaurantsTable.id, name: restaurantsTable.name, nameEn: restaurantsTable.nameEn, cuisineTypeEn: restaurantsTable.cuisineTypeEn, kind: restaurantsTable.kind, email: restaurantsTable.email, phone: restaurantsTable.phone, logoUrl: restaurantsTable.logoUrl, googleMapsUrl: restaurantsTable.googleMapsUrl, latitude: restaurantsTable.latitude, longitude: restaurantsTable.longitude, cuisineType: restaurantsTable.cuisineType, approvalStatus: restaurantsTable.approvalStatus, commercialRegNumber: restaurantsTable.commercialRegNumber })
     .from(restaurantsTable)
     .where(and(eq(restaurantsTable.id, params.data.restaurantId), isNull(restaurantsTable.deletedAt)))
     .limit(1);
@@ -896,7 +883,6 @@ router.patch("/restaurants/:restaurantId/profile", ownerOnly, async (req, res): 
     (rawLat                  != null && String(rawLat)          !== String(existing.latitude  ?? ""))        ||
     (rawLon                  != null && String(rawLon)          !== String(existing.longitude ?? ""))        ||
     (sanitized.cuisineType   != null && sanitized.cuisineType   !== (existing.cuisineType ?? null))          ||
-    (sanitized.venueType     != null && sanitized.venueType     !== existing.venueType)                      ||
     (typeof rawKind === "string" && (rawKind === "restaurant" || rawKind === "cafe") && rawKind !== existing.kind) ||
     (rawCrNumber             != null && rawCrNumber             !== existing.commercialRegNumber);
 

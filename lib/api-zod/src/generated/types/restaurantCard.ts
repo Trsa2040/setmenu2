@@ -6,7 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { MealPackage } from "./mealPackage";
-import type { RestaurantCardVenueType } from "./restaurantCardVenueType";
 import type { RestaurantKind } from "./restaurantKind";
 
 export interface RestaurantCard {
@@ -28,7 +27,6 @@ export interface RestaurantCard {
   rating: string;
   ratingCount: number;
   cuisineType?: string | null;
-  venueType: RestaurantCardVenueType;
   /** URL of the first venue image (populated in list view only; null in detail view) */
   coverImageUrl?: string | null;
   packages: MealPackage[];

@@ -5,7 +5,6 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { CreateBranchRequestVenueType } from "./createBranchRequestVenueType";
 import type { RestaurantKind } from "./restaurantKind";
 
 export interface CreateBranchRequest {
@@ -29,7 +28,6 @@ export interface CreateBranchRequest {
   commercialRegNumber?: string;
   commercialRegImageUrl?: string;
   shopLicenseImageUrl?: string;
-  venueType: CreateBranchRequestVenueType;
   /** @maxLength 254 */
   email?: string | null;
 }

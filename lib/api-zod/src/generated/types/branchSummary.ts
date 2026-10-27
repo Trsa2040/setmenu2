@@ -6,7 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ApprovalStatus } from "./approvalStatus";
-import type { BranchSummaryVenueType } from "./branchSummaryVenueType";
 import type { RestaurantKind } from "./restaurantKind";
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
@@ -33,7 +32,6 @@ export interface BranchSummary {
   unreadMessageCount?: number;
   requiresReApproval?: boolean;
   commercialRegNumber?: string | null;
-  venueType?: BranchSummaryVenueType;
   /** First venue image URL for branch list cards */
   coverImageUrl?: string | null;
   /** Internal notes visible to the owner (e.g. rejection details) */

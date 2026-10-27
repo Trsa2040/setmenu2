@@ -5,7 +5,6 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { AdminUpdateRestaurantProfileBodyVenueType } from "./adminUpdateRestaurantProfileBodyVenueType";
 import type { RestaurantKind } from "./restaurantKind";
 
 export type AdminUpdateRestaurantProfileBody = {
@@ -27,7 +26,6 @@ export type AdminUpdateRestaurantProfileBody = {
   googleMapsUrl?: string | null;
   kind?: RestaurantKind;
   cuisineType?: string | null;
-  venueType?: AdminUpdateRestaurantProfileBodyVenueType;
   /**
    * @minimum -90
    * @maximum 90

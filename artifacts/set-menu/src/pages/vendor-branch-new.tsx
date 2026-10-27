@@ -22,7 +22,6 @@ type Form = {
   cuisineType: string; cuisineTypeEn: string;
   cityId: string;
   kind: "restaurant" | "cafe";
-  venueType: "standalone" | "hotel";
   phone: string;
   email: string;
   googleMapsUrl: string;
@@ -32,7 +31,7 @@ type Form = {
 
 const EMPTY: Form = {
   name: "", nameEn: "", summary: "", summaryEn: "", cuisineType: "", cuisineTypeEn: "",
-  cityId: "", kind: "restaurant", venueType: "standalone", phone: "", email: "",
+  cityId: "", kind: "restaurant", phone: "", email: "",
   googleMapsUrl: "", commercialRegName: "", commercialRegNumber: "",
 };
 
@@ -98,7 +97,6 @@ export default function VendorBranchNewPage() {
           cuisineTypeEn: opt(form.cuisineTypeEn) ?? null,
           cityId: parseInt(form.cityId, 10),
           kind: form.kind,
-          venueType: form.venueType,
           phone: form.phone.trim().replace(/\s/g, ""),
           email: opt(form.email) ?? null,
           googleMapsUrl: opt(form.googleMapsUrl),
@@ -171,7 +169,7 @@ export default function VendorBranchNewPage() {
             en={<CuisineEnPicker value={form.cuisineTypeEn} onChange={(v) => set("cuisineTypeEn", v)} testId="input-cuisine-en" />}
             hint="نوع المطبخ مطلوب قبل إرسال طلب الاعتماد ويمكن تحديده لاحقاً."
           />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4">
             <div className="space-y-1.5">
               <Label className="font-bold text-sm">نوع المنشأة</Label>
               <Select value={form.kind} onValueChange={(v) => set("kind", v as Form["kind"])}>
@@ -179,16 +177,6 @@ export default function VendorBranchNewPage() {
                 <SelectContent>
                   <SelectItem value="restaurant">مطعم</SelectItem>
                   <SelectItem value="cafe">كافيه</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="font-bold text-sm">نوع الموقع</Label>
-              <Select value={form.venueType} onValueChange={(v) => set("venueType", v as Form["venueType"])}>
-                <SelectTrigger data-testid="select-venue" className="rounded-xl h-12 border-2"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="standalone">مستقل</SelectItem>
-                  <SelectItem value="hotel">داخل فندق</SelectItem>
                 </SelectContent>
               </Select>
             </div>

@@ -5,7 +5,6 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { AdminCreateRestaurantBodyVenueType } from "./adminCreateRestaurantBodyVenueType";
 import type { ApprovalStatus } from "./approvalStatus";
 import type { RestaurantKind } from "./restaurantKind";
 import type { SubscriptionStatus } from "./subscriptionStatus";
@@ -20,7 +19,6 @@ export type AdminCreateRestaurantBody = {
   summary: string;
   subscriptionEndsAt: Date;
   kind?: RestaurantKind;
-  venueType?: AdminCreateRestaurantBodyVenueType;
   cuisineType?: string | null;
   email?: string | null;
   ownerAccountId?: number | null;

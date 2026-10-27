@@ -20,12 +20,6 @@ const CAFE_MEAL_LABELS: Record<string, string> = {
   evening: "مساء",
 };
 
-const cafeVenueFilters = [
-  { value: "all", label: "الكل", emoji: "☕" },
-  { value: "standalone", label: "كافيه", emoji: "🏠" },
-  { value: "hotel", label: "فندق", emoji: "🏨" },
-] as const;
-
 const CAFE_PAGE_SIZE = 30;
 
 export default function Cafes() {
@@ -36,10 +30,9 @@ export default function Cafes() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [cuisine, setCuisine] = useState<(typeof cafeCategories)[number]["value"]>("all");
-  const [venueFilter, setVenueFilter] = useState<(typeof cafeVenueFilters)[number]["value"]>("all");
   const [cityOpen, setCityOpen] = useState(false);
   const [countryOpen, setCountryOpen] = useState(false);
-  const [filterOpen, setFilterOpen] = useState<"cuisine" | "venue" | null>(null);
+  const [filterOpen, setFilterOpen] = useState<"cuisine" | null>(null);
   const [sortBy, setSortBy] = useState<"default" | "rating" | "nearest">("default");
   const [page, setPage] = useState(0);
 
@@ -52,7 +45,7 @@ export default function Cafes() {
   useEffect(() => {
     setPage(0);
     setAllCafes([]);
-  }, [countryId, cityId, debouncedSearch, cuisine, venueFilter, sortBy]);
+  }, [countryId, cityId, debouncedSearch, cuisine, sortBy]);
 
   const { data: countries } = useListCountries();
   const { data: cities } = useListCities();
@@ -62,7 +55,6 @@ export default function Cafes() {
   if (cityId) params.cityId = cityId;
   if (debouncedSearch) params.search = debouncedSearch;
   if (cuisine !== "all") params.cuisineType = cuisine;
-  if (venueFilter !== "all") params.venueType = venueFilter as "standalone" | "hotel";
 
   const [allCafes, setAllCafes] = useState<NonNullable<ListRestaurantsQueryResult>>([]);
   const { data: pageData, isLoading, isFetching, isError, refetch } = useListRestaurants(params, { request: { cache: "no-cache" } });
@@ -260,7 +252,7 @@ export default function Cafes() {
             <h2 className="font-black text-lg">{t("تصفية الكفيهات")}</h2>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <div className="relative min-w-0">
               <button
                 onClick={() => setFilterOpen(filterOpen === "cuisine" ? null : "cuisine")}
@@ -285,29 +277,6 @@ export default function Cafes() {
               )}
             </div>
 
-            <div className="relative min-w-0">
-              <button
-                onClick={() => setFilterOpen(filterOpen === "venue" ? null : "venue")}
-                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300 md:px-3 min-[390px]:text-xs md:text-xs"
-              >
-                <span className="whitespace-nowrap">{t("المنشأة")}: {t(cafeVenueFilters.find((item) => item.value === venueFilter)?.label ?? "")}</span>
-                <ChevronLeft className={cn("h-3 w-3 text-gray-500 transition-transform duration-200", filterOpen === "venue" && "-rotate-90")} />
-              </button>
-              {filterOpen === "venue" && (
-                <div className="absolute top-full right-0 mt-2 w-44 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-xl z-30">
-                  {cafeVenueFilters.map((item) => (
-                    <button
-                      key={item.value}
-                      onClick={() => { setVenueFilter(item.value); setFilterOpen(null); }}
-                      className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-amber-50 border-b border-gray-50 last:border-0"
-                    >
-                      <span>{t(item.label)}</span>
-                      {venueFilter === item.value && <Check className="h-4 w-4 text-amber-500" />}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
           </div>
         </div>
 
@@ -386,7 +355,7 @@ export default function Cafes() {
                 </>
               )}
               <button
-                onClick={() => { setSearch(""); setCityId(undefined); setCuisine("all"); setVenueFilter("all"); setSortBy("default"); }}
+                onClick={() => { setSearch(""); setCityId(undefined); setCuisine("all"); setSortBy("default"); }}
                 className="mx-auto flex items-center gap-1.5 px-4 py-2 rounded-full border border-gray-300 text-sm font-bold text-gray-600 hover:bg-gray-50 transition-colors"
               >
                 مسح جميع الفلاتر

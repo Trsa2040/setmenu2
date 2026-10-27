@@ -383,11 +383,6 @@ paths:
           schema:
             type: string
         - in: query
-          name: venueType
-          schema:
-            type: string
-            enum: [standalone, hotel]
-        - in: query
           name: limit
           schema:
             type: integer
@@ -1970,12 +1965,6 @@ paths:
             enum: [restaurant, cafe, both]
           description: Filter by restaurant kind
         - in: query
-          name: venueType
-          schema:
-            type: string
-            enum: [standalone, hotel]
-          description: Filter by venue type
-        - in: query
           name: subscriptionExpiringSoon
           schema:
             type: integer
@@ -2064,7 +2053,6 @@ paths:
                 summary: { type: string }
                 subscriptionEndsAt: { type: string, format: date }
                 kind: { $ref: "#/components/schemas/RestaurantKind" }
-                venueType: { type: string, enum: [standalone, hotel] }
                 cuisineType: { type: string, nullable: true }
                 email: { type: string, format: email, nullable: true }
                 ownerAccountId: { type: integer, nullable: true }
@@ -2151,9 +2139,6 @@ paths:
                 cuisineType:
                   type: string
                   nullable: true
-                venueType:
-                  type: string
-                  enum: [standalone, hotel]
                 latitude:
                   type: number
                   format: float
@@ -4032,10 +4017,6 @@ components:
           format: email
         password:
           type: string
-        venueType:
-          type: string
-          enum: [standalone, hotel]
-          description: Type of venue (standalone or hotel-based)
         commercialRegImageUrl:
           type: string
         commercialRegName:
@@ -4053,7 +4034,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RegisterPackageInput"
-      required: [cityId, kind, name, phone, email, password, venueType, commercialRegImageUrl, commercialRegName, commercialRegNumber]
+      required: [cityId, kind, name, phone, email, password, commercialRegImageUrl, commercialRegName, commercialRegNumber]
     BranchSummary:
       type: object
       properties:
@@ -4105,10 +4086,6 @@ components:
           type: boolean
         commercialRegNumber:
           type: string
-          nullable: true
-        venueType:
-          type: string
-          enum: [standalone, hotel]
           nullable: true
         coverImageUrl:
           type: string
@@ -4169,9 +4146,6 @@ components:
           type: string
           nullable: true
         cuisineType:
-          type: string
-          nullable: true
-        venueType:
           type: string
           nullable: true
         approvalStatus:
@@ -4271,9 +4245,6 @@ components:
           type: string
         cuisineType:
           type: string
-        venueType:
-          type: string
-          enum: [standalone, hotel]
         logoUrl:
           type: string
           maxLength: 1000
@@ -4568,15 +4539,12 @@ components:
           type: string
         shopLicenseImageUrl:
           type: string
-        venueType:
-          type: string
-          enum: [standalone, hotel]
         email:
           type: string
           format: email
           maxLength: 254
           nullable: true
-      required: [name, cityId, phone, venueType]
+      required: [name, cityId, phone]
     UploadUrlRequest:
       type: object
       required: [name, size, contentType]
@@ -4634,9 +4602,6 @@ components:
         cuisineType:
           type: string
           nullable: true
-        venueType:
-          type: string
-          enum: [standalone, hotel]
         coverImageUrl:
           type: string
           nullable: true
@@ -4648,7 +4613,7 @@ components:
         createdAt:
           type: string
           format: date-time
-      required: [id, cityId, cityNameAr, kind, name, logoUrl, summary, phone, googleMapsUrl, rating, ratingCount, venueType, packages]
+      required: [id, cityId, cityNameAr, kind, name, logoUrl, summary, phone, googleMapsUrl, rating, ratingCount, packages]
     RestaurantDetail:
       allOf:
         - $ref: "#/components/schemas/RestaurantCard"
@@ -4764,11 +4729,6 @@ components:
           type: string
         cuisineType:
           type: string
-        venueType:
-          type: string
-          enum: [standalone, hotel]
-          nullable: true
-          description: standalone or hotel; omit to keep current; null/empty to clear
         commercialRegNumber:
           type: string
           pattern: '^\d{10}$'
@@ -5095,10 +5055,6 @@ components:
         requiresReApproval:
           type: boolean
           default: false
-        venueType:
-          type: string
-          enum: [standalone, hotel]
-          nullable: true
         createdAt:
           type: string
           format: date-time
@@ -5154,8 +5110,6 @@ components:
         cityNameAr:
           type: string
         kind:
-          type: string
-        venueType:
           type: string
         cuisineType:
           type: string
@@ -5295,7 +5249,7 @@ components:
               isRead: { type: boolean }
               createdAt: { type: string, format: date-time }
             required: [id, subject, body, isRead, createdAt]
-      required: [id, name, email, phone, cityId, cityNameAr, kind, venueType, summary, googleMapsUrl, logoUrl, rating, ratingCount, approvalStatus, requiresReApproval, subscriptionStatus, subscriptionEndsAt, adminNotes, packages, venueGallery, menuGallery, menuItems, analytics, ads, recentNotifications, createdAt]
+      required: [id, name, email, phone, cityId, cityNameAr, kind, summary, googleMapsUrl, logoUrl, rating, ratingCount, approvalStatus, requiresReApproval, subscriptionStatus, subscriptionEndsAt, adminNotes, packages, venueGallery, menuGallery, menuItems, analytics, ads, recentNotifications, createdAt]
     ArchivedRestaurantItem:
       type: object
       properties:
@@ -5309,10 +5263,6 @@ components:
           type: string
         cuisineType:
           type: string
-          nullable: true
-        venueType:
-          type: string
-          enum: [standalone, hotel]
           nullable: true
         email:
           type: string

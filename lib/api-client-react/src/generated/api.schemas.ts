@@ -464,17 +464,6 @@ export interface RegisterPackageInput {
   imageUrls: string[];
 }
 
-/**
- * Type of venue (standalone or hotel-based)
- */
-export type CreateRestaurantRequestVenueType =
-  (typeof CreateRestaurantRequestVenueType)[keyof typeof CreateRestaurantRequestVenueType];
-
-export const CreateRestaurantRequestVenueType = {
-  standalone: "standalone",
-  hotel: "hotel",
-} as const;
-
 export interface CreateRestaurantRequest {
   cityId: number;
   kind: RestaurantKind;
@@ -488,8 +477,6 @@ export interface CreateRestaurantRequest {
   cuisineType?: string;
   email: string;
   password: string;
-  /** Type of venue (standalone or hotel-based) */
-  venueType: CreateRestaurantRequestVenueType;
   commercialRegImageUrl: string;
   commercialRegName: string;
   commercialRegNumber: string;
@@ -498,15 +485,6 @@ export interface CreateRestaurantRequest {
   venueImages?: string[];
   packages?: RegisterPackageInput[];
 }
-
-export type BranchSummaryVenueType =
-  | (typeof BranchSummaryVenueType)[keyof typeof BranchSummaryVenueType]
-  | null;
-
-export const BranchSummaryVenueType = {
-  standalone: "standalone",
-  hotel: "hotel",
-} as const;
 
 export interface BranchSummary {
   nameEn?: string | null;
@@ -531,7 +509,6 @@ export interface BranchSummary {
   unreadMessageCount?: number;
   requiresReApproval?: boolean;
   commercialRegNumber?: string | null;
-  venueType?: BranchSummaryVenueType;
   /** First venue image URL for branch list cards */
   coverImageUrl?: string | null;
   /** Internal notes visible to the owner (e.g. rejection details) */
@@ -582,7 +559,6 @@ export interface OwnerBranchDetail {
   cityNameAr?: string | null;
   cityNameEn?: string | null;
   cuisineType?: string | null;
-  venueType?: string | null;
   approvalStatus: ApprovalStatus;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt?: string | null;
@@ -599,14 +575,6 @@ export interface OwnerBranchDetail {
   venueGallery?: OwnerBranchDetailVenueGalleryItem[];
   analytics?: OwnerBranchDetailAnalytics;
 }
-
-export type UpdateOwnerBranchProfileRequestVenueType =
-  (typeof UpdateOwnerBranchProfileRequestVenueType)[keyof typeof UpdateOwnerBranchProfileRequestVenueType];
-
-export const UpdateOwnerBranchProfileRequestVenueType = {
-  standalone: "standalone",
-  hotel: "hotel",
-} as const;
 
 export interface UpdateOwnerBranchProfileRequest {
   /** @maxLength 100 */
@@ -630,7 +598,6 @@ export interface UpdateOwnerBranchProfileRequest {
   latitude?: string;
   longitude?: string;
   cuisineType?: string;
-  venueType?: UpdateOwnerBranchProfileRequestVenueType;
   /** @maxLength 1000 */
   logoUrl?: string;
   cityId?: number;
@@ -877,14 +844,6 @@ export interface OwnerEmailVerificationStatus {
   message: string;
 }
 
-export type CreateBranchRequestVenueType =
-  (typeof CreateBranchRequestVenueType)[keyof typeof CreateBranchRequestVenueType];
-
-export const CreateBranchRequestVenueType = {
-  standalone: "standalone",
-  hotel: "hotel",
-} as const;
-
 export interface CreateBranchRequest {
   /** @maxLength 100 */
   nameEn?: string | null;
@@ -906,7 +865,6 @@ export interface CreateBranchRequest {
   commercialRegNumber?: string;
   commercialRegImageUrl?: string;
   shopLicenseImageUrl?: string;
-  venueType: CreateBranchRequestVenueType;
   /** @maxLength 254 */
   email?: string | null;
 }
@@ -921,14 +879,6 @@ export interface UploadUrlResponse {
   uploadURL: string;
   objectPath: string;
 }
-
-export type RestaurantCardVenueType =
-  (typeof RestaurantCardVenueType)[keyof typeof RestaurantCardVenueType];
-
-export const RestaurantCardVenueType = {
-  standalone: "standalone",
-  hotel: "hotel",
-} as const;
 
 export interface RestaurantCard {
   nameEn?: string | null;
@@ -949,7 +899,6 @@ export interface RestaurantCard {
   rating: string;
   ratingCount: number;
   cuisineType?: string | null;
-  venueType: RestaurantCardVenueType;
   /** URL of the first venue image (populated in list view only; null in detail view) */
   coverImageUrl?: string | null;
   packages: MealPackage[];
@@ -1008,18 +957,6 @@ export type RestaurantDetail = RestaurantCard & {
   subscriptionEndsAt?: string | null;
 };
 
-/**
- * standalone or hotel; omit to keep current; null/empty to clear
- */
-export type UpdateRestaurantProfileRequestVenueType =
-  | (typeof UpdateRestaurantProfileRequestVenueType)[keyof typeof UpdateRestaurantProfileRequestVenueType]
-  | null;
-
-export const UpdateRestaurantProfileRequestVenueType = {
-  standalone: "standalone",
-  hotel: "hotel",
-} as const;
-
 export interface UpdateRestaurantProfileRequest {
   /** @maxLength 100 */
   nameEn?: string | null;
@@ -1040,8 +977,6 @@ export interface UpdateRestaurantProfileRequest {
   phone?: string;
   googleMapsUrl?: string;
   cuisineType?: string;
-  /** standalone or hotel; omit to keep current; null/empty to clear */
-  venueType?: UpdateRestaurantProfileRequestVenueType;
   /**
    * 10-digit Saudi commercial registration number
    * @pattern ^\d{10}$
@@ -1261,15 +1196,6 @@ export interface UpdateSubscriptionRequest {
   subscriptionMonths?: number;
 }
 
-export type AdminRestaurantStatusVenueType =
-  | (typeof AdminRestaurantStatusVenueType)[keyof typeof AdminRestaurantStatusVenueType]
-  | null;
-
-export const AdminRestaurantStatusVenueType = {
-  standalone: "standalone",
-  hotel: "hotel",
-} as const;
-
 export interface AdminRestaurantStatus {
   id: number;
   name: string;
@@ -1294,7 +1220,6 @@ export interface AdminRestaurantStatus {
   ownerPhone?: string | null;
   ownerAccountId?: number | null;
   requiresReApproval: boolean;
-  venueType?: AdminRestaurantStatusVenueType;
   createdAt?: string | null;
   commercialRegNumber?: string | null;
   phone?: string | null;
@@ -1343,7 +1268,6 @@ export interface AdminRestaurantFull {
   cityId: number;
   cityNameAr: string;
   kind: string;
-  venueType: string;
   cuisineType?: string | null;
   summary: string;
   googleMapsUrl: string | null;
@@ -1384,22 +1308,12 @@ export interface AdminRestaurantFull {
   recentNotifications: AdminRestaurantFullRecentNotificationsItem[];
 }
 
-export type ArchivedRestaurantItemVenueType =
-  | (typeof ArchivedRestaurantItemVenueType)[keyof typeof ArchivedRestaurantItemVenueType]
-  | null;
-
-export const ArchivedRestaurantItemVenueType = {
-  standalone: "standalone",
-  hotel: "hotel",
-} as const;
-
 export interface ArchivedRestaurantItem {
   id: number;
   name: string;
   cityNameAr: string;
   kind: string;
   cuisineType?: string | null;
-  venueType?: ArchivedRestaurantItemVenueType;
   email?: string | null;
   deletedAt: string;
   subscriptionStatus?: SubscriptionStatus;
@@ -2026,7 +1940,6 @@ export type ListRestaurantsParams = {
   search?: string;
   kind?: RestaurantKind;
   cuisineType?: string;
-  venueType?: ListRestaurantsVenueType;
   /**
    * @minimum 1
    * @maximum 500
@@ -2052,14 +1965,6 @@ export type ListRestaurantsParams = {
   mealType?: MealType;
   sort?: ListRestaurantsSort;
 };
-
-export type ListRestaurantsVenueType =
-  (typeof ListRestaurantsVenueType)[keyof typeof ListRestaurantsVenueType];
-
-export const ListRestaurantsVenueType = {
-  standalone: "standalone",
-  hotel: "hotel",
-} as const;
 
 export type ListRestaurantsSort =
   (typeof ListRestaurantsSort)[keyof typeof ListRestaurantsSort];
@@ -2511,10 +2416,6 @@ export type ListAdminRestaurantsParams = {
    */
   kind?: ListAdminRestaurantsKind;
   /**
-   * Filter by venue type
-   */
-  venueType?: ListAdminRestaurantsVenueType;
-  /**
    * Filter restaurants whose subscription ends within N days (e.g. 7 or 30)
    * @minimum 1
    */
@@ -2575,14 +2476,6 @@ export const ListAdminRestaurantsKind = {
   both: "both",
 } as const;
 
-export type ListAdminRestaurantsVenueType =
-  (typeof ListAdminRestaurantsVenueType)[keyof typeof ListAdminRestaurantsVenueType];
-
-export const ListAdminRestaurantsVenueType = {
-  standalone: "standalone",
-  hotel: "hotel",
-} as const;
-
 export type ListAdminRestaurantsSort =
   (typeof ListAdminRestaurantsSort)[keyof typeof ListAdminRestaurantsSort];
 
@@ -2592,14 +2485,6 @@ export const ListAdminRestaurantsSort = {
   name: "name",
   rating: "rating",
   ratingCount: "ratingCount",
-} as const;
-
-export type AdminCreateRestaurantBodyVenueType =
-  (typeof AdminCreateRestaurantBodyVenueType)[keyof typeof AdminCreateRestaurantBodyVenueType];
-
-export const AdminCreateRestaurantBodyVenueType = {
-  standalone: "standalone",
-  hotel: "hotel",
 } as const;
 
 export type AdminCreateRestaurantBody = {
@@ -2612,7 +2497,6 @@ export type AdminCreateRestaurantBody = {
   summary: string;
   subscriptionEndsAt: string;
   kind?: RestaurantKind;
-  venueType?: AdminCreateRestaurantBodyVenueType;
   cuisineType?: string | null;
   email?: string | null;
   ownerAccountId?: number | null;
@@ -2631,14 +2515,6 @@ export type DeleteRestaurantParams = {
    */
   force?: boolean;
 };
-
-export type AdminUpdateRestaurantProfileBodyVenueType =
-  (typeof AdminUpdateRestaurantProfileBodyVenueType)[keyof typeof AdminUpdateRestaurantProfileBodyVenueType];
-
-export const AdminUpdateRestaurantProfileBodyVenueType = {
-  standalone: "standalone",
-  hotel: "hotel",
-} as const;
 
 export type AdminUpdateRestaurantProfileBody = {
   /** @maxLength 100 */
@@ -2659,7 +2535,6 @@ export type AdminUpdateRestaurantProfileBody = {
   googleMapsUrl?: string | null;
   kind?: RestaurantKind;
   cuisineType?: string | null;
-  venueType?: AdminUpdateRestaurantProfileBodyVenueType;
   /**
    * @minimum -90
    * @maximum 90

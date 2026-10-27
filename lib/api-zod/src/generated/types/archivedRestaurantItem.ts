@@ -5,7 +5,6 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { ArchivedRestaurantItemVenueType } from "./archivedRestaurantItemVenueType";
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export interface ArchivedRestaurantItem {
@@ -14,7 +13,6 @@ export interface ArchivedRestaurantItem {
   cityNameAr: string;
   kind: string;
   cuisineType?: string | null;
-  venueType?: ArchivedRestaurantItemVenueType;
   email?: string | null;
   deletedAt: Date;
   subscriptionStatus?: SubscriptionStatus;

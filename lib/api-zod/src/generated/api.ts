@@ -426,9 +426,6 @@ export const CreateRestaurantBody = zod.object({
   cuisineType: zod.string().optional(),
   email: zod.string().email(),
   password: zod.string(),
-  venueType: zod
-    .enum(["standalone", "hotel"])
-    .describe("Type of venue (standalone or hotel-based)"),
   commercialRegImageUrl: zod.string(),
   commercialRegName: zod.string(),
   commercialRegNumber: zod.string(),
@@ -471,7 +468,6 @@ export const ListRestaurantsQueryParams = zod.object({
   search: zod.coerce.string().optional(),
   kind: zod.enum(["restaurant", "cafe"]).optional(),
   cuisineType: zod.coerce.string().optional(),
-  venueType: zod.enum(["standalone", "hotel"]).optional(),
   limit: zod.coerce
     .number()
     .min(1)
@@ -524,7 +520,6 @@ export const ListRestaurantsResponseItem = zod.object({
   rating: zod.string(),
   ratingCount: zod.number(),
   cuisineType: zod.string().nullish(),
-  venueType: zod.enum(["standalone", "hotel"]),
   coverImageUrl: zod
     .string()
     .nullish()
@@ -615,7 +610,6 @@ export const GetRestaurantResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
-    venueType: zod.enum(["standalone", "hotel"]),
     coverImageUrl: zod
       .string()
       .nullish()
@@ -810,12 +804,6 @@ export const UpdateRestaurantProfileBody = zod.object({
   phone: zod.string().optional(),
   googleMapsUrl: zod.string().optional(),
   cuisineType: zod.string().optional(),
-  venueType: zod
-    .enum(["standalone", "hotel"])
-    .nullish()
-    .describe(
-      "standalone or hotel; omit to keep current; null\/empty to clear",
-    ),
   commercialRegNumber: zod
     .string()
     .regex(updateRestaurantProfileBodyCommercialRegNumberRegExp)
@@ -863,7 +851,6 @@ export const UpdateRestaurantProfileResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
-    venueType: zod.enum(["standalone", "hotel"]),
     coverImageUrl: zod
       .string()
       .nullish()
@@ -1072,7 +1059,6 @@ export const ReplaceRestaurantGalleryResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
-    venueType: zod.enum(["standalone", "hotel"]),
     coverImageUrl: zod
       .string()
       .nullish()
@@ -1281,7 +1267,6 @@ export const ReplaceMenuGalleryResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
-    venueType: zod.enum(["standalone", "hotel"]),
     coverImageUrl: zod
       .string()
       .nullish()
@@ -1590,7 +1575,6 @@ export const ReplaceMenuItemsResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
-    venueType: zod.enum(["standalone", "hotel"]),
     coverImageUrl: zod
       .string()
       .nullish()
@@ -2089,7 +2073,6 @@ export const ListOwnerBranchesResponseItem = zod.object({
   unreadMessageCount: zod.number().optional(),
   requiresReApproval: zod.boolean().optional(),
   commercialRegNumber: zod.string().nullish(),
-  venueType: zod.enum(["standalone", "hotel"]).nullish(),
   coverImageUrl: zod
     .string()
     .nullish()
@@ -2140,7 +2123,6 @@ export const CreateOwnerBranchBody = zod.object({
   commercialRegNumber: zod.string().optional(),
   commercialRegImageUrl: zod.string().optional(),
   shopLicenseImageUrl: zod.string().optional(),
-  venueType: zod.enum(["standalone", "hotel"]),
   email: zod.string().email().max(createOwnerBranchBodyEmailMax).nullish(),
 });
 
@@ -2221,7 +2203,6 @@ export const GetOwnerBranchResponse = zod.object({
   cityNameAr: zod.string().nullish(),
   cityNameEn: zod.string().nullish(),
   cuisineType: zod.string().nullish(),
-  venueType: zod.string().nullish(),
   approvalStatus: zod.enum([
     "draft",
     "pending",
@@ -2338,7 +2319,6 @@ export const UpdateOwnerBranchProfileBody = zod.object({
   latitude: zod.string().optional(),
   longitude: zod.string().optional(),
   cuisineType: zod.string().optional(),
-  venueType: zod.enum(["standalone", "hotel"]).optional(),
   logoUrl: zod.string().max(updateOwnerBranchProfileBodyLogoUrlMax).optional(),
   cityId: zod.number().optional(),
   kind: zod.enum(["restaurant", "cafe"]).optional(),
@@ -2385,7 +2365,6 @@ export const UpdateOwnerBranchProfileResponse = zod.object({
   unreadMessageCount: zod.number().optional(),
   requiresReApproval: zod.boolean().optional(),
   commercialRegNumber: zod.string().nullish(),
-  venueType: zod.enum(["standalone", "hotel"]).nullish(),
   coverImageUrl: zod
     .string()
     .nullish()
@@ -2468,7 +2447,6 @@ export const RequestBranchApprovalResponse = zod.object({
   unreadMessageCount: zod.number().optional(),
   requiresReApproval: zod.boolean().optional(),
   commercialRegNumber: zod.string().nullish(),
-  venueType: zod.enum(["standalone", "hotel"]).nullish(),
   coverImageUrl: zod
     .string()
     .nullish()
@@ -2594,7 +2572,6 @@ export const UpdateOwnBranchSubscriptionResponse = zod.object({
   unreadMessageCount: zod.number().optional(),
   requiresReApproval: zod.boolean().optional(),
   commercialRegNumber: zod.string().nullish(),
-  venueType: zod.enum(["standalone", "hotel"]).nullish(),
   coverImageUrl: zod
     .string()
     .nullish()
@@ -3778,7 +3755,6 @@ export const GetAdminOverviewResponse = zod.object({
         .default(
           getAdminOverviewResponseRestaurantsItemRequiresReApprovalDefault,
         ),
-      venueType: zod.enum(["standalone", "hotel"]).nullish(),
       createdAt: zod.coerce.date().nullish(),
       commercialRegNumber: zod.string().nullish(),
       phone: zod.string().nullish(),
@@ -3820,10 +3796,6 @@ export const ListAdminRestaurantsQueryParams = zod.object({
     .enum(["restaurant", "cafe", "both"])
     .optional()
     .describe("Filter by restaurant kind"),
-  venueType: zod
-    .enum(["standalone", "hotel"])
-    .optional()
-    .describe("Filter by venue type"),
   subscriptionExpiringSoon: zod.coerce
     .number()
     .min(1)
@@ -3921,7 +3893,6 @@ export const ListAdminRestaurantsResponseItem = zod.object({
   requiresReApproval: zod
     .boolean()
     .default(listAdminRestaurantsResponseRequiresReApprovalDefault),
-  venueType: zod.enum(["standalone", "hotel"]).nullish(),
   createdAt: zod.coerce.date().nullish(),
   commercialRegNumber: zod.string().nullish(),
   phone: zod.string().nullish(),
@@ -3952,7 +3923,6 @@ export const AdminCreateRestaurantBody = zod.object({
   summary: zod.string(),
   subscriptionEndsAt: zod.coerce.date(),
   kind: zod.enum(["restaurant", "cafe"]).optional(),
-  venueType: zod.enum(["standalone", "hotel"]).optional(),
   cuisineType: zod.string().nullish(),
   email: zod.string().email().nullish(),
   ownerAccountId: zod.number().nullish(),
@@ -4035,7 +4005,6 @@ export const AdminUpdateRestaurantProfileBody = zod.object({
   googleMapsUrl: zod.string().nullish().describe("Must start with https:\/\/"),
   kind: zod.enum(["restaurant", "cafe"]).optional(),
   cuisineType: zod.string().nullish(),
-  venueType: zod.enum(["standalone", "hotel"]).optional(),
   latitude: zod
     .number()
     .min(adminUpdateRestaurantProfileBodyLatitudeMin)
@@ -4093,7 +4062,6 @@ export const AdminUpdateRestaurantProfileResponse = zod.object({
   cityId: zod.number(),
   cityNameAr: zod.string(),
   kind: zod.string(),
-  venueType: zod.string(),
   cuisineType: zod.string().nullish(),
   summary: zod.string(),
   googleMapsUrl: zod.string().nullable(),
@@ -4324,7 +4292,6 @@ export const GetArchivedRestaurantsResponseItem = zod.object({
   cityNameAr: zod.string(),
   kind: zod.string(),
   cuisineType: zod.string().nullish(),
-  venueType: zod.enum(["standalone", "hotel"]).nullish(),
   email: zod.string().nullish(),
   deletedAt: zod.coerce.date(),
   subscriptionStatus: zod.enum(["active", "expired", "inactive"]).optional(),
@@ -4388,7 +4355,6 @@ export const GetAdminRestaurantFullResponse = zod.object({
   cityId: zod.number(),
   cityNameAr: zod.string(),
   kind: zod.string(),
-  venueType: zod.string(),
   cuisineType: zod.string().nullish(),
   summary: zod.string(),
   googleMapsUrl: zod.string().nullable(),
@@ -4794,7 +4760,6 @@ export const UpdateRestaurantApprovalResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
-    venueType: zod.enum(["standalone", "hotel"]),
     coverImageUrl: zod
       .string()
       .nullish()
@@ -5528,7 +5493,6 @@ export const UpdateRestaurantSubscriptionResponse = zod
     rating: zod.string(),
     ratingCount: zod.number(),
     cuisineType: zod.string().nullish(),
-    venueType: zod.enum(["standalone", "hotel"]),
     coverImageUrl: zod
       .string()
       .nullish()

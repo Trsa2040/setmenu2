@@ -6,7 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { RestaurantKind } from "./restaurantKind";
-import type { UpdateRestaurantProfileRequestVenueType } from "./updateRestaurantProfileRequestVenueType";
 
 export interface UpdateRestaurantProfileRequest {
   /** @maxLength 100 */
@@ -28,8 +27,6 @@ export interface UpdateRestaurantProfileRequest {
   phone?: string;
   googleMapsUrl?: string;
   cuisineType?: string;
-  /** standalone or hotel; omit to keep current; null/empty to clear */
-  venueType?: UpdateRestaurantProfileRequestVenueType;
   /**
    * 10-digit Saudi commercial registration number
    * @pattern ^\d{10}$

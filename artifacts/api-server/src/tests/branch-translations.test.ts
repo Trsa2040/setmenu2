@@ -115,14 +115,17 @@ describe("Bilingual branch persistence", () => {
     const response = await request("/owner/branches", "POST", {
       name: `فرع اختبار ${suffix}`, nameEn: "  English branch  ", summary: "وصف عربي",
       summaryEn: "English description", cuisineType: "عربي", cuisineTypeEn: "Arabic cuisine",
-      phone: `05${randomInt(10_000_000, 99_999_999)}`, venueType: "standalone", cityId,
+      phone: `05${randomInt(10_000_000, 99_999_999)}`, cityId,
     });
     expect(response.status).toBe(201);
     const created = await response.json() as { id: number };
+    expect(created).not.toHaveProperty("venueType");
     branchId = created.id;
     branchIds.push(branchId);
     const detail = await request(`/owner/branches/${branchId}`);
-    expect(await detail.json()).toMatchObject({
+    const branchDetail = await detail.json();
+    expect(branchDetail).not.toHaveProperty("venueType");
+    expect(branchDetail).toMatchObject({
       nameEn: "English branch", summaryEn: "English description", cuisineTypeEn: "Arabic cuisine",
       summary: "وصف عربي", approvalStatus: "draft",
     });
@@ -342,7 +345,7 @@ describe("Private branch regulatory PDFs", () => {
     expect(await validateRegulatoryDocument(pdfPaths[1], null, [], ownerUploadSessionId)).toBeNull();
     expect(await validateRegulatoryDocument(pdfPaths[0], null, [], "different-session")).toBeTruthy();
     const payload = {
-      name: `Concurrent PDFs ${suffix}`, cityId, kind: "restaurant", venueType: "standalone",
+      name: `Concurrent PDFs ${suffix}`, cityId, kind: "restaurant",
       phone: `05${randomInt(10_000_000, 99_999_999)}`,
       commercialRegImageUrl: pdfPaths[0], shopLicenseImageUrl: pdfPaths[1],
     };
@@ -371,7 +374,7 @@ describe("Owner subscription activation safeguards", () => {
     const [stored] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, branchId));
     expect(stored.subscriptionStatus).toBe("expired");
   });
-  it("activates with validated attachments, creates one invoice and rejects repeat activation", async () => {
+  it("activates with validated attachments without charging free subscriptions and rejects repeat activation", async () => {
     await db.update(restaurantsTable).set({
       commercialRegImageUrl: pdfPaths[0], shopLicenseImageUrl: pdfPaths[1],
     }).where(eq(restaurantsTable.id, branchId));
@@ -380,10 +383,9 @@ describe("Owner subscription activation safeguards", () => {
     const [stored] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, branchId));
     expect(stored.subscriptionStatus).toBe("active");
     const invoices = await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId));
-    expect(invoices).toHaveLength(1);
-    expect(invoices[0]).toMatchObject({ amount: 90, status: "pending" });
+    expect(invoices).toHaveLength(0);
     expect((await request(`/owner/branches/${branchId}/subscription`, "PATCH", { action: "extend", days: 9 })).status).toBe(409);
-    expect(await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId))).toHaveLength(1);
+    expect(await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId))).toHaveLength(0);
   });
 });
 

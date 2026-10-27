@@ -712,7 +712,6 @@ router.get("/owner/branches", ownerSessionOnly, async (req, res): Promise<void> 
       updatedAt: restaurantsTable.updatedAt,
       requiresReApproval: restaurantsTable.requiresReApproval,
       commercialRegNumber: restaurantsTable.commercialRegNumber,
-      venueType: restaurantsTable.venueType,
       adminNotes: restaurantsTable.adminNotes,
     })
     .from(restaurantsTable)
@@ -891,7 +890,6 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
         cuisineType: body.data.cuisineType?.trim() || null,
         phone: branchPhone,
         googleMapsUrl: branchGoogleMapsUrl,
-        venueType: (body.data.venueType === "hotel" ? "hotel" : "standalone"),
         commercialRegName: branchRegName || null,
         commercialRegNumber: branchCR || null,
         commercialRegImageUrl: body.data.commercialRegImageUrl ?? null,
@@ -969,7 +967,6 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
     name: created.name,
     kind: created.kind,
     cityId: created.cityId,
-    venueType: created.venueType,
     approvalStatus: created.approvalStatus,
     subscriptionStatus: created.subscriptionStatus,
     subscriptionEndsAt: created.subscriptionEndsAt,
@@ -1028,7 +1025,6 @@ router.get("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Prom
       cityNameAr: citiesTable.nameAr,
       cityNameEn: citiesTable.nameEn,
       cuisineType: restaurantsTable.cuisineType,
-      venueType: restaurantsTable.venueType,
       approvalStatus: restaurantsTable.approvalStatus,
       subscriptionStatus: restaurantsTable.subscriptionStatus,
       subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
@@ -1085,7 +1081,7 @@ router.get("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Prom
   });
 });
 
-// ── Update branch profile (name, summary, phone, googleMapsUrl, lat/lon, cuisineType, venueType) ──
+// ── Update branch profile (name, summary, phone, googleMapsUrl, lat/lon, cuisineType) ──
 router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Promise<void> => {
   const branchPatchIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   if (!allowRequest(ipKey("owner_branch_patch", branchPatchIp), 30, 60 * 1000)) {
@@ -1109,7 +1105,6 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
       latitude: restaurantsTable.latitude,
       longitude: restaurantsTable.longitude,
       cuisineType: restaurantsTable.cuisineType,
-      venueType: restaurantsTable.venueType,
       logoUrl: restaurantsTable.logoUrl,
       commercialRegNumber: restaurantsTable.commercialRegNumber,
       email: restaurantsTable.email,
@@ -1123,7 +1118,7 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
   if (!branch) { res.status(404).json({ error: "الفرع غير موجود" }); return; }
   if (branch.ownerAccountId !== req.session.ownerAccountId) { res.status(403).json({ error: "لا تملك صلاحية تعديل هذا الفرع" }); return; }
 
-  const { name, kind, summary, phone, email: branchEmail, googleMapsUrl, latitude, longitude, cuisineType, venueType, logoUrl, cityId, commercialRegImageUrl, shopLicenseImageUrl, commercialRegNumber: newCRNumber } = req.body as Record<string, unknown>;
+  const { name, kind, summary, phone, email: branchEmail, googleMapsUrl, latitude, longitude, cuisineType, logoUrl, cityId, commercialRegImageUrl, shopLicenseImageUrl, commercialRegNumber: newCRNumber } = req.body as Record<string, unknown>;
   const updates: Partial<typeof restaurantsTable.$inferInsert> = {};
   const translations = parseBranchTranslations(req.body as Record<string, unknown>);
   if (!translations.data) { res.status(400).json({ error: translations.error }); return; }
@@ -1250,10 +1245,6 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
       updates.cuisineType = trimmedCuisine;
       requiresReApproval = true;
     }
-  }
-  if (typeof venueType === "string" && (venueType === "standalone" || venueType === "hotel") && venueType !== branch.venueType) {
-    updates.venueType = venueType;
-    requiresReApproval = true; // venue type change affects listing category — requires re-approval
   }
   if (typeof logoUrl === "string") {
     if (logoUrl.trim().length > 1000) { res.status(400).json({ error: "رابط الشعار لا يتجاوز 1000 حرف" }); return; }

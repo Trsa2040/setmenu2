@@ -33,7 +33,6 @@ export async function getRestaurantForAdmin(id: number) {
     cityId: restaurant.cityId,
     kind: restaurant.kind,
     cuisineType: restaurant.cuisineType,
-    venueType: restaurant.venueType,
     name: restaurant.name,
     nameEn: restaurant.nameEn ?? null,
     summaryEn: restaurant.summaryEn ?? null,

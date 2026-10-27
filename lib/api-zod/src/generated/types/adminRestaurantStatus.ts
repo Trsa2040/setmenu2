@@ -5,7 +5,6 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { AdminRestaurantStatusVenueType } from "./adminRestaurantStatusVenueType";
 import type { AnalyticsSummary } from "./analyticsSummary";
 import type { ApprovalStatus } from "./approvalStatus";
 import type { SubscriptionStatus } from "./subscriptionStatus";
@@ -34,7 +33,6 @@ export interface AdminRestaurantStatus {
   ownerPhone?: string | null;
   ownerAccountId?: number | null;
   requiresReApproval: boolean;
-  venueType?: AdminRestaurantStatusVenueType;
   createdAt?: Date | null;
   commercialRegNumber?: string | null;
   phone?: string | null;

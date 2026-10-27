@@ -44,3 +44,9 @@ Editable menu prices must display Western digits 0–9 in the Arabic interface a
 **Why:** The user supplied a screenshot rejecting Arabic-Indic price digits. Native numeric inputs can localize their display even when the stored string uses Western digits and the direction is LTR.
 
 **How to apply:** For strictly Western-digit price entry, use a text input with a decimal keyboard hint and normalize Arabic-Indic/Persian digits, including pasted values. Preserve numeric validation and existing saved amounts.
+
+Do not reintroduce Location Type (independent / inside a hotel) as a branch input, visitor badge, filter or API field. Venue kind (restaurant / cafe) remains a separate supported field.
+
+**Why:** The user explicitly requested complete removal of Location Type from the product.
+
+**How to apply:** Keep forms, public displays and contracts free of this classification. The legacy database column was deliberately left inert, rather than destructively dropped while an older published server may still need it; remove physical remnants only after confirming deployment compatibility.

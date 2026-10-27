@@ -30,7 +30,6 @@ export interface OwnerBranchDetail {
   cityNameAr?: string | null;
   cityNameEn?: string | null;
   cuisineType?: string | null;
-  venueType?: string | null;
   approvalStatus: ApprovalStatus;
   subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt?: Date | null;
