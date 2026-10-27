@@ -2,7 +2,7 @@ import { useGetRestaurant, useRecordRestaurantEvent, useRateRestaurant, getGetRe
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams, useLocation } from "wouter";
 import { useRef, useState, useEffect } from "react";
-import { Heart, MapPin, Phone, Mail, Share2, CheckCircle2, Star, UtensilsCrossed, Sun, Moon, Coffee, BookOpen, ArrowRight, ChevronRight, X } from "lucide-react";
+import { Heart, MapPin, Phone, Mail, Share2, CheckCircle2, Star, UtensilsCrossed, Sun, Moon, Coffee, BookOpen, ChevronRight } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -19,52 +19,6 @@ const MEAL_META: Record<string, { label: string; icon: typeof Sun; bg: string; b
   evening: { label: "قهوة مساء", icon: Coffee, bg: "bg-rose-50", badge: "bg-rose-100 text-rose-700" },
   coffee: { label: "قهوة", icon: Coffee, bg: "bg-amber-50", badge: "bg-amber-100 text-amber-800" },
 };
-
-function ImageLightbox({ images, startIdx, onClose }: { images: { url: string; alt: string }[]; startIdx: number; onClose: () => void }) {
-  const { t } = useLanguage();
-  const [idx, setIdx] = useState(startIdx);
-  const prev = () => setIdx((i) => (i - 1 + images.length) % images.length);
-  const next = () => setIdx((i) => (i + 1) % images.length);
-
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = previousOverflow; };
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowLeft") prev();
-      else if (e.key === "ArrowRight") next();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [images.length]);
-
-  return (
-    <div role="dialog" aria-modal="true" aria-label={t("عرض الصورة")} data-testid="venue-lightbox" className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center" onClick={onClose}>
-      <button onClick={onClose} autoFocus aria-label={t("إغلاق")} className="absolute top-4 left-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white z-10">
-        <X className="h-5 w-5" />
-      </button>
-      <p className="absolute top-4 left-1/2 -translate-x-1/2 text-white/60 text-sm font-bold">{idx + 1} / {images.length}</p>
-      <button onClick={(e) => { e.stopPropagation(); prev(); }} className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white z-10 disabled:opacity-30" disabled={images.length <= 1}>
-        <ChevronRight className="h-5 w-5" />
-      </button>
-      <img
-        src={images[idx].url}
-        alt={images[idx].alt}
-        data-testid="venue-lightbox-image"
-        className="max-w-[90vw] max-h-[85vh] object-contain rounded-xl shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      />
-      <button onClick={(e) => { e.stopPropagation(); next(); }} className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white z-10 disabled:opacity-30" disabled={images.length <= 1}>
-        <ArrowRight className="h-5 w-5" />
-      </button>
-    </div>
-  );
-}
 
 export default function RestaurantDetail() {
   const { id } = useParams();
@@ -83,8 +37,6 @@ export default function RestaurantDetail() {
   const [ratingOpen, setRatingOpen] = useState(false);
   const [hoverStar, setHoverStar] = useState(0);
   const [hasRated, setHasRated] = useState(() => !!sessionStorage.getItem(`rated-${restaurantId}`));
-  const [lightboxImages, setLightboxImages] = useState<{ url: string; alt: string }[] | null>(null);
-  const [lightboxIdx, setLightboxIdx] = useState(0);
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
 
   // Record page view once per browser session per restaurant (prevents re-recording on remount)
@@ -97,11 +49,6 @@ export default function RestaurantDetail() {
     sessionStorage.setItem(key, "1");
     recordEvent.mutate({ restaurantId: restaurant.id, data: { eventType: "view" } });
   }, [restaurant?.id]);
-
-  const openLightbox = (images: { url: string; alt: string }[], idx: number) => {
-    setLightboxImages(images);
-    setLightboxIdx(idx);
-  };
 
   if (isLoading) {
     return (
@@ -201,7 +148,6 @@ export default function RestaurantDetail() {
             onRating={() => {
               if (!hasRated) requireVerification(() => setRatingOpen(true), "تحقق من رقم جوالك قبل إضافة تقييمك.");
             }}
-            onImageClick={(idx) => openLightbox(heroSlides.map((s) => ({ url: s.url, alt: s.alt ?? displayName })), idx)}
           />
         );
       })()}
@@ -413,10 +359,6 @@ export default function RestaurantDetail() {
         <div className="h-8" />
       </div>
 
-      {lightboxImages && (
-        <ImageLightbox images={lightboxImages} startIdx={lightboxIdx} onClose={() => setLightboxImages(null)} />
-      )}
-
       {/* ── Share Sheet ── */}
       {shareSheetOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center" onClick={() => setShareSheetOpen(false)}>
@@ -546,7 +488,6 @@ function HeroCover({
   onFav,
   onShare,
   onRating,
-  onImageClick,
   hasRated,
 }: {
   slides: { url: string; alt?: string; sortOrder?: number }[];
@@ -558,7 +499,6 @@ function HeroCover({
   onFav: () => void;
   onShare: () => void;
   onRating: () => void;
-  onImageClick?: (idx: number) => void;
 }) {
   const { t } = useLanguage();
   const [activeIdx, setActiveIdx] = useState(0);
@@ -591,15 +531,6 @@ function HeroCover({
               data-testid={`venue-slide-${slideIdx}`}
               onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
             />
-            {onImageClick && (
-              <button
-                onClick={() => onImageClick(slideIdx)}
-                data-testid={`button-open-venue-image-${slideIdx}`}
-                className="absolute inset-0 cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
-                aria-label={t("عرض الصورة")}
-              >
-              </button>
-            )}
           </div>
         )) : (
           <div className="snap-start shrink-0 w-full h-full bg-gray-200" />

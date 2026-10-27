@@ -9,8 +9,8 @@ Show visitor language and currency selectors on the visitor homepage only, not o
 
 **How to apply:** Restrict both desktop and mobile visitor selectors to the homepage. This request does not remove administrative or vendor dashboard language controls; selected visitor preferences still apply to venue content.
 
-Do not display the scroll-triggered venue mini-header or a separate zoom button on the venue cover.
+Do not display the scroll-triggered venue mini-header or enable cover-image enlargement (neither a zoom button nor a click-to-open lightbox).
 
-**Why:** The user identified the mini-header containing the venue name, back arrow and favorite button in a marked screenshot, and requested its removal along with the zoom button.
+**Why:** The user identified the mini-header in a marked screenshot and requested removal of enlargement as well. They corrected the implementation when removing only the visible zoom button left image-click enlargement working.
 
-**How to apply:** Keep the ordinary cover actions and image-click preview behavior; do not reintroduce the duplicate floating mini-header.
+**How to apply:** Preserve carousel swiping and ordinary cover actions, but do not reintroduce the mini-header, zoom control or cover lightbox. This supersedes earlier requests for a venue-gallery lightbox.

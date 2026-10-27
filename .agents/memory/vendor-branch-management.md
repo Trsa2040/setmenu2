@@ -33,11 +33,11 @@ New commercial-register and municipal-license attachments are PDF documents, whi
 
 **How to apply:** Keep document controls purpose-specific and review/download interfaces PDF-aware. Preserve existing references unless the owner explicitly replaces or removes them.
 
-The visitor venue carousel should fill a fixed 16:9 frame without side letterboxing; cropping is acceptable in the carousel, while the lightbox must retain the complete original image and aspect ratio. Keep vendor upload previews uncropped.
+The visitor venue carousel should fill a fixed 16:9 frame without side letterboxing; cropping is acceptable in the carousel. Keep vendor upload previews uncropped. The user subsequently removed visitor cover enlargement; see visitor-preferences-placement.md.
 
 **Why:** The user subsequently rejected large empty sides in the visitor gallery and explicitly requested object-cover with full-image lightbox viewing.
 
-**How to apply:** Distinguish the visitor carousel from upload previews and enlarged viewing; do not apply one image-fit rule indiscriminately to all three.
+**How to apply:** Distinguish the visitor carousel from upload previews. Do not restore a cover lightbox based on the older gallery request.
 
 Editable menu prices must display Western digits 0–9 in the Arabic interface as well.
 
