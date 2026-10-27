@@ -111,22 +111,22 @@ export default function Cafes() {
     <div className="min-h-screen bg-[#f8f8f8]" dir={direction}>
 
       {/* Mobile Top Bar */}
-      <div className="relative md:hidden sticky top-0 z-40 mx-3 rounded-2xl bg-white px-4 pt-2 pb-2 shadow-sm">
+      <div className="relative lg:hidden sticky top-0 z-40 mx-3 rounded-2xl bg-white px-3 py-3 shadow-sm">
         <div className="flex items-center justify-between mb-2">
-          <div className="pt-4">
-            <div className="flex items-center gap-3">
-              <button onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className="flex items-center gap-1 font-black text-sm">{selectedCountryLabel}</button>
-              <button onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }} className="flex items-center gap-1 font-black text-sm">{selectedCityLabel}</button>
+          <div className="min-w-0 w-full">
+            <div className="grid grid-cols-2 gap-3">
+              <button onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className="flex min-w-0 min-h-11 items-center gap-1 break-words text-start font-black text-sm">{selectedCountryLabel}</button>
+              <button onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }} className="flex min-w-0 min-h-11 items-center gap-1 break-words text-start font-black text-sm">{selectedCityLabel}</button>
             </div>
           </div>
         </div>
 
-        <div className="absolute left-1/2 top-5 z-10 w-32 -translate-x-1/2">
+        <div className="relative w-full min-w-0">
           <Search className="absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500" />
           <input
             type="text"
             placeholder={language === "en" ? "Search" : "بحث"}
-            className="h-8 w-full rounded-2xl border border-gray-200 bg-white pr-8 pl-2 text-xs font-medium shadow-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+            className="h-11 w-full min-w-0 rounded-2xl border border-gray-200 bg-white px-8 text-sm font-medium shadow-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -155,7 +155,7 @@ export default function Cafes() {
       </div>
 
       {/* Desktop header */}
-      <div className="hidden md:block bg-white border-b border-gray-100 px-8 py-5">
+      <div className="hidden lg:block bg-white border-b border-gray-100 px-8 py-5">
         <div className="max-w-7xl mx-auto flex items-center gap-4">
           <div className="relative flex-1 max-w-xl">
              <Search className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
@@ -373,7 +373,7 @@ export default function Cafes() {
 
                     {/* ── HEADER: Logo + Name ── */}
                     <div className="flex items-center justify-between px-4 pt-4 pb-3 gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex flex-1 items-center gap-3 min-w-0">
                         <div className="w-14 h-14 rounded-2xl overflow-hidden bg-amber-50 shrink-0 border border-amber-100">
                           {cafe.logoUrl ? (
                             <img src={cafe.logoUrl} alt={branchName(cafe, language)} loading="lazy" className="w-full h-full object-cover" />
@@ -419,16 +419,14 @@ export default function Cafes() {
 
                     {/* ── MEAL THUMBNAILS: portrait cards ── */}
                     <div
-                      className="flex gap-2.5 px-4 pb-4 overflow-x-auto snap-x snap-mandatory"
-                      style={{ scrollbarWidth: "none" }}
+                      className="grid min-w-0 grid-cols-1 gap-3 px-4 pb-4 sm:grid-cols-3"
                     >
                       {mealSlots.map((mealType) => {
                         const pkg = cafe.packages?.find((p) => p.mealType === mealType && p.isActive);
                         return (
                           <div
                             key={mealType}
-                            className="snap-start shrink-0 relative rounded-[1.25rem] overflow-hidden"
-                            style={{ width: 200, aspectRatio: "3/4" }}
+                            className="relative w-full min-w-0 aspect-[4/3] sm:aspect-[3/4] rounded-[1.25rem] overflow-hidden"
                           >
                             {pkg?.imageUrl ? (
                               <img src={pkg.imageUrl} alt={CAFE_MEAL_LABELS[mealType]} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
@@ -442,7 +440,7 @@ export default function Cafes() {
                               style={{ background: "linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 45%, transparent 70%)" }}
                             />
                             <div className="absolute bottom-0 left-0 right-0 px-4 pb-2" dir="rtl">
-                              <div className="flex items-end justify-between gap-2">
+                              <div className="flex flex-wrap items-end justify-between gap-2">
                                 <p className="font-black text-white text-base leading-snug drop-shadow-md line-clamp-1">{CAFE_MEAL_LABELS[mealType]}</p>
                                 {pkg ? (
                                   <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{formatPrice(Number(pkg.price))}</span>
