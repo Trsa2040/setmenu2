@@ -2,7 +2,7 @@ import { useGetRestaurant, useRecordRestaurantEvent, useRateRestaurant, getGetRe
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams, useLocation } from "wouter";
 import { useRef, useState, useEffect } from "react";
-import { Heart, MapPin, Phone, Mail, Share2, CheckCircle2, Star, UtensilsCrossed, Sun, Moon, Coffee, BookOpen, ArrowRight, ChevronRight, X, ZoomIn } from "lucide-react";
+import { Heart, MapPin, Phone, Mail, Share2, CheckCircle2, Star, UtensilsCrossed, Sun, Moon, Coffee, BookOpen, ArrowRight, ChevronRight, X } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -85,14 +85,7 @@ export default function RestaurantDetail() {
   const [hasRated, setHasRated] = useState(() => !!sessionStorage.getItem(`rated-${restaurantId}`));
   const [lightboxImages, setLightboxImages] = useState<{ url: string; alt: string }[] | null>(null);
   const [lightboxIdx, setLightboxIdx] = useState(0);
-  const [headerVisible, setHeaderVisible] = useState(false);
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setHeaderVisible(window.scrollY > 200);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   // Record page view once per browser session per restaurant (prevents re-recording on remount)
   const recordedViewRef = useRef(false);
@@ -187,32 +180,6 @@ export default function RestaurantDetail() {
 
   return (
     <div className="min-h-screen bg-[#f8f8f8]" dir="rtl">
-
-      {/* Sticky mini-header — appears after scrolling past hero */}
-      <div className={cn(
-        "fixed top-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-sm border-b border-gray-100 shadow-sm transition-all duration-200",
-        headerVisible ? "translate-y-0 opacity-100" : "-translate-y-full opacity-0"
-      )}>
-        <div className="flex items-center gap-3 px-4 h-12 max-w-2xl mx-auto">
-          <button
-            onClick={() => navigate("/")}
-            className="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center text-gray-600 hover:bg-gray-200 transition-colors shrink-0"
-          >
-            <ArrowRight className="h-4 w-4" />
-          </button>
-          {restaurant.logoUrl && (
-            <img src={restaurant.logoUrl} alt="" className="w-7 h-7 rounded-lg object-cover border border-gray-100 shrink-0" />
-          )}
-          <span className="font-black text-sm truncate flex-1" {...noTranslate}>{displayName}</span>
-          <button
-            onClick={() => toggleFavorite(restaurant.id)}
-            className={cn("w-8 h-8 rounded-xl flex items-center justify-center transition-all shrink-0",
-              fav ? "bg-red-50 text-red-500" : "bg-gray-100 text-gray-400 hover:text-red-400")}
-          >
-            <Heart className={cn("h-4 w-4", fav && "fill-current")} />
-          </button>
-        </div>
-      </div>
 
       {/* Hero Cover — swipeable gallery carousel */}
       {(() => {
@@ -692,13 +659,6 @@ function HeroCover({
             />
           ))}
         </div>
-      )}
-      {onImageClick && slides.length > 0 && (
-        <button onClick={() => onImageClick(activeIdx)}
-          aria-label={t("عرض الصورة")} data-testid="button-cover-zoom"
-          className="absolute bottom-3 right-3 z-10 h-11 w-11 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/60 transition-all">
-          <ZoomIn className="h-5 w-5" />
-        </button>
       )}
     </div>
   );
