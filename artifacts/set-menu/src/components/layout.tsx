@@ -18,7 +18,7 @@ export function VisitorLayout({ children }: LayoutProps) {
   const { favorites } = useFavorites();
   const { language, direction, t } = useLanguage();
   const favCount = favorites.length;
-  const hasCoverControls = /^\/restaurant\/[^/]+\/?$/.test(location);
+  const showVisitorPreferences = location === "/";
 
   const navItems = [
     { href: "/", icon: UtensilsCrossed, label: t("مطاعم") },
@@ -32,14 +32,14 @@ export function VisitorLayout({ children }: LayoutProps) {
 
   return (
     <div className="relative min-h-[100dvh] flex flex-col bg-[#f8f8f8] text-foreground font-sans" dir={direction}>
-      {!hasCoverControls && <LanguageToggle
+      {showVisitorPreferences && <LanguageToggle
         compact
         className={cn(
           "fixed top-5 z-[70] md:hidden",
           language === "ar" ? "left-16" : "right-16",
         )}
       />}
-      {!hasCoverControls && <CurrencySwitcher
+      {showVisitorPreferences && <CurrencySwitcher
         compact
         className={cn(
           "fixed top-5 z-[70] md:hidden",
@@ -114,10 +114,10 @@ export function VisitorLayout({ children }: LayoutProps) {
             })}
           </nav>
 
-          <div className="flex items-center gap-2">
+          {showVisitorPreferences && <div className="flex items-center gap-2">
             <CurrencySwitcher />
             <LanguageToggle />
-          </div>
+          </div>}
         </div>
       </header>
 

@@ -6,8 +6,7 @@ import { Heart, MapPin, Phone, Mail, Share2, CheckCircle2, Star, UtensilsCrossed
 import { useFavorites } from "@/hooks/use-favorites";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { LanguageToggle, useLanguage, type AppLanguage } from "@/lib/i18n";
-import { CurrencySwitcher } from "@/lib/currency";
+import { useLanguage, type AppLanguage } from "@/lib/i18n";
 import { branchCuisine, branchName, branchSummary, localized, noTranslate } from "@/lib/branch-locale";
 import { useVisitorAuth } from "@/components/visitor-auth";
 import { useCurrency } from "@/lib/currency-context";
@@ -643,15 +642,10 @@ function HeroCover({
       {/* Gradient overlay */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-black/20 pointer-events-none" />
 
-      {/* One shared toolbar owns mobile settings and cover actions. No fixed
-          layout controls can occupy these same coordinates on detail pages. */}
+      {/* Cover actions only; language and currency controls belong on the visitor homepage. */}
       <div data-testid="cover-top-controls" dir="ltr"
         className="absolute top-3 left-3 right-3 z-20 flex items-start justify-between gap-2 pointer-events-none">
         <div className="flex min-w-0 items-center gap-2 pointer-events-auto">
-          <div className="flex items-center gap-2 md:hidden">
-            <CurrencySwitcher compact className="rounded-full bg-white/95 shadow-sm backdrop-blur-sm [&_summary]:h-11 [&_summary]:min-w-11 [&_summary]:px-2 [&>div]:!left-0 [&>div]:!right-auto" />
-            <LanguageToggle compact className="h-11 min-w-11 rounded-full bg-white/95 px-2 shadow-sm backdrop-blur-sm" />
-          </div>
         <button onClick={onFav} aria-label={t("المفضلة")}
           className="h-11 w-11 shrink-0 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center hover:bg-black/60 transition-all"
         >
