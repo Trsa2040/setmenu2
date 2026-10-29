@@ -74,6 +74,7 @@ function AdminPortal() {
 function OwnerPortal() {
   return (
     <AuthProvider>
+      <CurrencyProvider>
       <DashboardLayout>
         <Switch>
           <Route path="/vendor" component={ProtectedOwnerRoute} />
@@ -97,6 +98,7 @@ function OwnerPortal() {
           <Route component={NotFound} />
         </Switch>
       </DashboardLayout>
+      </CurrencyProvider>
     </AuthProvider>
   );
 }

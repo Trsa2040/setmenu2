@@ -1,6 +1,7 @@
 import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
 import { Router, type IRouter } from "express";
 import { PACKAGE_TEXT_LIMITS, parseOptionalMenuText } from "../lib/menuTranslations";
+import { validatePriceCurrency } from "../lib/priceCurrency";
 import { and, asc, count, desc, eq, gte, inArray, isNull, isNotNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import {
   adminAccountsTable,
@@ -1047,7 +1048,12 @@ router.post("/admin/restaurants/:restaurantId/packages", requireAdmin(["super_ad
   if (!trimTitle) { res.status(400).json({ error: "عنوان الباقة مطلوب" }); return; }
   if (trimTitle.length > 100) { res.status(400).json({ error: "عنوان الباقة لا يتجاوز 100 حرف" }); return; }
   if (trimDesc.length > 300) { res.status(400).json({ error: "وصف الباقة لا يتجاوز 300 حرف" }); return; }
-  if (!Number.isFinite(pkgPrice) || !Number.isInteger(pkgPrice) || pkgPrice < 0 || pkgPrice > 99999) { res.status(400).json({ error: "السعر يجب أن يكون رقماً صحيحاً بين 0 و99,999" }); return; }
+  if (req.body.currencyCode !== undefined && typeof req.body.currencyCode !== "string") {
+    res.status(400).json({ error: "رمز العملة غير صالح" }); return;
+  }
+  const currencyCode = req.body.currencyCode ?? "USD";
+  const currencyError = await validatePriceCurrency(currencyCode, pkgPrice);
+  if (currencyError) { res.status(400).json({ error: currencyError }); return; }
   if (typeof imageUrl === "string" && imageUrl && !isAllowedImageUrl(imageUrl)) { res.status(400).json({ error: "رابط صورة الباقة غير صالح" }); return; }
   if (typeof imageUrl === "string" && imageUrl.length > 1000) { res.status(400).json({ error: "رابط صورة الباقة طويل جداً" }); return; }
 
@@ -1057,6 +1063,7 @@ router.post("/admin/restaurants/:restaurantId/packages", requireAdmin(["super_ad
     title: trimTitle,
     imageUrl: typeof imageUrl === "string" ? imageUrl : "",
     price: pkgPrice,
+    currencyCode,
     shortDescription: trimDesc,
     ...text.data,
     isActive: pkgActive,
@@ -1099,8 +1106,16 @@ router.patch("/admin/restaurants/:restaurantId/packages/:packageId", requireAdmi
   }
   if (price !== undefined) {
     const p = Number(price);
-    if (!Number.isFinite(p) || !Number.isInteger(p) || p < 0 || p > 99999) { res.status(400).json({ error: "السعر يجب أن يكون رقماً صحيحاً بين 0 و99,999" }); return; }
     updates.price = p;
+  }
+  if (req.body.currencyCode !== undefined && typeof req.body.currencyCode !== "string") {
+    res.status(400).json({ error: "رمز العملة غير صالح" }); return;
+  }
+  if (price !== undefined || req.body.currencyCode !== undefined) {
+    const code = req.body.currencyCode ?? pkg.currencyCode;
+    const currencyError = await validatePriceCurrency(code, updates.price ?? pkg.price);
+    if (currencyError) { res.status(400).json({ error: currencyError }); return; }
+    updates.currencyCode = code;
   }
   if (typeof isActive === "boolean") updates.isActive = isActive;
   if (typeof mealType === "string") {

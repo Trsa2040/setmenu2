@@ -320,7 +320,7 @@ export default function RestaurantDetail() {
                         <div className="min-w-0 flex-1" {...noTranslate}>
                           <span className="font-bold text-sm text-gray-800 block">{localized(item.name, item.nameEn, language)}</span>
                         </div>
-                        <span className="font-black text-primary text-sm whitespace-nowrap shrink-0">{formatPrice(Number(item.price))}</span>
+                        <span className="font-black text-primary text-sm whitespace-nowrap shrink-0">{formatPrice(Number(item.price), item.currencyCode)}</span>
                       </li>
                     ))}
                   </ul>
@@ -618,7 +618,7 @@ function PackageCard({ pkg, language }: { pkg: MealPackage; language: AppLanguag
       <div className="absolute bottom-0 left-0 right-0 px-4 pb-2" dir={language === "en" ? "ltr" : "rtl"} {...noTranslate}>
         <div className="flex items-end justify-between gap-2">
           <h4 className="font-black text-white text-base leading-snug drop-shadow-md">{title}</h4>
-          <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{formatPrice(pkg.price)}</span>
+          <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{formatPrice(pkg.price, pkg.currencyCode)}</span>
         </div>
         {desc ? <p className="text-white/80 text-[11px] leading-relaxed mt-0.5 line-clamp-2 drop-shadow">{desc}</p> : null}
         {ingredients ? <p className="text-white/65 text-[10px] leading-relaxed mt-0.5 line-clamp-2 drop-shadow">{ingredients}</p> : null}

@@ -8,6 +8,11 @@
 import type { MealType } from "./mealType";
 
 export interface MealPackage {
+  /**
+   * Currency of the stored price; legacy records use USD
+   * @pattern ^[A-Z]{3}$
+   */
+  currencyCode?: string;
   /** @maxLength 100 */
   titleEn?: string | null;
   /** @maxLength 300 */

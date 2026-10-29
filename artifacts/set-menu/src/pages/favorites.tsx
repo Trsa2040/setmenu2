@@ -14,7 +14,7 @@ export default function Favorites() {
   const { data: restaurants, isLoading, isError } = useListRestaurants(undefined, { request: { cache: "no-cache" } });
   const { toast } = useToast();
   const { language } = useLanguage();
-  const { formatPrice } = useCurrency();
+  const { formatPrice, countries } = useCurrency();
 
   const favoriteRestaurants = restaurants?.filter((r) => favorites.includes(r.id)) || [];
 
@@ -85,7 +85,12 @@ export default function Favorites() {
             {favoriteRestaurants.map((restaurant) => {
               const isCafe = restaurant.kind === "cafe";
               const activePkgs = restaurant.packages?.filter((p) => p.isActive) ?? [];
-              const minPrice = activePkgs.length > 0 ? Math.min(...activePkgs.map((p) => p.price)) : null;
+              const comparablePrice = (pkg: typeof activePkgs[number]) => {
+                const code = pkg.currencyCode ?? "USD";
+                const rate = code === "USD" ? 1 : countries.find((c) => c.currencyCode === code)?.rateFromUsd;
+                return rate ? pkg.price / rate : Infinity;
+              };
+              const cheapestPackage = [...activePkgs].sort((a, b) => comparablePrice(a) - comparablePrice(b))[0];
 
               return (
                 <Link key={restaurant.id} href={`/restaurant/${restaurant.id}`} className="block group">
@@ -135,10 +140,10 @@ export default function Favorites() {
                       </button>
 
                       {/* Min price */}
-                      {minPrice !== null && (
+                      {cheapestPackage && (
                         <div className="absolute bottom-3 left-3 bg-white/95 rounded-xl px-2.5 py-1 shadow-sm">
                           <span className="text-xs text-gray-500">يبدأ من</span>
-                          <span className="font-black text-primary text-sm">{formatPrice(minPrice)}</span>
+                          <span className="font-black text-primary text-sm">{formatPrice(cheapestPackage.price, cheapestPackage.currencyCode)}</span>
                         </div>
                       )}
 

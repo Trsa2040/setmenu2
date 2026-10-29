@@ -2382,6 +2382,7 @@ function AnalyticsOverviewTab({ restaurantId, analytics }: { restaurantId: numbe
 }
 
 function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; packages: MealPackage[]; kind: string }) {
+  const { country } = useCurrency();
   const queryClient = useQueryClient();
   const createPackage = useCreateMealPackage();
   const { toast } = useToast();
@@ -2391,7 +2392,7 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
   const handleAdd = (mealType: string) => {
     const meta = MEAL_TYPE_META[mealType] || { label: mealType };
     createPackage.mutate(
-      { restaurantId, data: { mealType: mealType as MealType, title: meta.label, price: 0, shortDescription: "", imageUrl: "", isActive: false } },
+      { restaurantId, data: { mealType: mealType as MealType, title: meta.label, price: 0, currencyCode: country.currencyCode, shortDescription: "", imageUrl: "", isActive: false } },
       {
         onSuccess: () => {
           void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
@@ -2468,6 +2469,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
   const [isActive,         setIsActive]         = useState<boolean>(pkg.isActive);
   const [title,            setTitle]            = useState<string>(pkg.title || "");
   const [price,            setPrice]            = useState<string>(String(pkg.price));
+  const [priceCurrency, setPriceCurrency] = useState(pkg.currencyCode ?? "USD");
   const [shortDescription, setShortDescription] = useState<string>(pkg.shortDescription || "");
   const [titleEn,            setTitleEn]            = useState<string>(pkg.titleEn ?? "");
   const [shortDescriptionEn, setShortDescriptionEn] = useState<string>(pkg.shortDescriptionEn ?? "");
@@ -2499,6 +2501,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
     ingredients.trim()        !== (pkg.ingredients ?? "").trim()        ||
     ingredientsEn.trim()      !== (pkg.ingredientsEn ?? "").trim()      ||
     Number(price)           !== pkg.price                           ||
+    priceCurrency           !== (pkg.currencyCode ?? "USD")          ||
     imageUrl                !== (pkg.imageUrl || "");
 
   const handleSaveFields = () => {
@@ -2507,12 +2510,12 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
       const missing: string[] = [];
       if (!title.trim())            missing.push("اسم البكيج");
       if (!shortDescription.trim()) missing.push("الوصف");
-      if (!price || !Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 99999) missing.push(`${t("menu.price")} (0 – ${formatPrice(99999)})`);
+      if (!price || !Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 99999) missing.push(`${t("menu.price")} (0 – 99999 ${priceCurrency})`);
       toast({ variant: "destructive", title: "يرجى إكمال الحقول الإلزامية", description: missing.join(" • ") });
       return;
     }
     updatePackage.mutate(
-      { restaurantId, packageId: pkg.id, data: { isActive, title: title.trim(), price: parsedPrice, shortDescription: shortDescription.trim(), ...localizedPayload(), imageUrl: imageUrl || undefined } },
+      { restaurantId, packageId: pkg.id, data: { isActive, title: title.trim(), price: parsedPrice, currencyCode: priceCurrency, shortDescription: shortDescription.trim(), ...localizedPayload(), imageUrl: imageUrl || undefined } },
       {
         onSuccess: (data) => {
           queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: RestaurantDetail | undefined) => {
@@ -2521,7 +2524,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
           });
           toast({ title: "تم الحفظ ✓", description: "تم تحديث بيانات الباقة" });
         },
-        onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل تحديث الباقة" }),
+        onError: (err) => toast({ variant: "destructive", title: "خطأ", description: apiErrorMessage(err, "فشل تحديث الباقة") }),
       }
     );
   };
@@ -2708,11 +2711,12 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
           </div>
           <div className="space-y-1.5">
             <Label className="font-bold text-sm">{t("menu.price")} <span className="text-destructive">*</span></Label>
-            <CurrencyPriceInput value={price} onValueChange={setPrice}
+            <CurrencyPriceInput value={price} currencyCode={priceCurrency}
+              onValueChange={(amount, code) => { setPrice(amount); setPriceCurrency(code); }}
               data-testid={`input-package-price-${pkg.id}`}
               className={`rounded-xl font-bold border-2 h-11 ${!price || Number(price) <= 0 ? "border-destructive/50" : ""}`} />
             <p className="text-xs font-bold text-primary" dir="ltr" data-no-translate>
-              {price !== "" && Number.isFinite(Number(price)) ? formatPrice(Number(price)) : "—"}
+              {price !== "" && Number.isFinite(Number(price)) ? formatPrice(Number(price), priceCurrency) : "—"}
             </p>
           </div>
 
@@ -2741,7 +2745,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
                   if (!title.trim()) missing.push("اسم البكيج");
                   if (!shortDescription.trim()) missing.push("الوصف");
                   const parsedPriceSwitch = Number(price);
-                  if (!price || !Number.isFinite(parsedPriceSwitch) || parsedPriceSwitch <= 0 || parsedPriceSwitch > 99999) missing.push(`${t("menu.price")} (0 – ${formatPrice(99999)})`);
+                  if (!price || !Number.isFinite(parsedPriceSwitch) || parsedPriceSwitch <= 0 || parsedPriceSwitch > 99999) missing.push(`${t("menu.price")} (0 – 99999 ${priceCurrency})`);
                   if (!imageUrl) missing.push("صورة الباقة");
                   if (missing.length > 0) {
                     toast({ variant: "destructive", title: "يرجى إكمال الحقول الإلزامية", description: missing.join(" • ") });
@@ -2751,7 +2755,9 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
                 const parsedPriceFinal = Number.isFinite(Number(price)) ? Number(price) : 0;
                 setIsActive(val);
                 updatePackage.mutate(
-                  { restaurantId, packageId: pkg.id, data: { isActive: val, title, price: parsedPriceFinal, shortDescription, ...localizedPayload(), imageUrl: imageUrl || undefined } },
+                  { restaurantId, packageId: pkg.id, data: val
+                    ? { isActive: true, title, price: parsedPriceFinal, currencyCode: priceCurrency, shortDescription, ...localizedPayload(), imageUrl: imageUrl || undefined }
+                    : { isActive: false } },
                   {
                     onSuccess: (data) => {
                       queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: RestaurantDetail | undefined) => {
@@ -2759,7 +2765,10 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
                         return { ...old, packages: old.packages.map((p: MealPackage) => (p.id === pkg.id ? data : p)) };
                       });
                     },
-                    onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل تحديث الباقة" }),
+                    onError: (err) => {
+                      setIsActive(!val);
+                      toast({ variant: "destructive", title: "خطأ", description: apiErrorMessage(err, "فشل تحديث الباقة") });
+                    },
                   }
                 );
               }}
@@ -2943,10 +2952,11 @@ type MenuTextField = "name" | "nameEn" | "price";
 interface MenuItemDraft {
   id?: number; category: string;
   name: string; nameEn: string; price: string;
+  currencyCode: string;
   description: string; descriptionEn: string;
   ingredients: string; ingredientsEn: string;
 }
-const blankMenuDraft = (): MenuItemDraft => ({ category: "general", name: "", nameEn: "", price: "", description: "", descriptionEn: "", ingredients: "", ingredientsEn: "" });
+const blankMenuDraft = (currencyCode: string): MenuItemDraft => ({ category: "general", name: "", nameEn: "", price: "", currencyCode, description: "", descriptionEn: "", ingredients: "", ingredientsEn: "" });
 
 function MenuEditor({
   restaurantId,
@@ -2957,6 +2967,7 @@ function MenuEditor({
   menuItems: MenuItem[];
 }) {
   const { t } = useLanguage();
+  const { country } = useCurrency();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const replaceItems = useReplaceMenuItems();
@@ -2966,7 +2977,7 @@ function MenuEditor({
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((i) => ({
         id: i.id, category: i.category || "general",
-        name: i.name, nameEn: i.nameEn ?? "", price: String(i.price),
+        name: i.name, nameEn: i.nameEn ?? "", price: String(i.price), currencyCode: i.currencyCode ?? "USD",
         description: i.description ?? "", descriptionEn: i.descriptionEn ?? "",
         ingredients: i.ingredients ?? "", ingredientsEn: i.ingredientsEn ?? "",
       }));
@@ -2975,13 +2986,13 @@ function MenuEditor({
   const [isDirty, setIsDirty] = useState(false);
 
   const addItem = () => {
-    setItems((prev) => [...prev, blankMenuDraft()]);
+    setItems((prev) => [...prev, blankMenuDraft(country.currencyCode)]);
     setIsDirty(true);
   };
 
   const updateItem = (idx: number, field: MenuTextField, val: string) => {
     if (field === "price") {
-      // CurrencyPriceInput has already parsed and converted this canonical USD value.
+      // The input amount is kept in its selected currency, without conversion.
       if (val !== "" && (!Number.isFinite(Number(val)) || Number(val) < 0)) return;
     }
     setItems((prev) => {
@@ -3014,6 +3025,7 @@ function MenuEditor({
         ingredients: emptyToNull(r.ingredients),
         ingredientsEn: emptyToNull(r.ingredientsEn),
         price: Number(r.price),
+        currencyCode: r.currencyCode,
         sortOrder: idx,
       }));
 
@@ -3099,8 +3111,11 @@ function MenuEditor({
                       </div>
                       <div className="space-y-1">
                         <span className="text-[11px] font-bold text-muted-foreground">{t("menu.price")}</span>
-                        <CurrencyPriceInput data-testid={`input-menu-price-${idx}`} value={item.price}
-                          onValueChange={(value) => updateItem(idx, "price", value)}
+                        <CurrencyPriceInput data-testid={`input-menu-price-${idx}`} value={item.price} currencyCode={item.currencyCode}
+                          onValueChange={(value, code) => {
+                            setItems((prev) => prev.map((row, rowIdx) => rowIdx === idx ? { ...row, price: value, currencyCode: code } : row));
+                            setIsDirty(true);
+                          }}
                           className="rounded-xl h-11 min-w-0 border-2 text-sm font-bold text-left focus-visible:ring-primary" placeholder="0" />
                       </div>
                       <button type="button" onClick={() => removeItem(idx)} aria-label="حذف الصنف" data-testid={`button-remove-menu-item-${idx}`}

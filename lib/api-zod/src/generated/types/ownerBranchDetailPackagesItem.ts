@@ -12,6 +12,7 @@ export type OwnerBranchDetailPackagesItem = {
   title?: string;
   imageUrl?: string;
   price?: number;
+  currencyCode?: string;
   shortDescription?: string | null;
   isActive?: boolean;
 };

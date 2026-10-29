@@ -7,6 +7,8 @@
  */
 
 export interface MenuItem {
+  /** @pattern ^[A-Z]{3}$ */
+  currencyCode?: string;
   /** @maxLength 100 */
   nameEn?: string | null;
   /** @maxLength 500 */

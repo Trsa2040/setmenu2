@@ -54,6 +54,7 @@ import { isLocked, isCountExceeded, recordEvent, recordFailure, reset } from "..
 import { logAudit } from "../lib/adminAuditLog";
 import { isAllowedImageUrl, isManagedPrivateObjectPath } from "../lib/uploadValidation";
 import { parseBranchTranslations } from "../lib/branchTranslations";
+import { validatePriceCurrency } from "../lib/priceCurrency";
 
 const ownerOnly = requireOwner();
 
@@ -1051,9 +1052,9 @@ router.post("/restaurants/:restaurantId/packages", ownerOnly, async (req, res): 
   if (body.data.imageUrl && body.data.imageUrl.length > 1000) { res.status(400).json({ error: "رابط صورة الباقة طويل جداً" }); return; }
   if (body.data.imageUrl && !isAllowedImageUrl(body.data.imageUrl)) { res.status(400).json({ error: "رابط صورة الباقة غير صالح" }); return; }
   const pkgPrice = body.data.price ?? 0;
-  if (!Number.isFinite(pkgPrice) || !Number.isInteger(pkgPrice) || pkgPrice < 0 || pkgPrice > 99999) {
-    res.status(400).json({ error: "السعر يجب أن يكون رقماً صحيحاً بين 0 و99,999" }); return;
-  }
+  const currencyCode = body.data.currencyCode ?? "USD";
+  const currencyError = await validatePriceCurrency(currencyCode, pkgPrice);
+  if (currencyError) { res.status(400).json({ error: currencyError }); return; }
 
   // Enforce max 20 active packages and max 50 total packages per branch
   const [{ pkgCount }, { totalPkgCount }] = await Promise.all([
@@ -1077,6 +1078,7 @@ router.post("/restaurants/:restaurantId/packages", ownerOnly, async (req, res): 
     title: pkgTitle,
     imageUrl: body.data.imageUrl ?? "",
     price: pkgPrice,
+    currencyCode,
     shortDescription: pkgDesc,
     ...text.data,
     isActive: body.data.isActive ?? false,
@@ -1134,8 +1136,12 @@ router.patch("/restaurants/:restaurantId/packages/:packageId", ownerOnly, async 
   if (sanitized.imageUrl && !isAllowedImageUrl(sanitized.imageUrl)) {
     res.status(400).json({ error: "رابط صورة الباقة غير صالح" }); return;
   }
-  if (sanitized.price !== undefined && (!Number.isFinite(sanitized.price) || !Number.isInteger(sanitized.price) || sanitized.price < 0 || sanitized.price > 99999)) {
-    res.status(400).json({ error: "السعر يجب أن يكون رقماً صحيحاً بين 0 و99,999" }); return;
+  const [existingPackage] = await db.select({ currencyCode: mealPackagesTable.currencyCode, price: mealPackagesTable.price }).from(mealPackagesTable)
+    .where(and(eq(mealPackagesTable.id, params.data.packageId), eq(mealPackagesTable.restaurantId, params.data.restaurantId))).limit(1);
+  if (!existingPackage) { res.status(404).json({ error: "Package not found" }); return; }
+  if (sanitized.price !== undefined || sanitized.currencyCode !== undefined) {
+    const currencyError = await validatePriceCurrency(sanitized.currencyCode ?? existingPackage.currencyCode, sanitized.price ?? existingPackage.price);
+    if (currencyError) { res.status(400).json({ error: currencyError }); return; }
   }
 
   const [mealPackage] = await db
@@ -1272,11 +1278,15 @@ router.put("/restaurants/:restaurantId/menu-items", ownerOnly, async (req, res):
   for (const item of body.data.items) {
     const text = parseOptionalMenuText(item, MENU_TEXT_LIMITS);
     if (!text.data) { res.status(400).json({ error: text.error }); return; }
+    const currencyCode = item.currencyCode ?? "USD";
+    const currencyError = await validatePriceCurrency(currencyCode, item.price);
+    if (currencyError) { res.status(400).json({ error: currencyError }); return; }
     rows.push({
         restaurantId: params.data.restaurantId,
         category: validCategories.includes(item.category.trim()) ? item.category.trim() : "general",
         name: item.name.trim(),
-        price: Math.min(99999, Math.max(0, Number(item.price))),
+        price: item.price,
+        currencyCode,
         sortOrder: item.sortOrder,
         ...text.data,
     });

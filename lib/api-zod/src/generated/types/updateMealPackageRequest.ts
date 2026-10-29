@@ -8,6 +8,8 @@
 import type { MealType } from "./mealType";
 
 export interface UpdateMealPackageRequest {
+  /** @pattern ^[A-Z]{3}$ */
+  currencyCode?: string;
   /** @maxLength 100 */
   titleEn?: string | null;
   /** @maxLength 300 */

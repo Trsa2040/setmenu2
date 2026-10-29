@@ -17,6 +17,7 @@ import { GetRestaurantResponse, UpdateMealPackageResponse } from "@workspace/api
 import { ObjectStorageService } from "../lib/objectStorage";
 import { getUploadSessionFingerprint, hasUploadSessionCapability } from "../lib/uploadValidation";
 import { ensureLocalizationSchema } from "../lib/localizationSchema";
+import { ensurePriceCurrencySchema } from "../lib/priceCurrencySchema";
 
 vi.mock("../lib/adminAuditLog", () => ({ logAudit: vi.fn(async () => {}) }));
 vi.mock("../lib/setMenuSeed", () => ({ ensureSetMenuSeeded: vi.fn(async () => {}) }));
@@ -67,6 +68,7 @@ describe("Translation input normalization", () => {
 
 beforeAll(async () => {
   await ensureLocalizationSchema();
+  await ensurePriceCurrencySchema();
   const [city] = await db.select({ id: citiesTable.id }).from(citiesTable).where(eq(citiesTable.isActive, true)).limit(1);
   if (!city) throw new Error("No active test city");
   cityId = city.id;
@@ -291,6 +293,56 @@ describe("Bilingual menu and package text", () => {
     expect(GetRestaurantResponse.parse(await response.json()).menuItems[0]).toMatchObject({
       name: "فول", nameEn: null, description: "وصف الفول", descriptionEn: null, ingredients: "فول وليمون", ingredientsEn: null,
     });
+  });
+});
+
+describe("Native-currency pricing", () => {
+  it("keeps legacy packages in USD and stores new package amounts in their selected currency", async () => {
+    const [legacy] = await db.select().from(mealPackagesTable).where(eq(mealPackagesTable.id, packageId));
+    expect(legacy.currencyCode).toBe("USD");
+    const response = await request(`/restaurants/${branchId}/packages`, "POST", {
+      mealType: "offer", title: "اختبار عملة", shortDescription: "سعر بالريال", price: 100.5, currencyCode: "SAR",
+    });
+    expect(response.status).toBe(201);
+    const pkg = UpdateMealPackageResponse.parse(await response.json());
+    expect(pkg).toMatchObject({ price: 100.5, currencyCode: "SAR" });
+    const path = `/restaurants/${branchId}/packages/${pkg.id}`;
+    expect((await request(path, "PATCH", { price: 125.75 })).status).toBe(200);
+    const [saved] = await db.select().from(mealPackagesTable).where(eq(mealPackagesTable.id, pkg.id));
+    expect(saved).toMatchObject({ price: 125.75, currencyCode: "SAR" });
+    expect((await request(path, "PATCH", { currencyCode: "XXX", price: 5 })).status).toBe(400);
+    expect((await request(path, "PATCH", { currencyCode: "SAR", price: 1.234 })).status).toBe(400);
+    expect((await request(path, "PATCH", { price: 5 }, strangerCookie)).status).toBe(403);
+    const response3 = await request(path, "PATCH", { currencyCode: "KWD", price: 0.307 });
+    expect(response3.status).toBe(200);
+    expect(await response3.json()).toMatchObject({ price: 0.307, currencyCode: "KWD" });
+    expect((await request(path, "PATCH", { currencyCode: "SAR" })).status).toBe(400);
+    const detail = GetRestaurantResponse.parse(await (await request(`/restaurants/${branchId}`)).json());
+    expect(detail.packages).toEqual(expect.arrayContaining([expect.objectContaining({ id: pkg.id, price: 0.307, currencyCode: "KWD" })]));
+    expect(await (await request(`/owner/branches/${branchId}`)).json()).toMatchObject({
+      packages: expect.arrayContaining([expect.objectContaining({ id: pkg.id, price: 0.307, currencyCode: "KWD" })]),
+    });
+  });
+  it("round-trips mixed-currency menu prices and rejects invalid replacements atomically", async () => {
+    const url = `/restaurants/${branchId}/menu-items`;
+    const items = [
+      { category: "general", name: "ريال", price: 100.5, currencyCode: "SAR", sortOrder: 0 },
+      { category: "general", name: "دولار", price: 10.25, currencyCode: "USD", sortOrder: 1 },
+      { category: "general", name: "دينار", price: 0.307, currencyCode: "KWD", sortOrder: 2 },
+    ];
+    expect((await request(url, "PUT", { items })).status).toBe(200);
+    const saved = await (await request(url)).json();
+    expect(saved).toMatchObject(items);
+    const before = await db.select().from(menuItemsTable).where(eq(menuItemsTable.restaurantId, branchId));
+    for (const invalid of [
+      { ...items[0], currencyCode: "XXX" },
+      { ...items[0], currencyCode: null },
+      { ...items[0], price: 1.234 },
+      { ...items[0], price: -10 },
+    ]) {
+      expect((await request(url, "PUT", { items: [invalid] })).status).toBe(400);
+      expect(await db.select().from(menuItemsTable).where(eq(menuItemsTable.restaurantId, branchId))).toEqual(before);
+    }
   });
 });
 

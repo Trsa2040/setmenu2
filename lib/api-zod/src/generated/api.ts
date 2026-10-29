@@ -493,6 +493,9 @@ export const ListRestaurantsQueryParams = zod.object({
   sort: zod.enum(["popular", "rating", "newest", "name"]).optional(),
 });
 
+export const listRestaurantsResponsePackagesItemCurrencyCodeRegExp = new RegExp(
+  "^[A-Z]{3}$",
+);
 export const listRestaurantsResponsePackagesItemTitleEnMax = 100;
 
 export const listRestaurantsResponsePackagesItemShortDescriptionEnMax = 300;
@@ -528,6 +531,11 @@ export const ListRestaurantsResponseItem = zod.object({
     ),
   packages: zod.array(
     zod.object({
+      currencyCode: zod
+        .string()
+        .regex(listRestaurantsResponsePackagesItemCurrencyCodeRegExp)
+        .optional()
+        .describe("Currency of the stored price; legacy records use USD"),
       titleEn: zod
         .string()
         .max(listRestaurantsResponsePackagesItemTitleEnMax)
@@ -572,6 +580,8 @@ export const GetRestaurantParams = zod.object({
   restaurantId: zod.coerce.number(),
 });
 
+export const getRestaurantResponseOnePackagesItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const getRestaurantResponseOnePackagesItemTitleEnMax = 100;
 
 export const getRestaurantResponseOnePackagesItemShortDescriptionEnMax = 300;
@@ -582,6 +592,8 @@ export const getRestaurantResponseOnePackagesItemIngredientsEnMax = 1000;
 
 export const getRestaurantResponseTwoCityEnMax = 100;
 
+export const getRestaurantResponseTwoMenuItemsItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const getRestaurantResponseTwoMenuItemsItemNameEnMax = 100;
 
 export const getRestaurantResponseTwoMenuItemsItemDescriptionMax = 500;
@@ -624,6 +636,11 @@ export const GetRestaurantResponse = zod
       ),
     packages: zod.array(
       zod.object({
+        currencyCode: zod
+          .string()
+          .regex(getRestaurantResponseOnePackagesItemCurrencyCodeRegExp)
+          .optional()
+          .describe("Currency of the stored price; legacy records use USD"),
         titleEn: zod
           .string()
           .max(getRestaurantResponseOnePackagesItemTitleEnMax)
@@ -686,6 +703,10 @@ export const GetRestaurantResponse = zod
       ),
       menuItems: zod.array(
         zod.object({
+          currencyCode: zod
+            .string()
+            .regex(getRestaurantResponseTwoMenuItemsItemCurrencyCodeRegExp)
+            .optional(),
           nameEn: zod
             .string()
             .max(getRestaurantResponseTwoMenuItemsItemNameEnMax)
@@ -828,6 +849,8 @@ export const UpdateRestaurantProfileBody = zod.object({
   longitude: zod.number().optional(),
 });
 
+export const updateRestaurantProfileResponseOnePackagesItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const updateRestaurantProfileResponseOnePackagesItemTitleEnMax = 100;
 
 export const updateRestaurantProfileResponseOnePackagesItemShortDescriptionEnMax = 300;
@@ -838,6 +861,8 @@ export const updateRestaurantProfileResponseOnePackagesItemIngredientsEnMax = 10
 
 export const updateRestaurantProfileResponseTwoCityEnMax = 100;
 
+export const updateRestaurantProfileResponseTwoMenuItemsItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const updateRestaurantProfileResponseTwoMenuItemsItemNameEnMax = 100;
 
 export const updateRestaurantProfileResponseTwoMenuItemsItemDescriptionMax = 500;
@@ -880,6 +905,13 @@ export const UpdateRestaurantProfileResponse = zod
       ),
     packages: zod.array(
       zod.object({
+        currencyCode: zod
+          .string()
+          .regex(
+            updateRestaurantProfileResponseOnePackagesItemCurrencyCodeRegExp,
+          )
+          .optional()
+          .describe("Currency of the stored price; legacy records use USD"),
         titleEn: zod
           .string()
           .max(updateRestaurantProfileResponseOnePackagesItemTitleEnMax)
@@ -947,6 +979,12 @@ export const UpdateRestaurantProfileResponse = zod
       ),
       menuItems: zod.array(
         zod.object({
+          currencyCode: zod
+            .string()
+            .regex(
+              updateRestaurantProfileResponseTwoMenuItemsItemCurrencyCodeRegExp,
+            )
+            .optional(),
           nameEn: zod
             .string()
             .max(updateRestaurantProfileResponseTwoMenuItemsItemNameEnMax)
@@ -1054,6 +1092,8 @@ export const ReplaceRestaurantGalleryBody = zod.object({
   ),
 });
 
+export const replaceRestaurantGalleryResponseOnePackagesItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const replaceRestaurantGalleryResponseOnePackagesItemTitleEnMax = 100;
 
 export const replaceRestaurantGalleryResponseOnePackagesItemShortDescriptionEnMax = 300;
@@ -1064,6 +1104,8 @@ export const replaceRestaurantGalleryResponseOnePackagesItemIngredientsEnMax = 1
 
 export const replaceRestaurantGalleryResponseTwoCityEnMax = 100;
 
+export const replaceRestaurantGalleryResponseTwoMenuItemsItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const replaceRestaurantGalleryResponseTwoMenuItemsItemNameEnMax = 100;
 
 export const replaceRestaurantGalleryResponseTwoMenuItemsItemDescriptionMax = 500;
@@ -1106,6 +1148,13 @@ export const ReplaceRestaurantGalleryResponse = zod
       ),
     packages: zod.array(
       zod.object({
+        currencyCode: zod
+          .string()
+          .regex(
+            replaceRestaurantGalleryResponseOnePackagesItemCurrencyCodeRegExp,
+          )
+          .optional()
+          .describe("Currency of the stored price; legacy records use USD"),
         titleEn: zod
           .string()
           .max(replaceRestaurantGalleryResponseOnePackagesItemTitleEnMax)
@@ -1173,6 +1222,12 @@ export const ReplaceRestaurantGalleryResponse = zod
       ),
       menuItems: zod.array(
         zod.object({
+          currencyCode: zod
+            .string()
+            .regex(
+              replaceRestaurantGalleryResponseTwoMenuItemsItemCurrencyCodeRegExp,
+            )
+            .optional(),
           nameEn: zod
             .string()
             .max(replaceRestaurantGalleryResponseTwoMenuItemsItemNameEnMax)
@@ -1280,6 +1335,8 @@ export const ReplaceMenuGalleryBody = zod.object({
   ),
 });
 
+export const replaceMenuGalleryResponseOnePackagesItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const replaceMenuGalleryResponseOnePackagesItemTitleEnMax = 100;
 
 export const replaceMenuGalleryResponseOnePackagesItemShortDescriptionEnMax = 300;
@@ -1290,6 +1347,8 @@ export const replaceMenuGalleryResponseOnePackagesItemIngredientsEnMax = 1000;
 
 export const replaceMenuGalleryResponseTwoCityEnMax = 100;
 
+export const replaceMenuGalleryResponseTwoMenuItemsItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const replaceMenuGalleryResponseTwoMenuItemsItemNameEnMax = 100;
 
 export const replaceMenuGalleryResponseTwoMenuItemsItemDescriptionMax = 500;
@@ -1332,6 +1391,11 @@ export const ReplaceMenuGalleryResponse = zod
       ),
     packages: zod.array(
       zod.object({
+        currencyCode: zod
+          .string()
+          .regex(replaceMenuGalleryResponseOnePackagesItemCurrencyCodeRegExp)
+          .optional()
+          .describe("Currency of the stored price; legacy records use USD"),
         titleEn: zod
           .string()
           .max(replaceMenuGalleryResponseOnePackagesItemTitleEnMax)
@@ -1397,6 +1461,10 @@ export const ReplaceMenuGalleryResponse = zod
       ),
       menuItems: zod.array(
         zod.object({
+          currencyCode: zod
+            .string()
+            .regex(replaceMenuGalleryResponseTwoMenuItemsItemCurrencyCodeRegExp)
+            .optional(),
           nameEn: zod
             .string()
             .max(replaceMenuGalleryResponseTwoMenuItemsItemNameEnMax)
@@ -1525,6 +1593,7 @@ export const ListMenuItemsQueryParams = zod.object({
   category: zod.enum(["breakfast", "lunch", "dinner", "general"]).optional(),
 });
 
+export const listMenuItemsResponseCurrencyCodeRegExp = new RegExp("^[A-Z]{3}$");
 export const listMenuItemsResponseNameEnMax = 100;
 
 export const listMenuItemsResponseDescriptionMax = 500;
@@ -1536,6 +1605,10 @@ export const listMenuItemsResponseIngredientsMax = 1000;
 export const listMenuItemsResponseIngredientsEnMax = 1000;
 
 export const ListMenuItemsResponseItem = zod.object({
+  currencyCode: zod
+    .string()
+    .regex(listMenuItemsResponseCurrencyCodeRegExp)
+    .optional(),
   nameEn: zod.string().max(listMenuItemsResponseNameEnMax).nullish(),
   description: zod.string().max(listMenuItemsResponseDescriptionMax).nullish(),
   descriptionEn: zod
@@ -1563,6 +1636,9 @@ export const ReplaceMenuItemsParams = zod.object({
   restaurantId: zod.coerce.number(),
 });
 
+export const replaceMenuItemsBodyItemsItemCurrencyCodeRegExp = new RegExp(
+  "^[A-Z]{3}$",
+);
 export const replaceMenuItemsBodyItemsItemNameEnMax = 100;
 
 export const replaceMenuItemsBodyItemsItemDescriptionMax = 500;
@@ -1578,6 +1654,10 @@ export const replaceMenuItemsBodyItemsItemPriceMin = 0;
 export const ReplaceMenuItemsBody = zod.object({
   items: zod.array(
     zod.object({
+      currencyCode: zod
+        .string()
+        .regex(replaceMenuItemsBodyItemsItemCurrencyCodeRegExp)
+        .optional(),
       nameEn: zod
         .string()
         .max(replaceMenuItemsBodyItemsItemNameEnMax)
@@ -1606,6 +1686,8 @@ export const ReplaceMenuItemsBody = zod.object({
   ),
 });
 
+export const replaceMenuItemsResponseOnePackagesItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const replaceMenuItemsResponseOnePackagesItemTitleEnMax = 100;
 
 export const replaceMenuItemsResponseOnePackagesItemShortDescriptionEnMax = 300;
@@ -1616,6 +1698,8 @@ export const replaceMenuItemsResponseOnePackagesItemIngredientsEnMax = 1000;
 
 export const replaceMenuItemsResponseTwoCityEnMax = 100;
 
+export const replaceMenuItemsResponseTwoMenuItemsItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const replaceMenuItemsResponseTwoMenuItemsItemNameEnMax = 100;
 
 export const replaceMenuItemsResponseTwoMenuItemsItemDescriptionMax = 500;
@@ -1658,6 +1742,11 @@ export const ReplaceMenuItemsResponse = zod
       ),
     packages: zod.array(
       zod.object({
+        currencyCode: zod
+          .string()
+          .regex(replaceMenuItemsResponseOnePackagesItemCurrencyCodeRegExp)
+          .optional()
+          .describe("Currency of the stored price; legacy records use USD"),
         titleEn: zod
           .string()
           .max(replaceMenuItemsResponseOnePackagesItemTitleEnMax)
@@ -1720,6 +1809,10 @@ export const ReplaceMenuItemsResponse = zod
       ),
       menuItems: zod.array(
         zod.object({
+          currencyCode: zod
+            .string()
+            .regex(replaceMenuItemsResponseTwoMenuItemsItemCurrencyCodeRegExp)
+            .optional(),
           nameEn: zod
             .string()
             .max(replaceMenuItemsResponseTwoMenuItemsItemNameEnMax)
@@ -1813,6 +1906,7 @@ export const CreateMealPackageParams = zod.object({
   restaurantId: zod.coerce.number(),
 });
 
+export const createMealPackageBodyCurrencyCodeRegExp = new RegExp("^[A-Z]{3}$");
 export const createMealPackageBodyTitleEnMax = 100;
 
 export const createMealPackageBodyShortDescriptionEnMax = 300;
@@ -1822,6 +1916,10 @@ export const createMealPackageBodyIngredientsMax = 1000;
 export const createMealPackageBodyIngredientsEnMax = 1000;
 
 export const CreateMealPackageBody = zod.object({
+  currencyCode: zod
+    .string()
+    .regex(createMealPackageBodyCurrencyCodeRegExp)
+    .optional(),
   titleEn: zod.string().max(createMealPackageBodyTitleEnMax).nullish(),
   shortDescriptionEn: zod
     .string()
@@ -1855,6 +1953,7 @@ export const UpdateMealPackageParams = zod.object({
   packageId: zod.coerce.number(),
 });
 
+export const updateMealPackageBodyCurrencyCodeRegExp = new RegExp("^[A-Z]{3}$");
 export const updateMealPackageBodyTitleEnMax = 100;
 
 export const updateMealPackageBodyShortDescriptionEnMax = 300;
@@ -1864,6 +1963,10 @@ export const updateMealPackageBodyIngredientsMax = 1000;
 export const updateMealPackageBodyIngredientsEnMax = 1000;
 
 export const UpdateMealPackageBody = zod.object({
+  currencyCode: zod
+    .string()
+    .regex(updateMealPackageBodyCurrencyCodeRegExp)
+    .optional(),
   titleEn: zod.string().max(updateMealPackageBodyTitleEnMax).nullish(),
   shortDescriptionEn: zod
     .string()
@@ -1884,6 +1987,9 @@ export const UpdateMealPackageBody = zod.object({
   isActive: zod.boolean().optional(),
 });
 
+export const updateMealPackageResponseCurrencyCodeRegExp = new RegExp(
+  "^[A-Z]{3}$",
+);
 export const updateMealPackageResponseTitleEnMax = 100;
 
 export const updateMealPackageResponseShortDescriptionEnMax = 300;
@@ -1893,6 +1999,11 @@ export const updateMealPackageResponseIngredientsMax = 1000;
 export const updateMealPackageResponseIngredientsEnMax = 1000;
 
 export const UpdateMealPackageResponse = zod.object({
+  currencyCode: zod
+    .string()
+    .regex(updateMealPackageResponseCurrencyCodeRegExp)
+    .optional()
+    .describe("Currency of the stored price; legacy records use USD"),
   titleEn: zod.string().max(updateMealPackageResponseTitleEnMax).nullish(),
   shortDescriptionEn: zod
     .string()
@@ -2227,6 +2338,9 @@ export const ListOwnerBranchMenuItemsQueryParams = zod.object({
   category: zod.coerce.string().optional(),
 });
 
+export const listOwnerBranchMenuItemsResponseCurrencyCodeRegExp = new RegExp(
+  "^[A-Z]{3}$",
+);
 export const listOwnerBranchMenuItemsResponseNameEnMax = 100;
 
 export const listOwnerBranchMenuItemsResponseDescriptionMax = 500;
@@ -2238,6 +2352,10 @@ export const listOwnerBranchMenuItemsResponseIngredientsMax = 1000;
 export const listOwnerBranchMenuItemsResponseIngredientsEnMax = 1000;
 
 export const ListOwnerBranchMenuItemsResponseItem = zod.object({
+  currencyCode: zod
+    .string()
+    .regex(listOwnerBranchMenuItemsResponseCurrencyCodeRegExp)
+    .optional(),
   nameEn: zod.string().max(listOwnerBranchMenuItemsResponseNameEnMax).nullish(),
   description: zod
     .string()
@@ -2324,6 +2442,7 @@ export const GetOwnerBranchResponse = zod.object({
         title: zod.string().optional(),
         imageUrl: zod.string().optional(),
         price: zod.number().optional(),
+        currencyCode: zod.string().optional(),
         shortDescription: zod.string().nullish(),
         isActive: zod.boolean().optional(),
       }),
@@ -4210,6 +4329,8 @@ export const AdminUpdateRestaurantProfileBody = zod.object({
 export const adminUpdateRestaurantProfileResponseRequiresReApprovalDefault = false;
 export const adminUpdateRestaurantProfileResponseTotalPaidRevenueDefault = 0;
 export const adminUpdateRestaurantProfileResponseSiblingRestaurantsCountDefault = 0;
+export const adminUpdateRestaurantProfileResponsePackagesItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const adminUpdateRestaurantProfileResponsePackagesItemTitleEnMax = 100;
 
 export const adminUpdateRestaurantProfileResponsePackagesItemShortDescriptionEnMax = 300;
@@ -4218,6 +4339,8 @@ export const adminUpdateRestaurantProfileResponsePackagesItemIngredientsMax = 10
 
 export const adminUpdateRestaurantProfileResponsePackagesItemIngredientsEnMax = 1000;
 
+export const adminUpdateRestaurantProfileResponseMenuItemsItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const adminUpdateRestaurantProfileResponseMenuItemsItemNameEnMax = 100;
 
 export const adminUpdateRestaurantProfileResponseMenuItemsItemDescriptionMax = 500;
@@ -4289,6 +4412,13 @@ export const AdminUpdateRestaurantProfileResponse = zod.object({
   updatedAt: zod.coerce.date().nullish(),
   packages: zod.array(
     zod.object({
+      currencyCode: zod
+        .string()
+        .regex(
+          adminUpdateRestaurantProfileResponsePackagesItemCurrencyCodeRegExp,
+        )
+        .optional()
+        .describe("Currency of the stored price; legacy records use USD"),
       titleEn: zod
         .string()
         .max(adminUpdateRestaurantProfileResponsePackagesItemTitleEnMax)
@@ -4342,6 +4472,12 @@ export const AdminUpdateRestaurantProfileResponse = zod.object({
   ),
   menuItems: zod.array(
     zod.object({
+      currencyCode: zod
+        .string()
+        .regex(
+          adminUpdateRestaurantProfileResponseMenuItemsItemCurrencyCodeRegExp,
+        )
+        .optional(),
       nameEn: zod
         .string()
         .max(adminUpdateRestaurantProfileResponseMenuItemsItemNameEnMax)
@@ -4515,6 +4651,8 @@ export const GetAdminRestaurantFullParams = zod.object({
 export const getAdminRestaurantFullResponseRequiresReApprovalDefault = false;
 export const getAdminRestaurantFullResponseTotalPaidRevenueDefault = 0;
 export const getAdminRestaurantFullResponseSiblingRestaurantsCountDefault = 0;
+export const getAdminRestaurantFullResponsePackagesItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const getAdminRestaurantFullResponsePackagesItemTitleEnMax = 100;
 
 export const getAdminRestaurantFullResponsePackagesItemShortDescriptionEnMax = 300;
@@ -4523,6 +4661,8 @@ export const getAdminRestaurantFullResponsePackagesItemIngredientsMax = 1000;
 
 export const getAdminRestaurantFullResponsePackagesItemIngredientsEnMax = 1000;
 
+export const getAdminRestaurantFullResponseMenuItemsItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const getAdminRestaurantFullResponseMenuItemsItemNameEnMax = 100;
 
 export const getAdminRestaurantFullResponseMenuItemsItemDescriptionMax = 500;
@@ -4594,6 +4734,11 @@ export const GetAdminRestaurantFullResponse = zod.object({
   updatedAt: zod.coerce.date().nullish(),
   packages: zod.array(
     zod.object({
+      currencyCode: zod
+        .string()
+        .regex(getAdminRestaurantFullResponsePackagesItemCurrencyCodeRegExp)
+        .optional()
+        .describe("Currency of the stored price; legacy records use USD"),
       titleEn: zod
         .string()
         .max(getAdminRestaurantFullResponsePackagesItemTitleEnMax)
@@ -4645,6 +4790,10 @@ export const GetAdminRestaurantFullResponse = zod.object({
   ),
   menuItems: zod.array(
     zod.object({
+      currencyCode: zod
+        .string()
+        .regex(getAdminRestaurantFullResponseMenuItemsItemCurrencyCodeRegExp)
+        .optional(),
       nameEn: zod
         .string()
         .max(getAdminRestaurantFullResponseMenuItemsItemNameEnMax)
@@ -4737,6 +4886,9 @@ export const AdminCreateRestaurantPackageParams = zod.object({
   restaurantId: zod.coerce.number(),
 });
 
+export const adminCreateRestaurantPackageBodyCurrencyCodeRegExp = new RegExp(
+  "^[A-Z]{3}$",
+);
 export const adminCreateRestaurantPackageBodyTitleEnMax = 100;
 
 export const adminCreateRestaurantPackageBodyShortDescriptionEnMax = 300;
@@ -4746,6 +4898,10 @@ export const adminCreateRestaurantPackageBodyIngredientsMax = 1000;
 export const adminCreateRestaurantPackageBodyIngredientsEnMax = 1000;
 
 export const AdminCreateRestaurantPackageBody = zod.object({
+  currencyCode: zod
+    .string()
+    .regex(adminCreateRestaurantPackageBodyCurrencyCodeRegExp)
+    .optional(),
   titleEn: zod
     .string()
     .max(adminCreateRestaurantPackageBodyTitleEnMax)
@@ -4785,6 +4941,9 @@ export const AdminUpdateRestaurantPackageParams = zod.object({
   packageId: zod.coerce.number(),
 });
 
+export const adminUpdateRestaurantPackageBodyCurrencyCodeRegExp = new RegExp(
+  "^[A-Z]{3}$",
+);
 export const adminUpdateRestaurantPackageBodyTitleEnMax = 100;
 
 export const adminUpdateRestaurantPackageBodyShortDescriptionEnMax = 300;
@@ -4794,6 +4953,10 @@ export const adminUpdateRestaurantPackageBodyIngredientsMax = 1000;
 export const adminUpdateRestaurantPackageBodyIngredientsEnMax = 1000;
 
 export const AdminUpdateRestaurantPackageBody = zod.object({
+  currencyCode: zod
+    .string()
+    .regex(adminUpdateRestaurantPackageBodyCurrencyCodeRegExp)
+    .optional(),
   titleEn: zod
     .string()
     .max(adminUpdateRestaurantPackageBodyTitleEnMax)
@@ -4820,6 +4983,8 @@ export const AdminUpdateRestaurantPackageBody = zod.object({
   isActive: zod.boolean().optional(),
 });
 
+export const adminUpdateRestaurantPackageResponseCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const adminUpdateRestaurantPackageResponseTitleEnMax = 100;
 
 export const adminUpdateRestaurantPackageResponseShortDescriptionEnMax = 300;
@@ -4829,6 +4994,11 @@ export const adminUpdateRestaurantPackageResponseIngredientsMax = 1000;
 export const adminUpdateRestaurantPackageResponseIngredientsEnMax = 1000;
 
 export const AdminUpdateRestaurantPackageResponse = zod.object({
+  currencyCode: zod
+    .string()
+    .regex(adminUpdateRestaurantPackageResponseCurrencyCodeRegExp)
+    .optional()
+    .describe("Currency of the stored price; legacy records use USD"),
   titleEn: zod
     .string()
     .max(adminUpdateRestaurantPackageResponseTitleEnMax)
@@ -4920,6 +5090,8 @@ export const UpdateRestaurantApprovalBody = zod.object({
     ),
 });
 
+export const updateRestaurantApprovalResponseOnePackagesItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const updateRestaurantApprovalResponseOnePackagesItemTitleEnMax = 100;
 
 export const updateRestaurantApprovalResponseOnePackagesItemShortDescriptionEnMax = 300;
@@ -4930,6 +5102,8 @@ export const updateRestaurantApprovalResponseOnePackagesItemIngredientsEnMax = 1
 
 export const updateRestaurantApprovalResponseTwoCityEnMax = 100;
 
+export const updateRestaurantApprovalResponseTwoMenuItemsItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const updateRestaurantApprovalResponseTwoMenuItemsItemNameEnMax = 100;
 
 export const updateRestaurantApprovalResponseTwoMenuItemsItemDescriptionMax = 500;
@@ -4972,6 +5146,13 @@ export const UpdateRestaurantApprovalResponse = zod
       ),
     packages: zod.array(
       zod.object({
+        currencyCode: zod
+          .string()
+          .regex(
+            updateRestaurantApprovalResponseOnePackagesItemCurrencyCodeRegExp,
+          )
+          .optional()
+          .describe("Currency of the stored price; legacy records use USD"),
         titleEn: zod
           .string()
           .max(updateRestaurantApprovalResponseOnePackagesItemTitleEnMax)
@@ -5039,6 +5220,12 @@ export const UpdateRestaurantApprovalResponse = zod
       ),
       menuItems: zod.array(
         zod.object({
+          currencyCode: zod
+            .string()
+            .regex(
+              updateRestaurantApprovalResponseTwoMenuItemsItemCurrencyCodeRegExp,
+            )
+            .optional(),
           nameEn: zod
             .string()
             .max(updateRestaurantApprovalResponseTwoMenuItemsItemNameEnMax)
@@ -5671,6 +5858,8 @@ export const UpdateRestaurantSubscriptionBody = zod.object({
     ),
 });
 
+export const updateRestaurantSubscriptionResponseOnePackagesItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const updateRestaurantSubscriptionResponseOnePackagesItemTitleEnMax = 100;
 
 export const updateRestaurantSubscriptionResponseOnePackagesItemShortDescriptionEnMax = 300;
@@ -5681,6 +5870,8 @@ export const updateRestaurantSubscriptionResponseOnePackagesItemIngredientsEnMax
 
 export const updateRestaurantSubscriptionResponseTwoCityEnMax = 100;
 
+export const updateRestaurantSubscriptionResponseTwoMenuItemsItemCurrencyCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
 export const updateRestaurantSubscriptionResponseTwoMenuItemsItemNameEnMax = 100;
 
 export const updateRestaurantSubscriptionResponseTwoMenuItemsItemDescriptionMax = 500;
@@ -5723,6 +5914,13 @@ export const UpdateRestaurantSubscriptionResponse = zod
       ),
     packages: zod.array(
       zod.object({
+        currencyCode: zod
+          .string()
+          .regex(
+            updateRestaurantSubscriptionResponseOnePackagesItemCurrencyCodeRegExp,
+          )
+          .optional()
+          .describe("Currency of the stored price; legacy records use USD"),
         titleEn: zod
           .string()
           .max(updateRestaurantSubscriptionResponseOnePackagesItemTitleEnMax)
@@ -5794,6 +5992,12 @@ export const UpdateRestaurantSubscriptionResponse = zod
       ),
       menuItems: zod.array(
         zod.object({
+          currencyCode: zod
+            .string()
+            .regex(
+              updateRestaurantSubscriptionResponseTwoMenuItemsItemCurrencyCodeRegExp,
+            )
+            .optional(),
           nameEn: zod
             .string()
             .max(updateRestaurantSubscriptionResponseTwoMenuItemsItemNameEnMax)

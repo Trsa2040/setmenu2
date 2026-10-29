@@ -521,7 +521,7 @@ function RestaurantPreviewModal({
                                 <div className="p-2.5 space-y-1">
                                   <div className="flex justify-between items-center gap-2">
                                     <span className="font-black text-xs line-clamp-1">{pkg.title}</span>
-                                    <span className="text-xs font-black text-primary whitespace-nowrap shrink-0">{pkg.price} ر</span>
+                                    <span className="text-xs font-black text-primary whitespace-nowrap shrink-0" dir="ltr" data-no-translate>{pkg.price} {pkg.currencyCode ?? "USD"}</span>
                                   </div>
                                   <p className="text-xs text-gray-500 line-clamp-2">{pkg.shortDescription}</p>
                                 </div>
@@ -751,7 +751,7 @@ function AdminPackagesPanel({
   adminRole,
 }: {
   restaurantId: number;
-  packages: { id: number; mealType: string; title: string; imageUrl: string; price: number; shortDescription: string; isActive: boolean }[];
+  packages: { id: number; mealType: string; title: string; imageUrl: string; price: number; currencyCode?: string; shortDescription: string; isActive: boolean }[];
   mealTypes: string[];
   adminRole?: string;
 }) {
@@ -839,7 +839,7 @@ function AdminPackagesPanel({
               </select>
             </div>
             <div>
-              <label className="text-xs font-bold text-muted-foreground">السعر (ر)</label>
+              <label className="text-xs font-bold text-muted-foreground">السعر <span dir="ltr" data-no-translate>(USD)</span></label>
               <input className="w-full border rounded-xl px-2 py-1.5 text-sm mt-0.5" type="text" inputMode="decimal" lang="en" min={0} max={99999} value={addForm.price} onChange={e => setAddForm(f => ({ ...f, price: e.target.value }))} />
             </div>
           </div>
@@ -861,7 +861,7 @@ function AdminPackagesPanel({
           </div>
           <div className="flex gap-2 justify-end">
             <button onClick={() => setShowAdd(false)} className="text-xs font-bold text-muted-foreground border rounded-xl px-3 py-1.5">إلغاء</button>
-            <button disabled={createPkg.isPending} onClick={() => createPkg.mutate({ restaurantId, data: { mealType: addForm.mealType as MealType, title: addForm.title, imageUrl: addForm.imageUrl || undefined, price: parseInt(addForm.price || "0", 10), shortDescription: addForm.shortDescription, isActive: addForm.isActive } })}
+            <button disabled={createPkg.isPending} onClick={() => createPkg.mutate({ restaurantId, data: { mealType: addForm.mealType as MealType, title: addForm.title, imageUrl: addForm.imageUrl || undefined, price: Number(addForm.price || "0"), currencyCode: "USD", shortDescription: addForm.shortDescription, isActive: addForm.isActive } })}
               className="text-xs font-bold bg-primary text-primary-foreground rounded-xl px-3 py-1.5 disabled:opacity-60">
               {createPkg.isPending ? "جاري الحفظ…" : "حفظ"}
             </button>
@@ -875,10 +875,10 @@ function AdminPackagesPanel({
           <p className="text-xs font-black text-muted-foreground mb-2">تعديل: {editPkg.title}</p>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="text-xs font-bold text-muted-foreground">السعر (ر)</label>
+              <label className="text-xs font-bold text-muted-foreground">السعر <span dir="ltr" data-no-translate>({editPkg.currencyCode ?? "USD"})</span></label>
               <input className="w-full border rounded-xl px-2 py-1.5 text-sm mt-0.5" type="text" inputMode="decimal" lang="en" min={0} max={99999}
                 defaultValue={editPkg.price}
-                onChange={e => setEditPkg(p => p ? { ...p, price: parseInt(e.target.value || "0", 10) } : p)} />
+                onChange={e => setEditPkg(p => p ? { ...p, price: Number(e.target.value || "0") } : p)} />
             </div>
             <div className="flex items-end pb-1">
               <div className="flex items-center gap-2">
@@ -935,7 +935,7 @@ function AdminPackagesPanel({
                           <div className="flex-1 min-w-0">
                             <div className="flex justify-between items-start gap-2">
                               <p className="font-black text-sm">{pkg.title}</p>
-                              <span className="text-primary font-black text-sm shrink-0">{pkg.price} ر</span>
+                              <span className="text-primary font-black text-sm shrink-0" dir="ltr" data-no-translate>{pkg.price} {pkg.currencyCode ?? "USD"}</span>
                             </div>
                             <p className="text-xs text-muted-foreground mt-0.5">{pkg.shortDescription}</p>
                             <div className="flex items-center gap-2 mt-1.5">

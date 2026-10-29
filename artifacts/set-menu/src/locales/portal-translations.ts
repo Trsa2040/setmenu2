@@ -256,5 +256,9 @@ export const portalTranslations: ReadonlyArray<readonly [string, string]> = [
   ["تغيير لغة المساعد إلى العربية", "Switch assistant language to Arabic"],
   ["إرسال الرمز", "Send code"],
   ["تحقق وإكمال الإجراء", "Verify and continue"],
-  ["الأسعار بالعملة المختارة. تغيير العملة لا يغيّر قيمة الأسعار المحفوظة.", "Prices use the selected currency. Switching currency does not change saved prices."],
+  ["أدخل السعر بالعملة المختارة؛ يُحفظ المبلغ مع عملته دون تحويل إلى الدولار. تبديل العرض وحده لا يغيّر الأسعار المحفوظة.", "Enter prices in the selected currency; amounts are saved with that currency, not converted to USD. Switching display alone does not change saved prices."],
+  ["رمز العملة غير صالح", "Invalid currency code"],
+  ["العملة غير متاحة على المنصة", "This currency is not available on the platform"],
+  ["عدد الخانات العشرية لا يتوافق مع العملة المختارة", "The number of decimal places does not match the selected currency"],
+  ["السعر يجب أن يكون بين 0 و99,999", "The price must be between 0 and 99,999"],
 ];

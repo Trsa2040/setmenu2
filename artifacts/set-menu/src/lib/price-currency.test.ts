@@ -1,54 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { currencyPrecision, formatCurrencyPrice, priceInputFromUsd, priceInputToUsd } from "./price-currency";
+import { convertPriceInput, currencyPrecision, formatCurrencyPrice, parsePriceInput } from "./price-currency";
 
-describe("Currency-controlled owner prices (canonical USD)", () => {
-  it("shows and saves a SAR price without treating SAR as USD", () => {
-    expect(priceInputFromUsd("10", 3.75, "SAR")).toBe("37.5");
-    expect(priceInputToUsd("37.50", 3.75)).toBe("10");
-    expect(priceInputToUsd("١٢٥٫٥٠", 3.75)).not.toBe("125.5");
-    expect(Number(priceInputToUsd("١٢٥٫٥٠", 3.75))).toBeCloseTo(125.5 / 3.75, 11);
+describe("Native-currency owner prices", () => {
+  it("keeps entered SAR amounts exactly as entered, without conversion to USD", () => {
+    expect(parsePriceInput("100")).toBe("100");
+    expect(parsePriceInput("١٢٥٫٥٠")).toBe("125.5");
+    expect(parsePriceInput("۰٫۳۰۷")).toBe("0.307");
+    expect(parsePriceInput("37.50")).toBe("37.5");
   });
-  it("converts currency switches from canonical value, not the previous display", () => {
-    const usd = priceInputToUsd("75", 3.75)!;
-    expect(priceInputFromUsd(usd, 1, "USD")).toBe("20");
-    expect(priceInputFromUsd(usd, 0.307, "KWD")).toBe("6.14");
-    expect(priceInputFromUsd(usd, 3.75, "SAR")).toBe("75");
-    // Display conversion alone never changes the persisted price or its precision.
-    expect(usd).toBe("20");
-    expect(priceInputFromUsd("10.123456789", 3.75, "SAR")).toBe("37.96");
+  it("converts existing amounts for display only, using their stored source currency", () => {
+    expect(convertPriceInput("100", 3.75, 1, "USD")).toBe("26.67");
+    expect(convertPriceInput("100", 3.75, 3.75, "SAR")).toBe("100");
+    expect(convertPriceInput("10", 1, 3.75, "SAR")).toBe("37.5");
+    expect(convertPriceInput("100", 3.75, 0.307, "KWD")).toBe("8.187");
   });
-  it("supports currency-defined decimal precision", () => {
+  it("supports the precision defined by the selected currency", () => {
     expect(currencyPrecision("KWD")).toBe(3);
     expect(currencyPrecision("SAR")).toBe(2);
     expect(currencyPrecision("JPY")).toBe(0);
-    expect(priceInputFromUsd("1", 0.307, "KWD")).toBe("0.307");
-    expect(priceInputToUsd("0.307", 0.307)).toBe("1");
   });
-  it("preserves empty and zero drafts and rejects malformed/negative values", () => {
-    expect(priceInputToUsd("", 3.75)).toBe("");
-    expect(priceInputToUsd(".", 3.75)).toBe("");
-    expect(priceInputToUsd("0", 3.75)).toBe("0");
-    expect(priceInputToUsd("12.", 3.75)).toBe("3.2");
+  it("preserves empty, unfinished and zero drafts, and rejects malformed values", () => {
+    expect(parsePriceInput("")).toBe("");
+    expect(parsePriceInput(".")).toBe("");
+    expect(parsePriceInput("0")).toBe("0");
+    expect(parsePriceInput("12.")).toBe("12");
     for (const bad of ["-1", "NaN", "1.2.3", "Infinity", "1e4"]) {
-      expect(priceInputToUsd(bad, 3.75)).toBeNull();
+      expect(parsePriceInput(bad)).toBeNull();
     }
     for (const rate of [0, -1, NaN, Infinity]) {
-      expect(priceInputToUsd("10", rate)).toBeNull();
-      expect(priceInputFromUsd("10", rate, "SAR")).toBe("");
-      expect(formatCurrencyPrice(10, rate, "SAR", "ar")).toBe("—");
+      expect(convertPriceInput("10", rate, 3.75, "SAR")).toBe("");
+      expect(convertPriceInput("10", 1, rate, "SAR")).toBe("");
     }
   });
-  it.each(["ar", "en"])("formats cards in %s with Western digits and the selected currency", (language) => {
-    const sar = formatCurrencyPrice(10, 3.75, "SAR", language);
-    expect(sar).toContain("37.5");
-    expect(sar).not.toMatch(/[٠-٩۰-۹]/);
-    expect(formatCurrencyPrice(10, 1, "USD", language)).toContain("$");
-  });
-  it("does not accumulate double conversion on repeated reload/edit cycles", () => {
-    let usd = "10";
-    for (let count = 0; count < 20; count++) {
-      usd = priceInputToUsd(priceInputFromUsd(usd, 3.75, "SAR"), 3.75)!;
-    }
-    expect(usd).toBe("10");
+  it.each(["ar", "en"])("renders Western digits for %s and does not treat stored SAR as USD", (language) => {
+    const price = formatCurrencyPrice(100, 3.75 / 3.75, "SAR", language);
+    expect(price).toContain("100");
+    expect(price).not.toContain("375");
+    expect(price).not.toMatch(/[٠-٩۰-۹]/);
+    expect(formatCurrencyPrice(100, 1 / 3.75, "USD", language)).toContain("26.67");
   });
 });

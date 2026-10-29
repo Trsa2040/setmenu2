@@ -1,5 +1,5 @@
 import { createInsertSchema } from "drizzle-zod";
-import { boolean, date, index, integer, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, date, index, integer, numeric, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 
 export const ownerAccountsTable = pgTable("set_menu_owner_accounts", {
@@ -127,7 +127,8 @@ export const mealPackagesTable = pgTable("set_menu_meal_packages", {
   title: text("title").notNull(),
   titleEn: text("title_en"),
   imageUrl: text("image_url").notNull(),
-  price: integer("price").notNull(),
+  price: numeric("price", { precision: 12, scale: 3, mode: "number" }).notNull(),
+  currencyCode: text("currency_code").notNull().default("USD"),
   shortDescription: text("short_description").notNull(),
   shortDescriptionEn: text("short_description_en"),
   ingredients: text("ingredients"),
@@ -147,7 +148,8 @@ export const menuItemsTable = pgTable("set_menu_menu_items", {
   descriptionEn: text("description_en"),
   ingredients: text("ingredients"),
   ingredientsEn: text("ingredients_en"),
-  price: integer("price").notNull(),
+  price: numeric("price", { precision: 12, scale: 3, mode: "number" }).notNull(),
+  currencyCode: text("currency_code").notNull().default("USD"),
   sortOrder: integer("sort_order").notNull().default(0),
 }, (t) => [
   index("idx_menu_items_restaurant_id").on(t.restaurantId),

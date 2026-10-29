@@ -4,22 +4,23 @@ import { CurrencySwitcher } from "@/lib/currency";
 import { useCurrency } from "@/lib/currency-context";
 import { useLanguage } from "@/lib/i18n";
 import { numericInputValue } from "@/lib/locale-format";
-import { priceInputFromUsd, priceInputToUsd } from "@/lib/price-currency";
+import { parsePriceInput } from "@/lib/price-currency";
 
 type Props = Omit<ComponentProps<typeof Input>, "value" | "onChange" | "type"> & {
   value: string;
-  onValueChange: (usdValue: string) => void;
+  currencyCode: string;
+  onValueChange: (value: string, currencyCode: string) => void;
 };
 
-/** Parent drafts and API payloads remain USD; only this editing surface is converted. */
-export function CurrencyPriceInput({ value, onValueChange, className, ...props }: Props) {
-  const { country } = useCurrency();
+/** Display conversion is separate from storage: edits retain the entered amount + selected code. */
+export function CurrencyPriceInput({ value, currencyCode, onValueChange, className, ...props }: Props) {
+  const { country, displayPrice } = useCurrency();
   const { language } = useLanguage();
   const { currencyCode: code, currencySymbol: symbol, rateFromUsd: rate } = country;
-  const [draft, setDraft] = useState<{ value: string; code: string; rate: number; text: string } | null>(null);
-  const text = draft?.value === value && draft.code === code && draft.rate === rate
+  const [draft, setDraft] = useState<{ value: string; code: string; text: string } | null>(null);
+  const text = draft?.value === value && draft.code === code && currencyCode === code
     ? draft.text
-    : priceInputFromUsd(value, rate, code);
+    : displayPrice(value, currencyCode);
   return (
     <div className="flex min-w-0 items-center gap-2" dir="ltr" data-no-translate>
       <Input
@@ -35,10 +36,10 @@ export function CurrencyPriceInput({ value, onValueChange, className, ...props }
         }}
         onChange={(event) => {
           const raw = numericInputValue(event.target.value);
-          const usd = priceInputToUsd(raw, rate);
-          if (usd === null) return;
-          setDraft({ value: usd, code, rate, text: raw });
-          onValueChange(usd);
+          const amount = parsePriceInput(raw);
+          if (amount === null) return;
+          setDraft({ value: amount, code, text: raw });
+          onValueChange(amount, code);
         }}
       />
       <span className="shrink-0 text-xs font-bold text-muted-foreground" title={code}>
@@ -54,8 +55,8 @@ export function PricingCurrencyControl() {
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/20 p-3">
       <p className="text-xs text-muted-foreground" data-no-translate>
         {language === "ar"
-          ? "الأسعار بالعملة المختارة. تغيير العملة لا يغيّر قيمة الأسعار المحفوظة."
-          : "Prices use the selected currency. Switching currency does not change saved prices."}
+          ? "أدخل السعر بالعملة المختارة؛ يُحفظ المبلغ مع عملته دون تحويل إلى الدولار. تبديل العرض وحده لا يغيّر الأسعار المحفوظة."
+          : "Enter prices in the selected currency; amounts are saved with that currency, not converted to USD. Switching display alone does not change saved prices."}
       </p>
       <CurrencySwitcher />
     </div>

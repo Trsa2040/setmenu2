@@ -53,11 +53,12 @@ export async function loadOwnerSupportKnowledge(ownerId: number, branchId?: numb
       description: menuItemsTable.description,
       ingredients: menuItemsTable.ingredients,
       price: menuItemsTable.price,
+      currencyCode: menuItemsTable.currencyCode,
     }).from(menuItemsTable).innerJoin(restaurantsTable, eq(restaurantsTable.id, menuItemsTable.restaurantId))
       .where(scope).orderBy(asc(menuItemsTable.restaurantId), asc(menuItemsTable.id)).limit(301),
     db.select({
       branchId: mealPackagesTable.restaurantId, title: mealPackagesTable.title,
-      titleEn: mealPackagesTable.titleEn, price: mealPackagesTable.price,
+      titleEn: mealPackagesTable.titleEn, price: mealPackagesTable.price, currencyCode: mealPackagesTable.currencyCode,
     }).from(mealPackagesTable).innerJoin(restaurantsTable, eq(restaurantsTable.id, mealPackagesTable.restaurantId))
       .where(scope).orderBy(asc(mealPackagesTable.restaurantId), asc(mealPackagesTable.id)).limit(101),
     db.select({

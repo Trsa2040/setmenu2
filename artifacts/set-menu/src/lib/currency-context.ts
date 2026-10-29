@@ -5,7 +5,8 @@ export type CurrencyContextValue = {
   country: VisitorCurrencyCountry;
   countries: VisitorCurrencyCountry[];
   setCountry: (isoCode: string) => void;
-  formatPrice: (usdAmount: number) => string;
+  formatPrice: (amount: number, sourceCurrency?: string) => string;
+  displayPrice: (amount: string, sourceCurrency: string) => string;
 };
 
 export const CurrencyContext = createContext<CurrencyContextValue | null>(null);

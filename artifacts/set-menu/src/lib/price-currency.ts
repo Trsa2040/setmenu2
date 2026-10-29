@@ -5,22 +5,22 @@ export function currencyPrecision(code: string): number {
     .resolvedOptions().maximumFractionDigits ?? 2;
 }
 
-export function priceInputFromUsd(value: string, rate: number, code: string): string {
+export function convertPriceInput(value: string, sourceRate: number, targetRate: number, code: string): string {
   if (value === "") return "";
-  if (!Number.isFinite(rate) || rate <= 0) return "";
+  if (!Number.isFinite(sourceRate) || sourceRate <= 0 || !Number.isFinite(targetRate) || targetRate <= 0) return "";
   const amount = Number(value);
   if (!Number.isFinite(amount)) return "";
-  return String(Number((amount * rate).toFixed(currencyPrecision(code))));
+  return String(Number((amount / sourceRate * targetRate).toFixed(currencyPrecision(code))));
 }
 
 /** null rejects malformed input; empty string represents an unfinished/empty price. */
-export function priceInputToUsd(raw: string, rate: number): string | null {
+export function parsePriceInput(raw: string): string | null {
   const text = numericInputValue(raw);
-  if (!Number.isFinite(rate) || rate <= 0 || !/^\d*(?:\.\d*)?$/.test(text)) return null;
+  if (!/^\d*(?:\.\d*)?$/.test(text)) return null;
   if (text === "" || text === ".") return "";
-  const amount = Number(text) / rate;
+  const amount = Number(text);
   if (!Number.isFinite(amount)) return null;
-  return String(Number(amount.toFixed(12)));
+  return String(amount);
 }
 
 export function formatCurrencyPrice(usd: number, rate: number, code: string, language: string): string {

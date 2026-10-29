@@ -1053,7 +1053,7 @@ router.get("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Prom
 
   const [packages, venueImages, analyticsRows] = await Promise.all([
     db
-      .select({ id: mealPackagesTable.id, mealType: mealPackagesTable.mealType, title: mealPackagesTable.title, imageUrl: mealPackagesTable.imageUrl, price: mealPackagesTable.price, shortDescription: mealPackagesTable.shortDescription, isActive: mealPackagesTable.isActive })
+      .select({ id: mealPackagesTable.id, mealType: mealPackagesTable.mealType, title: mealPackagesTable.title, imageUrl: mealPackagesTable.imageUrl, price: mealPackagesTable.price, currencyCode: mealPackagesTable.currencyCode, shortDescription: mealPackagesTable.shortDescription, isActive: mealPackagesTable.isActive })
       .from(mealPackagesTable)
       .where(eq(mealPackagesTable.restaurantId, branchId))
       .orderBy(mealPackagesTable.id),

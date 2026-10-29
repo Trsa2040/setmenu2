@@ -3683,6 +3683,7 @@ components:
     MealPackage:
       type: object
       properties:
+        currencyCode: { type: string, pattern: '^[A-Z]{3}$', description: Currency of the stored price; legacy records use USD }
         titleEn: { type: string, nullable: true, maxLength: 100 }
         shortDescriptionEn: { type: string, nullable: true, maxLength: 300 }
         ingredients: { type: string, nullable: true, maxLength: 1000 }
@@ -3698,7 +3699,7 @@ components:
         imageUrl:
           type: string
         price:
-          type: integer
+          type: number
         shortDescription:
           type: string
         isActive:
@@ -4206,7 +4207,9 @@ components:
               imageUrl:
                 type: string
               price:
-                type: integer
+                type: number
+              currencyCode:
+                type: string
               shortDescription:
                 type: string
                 nullable: true
@@ -4688,6 +4691,7 @@ components:
     MenuItem:
       type: object
       properties:
+        currencyCode: { type: string, pattern: '^[A-Z]{3}$' }
         nameEn: { type: string, nullable: true, maxLength: 100 }
         description: { type: string, nullable: true, maxLength: 500 }
         descriptionEn: { type: string, nullable: true, maxLength: 500 }
@@ -4702,7 +4706,7 @@ components:
         name:
           type: string
         price:
-          type: integer
+          type: number
         sortOrder:
           type: integer
       required: [id, restaurantId, category, name, price, sortOrder]
@@ -4776,6 +4780,7 @@ components:
           items:
             type: object
             properties:
+              currencyCode: { type: string, pattern: '^[A-Z]{3}$' }
               nameEn: { type: string, nullable: true, maxLength: 100 }
               description: { type: string, nullable: true, maxLength: 500 }
               descriptionEn: { type: string, nullable: true, maxLength: 500 }
@@ -4786,7 +4791,7 @@ components:
               name:
                 type: string
               price:
-                type: integer
+                type: number
                 minimum: 0
               sortOrder:
                 type: integer
@@ -4795,6 +4800,7 @@ components:
     CreateMealPackageRequest:
       type: object
       properties:
+        currencyCode: { type: string, pattern: '^[A-Z]{3}$' }
         titleEn: { type: string, nullable: true, maxLength: 100 }
         shortDescriptionEn: { type: string, nullable: true, maxLength: 300 }
         ingredients: { type: string, nullable: true, maxLength: 1000 }
@@ -4806,7 +4812,7 @@ components:
         imageUrl:
           type: string
         price:
-          type: integer
+          type: number
         shortDescription:
           type: string
         isActive:
@@ -4815,6 +4821,7 @@ components:
     UpdateMealPackageRequest:
       type: object
       properties:
+        currencyCode: { type: string, pattern: '^[A-Z]{3}$' }
         titleEn: { type: string, nullable: true, maxLength: 100 }
         shortDescriptionEn: { type: string, nullable: true, maxLength: 300 }
         ingredients: { type: string, nullable: true, maxLength: 1000 }
@@ -4826,7 +4833,7 @@ components:
         imageUrl:
           type: string
         price:
-          type: integer
+          type: number
         shortDescription:
           type: string
         isActive:

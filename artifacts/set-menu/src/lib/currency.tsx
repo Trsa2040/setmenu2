@@ -8,7 +8,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
 import { CurrencyContext, type CurrencyContextValue } from "@/lib/currency-context";
-import { formatCurrencyPrice } from "@/lib/price-currency";
+import { convertPriceInput, formatCurrencyPrice } from "@/lib/price-currency";
 
 const STORAGE_KEY = "set-menu-currency-country";
 const DEFAULT_COUNTRY: VisitorCurrencyCountry = {
@@ -60,7 +60,17 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(STORAGE_KEY, isoCode);
       setSelectedIsoCode(isoCode);
     },
-    formatPrice: (usdAmount) => formatCurrencyPrice(usdAmount, country.rateFromUsd, country.currencyCode, language),
+    formatPrice: (amount, sourceCurrency = "USD") => {
+      const sourceRate = sourceCurrency === "USD" ? 1 : countries.find((c) => c.currencyCode === sourceCurrency)?.rateFromUsd;
+      // Never reinterpret an unavailable source currency as USD.
+      if (!sourceRate) return formatCurrencyPrice(amount, 1, sourceCurrency, language);
+      return formatCurrencyPrice(amount, country.rateFromUsd / sourceRate, country.currencyCode, language);
+    },
+    displayPrice: (amount, sourceCurrency) => {
+      if (sourceCurrency === country.currencyCode) return amount;
+      const sourceRate = sourceCurrency === "USD" ? 1 : countries.find((c) => c.currencyCode === sourceCurrency)?.rateFromUsd;
+      return sourceRate ? convertPriceInput(amount, sourceRate, country.rateFromUsd, country.currencyCode) : "";
+    },
   }), [countries, country, language]);
 
   return <CurrencyContext.Provider value={value}>{children}</CurrencyContext.Provider>;

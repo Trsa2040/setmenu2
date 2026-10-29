@@ -294,6 +294,11 @@ export const ApprovalStatus = {
 } as const;
 
 export interface MealPackage {
+  /**
+   * Currency of the stored price; legacy records use USD
+   * @pattern ^[A-Z]{3}$
+   */
+  currencyCode?: string;
   /** @maxLength 100 */
   titleEn?: string | null;
   /** @maxLength 300 */
@@ -545,6 +550,7 @@ export type OwnerBranchDetailPackagesItem = {
   title?: string;
   imageUrl?: string;
   price?: number;
+  currencyCode?: string;
   shortDescription?: string | null;
   isActive?: boolean;
 };
@@ -934,6 +940,8 @@ export interface RestaurantCard {
 }
 
 export interface MenuItem {
+  /** @pattern ^[A-Z]{3}$ */
+  currencyCode?: string;
   /** @maxLength 100 */
   nameEn?: string | null;
   /** @maxLength 500 */
@@ -1027,6 +1035,8 @@ export interface ReplaceImagesRequest {
 }
 
 export type ReplaceMenuItemsRequestItemsItem = {
+  /** @pattern ^[A-Z]{3}$ */
+  currencyCode?: string;
   /** @maxLength 100 */
   nameEn?: string | null;
   /** @maxLength 500 */
@@ -1049,6 +1059,8 @@ export interface ReplaceMenuItemsRequest {
 }
 
 export interface CreateMealPackageRequest {
+  /** @pattern ^[A-Z]{3}$ */
+  currencyCode?: string;
   /** @maxLength 100 */
   titleEn?: string | null;
   /** @maxLength 300 */
@@ -1066,6 +1078,8 @@ export interface CreateMealPackageRequest {
 }
 
 export interface UpdateMealPackageRequest {
+  /** @pattern ^[A-Z]{3}$ */
+  currencyCode?: string;
   /** @maxLength 100 */
   titleEn?: string | null;
   /** @maxLength 300 */

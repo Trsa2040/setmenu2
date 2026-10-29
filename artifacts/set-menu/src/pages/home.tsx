@@ -466,7 +466,7 @@ export default function Home() {
                               <div className="flex items-end justify-between gap-2">
                                 <p className="font-black text-white text-base leading-snug drop-shadow-md line-clamp-1">{MEAL_LABELS[mealType]}</p>
                                 {pkg ? (
-                                  <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{formatPrice(Number(pkg.price))}</span>
+                                  <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{formatPrice(Number(pkg.price), pkg.currencyCode)}</span>
                                 ) : (
                                   <span className="text-white/50 text-xs font-bold whitespace-nowrap shrink-0">غير متاح</span>
                                 )}
