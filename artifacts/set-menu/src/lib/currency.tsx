@@ -8,6 +8,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
 import { CurrencyContext, type CurrencyContextValue } from "@/lib/currency-context";
+import { formatCurrencyPrice } from "@/lib/price-currency";
 
 const STORAGE_KEY = "set-menu-currency-country";
 const DEFAULT_COUNTRY: VisitorCurrencyCountry = {
@@ -59,17 +60,7 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(STORAGE_KEY, isoCode);
       setSelectedIsoCode(isoCode);
     },
-    formatPrice: (usdAmount) => {
-      if (!Number.isFinite(usdAmount)) return "—";
-      const converted = usdAmount * country.rateFromUsd;
-      return new Intl.NumberFormat(language === "ar" ? "ar-SA" : "en-US", {
-        style: "currency",
-        currency: country.currencyCode,
-        currencyDisplay: "symbol",
-        minimumFractionDigits: 0,
-        maximumFractionDigits: ["KWD", "BHD", "OMR", "JOD"].includes(country.currencyCode) ? 3 : 2,
-      }).format(converted);
-    },
+    formatPrice: (usdAmount) => formatCurrencyPrice(usdAmount, country.rateFromUsd, country.currencyCode, language),
   }), [countries, country, language]);
 
   return <CurrencyContext.Provider value={value}>{children}</CurrencyContext.Provider>;

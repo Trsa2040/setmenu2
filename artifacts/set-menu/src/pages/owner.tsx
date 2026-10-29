@@ -46,6 +46,8 @@ import {
   type OwnerAdItem,
 } from "@workspace/api-client-react";
 import { PasswordStrengthBar } from "@/components/admin-extensions";
+import { CurrencyPriceInput, PricingCurrencyControl } from "@/components/currency-price-input";
+import { useCurrency } from "@/lib/currency-context";
 import { checkPasswordStrength } from "@/components/admin-constants";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -2402,6 +2404,7 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
 
   return (
     <div className="space-y-8">
+      <PricingCurrencyControl />
       {mealTypes.map((mealType) => {
         const meta = MEAL_TYPE_META[mealType] || { label: mealType, color: "bg-muted text-foreground" };
         const group = packages.filter((p) => p.mealType === mealType);
@@ -2461,6 +2464,7 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
 /* ================================================================== */
 function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: number }) {
   const { t } = useLanguage();
+  const { formatPrice } = useCurrency();
   const [isActive,         setIsActive]         = useState<boolean>(pkg.isActive);
   const [title,            setTitle]            = useState<string>(pkg.title || "");
   const [price,            setPrice]            = useState<string>(String(pkg.price));
@@ -2503,7 +2507,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
       const missing: string[] = [];
       if (!title.trim())            missing.push("اسم البكيج");
       if (!shortDescription.trim()) missing.push("الوصف");
-      if (!price || !Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 99999) missing.push("السعر (1–99,999)");
+      if (!price || !Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 99999) missing.push(`${t("menu.price")} (0 – ${formatPrice(99999)})`);
       toast({ variant: "destructive", title: "يرجى إكمال الحقول الإلزامية", description: missing.join(" • ") });
       return;
     }
@@ -2703,10 +2707,13 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="font-bold text-sm">السعر (ريال) <span className="text-destructive">*</span></Label>
-            <Input type="number" value={price} onChange={(e) => setPrice(e.target.value)}
-              min="0.01" max="99999" step="0.01"
+            <Label className="font-bold text-sm">{t("menu.price")} <span className="text-destructive">*</span></Label>
+            <CurrencyPriceInput value={price} onValueChange={setPrice}
+              data-testid={`input-package-price-${pkg.id}`}
               className={`rounded-xl font-bold border-2 h-11 ${!price || Number(price) <= 0 ? "border-destructive/50" : ""}`} />
+            <p className="text-xs font-bold text-primary" dir="ltr" data-no-translate>
+              {price !== "" && Number.isFinite(Number(price)) ? formatPrice(Number(price)) : "—"}
+            </p>
           </div>
 
           {/* Save button — shown only when fields have unsaved changes */}
@@ -2734,7 +2741,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
                   if (!title.trim()) missing.push("اسم البكيج");
                   if (!shortDescription.trim()) missing.push("الوصف");
                   const parsedPriceSwitch = Number(price);
-                  if (!price || !Number.isFinite(parsedPriceSwitch) || parsedPriceSwitch <= 0 || parsedPriceSwitch > 99999) missing.push("السعر (1–99,999)");
+                  if (!price || !Number.isFinite(parsedPriceSwitch) || parsedPriceSwitch <= 0 || parsedPriceSwitch > 99999) missing.push(`${t("menu.price")} (0 – ${formatPrice(99999)})`);
                   if (!imageUrl) missing.push("صورة الباقة");
                   if (missing.length > 0) {
                     toast({ variant: "destructive", title: "يرجى إكمال الحقول الإلزامية", description: missing.join(" • ") });
@@ -2974,8 +2981,8 @@ function MenuEditor({
 
   const updateItem = (idx: number, field: MenuTextField, val: string) => {
     if (field === "price") {
-      val = normalizeDigits(val).replace(/\u066B/g, ".");
-      if (!/^\d*(?:\.\d*)?$/.test(val)) return;
+      // CurrencyPriceInput has already parsed and converted this canonical USD value.
+      if (val !== "" && (!Number.isFinite(Number(val)) || Number(val) < 0)) return;
     }
     setItems((prev) => {
       const arr = [...prev];
@@ -2991,6 +2998,10 @@ function MenuEditor({
   };
 
   const handleSave = () => {
+    if (items.some((r) => r.name.trim() && (r.price === "" || !Number.isFinite(Number(r.price)) || Number(r.price) < 0 || Number(r.price) > 99999))) {
+      toast({ variant: "destructive", title: t("menu.price"), description: t("pricing.invalidPrice") });
+      return;
+    }
     const payload = items
       .filter((r) => r.name.trim())
       .map((r, idx) => ({
@@ -3002,7 +3013,7 @@ function MenuEditor({
         descriptionEn: emptyToNull(r.descriptionEn),
         ingredients: emptyToNull(r.ingredients),
         ingredientsEn: emptyToNull(r.ingredientsEn),
-        price: Math.min(99999, Math.max(0, Number(r.price) || 0)),
+        price: Number(r.price),
         sortOrder: idx,
       }));
 
@@ -3043,6 +3054,7 @@ function MenuEditor({
         </CardContent>
       </Card>
 
+      <PricingCurrencyControl />
       <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
         <CardHeader className="border-b px-6 py-4 bg-muted/30">
           <div className="flex items-center justify-between">
@@ -3074,7 +3086,7 @@ function MenuEditor({
               {items.map((item, idx) => {
                 return (
                   <div key={item.id ?? `new-${idx}`} data-testid={`row-menu-item-${idx}`} className="rounded-2xl border-2 border-border/60 bg-background p-3 md:p-4 space-y-3">
-                    <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto_auto] gap-2 md:gap-3 items-start">
+                    <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(150px,0.7fr)_auto] gap-2 md:gap-3 items-start">
                       <div className="space-y-1">
                         <span className="text-[11px] font-bold text-muted-foreground">{t("menu.itemName")} ({t("العربية")})</span>
                         <Input data-testid={`input-menu-name-${idx}`} value={item.name} onChange={(e) => updateItem(idx, "name", e.target.value)}
@@ -3087,9 +3099,9 @@ function MenuEditor({
                       </div>
                       <div className="space-y-1">
                         <span className="text-[11px] font-bold text-muted-foreground">{t("menu.price")}</span>
-                        <Input data-testid={`input-menu-price-${idx}`} type="text" inputMode="decimal" lang="en" data-no-translate value={normalizeDigits(item.price)}
-                          onChange={(e) => updateItem(idx, "price", e.target.value)}
-                          className="rounded-xl h-11 border-2 text-sm font-bold text-left md:w-28 focus-visible:ring-primary" placeholder="0" dir="ltr" />
+                        <CurrencyPriceInput data-testid={`input-menu-price-${idx}`} value={item.price}
+                          onValueChange={(value) => updateItem(idx, "price", value)}
+                          className="rounded-xl h-11 min-w-0 border-2 text-sm font-bold text-left focus-visible:ring-primary" placeholder="0" />
                       </div>
                       <button type="button" onClick={() => removeItem(idx)} aria-label="حذف الصنف" data-testid={`button-remove-menu-item-${idx}`}
                         className="md:mt-5 h-11 w-full md:w-11 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors">

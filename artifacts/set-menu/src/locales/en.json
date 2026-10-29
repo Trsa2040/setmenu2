@@ -1,4 +1,5 @@
 {
+  "pricing.invalidPrice": "Enter a valid price within the allowed limit; do not leave the price blank.",
   "branch.cityEn": "City (English)",
   "branch.cityEnHint": "Optional — the city directory name is used when left blank",
   "ads.titleEn": "Ad title (English)",

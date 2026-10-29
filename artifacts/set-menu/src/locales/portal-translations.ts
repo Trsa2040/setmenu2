@@ -256,4 +256,5 @@ export const portalTranslations: ReadonlyArray<readonly [string, string]> = [
   ["تغيير لغة المساعد إلى العربية", "Switch assistant language to Arabic"],
   ["إرسال الرمز", "Send code"],
   ["تحقق وإكمال الإجراء", "Verify and continue"],
+  ["الأسعار بالعملة المختارة. تغيير العملة لا يغيّر قيمة الأسعار المحفوظة.", "Prices use the selected currency. Switching currency does not change saved prices."],
 ];
