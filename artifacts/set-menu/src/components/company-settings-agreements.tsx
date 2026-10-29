@@ -284,7 +284,9 @@ function InputField({
     <label className="space-y-1.5 block">
       <span className="text-xs font-bold text-muted-foreground">{label}{required && <span className="text-destructive mr-1">*</span>}</span>
       <input
-        type={type}
+        type={type === "number" ? "text" : type}
+        inputMode={type === "number" ? "decimal" : undefined}
+        lang={type === "number" ? "en" : undefined}
         value={value}
         required={required}
         onChange={(event) => onChange(event.target.value)}

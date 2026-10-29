@@ -10,6 +10,8 @@ import type { RestaurantKind } from "./restaurantKind";
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export interface BranchSummary {
+  /** @maxLength 100 */
+  cityEn?: string | null;
   nameEn?: string | null;
   summaryEn?: string | null;
   cuisineTypeEn?: string | null;

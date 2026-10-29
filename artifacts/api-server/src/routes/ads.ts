@@ -124,7 +124,9 @@ router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {
         kind: adsTable.kind,
         imageUrl: adsTable.imageUrl,
         title: adsTable.title,
+        titleEn: adsTable.titleEn,
         description: adsTable.description,
+        descriptionEn: adsTable.descriptionEn,
         startDate: adsTable.startDate,
         endDate: adsTable.endDate,
         price: adsTable.price,
@@ -229,7 +231,9 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
       kind: body.data.kind,
       imageUrl: body.data.imageUrl,
       title: trimTitle,
+      titleEn: body.data.titleEn?.trim() || null,
       description: trimDesc,
+      descriptionEn: body.data.descriptionEn?.trim() || null,
       startDate: body.data.startDate.toISOString(),
       endDate: body.data.endDate.toISOString(),
       price: body.data.price,
@@ -270,6 +274,8 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
   }
 
   const updates: Record<string, unknown> = {};
+  if (body.data.titleEn !== undefined) updates.titleEn = body.data.titleEn?.trim() || null;
+  if (body.data.descriptionEn !== undefined) updates.descriptionEn = body.data.descriptionEn?.trim() || null;
   if (body.data.imageUrl !== undefined) {
     if (body.data.imageUrl && body.data.imageUrl.length > 1000) { res.status(400).json({ error: "رابط صورة الإعلان طويل جداً" }); return; }
     if (body.data.imageUrl && !isAllowedImageUrl(body.data.imageUrl)) { res.status(400).json({ error: "رابط صورة الإعلان غير صالح" }); return; }

@@ -8,6 +8,10 @@
 import type { RestaurantKind } from "./restaurantKind";
 
 export interface CreateAdRequest {
+  /** @maxLength 100 */
+  titleEn?: string | null;
+  /** @maxLength 300 */
+  descriptionEn?: string | null;
   restaurantId: number;
   cityId: number;
   kind: RestaurantKind;

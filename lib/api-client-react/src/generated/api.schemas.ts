@@ -250,6 +250,10 @@ export const AdInvoiceStatus = {
 } as const;
 
 export interface OwnerAdItem {
+  /** @maxLength 100 */
+  titleEn?: string | null;
+  /** @maxLength 300 */
+  descriptionEn?: string | null;
   id: number;
   restaurantId: number;
   restaurantName: string;
@@ -309,6 +313,10 @@ export interface MealPackage {
 }
 
 export interface Ad {
+  /** @maxLength 100 */
+  titleEn?: string | null;
+  /** @maxLength 300 */
+  descriptionEn?: string | null;
   id: number;
   restaurantId: number;
   cityId: number;
@@ -336,6 +344,10 @@ export type AdWithRestaurant = Ad & {
 };
 
 export interface CreateAdRequest {
+  /** @maxLength 100 */
+  titleEn?: string | null;
+  /** @maxLength 300 */
+  descriptionEn?: string | null;
   restaurantId: number;
   cityId: number;
   kind: RestaurantKind;
@@ -348,6 +360,10 @@ export interface CreateAdRequest {
 }
 
 export interface CreateOwnerAdRequest {
+  /** @maxLength 100 */
+  titleEn?: string | null;
+  /** @maxLength 300 */
+  descriptionEn?: string | null;
   imageUrl: string;
   /** @maxLength 100 */
   title: string;
@@ -359,6 +375,10 @@ export interface CreateOwnerAdRequest {
 }
 
 export interface UpdateAdRequest {
+  /** @maxLength 100 */
+  titleEn?: string | null;
+  /** @maxLength 300 */
+  descriptionEn?: string | null;
   imageUrl?: string;
   title?: string;
   description?: string;
@@ -487,6 +507,8 @@ export interface CreateRestaurantRequest {
 }
 
 export interface BranchSummary {
+  /** @maxLength 100 */
+  cityEn?: string | null;
   nameEn?: string | null;
   summaryEn?: string | null;
   cuisineTypeEn?: string | null;
@@ -542,6 +564,8 @@ export type OwnerBranchDetailAnalytics = {
 };
 
 export interface OwnerBranchDetail {
+  /** @maxLength 100 */
+  cityEn?: string | null;
   nameEn?: string | null;
   summaryEn?: string | null;
   cuisineTypeEn?: string | null;
@@ -577,6 +601,8 @@ export interface OwnerBranchDetail {
 }
 
 export interface UpdateOwnerBranchProfileRequest {
+  /** @maxLength 100 */
+  cityEn?: string | null;
   /** @maxLength 100 */
   nameEn?: string | null;
   /** @maxLength 500 */
@@ -846,6 +872,8 @@ export interface OwnerEmailVerificationStatus {
 
 export interface CreateBranchRequest {
   /** @maxLength 100 */
+  cityEn?: string | null;
+  /** @maxLength 100 */
   nameEn?: string | null;
   /** @maxLength 500 */
   summaryEn?: string | null;
@@ -932,6 +960,8 @@ export interface AnalyticsSummary {
 }
 
 export type RestaurantDetail = RestaurantCard & {
+  /** @maxLength 100 */
+  cityEn?: string | null;
   /**
    * Branch contact email displayed to visitors; not the owner account login.
    * @nullable

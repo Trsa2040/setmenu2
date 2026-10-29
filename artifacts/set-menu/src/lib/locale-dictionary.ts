@@ -1,6 +1,7 @@
 import ar from "../locales/ar.json";
 import en from "../locales/en.json";
 import legacyTranslations from "./translations.json";
+import { portalTranslations } from "../locales/portal-translations";
 
 export type LocaleKey = keyof typeof ar;
 
@@ -13,6 +14,7 @@ export const localeTextEntries = (Object.keys(ar) as LocaleKey[]).map(
 export const dictionary = new Map<string, string>([
   ...legacyTranslations.map(({ ar, en }) => [ar.trim(), en.trim()] as const),
   ...localeTextEntries,
+  ...portalTranslations,
   // Punctuation/older labels still used outside the keyed branch components.
   [`${ar["branch.protectedFields"]}.`, en["branch.protectedFields"]],
   ["-- اختر المدينة --", en["branch.selectCity"]],

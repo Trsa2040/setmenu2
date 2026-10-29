@@ -4,6 +4,7 @@ import { startBillingCron } from "./lib/billingCron";
 import { ensureSetMenuSeeded } from "./lib/setMenuSeed";
 import { ensureBillingSchema } from "./lib/usage-billing";
 import { runDailySubscriptionMaintenance } from "./lib/billingCron";
+import { ensureLocalizationSchema } from "./lib/localizationSchema";
 
 const rawPort = process.env["PORT"];
 
@@ -20,6 +21,7 @@ if (Number.isNaN(port) || port <= 0) {
 }
 
 async function startServer(): Promise<void> {
+  await ensureLocalizationSchema();
   await ensureSetMenuSeeded();
   await ensureBillingSchema();
   await runDailySubscriptionMaintenance();

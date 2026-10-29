@@ -9,6 +9,7 @@ import {
 } from "react";
 import { dictionary, translateLabel } from "./locale-dictionary";
 import { cn } from "@/lib/utils";
+import { westernDisplayText, normalizeDigits, numericInputValue } from "./locale-format";
 
 export type AppLanguage = "ar" | "en";
 
@@ -24,7 +25,7 @@ const LANGUAGE_STORAGE_KEY = "set-menu-language";
 const manualTranslations: Record<string, string> = {
   "فتح التطبيق": "Open app",
   "لوحة المنشأة": "Establishment dashboard",
-  "الإدارة الكبرى": "Main administration",
+  "الإدارة الكبرى": "Central Administration",
   "إدارة المنشأة": "Establishment management",
   "الصفحة الرئيسية": "Home page",
   "روابط الإدارة": "Administration links",
@@ -45,15 +46,23 @@ const translationMap = new Map(
     ...Object.entries(manualTranslations),
   ],
 );
-const originalText = new WeakMap<Text, string>();
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 function translateValue(value: string) {
+  value = westernDisplayText(value, "en");
   const trimmed = value.trim();
   if (!trimmed) return value;
   const translated = translationMap.get(trimmed);
-  if (!translated) return value;
+  if (!translated) {
+    // React often emits counts separately, but template literals emit one text
+    // node. Translate their static segments without changing numeric values.
+    return value.split(/([0-9]+(?:[.,][0-9]+)*|[—–:()[\]،,؛|#$])/).map((part) => {
+      const text = part.trim();
+      const result = translationMap.get(text);
+      return result ? part.replace(text, result) : part;
+    }).join("");
+  }
   const start = value.match(/^\s*/)?.[0] ?? "";
   const end = value.match(/\s*$/)?.[0] ?? "";
   return `${start}${translated}${end}`;
@@ -65,8 +74,7 @@ const NO_TRANSLATE_SELECTOR = '[data-no-translate], [translate="no"]';
 function shouldSkipNode(node: Text) {
   const parent = node.parentElement;
   if (!parent) return true;
-  if (parent.closest(NO_TRANSLATE_SELECTOR)) return true;
-  return ["SCRIPT", "STYLE", "CODE", "PRE"].includes(parent.tagName);
+  return !!parent.closest('script, style, code, pre, textarea, input, [contenteditable="true"]');
 }
 
 function translateTree(root: Node, language: AppLanguage) {
@@ -80,23 +88,32 @@ function translateTree(root: Node, language: AppLanguage) {
 
   for (const node of textNodes) {
     if (shouldSkipNode(node)) continue;
-    if (language === "en") {
-      if (!originalText.has(node)) originalText.set(node, node.nodeValue ?? "");
+    const authored = node.parentElement?.closest(NO_TRANSLATE_SELECTOR);
+    if (language === "en" && !authored) {
       const translated = translateValue(node.nodeValue ?? "");
       if (translated !== node.nodeValue) node.nodeValue = translated;
     } else {
-      const original = originalText.get(node);
-      if (original !== undefined && node.nodeValue !== original) node.nodeValue = original;
+      const normalized = normalizeDigits(node.nodeValue ?? "");
+      if (node.nodeValue !== normalized) node.nodeValue = normalized;
     }
   }
 
   const elements: Element[] = [];
   if (root instanceof Element) elements.push(root);
   if (root instanceof Element || root instanceof Document || root instanceof DocumentFragment) {
-    elements.push(...Array.from(root.querySelectorAll("[placeholder], [title], [aria-label]")));
+    elements.push(...Array.from(root.querySelectorAll("[placeholder], [title], [aria-label], [dir], input")));
   }
 
   for (const element of elements) {
+    if (language === "en" && element.getAttribute("dir") === "rtl" &&
+        !element.matches("input, textarea") && !element.closest(NO_TRANSLATE_SELECTOR)) {
+      element.setAttribute("dir", "ltr");
+    }
+    if (element instanceof HTMLInputElement &&
+        (["number", "tel", "date", "time", "datetime-local"].includes(element.type) || ["numeric", "decimal"].includes(element.inputMode))) {
+      element.lang = "en";
+      element.dir = "ltr";
+    }
     if (element.closest(NO_TRANSLATE_SELECTOR)) continue;
     for (const attribute of ["placeholder", "title", "aria-label"] as const) {
       const value = element.getAttribute(attribute);
@@ -145,9 +162,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const t = useCallback(
     (text: string) => {
       const translated = translateLabel(text, language);
-      return translated === text && language === "en"
+      const result = translated === text && language === "en"
         ? translationMap.get(text.trim()) ?? text
         : translated;
+      return westernDisplayText(result, language);
     },
     [language],
   );
@@ -158,18 +176,33 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     document.documentElement.dir = direction;
     document.documentElement.dataset.language = language;
     translateTree(document.body, language);
+    // Normalize typed/pasted phone and numeric values before React handlers
+    // validate them. Passwords, free text and identifiers remain untouched.
+    const normalizeNumericInput = (event: Event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || input.type === "password") return;
+      if (!["number", "tel"].includes(input.type) && !["numeric", "decimal"].includes(input.inputMode)) return;
+      const normalized = numericInputValue(input.value);
+      if (input.value !== normalized) {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, normalized);
+      }
+    };
+    document.addEventListener("input", normalizeNumericInput, true);
 
     const observer = new MutationObserver((mutations) => {
       for (const mutation of mutations) {
-        if (mutation.type === "characterData") {
+        if (mutation.type === "characterData" || mutation.type === "attributes") {
           translateTree(mutation.target, language);
         } else {
           mutation.addedNodes.forEach((node) => translateTree(node, language));
         }
       }
     });
-    observer.observe(document.body, { subtree: true, childList: true, characterData: true });
-    return () => observer.disconnect();
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title", "aria-label"] });
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("input", normalizeNumericInput, true);
+    };
   }, [language]);
 
   const value = useMemo<LanguageContextValue>(

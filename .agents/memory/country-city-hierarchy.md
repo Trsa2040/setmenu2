@@ -14,3 +14,9 @@ Production uses a staged constraint rollout: publish `country_id` as nullable, b
 **Why:** Adding a required column directly made the managed publish diff truncate the city table with `CASCADE`, risking deletion of dependent restaurant data.
 
 **How to apply:** Do not restore the required database constraint until the production backfill has been confirmed. New city creation remains application-required throughout the transition.
+
+Branch-authored English city names are optional overrides of the selected directory city's English name, not edits to the shared city directory.
+
+**Why:** The user requested an editable English city field per branch. Editing the shared city would unexpectedly change other owners' locations.
+
+**How to apply:** Preserve the city relationship, use the directory English name when the override is blank, and clear an old override when the owner selects a different city.

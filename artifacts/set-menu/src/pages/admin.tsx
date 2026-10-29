@@ -840,7 +840,7 @@ function AdminPackagesPanel({
             </div>
             <div>
               <label className="text-xs font-bold text-muted-foreground">السعر (ر)</label>
-              <input className="w-full border rounded-xl px-2 py-1.5 text-sm mt-0.5" type="number" min={0} max={99999} value={addForm.price} onChange={e => setAddForm(f => ({ ...f, price: e.target.value }))} />
+              <input className="w-full border rounded-xl px-2 py-1.5 text-sm mt-0.5" type="text" inputMode="decimal" lang="en" min={0} max={99999} value={addForm.price} onChange={e => setAddForm(f => ({ ...f, price: e.target.value }))} />
             </div>
           </div>
           <div>
@@ -876,7 +876,7 @@ function AdminPackagesPanel({
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="text-xs font-bold text-muted-foreground">السعر (ر)</label>
-              <input className="w-full border rounded-xl px-2 py-1.5 text-sm mt-0.5" type="number" min={0} max={99999}
+              <input className="w-full border rounded-xl px-2 py-1.5 text-sm mt-0.5" type="text" inputMode="decimal" lang="en" min={0} max={99999}
                 defaultValue={editPkg.price}
                 onChange={e => setEditPkg(p => p ? { ...p, price: parseInt(e.target.value || "0", 10) } : p)} />
             </div>
@@ -1221,11 +1221,11 @@ function AdminRestaurantDetailPanel({
                     <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="text-[10px] font-bold text-muted-foreground">خط العرض (Latitude)</label>
-                        <input type="number" step="any" value={editProfileForm.latitude} onChange={(e) => setEditProfileForm(f => ({ ...f, latitude: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="ltr" placeholder="24.7136..." />
+                        <input type="text" inputMode="decimal" lang="en" step="any" value={editProfileForm.latitude} onChange={(e) => setEditProfileForm(f => ({ ...f, latitude: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="ltr" placeholder="24.7136..." />
                       </div>
                       <div>
                         <label className="text-[10px] font-bold text-muted-foreground">خط الطول (Longitude)</label>
-                        <input type="number" step="any" value={editProfileForm.longitude} onChange={(e) => setEditProfileForm(f => ({ ...f, longitude: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="ltr" placeholder="46.6753..." />
+                        <input type="text" inputMode="decimal" lang="en" step="any" value={editProfileForm.longitude} onChange={(e) => setEditProfileForm(f => ({ ...f, longitude: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="ltr" placeholder="46.6753..." />
                       </div>
                     </div>
                     <div>
@@ -3581,7 +3581,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   <div className="flex items-center gap-1.5 bg-amber-50 border border-amber-200 rounded-xl px-3 h-9">
                     <span className="text-xs font-bold text-amber-700 whitespace-nowrap">السعر الافتراضي:</span>
                     <input
-                      type="number"
+                      type="text" inputMode="decimal" lang="en"
                       min="1"
                       max="1000000"
                       placeholder="0"
@@ -3704,7 +3704,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-muted-foreground">تكلفة الإعلان (USD) *</label>
                     <input
-                      type="number"
+                      type="text" inputMode="decimal" lang="en"
                       min="1"
                       max="1000000"
                       className="w-full h-10 rounded-xl border bg-background px-3 text-sm"
@@ -4220,7 +4220,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               <div>
                 <label className="text-xs font-bold text-muted-foreground mb-1 block">المبلغ (USD)</label>
                 <input
-                  type="number"
+                  type="text" inputMode="decimal" lang="en"
                   min="1"
                   max="1000000"
                   value={subscriptionInvoiceForm.amount}
@@ -5176,7 +5176,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   <div className="text-xs text-muted-foreground mb-1">التكلفة (USD)</div>
                   <div className="flex items-center gap-1">
                     <input
-                      type="number"
+                      type="text" inputMode="decimal" lang="en"
                       min="0"
                       value={previewAdAmount}
                       onChange={(e) => setPreviewAdAmount(e.target.value)}
@@ -5226,7 +5226,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               <label className="text-xs font-bold text-muted-foreground">المبلغ (USD)</label>
               <div className="flex items-center gap-2 border-2 rounded-xl px-4 h-12 focus-within:border-primary transition-colors">
                 <input
-                  type="number"
+                  type="text" inputMode="decimal" lang="en"
                   min="1"
                   max="1000000"
                   value={invoiceDialog.amount}

@@ -11,7 +11,7 @@ import {
 } from "@workspace/db";
 
 export async function getRestaurantForAdmin(id: number) {
-  const [row] = await db.select({ restaurant: restaurantsTable, cityNameAr: citiesTable.nameAr })
+  const [row] = await db.select({ restaurant: restaurantsTable, cityNameAr: citiesTable.nameAr, cityNameEn: citiesTable.nameEn })
     .from(restaurantsTable)
     .leftJoin(citiesTable, eq(restaurantsTable.cityId, citiesTable.id))
     .where(eq(restaurantsTable.id, id));
@@ -37,6 +37,8 @@ export async function getRestaurantForAdmin(id: number) {
     nameEn: restaurant.nameEn ?? null,
     summaryEn: restaurant.summaryEn ?? null,
     cuisineTypeEn: restaurant.cuisineTypeEn ?? null,
+    cityEn: restaurant.cityEn ?? null,
+    cityNameEn: restaurant.cityEn?.trim() || row.cityNameEn || "",
     logoUrl: restaurant.logoUrl,
     summary: restaurant.summary,
     phone: restaurant.phone,

@@ -10,6 +10,10 @@ import type { AdStatus } from "./adStatus";
 import type { RestaurantKind } from "./restaurantKind";
 
 export interface OwnerAdItem {
+  /** @maxLength 100 */
+  titleEn?: string | null;
+  /** @maxLength 300 */
+  descriptionEn?: string | null;
   id: number;
   restaurantId: number;
   restaurantName: string;

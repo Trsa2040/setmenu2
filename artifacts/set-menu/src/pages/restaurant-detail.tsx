@@ -343,11 +343,11 @@ export default function RestaurantDetail() {
               {restaurantAds.map((ad) => (
                 <div key={ad.id} className="bg-white rounded-[1.5rem] shadow-sm overflow-hidden border border-amber-100">
                   {ad.imageUrl && (
-                    <img src={ad.imageUrl} alt={ad.title} className="w-full h-40 object-cover" />
+                    <img src={ad.imageUrl} alt={localized(ad.title, ad.titleEn, language)} className="w-full h-40 object-cover" />
                   )}
                   <div className="p-4">
-                    <p className="font-black text-gray-900 text-base">{ad.title}</p>
-                    {ad.description && <p className="text-sm text-gray-500 mt-1 leading-relaxed">{ad.description}</p>}
+                    <p {...noTranslate} className="font-black text-gray-900 text-base break-words">{localized(ad.title, ad.titleEn, language)}</p>
+                    {localized(ad.description, ad.descriptionEn, language) && <p {...noTranslate} className="text-sm text-gray-500 mt-1 leading-relaxed break-words">{localized(ad.description, ad.descriptionEn, language)}</p>}
                   </div>
                 </div>
               ))}

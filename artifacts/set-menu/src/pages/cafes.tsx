@@ -231,12 +231,12 @@ export default function Cafes() {
                   className="block aspect-[16/7] w-full shrink-0 snap-start cursor-pointer overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-md md:aspect-[406/136] md:w-[calc(100%-2rem)] md:rounded-[1.25rem]"
                 >
                   {ad.imageUrl ? (
-                    <img src={ad.imageUrl} alt={ad.title} loading="lazy" className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-300" />
+                    <img src={ad.imageUrl} alt={localized(ad.title, ad.titleEn, language)} loading="lazy" className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-300" />
                   ) : (
                     <div className="w-full h-full bg-gradient-to-l from-amber-600/80 to-amber-400 flex items-center px-5 hover:opacity-95 transition-opacity">
                       <div>
-                        <p className="text-white font-black text-base leading-tight">{ad.title}</p>
-                        {ad.description && <p className="text-white/80 text-xs mt-0.5">{ad.description}</p>}
+                        <p {...noTranslate} className="text-white font-black text-base leading-tight break-words">{localized(ad.title, ad.titleEn, language)}</p>
+                        {localized(ad.description, ad.descriptionEn, language) && <p {...noTranslate} className="text-white/80 text-xs mt-0.5 break-words">{localized(ad.description, ad.descriptionEn, language)}</p>}
                       </div>
                     </div>
                   )}
@@ -281,9 +281,9 @@ export default function Cafes() {
         </div>
 
         {/* Section title + Sort controls */}
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="shrink-0 font-black text-lg">{t("الكفيهات")}</h2>
-          <div className="flex min-w-0 items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[11px] font-bold shadow-sm min-[390px]:text-xs">
+          <div className="flex shrink-0 max-w-full items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[11px] font-bold shadow-sm min-[390px]:text-xs">
               {([
                 { value: "default", label: "افتراضي" },
                 { value: "rating", label: "الأعلى تقييماً" },

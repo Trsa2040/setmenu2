@@ -5,6 +5,22 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Text must wrap inside flex/grid cards; tables retain their own horizontal scroll. */
+:where(main, section, article, [role="dialog"]) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+input:is([inputmode="numeric"], [inputmode="decimal"], [type="tel"], [type="number"], [type="date"], [type="time"]) {
+  direction: ltr;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+html[dir="ltr"] .text-right:not([dir="rtl"]) {
+  text-align: start;
+}
+html[dir="ltr"] [lang="ar"] .text-right {
+  text-align: right;
+}
+
 @theme inline {
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));

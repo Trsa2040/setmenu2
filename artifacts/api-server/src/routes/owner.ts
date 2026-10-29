@@ -696,6 +696,7 @@ router.get("/owner/branches", ownerSessionOnly, async (req, res): Promise<void> 
       nameEn: restaurantsTable.nameEn,
       summaryEn: restaurantsTable.summaryEn,
       cuisineTypeEn: restaurantsTable.cuisineTypeEn,
+      cityEn: restaurantsTable.cityEn,
       kind: restaurantsTable.kind,
       cityId: restaurantsTable.cityId,
       cityNameAr: citiesTable.nameAr,
@@ -755,6 +756,7 @@ router.get("/owner/branches", ownerSessionOnly, async (req, res): Promise<void> 
 
   res.json(ListOwnerBranchesResponse.parse(branches.map(b => ({
     ...b,
+    cityNameEn: b.cityEn?.trim() || b.cityNameEn,
     pendingInvoiceCount: pendingMap[b.id] ?? 0,
     unreadMessageCount: unreadMap[b.id] ?? 0,
     coverImageUrl: coverMap.get(b.id) ?? null,
@@ -965,6 +967,7 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
   res.status(201).json({
     id: created.id,
     name: created.name,
+    cityEn: created.cityEn,
     kind: created.kind,
     cityId: created.cityId,
     approvalStatus: created.approvalStatus,
@@ -1017,6 +1020,7 @@ router.get("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Prom
       nameEn: restaurantsTable.nameEn,
       summaryEn: restaurantsTable.summaryEn,
       cuisineTypeEn: restaurantsTable.cuisineTypeEn,
+      cityEn: restaurantsTable.cityEn,
       googleMapsUrl: restaurantsTable.googleMapsUrl,
       latitude: restaurantsTable.latitude,
       longitude: restaurantsTable.longitude,
@@ -1073,6 +1077,7 @@ router.get("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Prom
       : subEndsAtRaw;
   res.json({
     ...branch,
+    cityNameEn: branch.cityEn?.trim() || branch.cityNameEn,
     subscriptionEndsAt: subEndsAt,
     updatedAt: (branch.updatedAt as unknown) instanceof Date ? (branch.updatedAt as unknown as Date).toISOString() : branch.updatedAt,
     packages,
@@ -1097,6 +1102,7 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
       name: restaurantsTable.name,
       nameEn: restaurantsTable.nameEn,
       cuisineTypeEn: restaurantsTable.cuisineTypeEn,
+      cityEn: restaurantsTable.cityEn,
       kind: restaurantsTable.kind,
       approvalStatus: restaurantsTable.approvalStatus,
       cityId: restaurantsTable.cityId,
@@ -1740,6 +1746,8 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
   // Business-rule validation
   const trimTitle = body.data.title.trim();
   const trimDesc  = (body.data.description ?? "").trim();
+  const titleEn = body.data.titleEn?.trim() || null;
+  const descriptionEn = body.data.descriptionEn?.trim() || null;
   if (!trimTitle) {
     res.status(400).json({ error: "عنوان الإعلان مطلوب" }); return;
   }
@@ -1816,7 +1824,9 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
         kind: branch.kind,
         imageUrl: body.data.imageUrl,
         title: trimTitle,
+        titleEn,
         description: trimDesc,
+        descriptionEn,
         startDate: body.data.startDate.toISOString(),
         endDate: body.data.endDate.toISOString(),
         price: 0,
@@ -1874,6 +1884,14 @@ router.patch("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<voi
 
   const { title, description, imageUrl, startDate, endDate, isActive } = req.body as Record<string, unknown>;
   const updates: Partial<typeof adsTable.$inferInsert> = {};
+  for (const [field, max] of [["titleEn", 100], ["descriptionEn", 300]] as const) {
+    if (!(field in req.body)) continue;
+    const value: unknown = req.body[field];
+    if (value !== null && (typeof value !== "string" || value.length > max)) {
+      res.status(400).json({ error: `${field}: maximum ${max} characters` }); return;
+    }
+    updates[field] = typeof value === "string" ? value.trim() || null : null;
+  }
   if (typeof isActive === "boolean") updates.isActive = isActive;
   if (typeof title === "string") {
     const t = title.trim();
@@ -2031,7 +2049,9 @@ router.get("/owner/ads", ownerSessionOnly, async (req, res): Promise<void> => {
         restaurantId: adsTable.restaurantId,
         restaurantName: restaurantsTable.name,
         title: adsTable.title,
+        titleEn: adsTable.titleEn,
         description: adsTable.description,
+        descriptionEn: adsTable.descriptionEn,
         imageUrl: adsTable.imageUrl,
         cityId: adsTable.cityId,
         cityNameAr: citiesTable.nameAr,

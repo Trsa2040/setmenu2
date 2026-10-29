@@ -14,6 +14,8 @@ import type { RestaurantCard } from "./restaurantCard";
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export type RestaurantDetail = RestaurantCard & {
+  /** @maxLength 100 */
+  cityEn?: string | null;
   /**
    * Branch contact email displayed to visitors; not the owner account login.
    * @nullable

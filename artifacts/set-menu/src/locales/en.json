@@ -1,4 +1,8 @@
 {
+  "branch.cityEn": "City (English)",
+  "branch.cityEnHint": "Optional — the city directory name is used when left blank",
+  "ads.titleEn": "Ad title (English)",
+  "ads.descriptionEn": "Ad description (English)",
   "branch.generalInfo": "General Info",
   "branch.generalInfoHint": "Displayed to visitors on your venue page. English is optional and only shown to English interface users.",
   "branch.protectedFields": "These fields cannot be modified — managed exclusively by Central Administration.",

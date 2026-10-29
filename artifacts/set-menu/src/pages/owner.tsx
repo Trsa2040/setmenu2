@@ -404,7 +404,7 @@ function MainAccountDashboard({
               <Bell className={cn("h-4 w-4 transition-colors", unreadCount > 0 && "text-primary")} />
               {unreadCount > 0 && (
                 <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center px-1 border-2 border-background animate-pulse">
-                  {unreadCount > 9 ? "٩+" : unreadCount}
+                  {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               )}
             </button>
@@ -1097,7 +1097,9 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     title: "",
+    titleEn: "",
     description: "",
+    descriptionEn: "",
     startDate: "",
     endDate: "",
   });
@@ -1107,7 +1109,7 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
   const queryClient = useQueryClient();
 
   const resetForm = () => {
-    setForm({ title: "", description: "", startDate: "", endDate: "" });
+    setForm({ title: "", titleEn: "", description: "", descriptionEn: "", startDate: "", endDate: "" });
     setImageUrl("");
   };
 
@@ -1144,7 +1146,9 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
         data: {
           imageUrl,
           title: trimmedTitle,
+          titleEn: form.titleEn.trim() || null,
           description: form.description.trim() || undefined,
+          descriptionEn: form.descriptionEn.trim() || null,
           startDate: new Date(form.startDate).toISOString(),
           endDate: new Date(form.endDate).toISOString(),
         },
@@ -1165,7 +1169,7 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="rounded-[1.5rem] max-w-md" dir={direction}>
+      <DialogContent className="rounded-[1.5rem] max-w-2xl max-h-[90dvh] overflow-y-auto" dir={direction}>
         <DialogHeader>
           <DialogTitle className="font-black text-xl flex items-center gap-2">
             <Megaphone className="h-5 w-5 text-primary" />
@@ -1173,8 +1177,8 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
           </DialogTitle>
           <DialogDescription>سيتم مراجعة الإعلان من قبل الإدارة قبل ظهوره للزوار</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 mt-2">
-          <div className="space-y-1.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
+          <div className="space-y-1.5 sm:col-span-2">
             <Label className="font-bold text-sm">صورة الإعلان <span className="text-destructive">*</span></Label>
             <ImageUploadButton
               onUploaded={setImageUrl}
@@ -1188,6 +1192,8 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
             <Label className="font-bold text-sm">عنوان الإعلان <span className="text-destructive">*</span></Label>
             <Input
               placeholder="مثال: عرض خاص لهذا الأسبوع"
+              dir="rtl"
+              lang="ar"
               value={form.title}
               maxLength={100}
               onChange={(e) => setForm((f) => ({ ...f, title: e.target.value.slice(0, 100) }))}
@@ -1198,19 +1204,29 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
             )}
           </div>
           <div className="space-y-1.5">
+            <Label htmlFor="ad-title-en" className="font-bold text-sm">{t("عنوان الإعلان بالإنجليزية")}</Label>
+            <Input id="ad-title-en" data-testid="input-ad-title-en" dir="ltr" lang="en" value={form.titleEn} maxLength={100} onChange={(e) => setForm((f) => ({ ...f, titleEn: e.target.value }))} placeholder="Ad title (English)" className="rounded-xl h-11 border-2" />
+          </div>
+          <div className="space-y-1.5">
             <Label className="font-bold text-sm">وصف الإعلان</Label>
-            <Input
+            <Textarea
               placeholder="تفاصيل إضافية عن الإعلان"
+              dir="rtl"
+              lang="ar"
               value={form.description}
               maxLength={300}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value.slice(0, 300) }))}
-              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
+              className="rounded-xl min-h-24 border-2 focus-visible:ring-primary"
             />
             {form.description.length > 200 && (
               <p className="text-[10px] text-muted-foreground text-left">{form.description.length}/300</p>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="ad-description-en" className="font-bold text-sm">{t("وصف الإعلان بالإنجليزية")}</Label>
+            <Textarea id="ad-description-en" data-testid="input-ad-description-en" dir="ltr" lang="en" value={form.descriptionEn} maxLength={300} onChange={(e) => setForm((f) => ({ ...f, descriptionEn: e.target.value }))} placeholder="Ad description (English)" className="rounded-xl min-h-24 border-2" />
+          </div>
+          <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3 sm:col-span-2">
             <div className="space-y-1.5">
               <Label className="font-bold text-sm">تاريخ البداية <span className="text-destructive">*</span></Label>
               <Input
@@ -1350,6 +1366,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
     googleMapsUrl: "",
     cuisineType: "",
     cuisineTypeEn: "",
+    cityEn: "",
     latitude: "",
     longitude: "",
     cityId: 0,
@@ -1381,6 +1398,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
         googleMapsUrl: restaurant.googleMapsUrl || "",
         cuisineType: restaurant.cuisineType || "",
         cuisineTypeEn: (restaurant as LocalizableBranch).cuisineTypeEn || "",
+        cityEn: restaurant.cityEn || "",
         latitude: restaurant.latitude || "",
         longitude: restaurant.longitude || "",
         cityId: restaurant.cityId || 0,
@@ -1479,6 +1497,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
         summary: trimmedSummary || undefined,
         summaryEn: emptyToNull(profileForm.summaryEn),
         cuisineTypeEn: emptyToNull(profileForm.cuisineTypeEn),
+        cityEn: emptyToNull(profileForm.cityEn),
         phone: trimmedPhone || undefined,
         email: profileForm.email.trim().toLowerCase() || null,
         googleMapsUrl: trimmedMap || undefined,
@@ -2135,7 +2154,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                   <select
                     data-testid="select-branch-city"
                     value={profileForm.cityId || ""}
-                    onChange={(e) => setProfileForm({ ...profileForm, cityId: Number(e.target.value) })}
+                    onChange={(e) => setProfileForm({ ...profileForm, cityId: Number(e.target.value), cityEn: "" })}
                     className="w-full rounded-xl h-12 border-2 px-3 bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                     dir={direction}
                   >
@@ -2143,6 +2162,11 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                     {cities?.map((c) => (<option key={c.id} value={c.id} data-no-translate>{language === "en" ? c.nameEn || c.nameAr : c.nameAr}</option>))}
                   </select>
                   <p className="text-xs text-amber-600">{t("branch.cityReviewWarning")}</p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="branch-city-en" className="font-bold">{t("المدينة بالإنجليزية")}</Label>
+                  <Input id="branch-city-en" data-testid="input-branch-city-en" dir="ltr" lang="en" maxLength={100} value={profileForm.cityEn} onChange={(e) => setProfileForm((f) => ({ ...f, cityEn: e.target.value }))} placeholder={cities?.find((c) => c.id === profileForm.cityId)?.nameEn || "City (English)"} className={inputCls} />
+                  <p className="text-xs text-muted-foreground">{t("اختياري — يُستخدم اسم المدينة المعتمد عند تركه فارغاً")}</p>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">

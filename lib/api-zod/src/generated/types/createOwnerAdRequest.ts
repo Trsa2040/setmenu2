@@ -7,6 +7,10 @@
  */
 
 export interface CreateOwnerAdRequest {
+  /** @maxLength 100 */
+  titleEn?: string | null;
+  /** @maxLength 300 */
+  descriptionEn?: string | null;
   imageUrl: string;
   /** @maxLength 100 */
   title: string;

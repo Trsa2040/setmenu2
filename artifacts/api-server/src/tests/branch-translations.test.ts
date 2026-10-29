@@ -7,7 +7,7 @@ import pino from "pino";
 import pinoHttp from "pino-http";
 import { eq, inArray } from "drizzle-orm";
 import {
-  branchMessagesTable, citiesTable, db, mealPackagesTable, menuItemsTable, ownerAccountsTable, ownerToAdminMessagesTable,
+  adsTable, branchMessagesTable, citiesTable, db, mealPackagesTable, menuItemsTable, ownerAccountsTable, ownerToAdminMessagesTable,
   restaurantAnalyticsTable, restaurantsTable, subscriptionInvoicesTable,
 } from "@workspace/db";
 import { parseBranchTranslations } from "../lib/branchTranslations";
@@ -16,6 +16,7 @@ import { validateRegulatoryDocument } from "../lib/regulatoryDocuments";
 import { GetRestaurantResponse, UpdateMealPackageResponse } from "@workspace/api-zod";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { getUploadSessionFingerprint, hasUploadSessionCapability } from "../lib/uploadValidation";
+import { ensureLocalizationSchema } from "../lib/localizationSchema";
 
 vi.mock("../lib/adminAuditLog", () => ({ logAudit: vi.fn(async () => {}) }));
 vi.mock("../lib/setMenuSeed", () => ({ ensureSetMenuSeeded: vi.fn(async () => {}) }));
@@ -53,7 +54,7 @@ describe("Translation input normalization", () => {
     expect(parseBranchTranslations({ nameEn: "   ", summaryEn: null, cuisineTypeEn: "  Arabic cuisine  " }))
       .toEqual({ data: { nameEn: null, summaryEn: null, cuisineTypeEn: "Arabic cuisine" } });
   });
-  it.each(["nameEn", "summaryEn", "cuisineTypeEn"])("rejects non-text %s", (field) => {
+  it.each(["nameEn", "summaryEn", "cuisineTypeEn", "cityEn"])("rejects non-text %s", (field) => {
     expect(parseBranchTranslations({ [field]: 123 }).error).toBeTruthy();
   });
   it.each([["nameEn", 100], ["summaryEn", 500], ["cuisineTypeEn", 100]] as const)(
@@ -65,6 +66,7 @@ describe("Translation input normalization", () => {
 });
 
 beforeAll(async () => {
+  await ensureLocalizationSchema();
   const [city] = await db.select({ id: citiesTable.id }).from(citiesTable).where(eq(citiesTable.isActive, true)).limit(1);
   if (!city) throw new Error("No active test city");
   cityId = city.id;
@@ -114,7 +116,7 @@ describe("Bilingual branch persistence", () => {
   it("creates a bilingual draft and returns stored translations in list and detail", async () => {
     const response = await request("/owner/branches", "POST", {
       name: `فرع اختبار ${suffix}`, nameEn: "  English branch  ", summary: "وصف عربي",
-      summaryEn: "English description", cuisineType: "عربي", cuisineTypeEn: "Arabic cuisine",
+      summaryEn: "English description", cuisineType: "عربي", cuisineTypeEn: "Arabic cuisine", cityEn: "  Branch city  ",
       phone: `05${randomInt(10_000_000, 99_999_999)}`, cityId,
     });
     expect(response.status).toBe(201);
@@ -127,11 +129,11 @@ describe("Bilingual branch persistence", () => {
     expect(branchDetail).not.toHaveProperty("venueType");
     expect(branchDetail).toMatchObject({
       nameEn: "English branch", summaryEn: "English description", cuisineTypeEn: "Arabic cuisine",
-      summary: "وصف عربي", approvalStatus: "draft",
+      summary: "وصف عربي", approvalStatus: "draft", cityEn: "Branch city", cityNameEn: "Branch city",
     });
     const list = await request("/owner/branches");
     expect(await list.json()).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: branchId, nameEn: "English branch" }),
+      expect.objectContaining({ id: branchId, nameEn: "English branch", cityEn: "Branch city", cityNameEn: "Branch city" }),
     ]));
   });
 
@@ -184,7 +186,7 @@ describe("Bilingual branch persistence", () => {
     expect(response.headers.get("Cache-Control")).toBe("public, no-cache");
     publicEtag = response.headers.get("ETag")!;
     const publicDetail = await response.json();
-    expect(publicDetail).toMatchObject({ nameEn: "New English identity", summaryEn: "Updated English", email: `venue-${suffix}@test.invalid` });
+    expect(publicDetail).toMatchObject({ nameEn: "New English identity", summaryEn: "Updated English", email: `venue-${suffix}@test.invalid`, cityEn: "Branch city", cityNameEn: "Branch city" });
     expect(publicDetail).not.toHaveProperty("commercialRegImageUrl");
     const list = await request("/restaurants", "GET", undefined, "");
     expect(await list.json()).toEqual(expect.arrayContaining([expect.objectContaining({ id: branchId, nameEn: "New English identity" })]));
@@ -389,6 +391,43 @@ describe("Owner subscription activation safeguards", () => {
   });
 });
 
+describe("English city and advertisement persistence", () => {
+  it("edits and clears a branch city without changing the shared city directory", async () => {
+    const [cityBefore] = await db.select().from(citiesTable).where(eq(citiesTable.id, cityId));
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", { cityEn: "  Custom city  " })).status).toBe(200);
+    expect(await (await request(`/owner/branches/${branchId}`)).json()).toMatchObject({ cityEn: "Custom city", cityNameEn: "Custom city" });
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", { cityEn: "x".repeat(101) })).status).toBe(400);
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", { cityEn: "  " })).status).toBe(200);
+    expect(await (await request(`/owner/branches/${branchId}`)).json()).toMatchObject({ cityEn: null, cityNameEn: cityBefore.nameEn });
+    const [cityAfter] = await db.select().from(citiesTable).where(eq(citiesTable.id, cityId));
+    expect(cityAfter).toEqual(cityBefore);
+  });
+
+  it("persists English ad text, reloads it, preserves omissions and enforces ownership", async () => {
+    const start = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    const end = new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10);
+    const response = await request(`/owner/branches/${branchId}/ads`, "POST", {
+      title: "إعلان اختبار", description: "وصف عربي", titleEn: "  English ad  ",
+      descriptionEn: "  English description  ", imageUrl: "https://example.com/test-ad.jpg",
+      startDate: start, endDate: end,
+    });
+    expect(response.status).toBe(201);
+    const created = await response.json() as { id: number };
+    expect(created).toMatchObject({ titleEn: "English ad", descriptionEn: "English description" });
+    const list = await (await request(`/owner/branches/${branchId}/ads`)).json();
+    expect(list).toEqual(expect.arrayContaining([expect.objectContaining({ id: created.id, titleEn: "English ad" })]));
+    expect((await request(`/owner/ads/${created.id}`, "PATCH", { titleEn: "x".repeat(101) })).status).toBe(400);
+    expect((await request(`/owner/ads/${created.id}`, "PATCH", { descriptionEn: "x".repeat(301) })).status).toBe(400);
+    expect((await request(`/owner/ads/${created.id}`, "PATCH", { titleEn: "Foreign" }, strangerCookie)).status).toBe(403);
+    expect((await request(`/owner/ads/${created.id}`, "PATCH", { description: "وصف معدل" })).status).toBe(200);
+    const [preserved] = await db.select().from(adsTable).where(eq(adsTable.id, created.id));
+    expect(preserved.titleEn).toBe("English ad");
+    expect((await request(`/owner/ads/${created.id}`, "PATCH", { titleEn: "", descriptionEn: null })).status).toBe(200);
+    const [cleared] = await db.select().from(adsTable).where(eq(adsTable.id, created.id));
+    expect(cleared).toMatchObject({ title: "إعلان اختبار", titleEn: null, descriptionEn: null });
+  });
+});
+
 afterAll(async () => {
   if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
   vi.restoreAllMocks();
@@ -399,6 +438,7 @@ afterAll(async () => {
     const ids = branches.map((branch) => branch.id);
     if (ids.length) {
       await db.delete(subscriptionInvoicesTable).where(inArray(subscriptionInvoicesTable.restaurantId, ids));
+      await db.delete(adsTable).where(inArray(adsTable.restaurantId, ids));
       await db.delete(ownerToAdminMessagesTable).where(inArray(ownerToAdminMessagesTable.restaurantId, ids));
       await db.delete(branchMessagesTable).where(inArray(branchMessagesTable.restaurantId, ids));
       await db.delete(mealPackagesTable).where(inArray(mealPackagesTable.restaurantId, ids));

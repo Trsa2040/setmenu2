@@ -8,6 +8,10 @@
 import type { AdStatus } from "./adStatus";
 
 export interface UpdateAdRequest {
+  /** @maxLength 100 */
+  titleEn?: string | null;
+  /** @maxLength 300 */
+  descriptionEn?: string | null;
   imageUrl?: string;
   title?: string;
   description?: string;

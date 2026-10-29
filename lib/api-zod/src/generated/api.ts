@@ -580,6 +580,8 @@ export const getRestaurantResponseOnePackagesItemIngredientsMax = 1000;
 
 export const getRestaurantResponseOnePackagesItemIngredientsEnMax = 1000;
 
+export const getRestaurantResponseTwoCityEnMax = 100;
+
 export const getRestaurantResponseTwoMenuItemsItemNameEnMax = 100;
 
 export const getRestaurantResponseTwoMenuItemsItemDescriptionMax = 500;
@@ -589,6 +591,10 @@ export const getRestaurantResponseTwoMenuItemsItemDescriptionEnMax = 500;
 export const getRestaurantResponseTwoMenuItemsItemIngredientsMax = 1000;
 
 export const getRestaurantResponseTwoMenuItemsItemIngredientsEnMax = 1000;
+
+export const getRestaurantResponseTwoAdsItemTitleEnMax = 100;
+
+export const getRestaurantResponseTwoAdsItemDescriptionEnMax = 300;
 
 export const GetRestaurantResponse = zod
   .object({
@@ -655,6 +661,7 @@ export const GetRestaurantResponse = zod
   })
   .and(
     zod.object({
+      cityEn: zod.string().max(getRestaurantResponseTwoCityEnMax).nullish(),
       email: zod
         .string()
         .nullish()
@@ -718,6 +725,14 @@ export const GetRestaurantResponse = zod
       ads: zod
         .array(
           zod.object({
+            titleEn: zod
+              .string()
+              .max(getRestaurantResponseTwoAdsItemTitleEnMax)
+              .nullish(),
+            descriptionEn: zod
+              .string()
+              .max(getRestaurantResponseTwoAdsItemDescriptionEnMax)
+              .nullish(),
             id: zod.number(),
             restaurantId: zod.number(),
             cityId: zod.number(),
@@ -821,6 +836,8 @@ export const updateRestaurantProfileResponseOnePackagesItemIngredientsMax = 1000
 
 export const updateRestaurantProfileResponseOnePackagesItemIngredientsEnMax = 1000;
 
+export const updateRestaurantProfileResponseTwoCityEnMax = 100;
+
 export const updateRestaurantProfileResponseTwoMenuItemsItemNameEnMax = 100;
 
 export const updateRestaurantProfileResponseTwoMenuItemsItemDescriptionMax = 500;
@@ -830,6 +847,10 @@ export const updateRestaurantProfileResponseTwoMenuItemsItemDescriptionEnMax = 5
 export const updateRestaurantProfileResponseTwoMenuItemsItemIngredientsMax = 1000;
 
 export const updateRestaurantProfileResponseTwoMenuItemsItemIngredientsEnMax = 1000;
+
+export const updateRestaurantProfileResponseTwoAdsItemTitleEnMax = 100;
+
+export const updateRestaurantProfileResponseTwoAdsItemDescriptionEnMax = 300;
 
 export const UpdateRestaurantProfileResponse = zod
   .object({
@@ -898,6 +919,10 @@ export const UpdateRestaurantProfileResponse = zod
   })
   .and(
     zod.object({
+      cityEn: zod
+        .string()
+        .max(updateRestaurantProfileResponseTwoCityEnMax)
+        .nullish(),
       email: zod
         .string()
         .nullish()
@@ -965,6 +990,14 @@ export const UpdateRestaurantProfileResponse = zod
       ads: zod
         .array(
           zod.object({
+            titleEn: zod
+              .string()
+              .max(updateRestaurantProfileResponseTwoAdsItemTitleEnMax)
+              .nullish(),
+            descriptionEn: zod
+              .string()
+              .max(updateRestaurantProfileResponseTwoAdsItemDescriptionEnMax)
+              .nullish(),
             id: zod.number(),
             restaurantId: zod.number(),
             cityId: zod.number(),
@@ -1029,6 +1062,8 @@ export const replaceRestaurantGalleryResponseOnePackagesItemIngredientsMax = 100
 
 export const replaceRestaurantGalleryResponseOnePackagesItemIngredientsEnMax = 1000;
 
+export const replaceRestaurantGalleryResponseTwoCityEnMax = 100;
+
 export const replaceRestaurantGalleryResponseTwoMenuItemsItemNameEnMax = 100;
 
 export const replaceRestaurantGalleryResponseTwoMenuItemsItemDescriptionMax = 500;
@@ -1038,6 +1073,10 @@ export const replaceRestaurantGalleryResponseTwoMenuItemsItemDescriptionEnMax = 
 export const replaceRestaurantGalleryResponseTwoMenuItemsItemIngredientsMax = 1000;
 
 export const replaceRestaurantGalleryResponseTwoMenuItemsItemIngredientsEnMax = 1000;
+
+export const replaceRestaurantGalleryResponseTwoAdsItemTitleEnMax = 100;
+
+export const replaceRestaurantGalleryResponseTwoAdsItemDescriptionEnMax = 300;
 
 export const ReplaceRestaurantGalleryResponse = zod
   .object({
@@ -1106,6 +1145,10 @@ export const ReplaceRestaurantGalleryResponse = zod
   })
   .and(
     zod.object({
+      cityEn: zod
+        .string()
+        .max(replaceRestaurantGalleryResponseTwoCityEnMax)
+        .nullish(),
       email: zod
         .string()
         .nullish()
@@ -1173,6 +1216,14 @@ export const ReplaceRestaurantGalleryResponse = zod
       ads: zod
         .array(
           zod.object({
+            titleEn: zod
+              .string()
+              .max(replaceRestaurantGalleryResponseTwoAdsItemTitleEnMax)
+              .nullish(),
+            descriptionEn: zod
+              .string()
+              .max(replaceRestaurantGalleryResponseTwoAdsItemDescriptionEnMax)
+              .nullish(),
             id: zod.number(),
             restaurantId: zod.number(),
             cityId: zod.number(),
@@ -1237,6 +1288,8 @@ export const replaceMenuGalleryResponseOnePackagesItemIngredientsMax = 1000;
 
 export const replaceMenuGalleryResponseOnePackagesItemIngredientsEnMax = 1000;
 
+export const replaceMenuGalleryResponseTwoCityEnMax = 100;
+
 export const replaceMenuGalleryResponseTwoMenuItemsItemNameEnMax = 100;
 
 export const replaceMenuGalleryResponseTwoMenuItemsItemDescriptionMax = 500;
@@ -1246,6 +1299,10 @@ export const replaceMenuGalleryResponseTwoMenuItemsItemDescriptionEnMax = 500;
 export const replaceMenuGalleryResponseTwoMenuItemsItemIngredientsMax = 1000;
 
 export const replaceMenuGalleryResponseTwoMenuItemsItemIngredientsEnMax = 1000;
+
+export const replaceMenuGalleryResponseTwoAdsItemTitleEnMax = 100;
+
+export const replaceMenuGalleryResponseTwoAdsItemDescriptionEnMax = 300;
 
 export const ReplaceMenuGalleryResponse = zod
   .object({
@@ -1312,6 +1369,10 @@ export const ReplaceMenuGalleryResponse = zod
   })
   .and(
     zod.object({
+      cityEn: zod
+        .string()
+        .max(replaceMenuGalleryResponseTwoCityEnMax)
+        .nullish(),
       email: zod
         .string()
         .nullish()
@@ -1375,6 +1436,14 @@ export const ReplaceMenuGalleryResponse = zod
       ads: zod
         .array(
           zod.object({
+            titleEn: zod
+              .string()
+              .max(replaceMenuGalleryResponseTwoAdsItemTitleEnMax)
+              .nullish(),
+            descriptionEn: zod
+              .string()
+              .max(replaceMenuGalleryResponseTwoAdsItemDescriptionEnMax)
+              .nullish(),
             id: zod.number(),
             restaurantId: zod.number(),
             cityId: zod.number(),
@@ -1545,6 +1614,8 @@ export const replaceMenuItemsResponseOnePackagesItemIngredientsMax = 1000;
 
 export const replaceMenuItemsResponseOnePackagesItemIngredientsEnMax = 1000;
 
+export const replaceMenuItemsResponseTwoCityEnMax = 100;
+
 export const replaceMenuItemsResponseTwoMenuItemsItemNameEnMax = 100;
 
 export const replaceMenuItemsResponseTwoMenuItemsItemDescriptionMax = 500;
@@ -1554,6 +1625,10 @@ export const replaceMenuItemsResponseTwoMenuItemsItemDescriptionEnMax = 500;
 export const replaceMenuItemsResponseTwoMenuItemsItemIngredientsMax = 1000;
 
 export const replaceMenuItemsResponseTwoMenuItemsItemIngredientsEnMax = 1000;
+
+export const replaceMenuItemsResponseTwoAdsItemTitleEnMax = 100;
+
+export const replaceMenuItemsResponseTwoAdsItemDescriptionEnMax = 300;
 
 export const ReplaceMenuItemsResponse = zod
   .object({
@@ -1620,6 +1695,7 @@ export const ReplaceMenuItemsResponse = zod
   })
   .and(
     zod.object({
+      cityEn: zod.string().max(replaceMenuItemsResponseTwoCityEnMax).nullish(),
       email: zod
         .string()
         .nullish()
@@ -1683,6 +1759,14 @@ export const ReplaceMenuItemsResponse = zod
       ads: zod
         .array(
           zod.object({
+            titleEn: zod
+              .string()
+              .max(replaceMenuItemsResponseTwoAdsItemTitleEnMax)
+              .nullish(),
+            descriptionEn: zod
+              .string()
+              .max(replaceMenuItemsResponseTwoAdsItemDescriptionEnMax)
+              .nullish(),
             id: zod.number(),
             restaurantId: zod.number(),
             cityId: zod.number(),
@@ -2044,7 +2128,10 @@ export const GetOwnerRegistrationAgreementResponse = zod.object({
 /**
  * @summary List all branches for the current owner
  */
+export const listOwnerBranchesResponseCityEnMax = 100;
+
 export const ListOwnerBranchesResponseItem = zod.object({
+  cityEn: zod.string().max(listOwnerBranchesResponseCityEnMax).nullish(),
   nameEn: zod.string().nullish(),
   summaryEn: zod.string().nullish(),
   cuisineTypeEn: zod.string().nullish(),
@@ -2091,6 +2178,8 @@ export const ListOwnerBranchesResponse = zod.array(
 /**
  * @summary Add a new branch as a draft
  */
+export const createOwnerBranchBodyCityEnMax = 100;
+
 export const createOwnerBranchBodyNameEnMax = 100;
 
 export const createOwnerBranchBodySummaryEnMax = 500;
@@ -2106,6 +2195,7 @@ export const createOwnerBranchBodyNameMax = 100;
 export const createOwnerBranchBodyEmailMax = 254;
 
 export const CreateOwnerBranchBody = zod.object({
+  cityEn: zod.string().max(createOwnerBranchBodyCityEnMax).nullish(),
   nameEn: zod.string().max(createOwnerBranchBodyNameEnMax).nullish(),
   summaryEn: zod.string().max(createOwnerBranchBodySummaryEnMax).nullish(),
   cuisineTypeEn: zod
@@ -2183,9 +2273,12 @@ export const GetOwnerBranchParams = zod.object({
   branchId: zod.coerce.number(),
 });
 
+export const getOwnerBranchResponseCityEnMax = 100;
+
 export const getOwnerBranchResponseRequiresReApprovalDefault = false;
 
 export const GetOwnerBranchResponse = zod.object({
+  cityEn: zod.string().max(getOwnerBranchResponseCityEnMax).nullish(),
   nameEn: zod.string().nullish(),
   summaryEn: zod.string().nullish(),
   cuisineTypeEn: zod.string().nullish(),
@@ -2274,6 +2367,8 @@ export const UpdateOwnerBranchProfileParams = zod.object({
   branchId: zod.coerce.number(),
 });
 
+export const updateOwnerBranchProfileBodyCityEnMax = 100;
+
 export const updateOwnerBranchProfileBodyNameEnMax = 100;
 
 export const updateOwnerBranchProfileBodySummaryEnMax = 500;
@@ -2295,6 +2390,7 @@ export const updateOwnerBranchProfileBodyCommercialRegImageUrlMax = 1000;
 export const updateOwnerBranchProfileBodyShopLicenseImageUrlMax = 1000;
 
 export const UpdateOwnerBranchProfileBody = zod.object({
+  cityEn: zod.string().max(updateOwnerBranchProfileBodyCityEnMax).nullish(),
   nameEn: zod.string().max(updateOwnerBranchProfileBodyNameEnMax).nullish(),
   summaryEn: zod
     .string()
@@ -2336,7 +2432,10 @@ export const UpdateOwnerBranchProfileBody = zod.object({
     .describe("10-digit Saudi commercial registration number"),
 });
 
+export const updateOwnerBranchProfileResponseCityEnMax = 100;
+
 export const UpdateOwnerBranchProfileResponse = zod.object({
+  cityEn: zod.string().max(updateOwnerBranchProfileResponseCityEnMax).nullish(),
   nameEn: zod.string().nullish(),
   summaryEn: zod.string().nullish(),
   cuisineTypeEn: zod.string().nullish(),
@@ -2418,7 +2517,10 @@ export const RequestBranchApprovalParams = zod.object({
   branchId: zod.coerce.number(),
 });
 
+export const requestBranchApprovalResponseCityEnMax = 100;
+
 export const RequestBranchApprovalResponse = zod.object({
+  cityEn: zod.string().max(requestBranchApprovalResponseCityEnMax).nullish(),
   nameEn: zod.string().nullish(),
   summaryEn: zod.string().nullish(),
   cuisineTypeEn: zod.string().nullish(),
@@ -2543,7 +2645,13 @@ export const UpdateOwnBranchSubscriptionBody = zod.object({
   billingMode: zod.enum(["monthly_auto", "custom_days"]).optional(),
 });
 
+export const updateOwnBranchSubscriptionResponseCityEnMax = 100;
+
 export const UpdateOwnBranchSubscriptionResponse = zod.object({
+  cityEn: zod
+    .string()
+    .max(updateOwnBranchSubscriptionResponseCityEnMax)
+    .nullish(),
   nameEn: zod.string().nullish(),
   summaryEn: zod.string().nullish(),
   cuisineTypeEn: zod.string().nullish(),
@@ -2615,7 +2723,16 @@ export const ListOwnerAdsQueryParams = zod.object({
   offset: zod.coerce.number().min(listOwnerAdsQueryOffsetMin).optional(),
 });
 
+export const listOwnerAdsResponseTitleEnMax = 100;
+
+export const listOwnerAdsResponseDescriptionEnMax = 300;
+
 export const ListOwnerAdsResponseItem = zod.object({
+  titleEn: zod.string().max(listOwnerAdsResponseTitleEnMax).nullish(),
+  descriptionEn: zod
+    .string()
+    .max(listOwnerAdsResponseDescriptionEnMax)
+    .nullish(),
   id: zod.number(),
   restaurantId: zod.number(),
   restaurantName: zod.string(),
@@ -2654,7 +2771,16 @@ export const ListOwnerBranchAdsQueryParams = zod.object({
   offset: zod.coerce.number().optional(),
 });
 
+export const listOwnerBranchAdsResponseTitleEnMax = 100;
+
+export const listOwnerBranchAdsResponseDescriptionEnMax = 300;
+
 export const ListOwnerBranchAdsResponseItem = zod.object({
+  titleEn: zod.string().max(listOwnerBranchAdsResponseTitleEnMax).nullish(),
+  descriptionEn: zod
+    .string()
+    .max(listOwnerBranchAdsResponseDescriptionEnMax)
+    .nullish(),
   id: zod.number(),
   restaurantId: zod.number(),
   cityId: zod.number(),
@@ -2679,9 +2805,15 @@ export const CreateOwnerAdParams = zod.object({
   branchId: zod.coerce.number(),
 });
 
+export const createOwnerAdBodyTitleEnMax = 100;
+
+export const createOwnerAdBodyDescriptionEnMax = 300;
+
 export const createOwnerAdBodyTitleMax = 100;
 
 export const CreateOwnerAdBody = zod.object({
+  titleEn: zod.string().max(createOwnerAdBodyTitleEnMax).nullish(),
+  descriptionEn: zod.string().max(createOwnerAdBodyDescriptionEnMax).nullish(),
   imageUrl: zod.string(),
   title: zod.string().max(createOwnerAdBodyTitleMax),
   description: zod.string().optional(),
@@ -2711,7 +2843,16 @@ export const UpdateOwnerAdBody = zod.object({
   isActive: zod.boolean().nullish(),
 });
 
+export const updateOwnerAdResponseTitleEnMax = 100;
+
+export const updateOwnerAdResponseDescriptionEnMax = 300;
+
 export const UpdateOwnerAdResponse = zod.object({
+  titleEn: zod.string().max(updateOwnerAdResponseTitleEnMax).nullish(),
+  descriptionEn: zod
+    .string()
+    .max(updateOwnerAdResponseDescriptionEnMax)
+    .nullish(),
   id: zod.number(),
   restaurantId: zod.number(),
   restaurantName: zod.string(),
@@ -2758,7 +2899,13 @@ export const ListAdsQueryParams = zod.object({
   offset: zod.coerce.number().optional(),
 });
 
+export const listAdsResponseTitleEnMax = 100;
+
+export const listAdsResponseDescriptionEnMax = 300;
+
 export const ListAdsResponseItem = zod.object({
+  titleEn: zod.string().max(listAdsResponseTitleEnMax).nullish(),
+  descriptionEn: zod.string().max(listAdsResponseDescriptionEnMax).nullish(),
   id: zod.number(),
   restaurantId: zod.number(),
   cityId: zod.number(),
@@ -2819,8 +2966,17 @@ export const ListAdminAdsQueryParams = zod.object({
     .default(listAdminAdsQueryOffsetDefault),
 });
 
+export const listAdminAdsResponseOneTitleEnMax = 100;
+
+export const listAdminAdsResponseOneDescriptionEnMax = 300;
+
 export const ListAdminAdsResponseItem = zod
   .object({
+    titleEn: zod.string().max(listAdminAdsResponseOneTitleEnMax).nullish(),
+    descriptionEn: zod
+      .string()
+      .max(listAdminAdsResponseOneDescriptionEnMax)
+      .nullish(),
     id: zod.number(),
     restaurantId: zod.number(),
     cityId: zod.number(),
@@ -2856,7 +3012,13 @@ export const ListAdminAdsResponse = zod.array(ListAdminAdsResponseItem);
 /**
  * @summary Create a new ad
  */
+export const createAdBodyTitleEnMax = 100;
+
+export const createAdBodyDescriptionEnMax = 300;
+
 export const CreateAdBody = zod.object({
+  titleEn: zod.string().max(createAdBodyTitleEnMax).nullish(),
+  descriptionEn: zod.string().max(createAdBodyDescriptionEnMax).nullish(),
   restaurantId: zod.number(),
   cityId: zod.number(),
   kind: zod.enum(["restaurant", "cafe"]),
@@ -2875,7 +3037,13 @@ export const UpdateAdParams = zod.object({
   adId: zod.coerce.number(),
 });
 
+export const updateAdBodyTitleEnMax = 100;
+
+export const updateAdBodyDescriptionEnMax = 300;
+
 export const UpdateAdBody = zod.object({
+  titleEn: zod.string().max(updateAdBodyTitleEnMax).nullish(),
+  descriptionEn: zod.string().max(updateAdBodyDescriptionEnMax).nullish(),
   imageUrl: zod.string().optional(),
   title: zod.string().optional(),
   description: zod.string().optional(),
@@ -2886,7 +3054,13 @@ export const UpdateAdBody = zod.object({
   isActive: zod.boolean().optional(),
 });
 
+export const updateAdResponseTitleEnMax = 100;
+
+export const updateAdResponseDescriptionEnMax = 300;
+
 export const UpdateAdResponse = zod.object({
+  titleEn: zod.string().max(updateAdResponseTitleEnMax).nullish(),
+  descriptionEn: zod.string().max(updateAdResponseDescriptionEnMax).nullish(),
   id: zod.number(),
   restaurantId: zod.number(),
   cityId: zod.number(),
@@ -4054,6 +4228,10 @@ export const adminUpdateRestaurantProfileResponseMenuItemsItemIngredientsMax = 1
 
 export const adminUpdateRestaurantProfileResponseMenuItemsItemIngredientsEnMax = 1000;
 
+export const adminUpdateRestaurantProfileResponseAdsItemTitleEnMax = 100;
+
+export const adminUpdateRestaurantProfileResponseAdsItemDescriptionEnMax = 300;
+
 export const AdminUpdateRestaurantProfileResponse = zod.object({
   id: zod.number(),
   name: zod.string(),
@@ -4201,6 +4379,14 @@ export const AdminUpdateRestaurantProfileResponse = zod.object({
   ads: zod
     .array(
       zod.object({
+        titleEn: zod
+          .string()
+          .max(adminUpdateRestaurantProfileResponseAdsItemTitleEnMax)
+          .nullish(),
+        descriptionEn: zod
+          .string()
+          .max(adminUpdateRestaurantProfileResponseAdsItemDescriptionEnMax)
+          .nullish(),
         id: zod.number(),
         restaurantId: zod.number(),
         cityId: zod.number(),
@@ -4347,6 +4533,10 @@ export const getAdminRestaurantFullResponseMenuItemsItemIngredientsMax = 1000;
 
 export const getAdminRestaurantFullResponseMenuItemsItemIngredientsEnMax = 1000;
 
+export const getAdminRestaurantFullResponseAdsItemTitleEnMax = 100;
+
+export const getAdminRestaurantFullResponseAdsItemDescriptionEnMax = 300;
+
 export const GetAdminRestaurantFullResponse = zod.object({
   id: zod.number(),
   name: zod.string(),
@@ -4492,6 +4682,14 @@ export const GetAdminRestaurantFullResponse = zod.object({
   ads: zod
     .array(
       zod.object({
+        titleEn: zod
+          .string()
+          .max(getAdminRestaurantFullResponseAdsItemTitleEnMax)
+          .nullish(),
+        descriptionEn: zod
+          .string()
+          .max(getAdminRestaurantFullResponseAdsItemDescriptionEnMax)
+          .nullish(),
         id: zod.number(),
         restaurantId: zod.number(),
         cityId: zod.number(),
@@ -4730,6 +4928,8 @@ export const updateRestaurantApprovalResponseOnePackagesItemIngredientsMax = 100
 
 export const updateRestaurantApprovalResponseOnePackagesItemIngredientsEnMax = 1000;
 
+export const updateRestaurantApprovalResponseTwoCityEnMax = 100;
+
 export const updateRestaurantApprovalResponseTwoMenuItemsItemNameEnMax = 100;
 
 export const updateRestaurantApprovalResponseTwoMenuItemsItemDescriptionMax = 500;
@@ -4739,6 +4939,10 @@ export const updateRestaurantApprovalResponseTwoMenuItemsItemDescriptionEnMax = 
 export const updateRestaurantApprovalResponseTwoMenuItemsItemIngredientsMax = 1000;
 
 export const updateRestaurantApprovalResponseTwoMenuItemsItemIngredientsEnMax = 1000;
+
+export const updateRestaurantApprovalResponseTwoAdsItemTitleEnMax = 100;
+
+export const updateRestaurantApprovalResponseTwoAdsItemDescriptionEnMax = 300;
 
 export const UpdateRestaurantApprovalResponse = zod
   .object({
@@ -4807,6 +5011,10 @@ export const UpdateRestaurantApprovalResponse = zod
   })
   .and(
     zod.object({
+      cityEn: zod
+        .string()
+        .max(updateRestaurantApprovalResponseTwoCityEnMax)
+        .nullish(),
       email: zod
         .string()
         .nullish()
@@ -4874,6 +5082,14 @@ export const UpdateRestaurantApprovalResponse = zod
       ads: zod
         .array(
           zod.object({
+            titleEn: zod
+              .string()
+              .max(updateRestaurantApprovalResponseTwoAdsItemTitleEnMax)
+              .nullish(),
+            descriptionEn: zod
+              .string()
+              .max(updateRestaurantApprovalResponseTwoAdsItemDescriptionEnMax)
+              .nullish(),
             id: zod.number(),
             restaurantId: zod.number(),
             cityId: zod.number(),
@@ -5463,6 +5679,8 @@ export const updateRestaurantSubscriptionResponseOnePackagesItemIngredientsMax =
 
 export const updateRestaurantSubscriptionResponseOnePackagesItemIngredientsEnMax = 1000;
 
+export const updateRestaurantSubscriptionResponseTwoCityEnMax = 100;
+
 export const updateRestaurantSubscriptionResponseTwoMenuItemsItemNameEnMax = 100;
 
 export const updateRestaurantSubscriptionResponseTwoMenuItemsItemDescriptionMax = 500;
@@ -5472,6 +5690,10 @@ export const updateRestaurantSubscriptionResponseTwoMenuItemsItemDescriptionEnMa
 export const updateRestaurantSubscriptionResponseTwoMenuItemsItemIngredientsMax = 1000;
 
 export const updateRestaurantSubscriptionResponseTwoMenuItemsItemIngredientsEnMax = 1000;
+
+export const updateRestaurantSubscriptionResponseTwoAdsItemTitleEnMax = 100;
+
+export const updateRestaurantSubscriptionResponseTwoAdsItemDescriptionEnMax = 300;
 
 export const UpdateRestaurantSubscriptionResponse = zod
   .object({
@@ -5544,6 +5766,10 @@ export const UpdateRestaurantSubscriptionResponse = zod
   })
   .and(
     zod.object({
+      cityEn: zod
+        .string()
+        .max(updateRestaurantSubscriptionResponseTwoCityEnMax)
+        .nullish(),
       email: zod
         .string()
         .nullish()
@@ -5615,6 +5841,16 @@ export const UpdateRestaurantSubscriptionResponse = zod
       ads: zod
         .array(
           zod.object({
+            titleEn: zod
+              .string()
+              .max(updateRestaurantSubscriptionResponseTwoAdsItemTitleEnMax)
+              .nullish(),
+            descriptionEn: zod
+              .string()
+              .max(
+                updateRestaurantSubscriptionResponseTwoAdsItemDescriptionEnMax,
+              )
+              .nullish(),
             id: zod.number(),
             restaurantId: zod.number(),
             cityId: zod.number(),

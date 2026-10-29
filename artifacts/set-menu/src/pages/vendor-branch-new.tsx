@@ -21,6 +21,7 @@ type Form = {
   summary: string; summaryEn: string;
   cuisineType: string; cuisineTypeEn: string;
   cityId: string;
+  cityEn: string;
   kind: "restaurant" | "cafe";
   phone: string;
   email: string;
@@ -31,12 +32,12 @@ type Form = {
 
 const EMPTY: Form = {
   name: "", nameEn: "", summary: "", summaryEn: "", cuisineType: "", cuisineTypeEn: "",
-  cityId: "", kind: "restaurant", phone: "", email: "",
+  cityId: "", cityEn: "", kind: "restaurant", phone: "", email: "",
   googleMapsUrl: "", commercialRegName: "", commercialRegNumber: "",
 };
 
 export default function VendorBranchNewPage() {
-  const { t } = useLanguage();
+  const { t, language, direction } = useLanguage();
   const [, navigate] = useLocation();
   const { setActiveBranchId, refetch } = useAuth();
   const queryClient = useQueryClient();
@@ -96,6 +97,7 @@ export default function VendorBranchNewPage() {
           cuisineType: opt(form.cuisineType),
           cuisineTypeEn: opt(form.cuisineTypeEn) ?? null,
           cityId: parseInt(form.cityId, 10),
+          cityEn: opt(form.cityEn) ?? null,
           kind: form.kind,
           phone: form.phone.trim().replace(/\s/g, ""),
           email: opt(form.email) ?? null,
@@ -128,7 +130,7 @@ export default function VendorBranchNewPage() {
   const busy = createBranch.isPending || createBranch.isSuccess;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 pb-28 space-y-6" dir="rtl">
+    <div className="max-w-4xl mx-auto px-4 py-8 pb-28 space-y-6" dir={direction}>
       <div className="space-y-3">
         <Link href="/vendor" data-testid="link-back-vendor" className="inline-flex items-center gap-1.5 text-sm font-bold text-muted-foreground hover:text-foreground transition-colors">
           <ArrowRight className="h-4 w-4" /> اللوحة الرئيسية
@@ -187,17 +189,22 @@ export default function VendorBranchNewPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="font-bold text-sm">{t("branch.city")} <span className="text-destructive">*</span></Label>
-              <Select value={form.cityId} onValueChange={(v) => set("cityId", v)} disabled={citiesLoading}>
+              <Select value={form.cityId} onValueChange={(v) => setForm((f) => ({ ...f, cityId: v, cityEn: "" }))} disabled={citiesLoading}>
                 <SelectTrigger data-testid="select-city" className={cn("rounded-xl h-12 border-2", errors.cityId && "border-red-500")}>
                   <SelectValue placeholder={citiesLoading ? t("جاري التحميل...") : t("branch.selectCity")} />
                 </SelectTrigger>
                 <SelectContent>
                   {cities?.filter((c) => c.isActive).map((c) => (
-                    <SelectItem key={c.id} value={String(c.id)}>{c.nameAr}</SelectItem>
+                    <SelectItem key={c.id} value={String(c.id)}><span data-no-translate>{language === "en" ? c.nameEn || c.nameAr : c.nameAr}</span></SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               {errText("cityId")}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="new-branch-city-en" className="font-bold text-sm">{t("المدينة بالإنجليزية")}</Label>
+              <Input id="new-branch-city-en" data-testid="input-new-branch-city-en" dir="ltr" lang="en" maxLength={100} value={form.cityEn} onChange={(e) => set("cityEn", e.target.value)} placeholder={cities?.find((c) => String(c.id) === form.cityId)?.nameEn || "City (English)"} className={inputCls} />
+              <p className="text-xs text-muted-foreground">{t("اختياري — يُستخدم اسم المدينة المعتمد عند تركه فارغاً")}</p>
             </div>
             <div className="space-y-1.5">
               <Label className="font-bold text-sm">{t("branch.contactNumber")} / WhatsApp <span className="text-destructive">*</span></Label>

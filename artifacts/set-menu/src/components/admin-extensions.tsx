@@ -590,7 +590,7 @@ export function AuditTab() {
             placeholder="ID المنشأة..."
             className="h-9 px-3 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 w-28"
             dir="ltr"
-            type="number"
+            type="text" inputMode="decimal" lang="en"
           />
           <input
             type="date"
@@ -1739,7 +1739,7 @@ export function CitiesTab() {
           <input value={countryForm.nameEn} onChange={(e) => setCountryForm({ ...countryForm, nameEn: e.target.value })} placeholder="Country name" maxLength={100} dir="ltr" className="h-10 px-3 rounded-xl border bg-background text-sm" />
           <input value={countryForm.currencyCode} onChange={(e) => setCountryForm({ ...countryForm, currencyCode: e.target.value })} placeholder="SAR" maxLength={3} dir="ltr" className="h-10 px-3 rounded-xl border bg-background text-sm" />
           <input value={countryForm.currencySymbol} onChange={(e) => setCountryForm({ ...countryForm, currencySymbol: e.target.value })} placeholder="ر.س" maxLength={10} className="h-10 px-3 rounded-xl border bg-background text-sm" />
-          <input value={countryForm.fallbackRateFromUsd} onChange={(e) => setCountryForm({ ...countryForm, fallbackRateFromUsd: e.target.value })} placeholder="سعر الدولار" type="number" min="0.0001" step="0.0001" dir="ltr" className="h-10 px-3 rounded-xl border bg-background text-sm" />
+          <input value={countryForm.fallbackRateFromUsd} onChange={(e) => setCountryForm({ ...countryForm, fallbackRateFromUsd: e.target.value })} placeholder="سعر الدولار" type="text" inputMode="decimal" lang="en" min="0.0001" step="0.0001" dir="ltr" className="h-10 px-3 rounded-xl border bg-background text-sm" />
         </div>
         <button onClick={handleCreateCountry} disabled={createCountryMut.isPending} className="h-9 px-5 bg-primary text-primary-foreground rounded-xl text-sm font-black flex items-center gap-2 disabled:opacity-60">
           <Plus className="h-4 w-4" /> إضافة دولة

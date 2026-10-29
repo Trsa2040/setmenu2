@@ -3627,6 +3627,8 @@ components:
     OwnerAdItem:
       type: object
       properties:
+        titleEn: { type: string, nullable: true, maxLength: 100 }
+        descriptionEn: { type: string, nullable: true, maxLength: 300 }
         id:
           type: integer
         restaurantId:
@@ -3705,6 +3707,8 @@ components:
     Ad:
       type: object
       properties:
+        titleEn: { type: string, nullable: true, maxLength: 100 }
+        descriptionEn: { type: string, nullable: true, maxLength: 300 }
         id:
           type: integer
         restaurantId:
@@ -3764,6 +3768,8 @@ components:
     CreateAdRequest:
       type: object
       properties:
+        titleEn: { type: string, nullable: true, maxLength: 100 }
+        descriptionEn: { type: string, nullable: true, maxLength: 300 }
         restaurantId:
           type: integer
         cityId:
@@ -3788,6 +3794,8 @@ components:
     CreateOwnerAdRequest:
       type: object
       properties:
+        titleEn: { type: string, nullable: true, maxLength: 100 }
+        descriptionEn: { type: string, nullable: true, maxLength: 300 }
         imageUrl:
           type: string
         title:
@@ -3807,6 +3815,8 @@ components:
     UpdateAdRequest:
       type: object
       properties:
+        titleEn: { type: string, nullable: true, maxLength: 100 }
+        descriptionEn: { type: string, nullable: true, maxLength: 300 }
         imageUrl:
           type: string
         title:
@@ -4038,6 +4048,7 @@ components:
     BranchSummary:
       type: object
       properties:
+        cityEn: { type: string, nullable: true, maxLength: 100 }
         nameEn: { type: string, nullable: true }
         summaryEn: { type: string, nullable: true }
         cuisineTypeEn: { type: string, nullable: true }
@@ -4105,6 +4116,7 @@ components:
     OwnerBranchDetail:
       type: object
       properties:
+        cityEn: { type: string, nullable: true, maxLength: 100 }
         nameEn: { type: string, nullable: true }
         summaryEn: { type: string, nullable: true }
         cuisineTypeEn: { type: string, nullable: true }
@@ -4221,6 +4233,7 @@ components:
     UpdateOwnerBranchProfileRequest:
       type: object
       properties:
+        cityEn: { type: string, nullable: true, maxLength: 100 }
         nameEn: { type: string, nullable: true, maxLength: 100 }
         summaryEn: { type: string, nullable: true, maxLength: 500 }
         cuisineTypeEn: { type: string, nullable: true, maxLength: 100 }
@@ -4515,6 +4528,7 @@ components:
     CreateBranchRequest:
       type: object
       properties:
+        cityEn: { type: string, nullable: true, maxLength: 100 }
         nameEn: { type: string, nullable: true, maxLength: 100 }
         summaryEn: { type: string, nullable: true, maxLength: 500 }
         cuisineTypeEn: { type: string, nullable: true, maxLength: 100 }
@@ -4619,6 +4633,7 @@ components:
         - $ref: "#/components/schemas/RestaurantCard"
         - type: object
           properties:
+            cityEn: { type: string, nullable: true, maxLength: 100 }
             email:
               type: ["string", "null"]
               description: Branch contact email displayed to visitors; not the owner account login.
