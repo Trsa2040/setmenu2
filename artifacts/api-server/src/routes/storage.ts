@@ -1,7 +1,7 @@
 import { Router, raw as rawBody, type IRouter, type Request, type Response } from "express";
 import { Readable } from "stream";
-import { and, eq, or } from "drizzle-orm";
-import { adminAccountsTable, db, ownerAccountsTable, restaurantsTable, visitorReportsTable } from "@workspace/db";
+import { and, eq, or, sql } from "drizzle-orm";
+import { adminAccountsTable, db, ownerAccountsTable, ownerProfileReviewsTable, restaurantsTable, visitorReportsTable } from "@workspace/db";
 import { ObjectStorageService, ObjectNotFoundError, detectSafeImageType } from "../lib/objectStorage";
 import {
   canAccessCommercialRegisterUpload,
@@ -196,7 +196,7 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
     const privateCommercialRegisterUpload = isPrivateCommercialRegisterUpload(
       objectMetadata.metadata,
     );
-    const [[reportReference], [sensitiveRestaurantReference], [sensitiveOwnerReference]] = await Promise.all([
+    const [[reportReference], [sensitiveRestaurantReference], [sensitiveOwnerReference], [reviewReference]] = await Promise.all([
       db.select({ id: visitorReportsTable.id })
         .from(visitorReportsTable)
         .where(eq(visitorReportsTable.imageUrl, apiPath))
@@ -214,10 +214,17 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
         .from(ownerAccountsTable)
         .where(eq(ownerAccountsTable.commercialRegFileUrl, apiPath))
         .limit(1),
+      db.select({ ownerAccountId: ownerProfileReviewsTable.ownerId })
+        .from(ownerProfileReviewsTable)
+        .where(or(
+          sql`${ownerProfileReviewsTable.changes}->>'commercialRegFileUrl' = ${apiPath}`,
+          sql`${ownerProfileReviewsTable.previous}->>'commercialRegFileUrl' = ${apiPath}`,
+        ))
+        .limit(1),
     ]);
 
     const isBoundSensitiveObject = Boolean(
-      reportReference || sensitiveRestaurantReference || sensitiveOwnerReference,
+      reportReference || sensitiveRestaurantReference || sensitiveOwnerReference || reviewReference,
     );
     if (isBoundSensitiveObject || privateCommercialRegisterUpload) {
       const adminId = isBoundSensitiveObject ? req.session.adminAccountId : undefined;
@@ -232,7 +239,8 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
         req.session.ownerAccountId &&
         (
           req.session.ownerAccountId === sensitiveRestaurantReference?.ownerAccountId ||
-          req.session.ownerAccountId === sensitiveOwnerReference?.ownerAccountId
+          req.session.ownerAccountId === sensitiveOwnerReference?.ownerAccountId ||
+          req.session.ownerAccountId === reviewReference?.ownerAccountId
         ),
       );
       const [activeOwner] = isOwningAccount

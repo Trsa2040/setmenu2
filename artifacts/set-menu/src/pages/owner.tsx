@@ -12,6 +12,8 @@ import {
   useCreateOwnerBranch,
   useListOwnerBranches,
   useGetOwnerProfile,
+  getGetOwnerProfileQueryKey,
+  useMarkAllMessagesRead,
   useUpdateOwnerProfile,
   useRequestBranchApproval,
   useUpdateOwnBranchSubscription,
@@ -46,6 +48,8 @@ import {
   type OwnerAdItem,
 } from "@workspace/api-client-react";
 import { PasswordStrengthBar } from "@/components/admin-extensions";
+import { BranchAdsManager } from "@/components/branch-ads-manager";
+import { branchAdsQueryKey } from "@/lib/branch-ads-query";
 import { CurrencyPriceInput, PricingCurrencyControl } from "@/components/currency-price-input";
 import { useCurrency } from "@/lib/currency-context";
 import { checkPasswordStrength } from "@/components/admin-constants";
@@ -85,7 +89,7 @@ import { apiErrorMessage, branchName, emptyToNull, noTranslate, type Localizable
 import { vendorDate, subscriptionDaysLeft, remainingDaysLabel } from "@/lib/vendor-format";
 import { syncSubscriptionCache, type SubscriptionSnapshot } from "@/lib/subscription-cache";
 import { useLanguage } from "@/lib/i18n";
-import { InvoicesCenter, BillingPreferencesPanel, DaysInput } from "@/components/vendor-billing";
+import { InvoicesCenter, DaysInput } from "@/components/vendor-billing";
 import { normalizeDigits, parseDays } from "@/lib/billing-format";
 
 /* ─── Meal type metadata ─── */
@@ -239,7 +243,9 @@ function MainAccountDashboard({
   onAddBranch: () => void;
   onBranchesChanged: () => void;
 }) {
-  const { data: profile, error: profileError, refetch: refetchProfile } = useGetOwnerProfile();
+  const { data: profile, error: profileError, refetch: refetchProfile } = useGetOwnerProfile({
+    query: { queryKey: getGetOwnerProfileQueryKey(), refetchInterval: 15_000, refetchOnWindowFocus: true },
+  });
   const { language } = useLanguage();
   const updateProfile = useUpdateOwnerProfile();
   const deleteOwnerBranchMut = useDeleteOwnerBranch();
@@ -276,6 +282,7 @@ function MainAccountDashboard({
   const [adEditForm, setAdEditForm] = useState<{ title: string; description: string }>({ title: "", description: "" });
   const ownerQueryClient = useQueryClient();
   const markRead = useMarkMessageRead();
+  const markAllRead = useMarkAllMessagesRead();
   const sendOwnerMessage = useSendOwnerMessage();
   const unreadCount = messages.filter((m) => !m.isRead).length;
 
@@ -308,6 +315,7 @@ function MainAccountDashboard({
   }, []);
 
   const [editOpen, setEditOpen] = useState(false);
+  const [accountDocumentUploading, setAccountDocumentUploading] = useState(false);
   const [editForm, setEditForm] = useState({ name: "", phone: "", vatNumber: "", commercialRegNumber: "", commercialRegFileUrl: "" });
   const [showChangePwd, setShowChangePwd] = useState(false);
 
@@ -322,12 +330,13 @@ function MainAccountDashboard({
     s === "draft" ? "مسودة" : s === "approved" ? "معتمد" : s === "rejected" ? "مرفوض" : "قيد المراجعة";
 
   const openEdit = () => {
+    const pending = profile?.profileReview?.status === "pending" ? profile.profileReview.changes : {};
     setEditForm({
-      name: profile?.name ?? "",
-      phone: profile?.phone ?? "",
-      vatNumber: profile?.vatNumber ?? "",
-      commercialRegNumber: profile?.commercialRegNumber ?? "",
-      commercialRegFileUrl: profile?.commercialRegFileUrl ?? "",
+      name: pending.name ?? profile?.name ?? "",
+      phone: "phone" in pending ? pending.phone ?? "" : profile?.phone ?? "",
+      vatNumber: "vatNumber" in pending ? pending.vatNumber ?? "" : profile?.vatNumber ?? "",
+      commercialRegNumber: "commercialRegNumber" in pending ? pending.commercialRegNumber ?? "" : profile?.commercialRegNumber ?? "",
+      commercialRegFileUrl: "commercialRegFileUrl" in pending ? pending.commercialRegFileUrl ?? "" : profile?.commercialRegFileUrl ?? "",
     });
     setEditOpen(true);
   };
@@ -352,25 +361,37 @@ function MainAccountDashboard({
       {
         data: {
           name: trimmedName,
-          phone: trimmedPhone || undefined,
-          vatNumber: trimmedVat || undefined,
-          commercialRegNumber: trimmedCrn || undefined,
-          commercialRegFileUrl: editForm.commercialRegFileUrl || undefined,
+          phone: trimmedPhone,
+          vatNumber: trimmedVat,
+          commercialRegNumber: trimmedCrn,
+          commercialRegFileUrl: editForm.commercialRegFileUrl,
         }
       },
       {
-        onSuccess: () => {
-          toast({ title: "تم الحفظ ✓" });
+        onSuccess: (data) => {
+          toast({ title: language === "en" ? "Saved" : "تم الحفظ",
+            description: data.profileReview?.status === "pending"
+              ? language === "en" ? "Your changes are pending Super Admin approval." : "تعديلاتك قيد الموافقة من الإدارة المركزية."
+              : language === "en" ? "No new changes." : "لا توجد تعديلات جديدة." });
           setEditOpen(false);
           void refetchProfile();
         },
-        onError: () => toast({ variant: "destructive", title: "خطأ في الحفظ" }),
+        onError: (err) => toast({ variant: "destructive", title: language === "en" ? "Could not save" : "تعذر الحفظ", description: apiErrorMessage(err, language === "en" ? "Please try again." : "يرجى المحاولة مجدداً.") }),
       }
     );
   };
 
   return (
     <div className="space-y-6 pb-24" dir="rtl">
+      {profile?.profileReview && (
+        <div className="rounded-2xl border p-4 bg-muted/30 text-sm" data-testid="profile-review-status" data-no-translate>
+          {profile.profileReview.status === "pending"
+            ? language === "en" ? "Account changes pending approval. Approved details remain in effect until review." : "تعديلات الحساب قيد الموافقة. تبقى البيانات المعتمدة سارية حتى مراجعتها."
+            : profile.profileReview.status === "approved"
+              ? language === "en" ? "Your account changes were approved." : "تمت الموافقة على تعديلات حسابك."
+              : language === "en" ? "Your account changes were rejected. You can edit and resubmit." : "تم رفض تعديلات الحساب. يمكنك تعديل الطلب وإرساله مجدداً."}
+        </div>
+      )}
       {/* ── Deactivated Banner ── */}
       {isDeactivated && (
         <div className="rounded-2xl bg-red-50 border border-red-200 px-5 py-4 flex items-start gap-3">
@@ -655,7 +676,7 @@ function MainAccountDashboard({
               <Edit3 className="h-5 w-5 text-primary" /> تعديل بيانات الحساب
             </DialogTitle>
             <DialogDescription className="text-muted-foreground text-sm">
-              يمكنك تعديل بيانات الحساب والسجل التجاري
+              {language === "en" ? "Changes are submitted to Super Admin for approval before taking effect." : "تُرسل تعديلات الحساب والسجل التجاري للإدارة المركزية للموافقة قبل تطبيقها."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 mt-2 max-h-[65dvh] overflow-y-auto pl-1">
@@ -682,16 +703,17 @@ function MainAccountDashboard({
                   className="rounded-xl h-11 border-2 focus-visible:ring-primary" dir="ltr" placeholder="XXXXXXXXXX (10 أرقام)" maxLength={10} />
               </div>
               <div className="space-y-1.5">
-                <Label className="font-bold text-sm">صورة السجل التجاري</Label>
-                <ImageUploadButton
+                <Label className="font-bold text-sm">{language === "en" ? "Commercial Register (PDF)" : "ملف السجل التجاري (PDF)"}</Label>
+                <DocumentUploadButton
                   purpose="commercial_register"
-                  existingUrl={editForm.commercialRegFileUrl || undefined}
+                  existingUrl={editForm.commercialRegFileUrl}
+                  onUploadingChange={setAccountDocumentUploading}
                   onUploaded={(url: string) => setEditForm((f) => ({ ...f, commercialRegFileUrl: url }))}
                   onRemove={() => setEditForm((f) => ({ ...f, commercialRegFileUrl: "" }))}
                 />
               </div>
             </div>
-            <Button onClick={handleSaveProfile} disabled={updateProfile.isPending || !editForm.name.trim()}
+            <Button onClick={handleSaveProfile} disabled={updateProfile.isPending || accountDocumentUploading || !editForm.name.trim()}
               className="w-full h-11 rounded-xl font-bold gap-2">
               {updateProfile.isPending
                 ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الحفظ...</>
@@ -753,10 +775,14 @@ function MainAccountDashboard({
                 {unreadCount > 0 && (
                   <button
                     onClick={() => {
-                      const unread = messages.filter((m) => !m.isRead);
-                      Promise.all(
-                        unread.map((m) => markRead.mutateAsync({ messageId: m.id }))
-                      ).then(() => void refetchMessages()).catch(() => {});
+                      markAllRead.mutate({ params: undefined }, {
+                        onSuccess: () => {
+                          ownerQueryClient.setQueryData(getListOwnerMessagesQueryKey(), messages.map((m) => ({ ...m, isRead: true })));
+                          void ownerQueryClient.invalidateQueries({ queryKey: getGetOwnerProfileQueryKey() });
+                          void refetchMessages();
+                        },
+                        onError: (err) => toast({ variant: "destructive", title: language === "en" ? "Could not mark as read" : "تعذر تسجيل القراءة", description: apiErrorMessage(err, "") }),
+                      });
                     }}
                     disabled={markRead.isPending}
                     className="h-9 px-3 rounded-xl border text-xs font-bold text-muted-foreground hover:bg-muted transition-colors disabled:opacity-50 whitespace-nowrap"
@@ -824,7 +850,7 @@ function MainAccountDashboard({
                             void ownerQueryClient.invalidateQueries({ queryKey: getListOwnerSentMessagesQueryKey() });
                             setInboxTab("sent");
                           },
-                          onError: () => toast({ variant: "destructive", title: "خطأ في الإرسال" }),
+                          onError: (err) => toast({ variant: "destructive", title: language === "en" ? "Send failed" : "خطأ في الإرسال", description: apiErrorMessage(err, "") }),
                         }
                       );
                     }}
@@ -854,7 +880,13 @@ function MainAccountDashboard({
                       if (!msg.isRead && !markRead.isPending) {
                         markRead.mutate(
                           { messageId: msg.id },
-                          { onSuccess: () => { void refetchMessages(); } }
+                          { onSuccess: (updated) => {
+                              ownerQueryClient.setQueryData(getListOwnerMessagesQueryKey(), messages.map((m) => m.id === updated.id ? updated : m));
+                              void ownerQueryClient.invalidateQueries({ queryKey: getGetOwnerProfileQueryKey() });
+                              void refetchMessages();
+                            },
+                            onError: (err) => toast({ variant: "destructive", title: language === "en" ? "Could not mark as read" : "تعذر تسجيل القراءة", description: apiErrorMessage(err, "") }),
+                          }
                         );
                       }
                     }}
@@ -877,6 +909,7 @@ function MainAccountDashboard({
                       <Building2 className="h-3 w-3 text-muted-foreground/50" />
                       <span className="text-xs text-muted-foreground">{msg.restaurantName}</span>
                       {!msg.isRead && <span className="text-[10px] text-primary font-bold mr-auto">اضغط للقراءة</span>}
+                      {msg.isRead && <span className="text-[10px] text-emerald-600 font-bold ms-auto" data-no-translate>{language === "en" ? "Read" : "تمت القراءة"}</span>}
                     </div>
                   </div>
                 ))
@@ -1157,8 +1190,9 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
       },
       {
         onSuccess: () => {
-          toast({ title: "تم إرسال الإعلان ✓", description: "سيظهر الإعلان بعد مراجعة الإدارة وتفعيله" });
+          toast({ title: "تم إرسال الإعلان", description: "سيظهر الإعلان بعد مراجعة الإدارة وتفعيله" });
           void queryClient.invalidateQueries({ queryKey: getListOwnerAdsQueryKey() });
+          void queryClient.invalidateQueries({ queryKey: branchAdsQueryKey(branchId) });
           setOpen(false);
           resetForm();
           onSuccess?.();
@@ -1310,7 +1344,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   const { data: branchBilling } = useGetOwnerBranchBilling(restaurantId, {
     query: { queryKey: getGetOwnerBranchBillingQueryKey(restaurantId), enabled: restaurantId > 0, staleTime: 30_000, refetchInterval: 30_000, refetchOnWindowFocus: true },
   });
-  const [billingPrefsOpen, setBillingPrefsOpen] = useState(false);
+  const [billingPrefsOpen, setBillingPrefsOpen] = useState(true);
   const [selectedSubscriptionDays, setSelectedSubscriptionDays] = useState<{ branchId: number; text: string }>({ branchId: 0, text: "" });
   const nextBillingMode: "monthly_auto" | "custom_days" = branchBilling?.mode ?? "monthly_auto";
   const subscriptionDaysText = selectedSubscriptionDays.branchId === restaurantId
@@ -1381,15 +1415,18 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   const regDocsUploading = crDocUploading || licenseDocUploading;
   const [profileErrors, setProfileErrors] = useState<Record<string, boolean>>({});
   const isInit = useRef(false);
+  const logoRemovedRef = useRef(false);
 
   // Reset init flag when the active branch changes so the new branch data is picked up
   useEffect(() => {
     isInit.current = false;
+    logoRemovedRef.current = false;
   }, [restaurantId]);
 
   // Initialize profile form from server data once (and whenever restaurantId changes)
   useEffect(() => {
-    if (restaurant && !isInit.current) {
+    // Only hydrate from data that belongs to the active branch (avoids stale/wrong-branch cache wiping the logo).
+    if (restaurant && restaurant.id === restaurantId && !isInit.current) {
       setProfileForm({
         name: restaurant.name || "",
         nameEn: (restaurant as LocalizableBranch).nameEn || "",
@@ -1409,8 +1446,12 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
       setEditCrFileUrl(restaurant.commercialRegImageUrl || "");
       setEditShopLicenseUrl(restaurant.shopLicenseImageUrl || "");
       isInit.current = true;
+    } else if (restaurant && restaurant.id === restaurantId && isInit.current && restaurant.logoUrl) {
+      // Never let a later refetch leave the form without a logo the server still has,
+      // unless the owner explicitly removed it in this session.
+      setLogoUrl((cur) => (cur || logoRemovedRef.current ? cur : restaurant.logoUrl || ""));
     }
-  }, [restaurant]);
+  }, [restaurant, restaurantId]);
 
   const handleLogout = async () => {
     await logout();
@@ -1503,7 +1544,8 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
         phone: trimmedPhone || undefined,
         email: profileForm.email.trim().toLowerCase() || null,
         googleMapsUrl: trimmedMap || undefined,
-        logoUrl: logoUrl.trim(),
+        // Only an explicit removal may clear the logo; otherwise omit to preserve.
+        ...(logoUrl.trim() ? { logoUrl: logoUrl.trim() } : logoRemovedRef.current ? { logoUrl: "" } : {}),
         // Empty string clears the document; omitting would preserve it.
         commercialRegImageUrl: editCrFileUrl,
         shopLicenseImageUrl: editShopLicenseUrl,
@@ -1733,8 +1775,8 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
 
       {/* ── Step 1: Confirm subscription request ── */}
       {billingPrefsOpen && restaurantId > 0 && (
-        <div className="animate-in fade-in slide-in-from-top-2 duration-200">
-          <BillingPreferencesPanel branchId={restaurantId} />
+        <div className="animate-in fade-in slide-in-from-top-2 duration-200 space-y-4">
+          <InvoicesCenter key={restaurantId} branches={(user?.branches ?? []).filter((branch) => branch.id === restaurantId)} />
         </div>
       )}
 
@@ -2004,7 +2046,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
 
   /* ── Normal dashboard ── */
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 pb-20 md:pb-0">
+    <div className="space-y-8 animate-in fade-in duration-500 pb-28">
       {draftBanner}
       <div data-testid="card-add-ad" className="rounded-[1.5rem] border-2 border-primary/15 bg-card px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-4">
         <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -2023,6 +2065,14 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
           trigger={
             <Button data-testid="button-add-ad" disabled={isNotApproved} className="w-full sm:w-auto h-12 px-6 rounded-xl font-black text-base gap-2 shadow-md shadow-primary/20 disabled:opacity-50 disabled:cursor-not-allowed">
               <Megaphone className="h-5 w-5" /> {t("ads.add")}
+            </Button>
+          }
+        />
+        <BranchAdsManager
+          branchId={restaurantId}
+          trigger={
+            <Button variant="outline" data-testid="button-my-ads" className="w-full sm:w-auto h-12 px-6 rounded-xl font-black text-base gap-2 border-2 border-primary/30 text-primary hover:bg-primary/5">
+              <ClipboardList className="h-5 w-5" /> {t("ads.mine")}
             </Button>
           }
         />
@@ -2186,7 +2236,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
             <FormSection index="03" title={t("branch.legalDocuments")}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="flex items-center gap-4">
-                  <ImageUploadButton onUploaded={(url) => setLogoUrl(url)} existingUrl={logoUrl} onRemove={() => setLogoUrl("")} label="رفع" compact fit="contain" aspectRatio={1} maxWidth={500} maxHeight={500} />
+                  <ImageUploadButton onUploaded={(url) => { logoRemovedRef.current = false; setLogoUrl(url); }} existingUrl={logoUrl} onRemove={() => { logoRemovedRef.current = true; setLogoUrl(""); }} label="رفع" compact fit="contain" aspectRatio={1} maxWidth={500} maxHeight={500} />
                   <div>
                     <p className={cn("font-bold text-sm", profileErrors.logo && "text-destructive")}>{t("الشعار")} <span className="text-destructive">*</span></p>
                     {profileErrors.logo && <p role="alert" className="text-xs text-destructive">{t("يرجى رفع شعار الفرع قبل حفظ البيانات.")}</p>}
@@ -2208,7 +2258,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               </div>
             </FormSection>
 
-            <div className="sticky bottom-4 z-20 rounded-2xl border bg-background/95 backdrop-blur shadow-lg p-3 flex items-center justify-between gap-3">
+            <div className="sticky bottom-4 z-20 rounded-2xl border bg-background/95 backdrop-blur shadow-lg p-3 pe-24 flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground hidden sm:block">احفظ الأقسام أعلاه معاً. صور المكان تُحفظ من قسمها مباشرة.</p>
               <Button onClick={handleProfileSave} disabled={updateBranchProfile.isPending || regDocsUploading} data-testid="button-save-branch"
                 className="rounded-xl h-11 px-8 font-bold gap-2 w-full sm:w-auto">
@@ -2381,27 +2431,93 @@ function AnalyticsOverviewTab({ restaurantId, analytics }: { restaurantId: numbe
   );
 }
 
-function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; packages: MealPackage[]; kind: string }) {
+function AddPackageForm({ restaurantId, mealType, label, onDone }: { restaurantId: number; mealType: string; label: string; onDone: () => void }) {
+  const { t, language } = useLanguage();
+  const en = language === "en";
   const { country } = useCurrency();
   const queryClient = useQueryClient();
   const createPackage = useCreateMealPackage();
   const { toast } = useToast();
+  const [title, setTitle] = useState("");
+  const [titleEn, setTitleEn] = useState("");
+  const [price, setPrice] = useState("");
+  const [currency, setCurrency] = useState(country.currencyCode);
+  const [ingredients, setIngredients] = useState("");
+  const [ingredientsEn, setIngredientsEn] = useState("");
+  const [tried, setTried] = useState(false);
+  const parsed = Number(price);
+  const priceOk = price !== "" && Number.isFinite(parsed) && parsed > 0 && parsed <= 99999;
 
-  const mealTypes = MEAL_TYPES_BY_KIND[kind] ?? MEAL_TYPES_BY_KIND.restaurant;
-
-  const handleAdd = (mealType: string) => {
-    const meta = MEAL_TYPE_META[mealType] || { label: mealType };
+  const submit = () => {
+    setTried(true);
+    const missing: string[] = [];
+    if (!title.trim()) missing.push(t("packages.name"));
+    if (!priceOk) missing.push(`${t("menu.price")} (0 – 99999 ${currency})`);
+    if (!ingredients.trim()) missing.push(t("packages.ingredients"));
+    if (missing.length) {
+      toast({ variant: "destructive", title: t("يرجى إكمال الحقول الإلزامية"), description: missing.join(" • ") });
+      return;
+    }
     createPackage.mutate(
-      { restaurantId, data: { mealType: mealType as MealType, title: meta.label, price: 0, currencyCode: country.currencyCode, shortDescription: "", imageUrl: "", isActive: false } },
+      { restaurantId, data: { mealType: mealType as MealType, title: title.trim(), titleEn: emptyToNull(titleEn), price: parsed, currencyCode: currency, shortDescription: "", ingredients: ingredients.trim(), ingredientsEn: emptyToNull(ingredientsEn), imageUrl: "", isActive: false } },
       {
         onSuccess: () => {
           void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
-          toast({ title: "تمت الإضافة ✓", description: `تمت إضافة بكيج ${meta.label} جديد` });
+          toast({ title: en ? "Package added" : "تمت إضافة الباقة", description: en ? "Upload an image, then make it available." : "ارفع صورة ثم فعّل الباقة لتظهر للزوار." });
+          onDone();
         },
-        onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل إنشاء البكيج" }),
+        onError: (err) => toast({ variant: "destructive", title: t("خطأ"), description: apiErrorMessage(err, en ? "Could not create package" : "تعذّر إنشاء الباقة") }),
       }
     );
   };
+
+  return (
+    <div className="flex justify-center" data-testid={`form-add-package-${mealType}`}>
+      <Card className="w-full max-w-xl rounded-[1.5rem] border-2 border-primary/25 shadow-md animate-in fade-in slide-in-from-top-2 duration-200">
+        <CardContent className="p-5 space-y-4">
+          <p className="font-black text-base text-center">{t("packages.add")} <span className="text-muted-foreground font-bold">· {label}</span></p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="font-bold text-xs text-muted-foreground">{t("packages.name")} <span className="text-destructive">*</span></Label>
+              <Input data-testid={`input-new-package-title-${mealType}`} value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} placeholder={label}
+                className={cn("rounded-xl h-10 border-2 font-bold", tried && !title.trim() && "border-destructive/60")} />
+            </div>
+            <div className="space-y-1">
+              <Label className="font-bold text-xs text-muted-foreground" {...noTranslate}>Name (English, optional)</Label>
+              <Input data-testid={`input-new-package-title-en-${mealType}`} dir="ltr" value={titleEn} maxLength={100} onChange={(e) => setTitleEn(e.target.value)} className="rounded-xl h-10 border-2" {...noTranslate} />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <Label className="font-bold text-xs text-muted-foreground">{t("menu.price")} <span className="text-destructive">*</span></Label>
+              <CurrencyPriceInput data-testid={`input-new-package-price-${mealType}`} value={price} currencyCode={currency}
+                onValueChange={(v, c) => { setPrice(v); setCurrency(c); }}
+                className={cn("rounded-xl h-10 border-2 font-bold", tried && !priceOk && "border-destructive/60")} placeholder="0" />
+            </div>
+            <div className="space-y-1">
+              <Label className="font-bold text-xs text-muted-foreground">{t("packages.ingredients")} <span className="text-destructive">*</span></Label>
+              <Textarea data-testid={`input-new-package-ingredients-${mealType}`} value={ingredients} maxLength={1000} onChange={(e) => setIngredients(e.target.value)} placeholder="مثال: أرز، دجاج، سلطة، مشروب"
+                className={cn("rounded-xl min-h-[72px] border-2 resize-none text-sm", tried && !ingredients.trim() && "border-destructive/60")} />
+            </div>
+            <div className="space-y-1">
+              <Label className="font-bold text-xs text-muted-foreground" {...noTranslate}>Ingredients (English, optional)</Label>
+              <Textarea data-testid={`input-new-package-ingredients-en-${mealType}`} dir="ltr" value={ingredientsEn} maxLength={1000} onChange={(e) => setIngredientsEn(e.target.value)} className="rounded-xl min-h-[72px] border-2 resize-none text-sm" {...noTranslate} />
+            </div>
+          </div>
+          <div className="flex justify-center gap-2">
+            <Button data-testid={`button-submit-package-${mealType}`} onClick={submit} disabled={createPackage.isPending} className="rounded-xl h-10 px-6 font-bold gap-1.5">
+              {createPackage.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{t("packages.add")}
+            </Button>
+            <Button variant="outline" onClick={onDone} disabled={createPackage.isPending} className="rounded-xl h-10 px-6 font-bold">{en ? "Cancel" : "إلغاء"}</Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; packages: MealPackage[]; kind: string }) {
+  const { t, language } = useLanguage();
+  const [addingType, setAddingType] = useState<string | null>(null);
+  const mealTypes = MEAL_TYPES_BY_KIND[kind] ?? MEAL_TYPES_BY_KIND.restaurant;
 
   return (
     <div className="space-y-8">
@@ -2409,40 +2525,38 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
       {mealTypes.map((mealType) => {
         const meta = MEAL_TYPE_META[mealType] || { label: mealType, color: "bg-muted text-foreground" };
         const group = packages.filter((p) => p.mealType === mealType);
+        const adding = addingType === mealType;
 
         return (
           <div key={mealType} className="space-y-4">
-            {/* Group header */}
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-3">
                 <span className={cn("text-xs font-bold px-3 py-1.5 rounded-full", meta.color)}>{meta.label}</span>
-                <h3 className="font-black text-base">{meta.label}</h3>
-                <Badge variant="secondary" className="text-xs font-bold rounded-full">{group.length} بكيج</Badge>
+                <Badge variant="secondary" className="text-xs font-bold rounded-full">
+                  <span dir="ltr" data-no-translate>{group.length}</span>&nbsp;{language === "en" ? (group.length === 1 ? "package" : "packages") : "باقة"}
+                </Badge>
               </div>
-              <Button
-                variant="outline" size="sm"
-                onClick={() => handleAdd(mealType)}
-                disabled={createPackage.isPending}
-                className="rounded-xl gap-1.5 text-xs font-bold border-primary/30 text-primary hover:bg-primary/5"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                إضافة بكيج
-              </Button>
+              {!adding && (
+                <Button variant="outline" size="sm" onClick={() => setAddingType(mealType)} data-testid={`button-add-package-${mealType}`}
+                  className="rounded-xl gap-1.5 text-xs font-bold border-primary/30 text-primary hover:bg-primary/5">
+                  <Plus className="h-3.5 w-3.5" />{t("packages.add")}
+                </Button>
+              )}
             </div>
 
-            {/* Package cards */}
+            {adding && <AddPackageForm restaurantId={restaurantId} mealType={mealType} label={t(meta.label)} onDone={() => setAddingType(null)} />}
+
             {group.length === 0 ? (
-              <button
-                onClick={() => handleAdd(mealType)}
-                disabled={createPackage.isPending}
-                className="w-full rounded-2xl border-2 border-dashed border-primary/20 py-10 flex flex-col items-center gap-3 text-muted-foreground hover:bg-primary/5 hover:border-primary/40 transition-all disabled:opacity-50"
-              >
-                <div className="w-12 h-12 rounded-2xl bg-primary/8 flex items-center justify-center">
-                  <Plus className="h-6 w-6 text-primary/60" />
-                </div>
-                <p className="font-bold text-sm">لا يوجد بكيج {meta.label} بعد</p>
-                <p className="text-xs opacity-60">اضغط لإضافة أول بكيج</p>
-              </button>
+              !adding && (
+                <button onClick={() => setAddingType(mealType)}
+                  className="w-full rounded-2xl border-2 border-dashed border-primary/20 py-10 flex flex-col items-center gap-3 text-muted-foreground hover:bg-primary/5 hover:border-primary/40 transition-all">
+                  <div className="w-12 h-12 rounded-2xl bg-primary/8 flex items-center justify-center">
+                    <Plus className="h-6 w-6 text-primary/60" />
+                  </div>
+                  <p className="font-bold text-sm">{language === "en" ? `No ${t(meta.label)} packages yet` : `لا توجد باقة ${meta.label} بعد`}</p>
+                  <p className="text-xs opacity-60">{language === "en" ? "Click to add the first package" : "اضغط لإضافة أول باقة"}</p>
+                </button>
+              )
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 {group.map((pkg) => (
@@ -2450,8 +2564,6 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
                 ))}
               </div>
             )}
-
-            {/* Separator */}
             <div className="border-b border-border/40" />
           </div>
         );
@@ -2470,14 +2582,13 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
   const [title,            setTitle]            = useState<string>(pkg.title || "");
   const [price,            setPrice]            = useState<string>(String(pkg.price));
   const [priceCurrency, setPriceCurrency] = useState(pkg.currencyCode ?? "USD");
-  const [shortDescription, setShortDescription] = useState<string>(pkg.shortDescription || "");
   const [titleEn,            setTitleEn]            = useState<string>(pkg.titleEn ?? "");
-  const [shortDescriptionEn, setShortDescriptionEn] = useState<string>(pkg.shortDescriptionEn ?? "");
   const [ingredients,        setIngredients]        = useState<string>(pkg.ingredients ?? "");
   const [ingredientsEn,      setIngredientsEn]      = useState<string>(pkg.ingredientsEn ?? "");
   const localizedPayload = () => ({
     titleEn: emptyToNull(titleEn),
-    shortDescriptionEn: emptyToNull(shortDescriptionEn),
+    // Legacy description is no longer editable; keep the stored value.
+    shortDescriptionEn: pkg.shortDescriptionEn ?? null,
     ingredients: emptyToNull(ingredients),
     ingredientsEn: emptyToNull(ingredientsEn),
   });
@@ -2495,9 +2606,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
   // Detect unsaved field changes (title / description / price / image)
   const isDirty =
     title.trim()            !== (pkg.title || "").trim()            ||
-    shortDescription.trim() !== (pkg.shortDescription || "").trim() ||
     titleEn.trim()            !== (pkg.titleEn ?? "").trim()            ||
-    shortDescriptionEn.trim() !== (pkg.shortDescriptionEn ?? "").trim() ||
     ingredients.trim()        !== (pkg.ingredients ?? "").trim()        ||
     ingredientsEn.trim()      !== (pkg.ingredientsEn ?? "").trim()      ||
     Number(price)           !== pkg.price                           ||
@@ -2506,16 +2615,16 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
 
   const handleSaveFields = () => {
     const parsedPrice = Number(price);
-    if (!title.trim() || !shortDescription.trim() || !price || !Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 99999) {
+    if (!title.trim() || !ingredients.trim() || !price || !Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 99999) {
       const missing: string[] = [];
-      if (!title.trim())            missing.push("اسم البكيج");
-      if (!shortDescription.trim()) missing.push("الوصف");
+      if (!title.trim())       missing.push(t("packages.name"));
+      if (!ingredients.trim()) missing.push(t("packages.ingredients"));
       if (!price || !Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 99999) missing.push(`${t("menu.price")} (0 – 99999 ${priceCurrency})`);
       toast({ variant: "destructive", title: "يرجى إكمال الحقول الإلزامية", description: missing.join(" • ") });
       return;
     }
     updatePackage.mutate(
-      { restaurantId, packageId: pkg.id, data: { isActive, title: title.trim(), price: parsedPrice, currencyCode: priceCurrency, shortDescription: shortDescription.trim(), ...localizedPayload(), imageUrl: imageUrl || undefined } },
+      { restaurantId, packageId: pkg.id, data: { isActive, title: title.trim(), price: parsedPrice, currencyCode: priceCurrency, shortDescription: (pkg.shortDescription ?? "").trim(), ...localizedPayload(), imageUrl: imageUrl || undefined } },
       {
         onSuccess: (data) => {
           queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), (old: RestaurantDetail | undefined) => {
@@ -2682,25 +2791,10 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
 
         <div className="mt-auto space-y-3 pt-3 border-t border-border/60">
           <div className="space-y-1.5">
-            <Label className="font-bold text-xs text-muted-foreground">الوصف <span className="text-destructive">*</span></Label>
-            <Textarea
-              value={shortDescription} onChange={(e) => setShortDescription(e.target.value.slice(0, 300))}
-              className={`rounded-xl resize-none text-sm border-2 min-h-[72px] ${!shortDescription.trim() ? "border-destructive/50" : ""}`}
-              placeholder="وصف مختصر للباقة..."
-              maxLength={300}
-              data-testid={`input-package-desc-${pkg.id}`}
-            />
-            <Textarea
-              dir="ltr" value={shortDescriptionEn} onChange={(e) => setShortDescriptionEn(e.target.value.slice(0, 300))}
-              className="rounded-xl resize-none text-sm border-2 min-h-[72px]" placeholder="Short description in English (optional)" maxLength={300}
-              data-testid={`input-package-desc-en-${pkg.id}`} {...noTranslate}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-xs text-muted-foreground">المكونات <span className="font-normal">(اختياري)</span></Label>
+            <Label className="font-bold text-xs text-muted-foreground">{t("packages.ingredients")} <span className="text-destructive">*</span></Label>
             <Textarea
               value={ingredients} onChange={(e) => setIngredients(e.target.value.slice(0, 1000))}
-              className="rounded-xl resize-none text-sm border-2 min-h-[64px]" placeholder="مثال: أرز، دجاج، سلطة، مشروب" maxLength={1000}
+              className={`rounded-xl resize-none text-sm border-2 min-h-[64px] ${!ingredients.trim() ? "border-destructive/50" : ""}`} placeholder="مثال: أرز، دجاج، سلطة، مشروب" maxLength={1000}
               data-testid={`input-package-ingredients-${pkg.id}`}
             />
             <Textarea
@@ -2742,8 +2836,8 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
               onCheckedChange={(val) => {
                 if (val) {
                   const missing = [];
-                  if (!title.trim()) missing.push("اسم البكيج");
-                  if (!shortDescription.trim()) missing.push("الوصف");
+                  if (!title.trim()) missing.push(t("packages.name"));
+                  if (!ingredients.trim()) missing.push(t("packages.ingredients"));
                   const parsedPriceSwitch = Number(price);
                   if (!price || !Number.isFinite(parsedPriceSwitch) || parsedPriceSwitch <= 0 || parsedPriceSwitch > 99999) missing.push(`${t("menu.price")} (0 – 99999 ${priceCurrency})`);
                   if (!imageUrl) missing.push("صورة الباقة");
@@ -2756,7 +2850,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
                 setIsActive(val);
                 updatePackage.mutate(
                   { restaurantId, packageId: pkg.id, data: val
-                    ? { isActive: true, title, price: parsedPriceFinal, currencyCode: priceCurrency, shortDescription, ...localizedPayload(), imageUrl: imageUrl || undefined }
+                    ? { isActive: true, title, price: parsedPriceFinal, currencyCode: priceCurrency, shortDescription: pkg.shortDescription ?? "", ...localizedPayload(), imageUrl: imageUrl || undefined }
                     : { isActive: false } },
                   {
                     onSuccess: (data) => {
@@ -2782,7 +2876,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
               className="w-full h-9 rounded-xl text-xs font-bold text-muted-foreground hover:text-destructive hover:bg-destructive/8 transition-colors flex items-center justify-center gap-1.5"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              حذف هذا البكيج
+              {t("packages.delete")}
             </button>
           ) : (
             <div className="flex gap-2">
@@ -2984,6 +3078,7 @@ function MenuEditor({
 
   const [items, setItems] = useState<MenuItemDraft[]>(buildDraft);
   const [isDirty, setIsDirty] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
 
   const addItem = () => {
     setItems((prev) => [...prev, blankMenuDraft(country.currencyCode)]);
@@ -3009,12 +3104,15 @@ function MenuEditor({
   };
 
   const handleSave = () => {
-    if (items.some((r) => r.name.trim() && (r.price === "" || !Number.isFinite(Number(r.price)) || Number(r.price) < 0 || Number(r.price) > 99999))) {
-      toast({ variant: "destructive", title: t("menu.price"), description: t("pricing.invalidPrice") });
+    const badPrice = (r: MenuItemDraft) => r.price.trim() === "" || !Number.isFinite(Number(r.price)) || Number(r.price) < 0 || Number(r.price) > 99999;
+    const invalid = items.map((r, i) => (!r.name.trim() || badPrice(r) ? i : -1)).filter((i) => i >= 0);
+    if (invalid.length) {
+      setShowErrors(true);
+      toast({ variant: "destructive", title: t("menu.requiredTitle"), description: `${t("menu.requiredDesc")} (#${invalid.map((i) => i + 1).join(", #")})` });
       return;
     }
+    setShowErrors(false);
     const payload = items
-      .filter((r) => r.name.trim())
       .map((r, idx) => ({
         category: r.category || "general",
         name: r.name.trim(),
@@ -3100,9 +3198,9 @@ function MenuEditor({
                   <div key={item.id ?? `new-${idx}`} data-testid={`row-menu-item-${idx}`} className="rounded-2xl border-2 border-border/60 bg-background p-3 md:p-4 space-y-3">
                     <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(150px,0.7fr)_auto] gap-2 md:gap-3 items-start">
                       <div className="space-y-1">
-                        <span className="text-[11px] font-bold text-muted-foreground">{t("menu.itemName")} ({t("العربية")})</span>
-                        <Input data-testid={`input-menu-name-${idx}`} value={item.name} onChange={(e) => updateItem(idx, "name", e.target.value)}
-                          className="rounded-xl h-11 border-2 text-sm focus-visible:ring-primary" placeholder="مثال: كبسة دجاج" maxLength={100} />
+                        <span className="text-[11px] font-bold text-muted-foreground">{t("menu.itemName")} ({t("العربية")}) <span className="text-destructive">*</span></span>
+                        <Input required data-testid={`input-menu-name-${idx}`} value={item.name} onChange={(e) => updateItem(idx, "name", e.target.value)}
+                          className={cn("rounded-xl h-11 border-2 text-sm focus-visible:ring-primary", showErrors && !item.name.trim() && "border-destructive/60")} placeholder="مثال: كبسة دجاج" maxLength={100} />
                       </div>
                       <div className="space-y-1" dir="ltr">
                         <span className="text-[11px] font-bold text-muted-foreground" {...noTranslate}>Name (English, optional)</span>
@@ -3110,13 +3208,13 @@ function MenuEditor({
                           className="rounded-xl h-11 border-2 text-sm focus-visible:ring-primary" placeholder="e.g. Chicken Kabsa" maxLength={100} />
                       </div>
                       <div className="space-y-1">
-                        <span className="text-[11px] font-bold text-muted-foreground">{t("menu.price")}</span>
-                        <CurrencyPriceInput data-testid={`input-menu-price-${idx}`} value={item.price} currencyCode={item.currencyCode}
+                        <span className="text-[11px] font-bold text-muted-foreground">{t("menu.price")} <span className="text-destructive">*</span></span>
+                        <CurrencyPriceInput required data-testid={`input-menu-price-${idx}`} value={item.price} currencyCode={item.currencyCode}
                           onValueChange={(value, code) => {
                             setItems((prev) => prev.map((row, rowIdx) => rowIdx === idx ? { ...row, price: value, currencyCode: code } : row));
                             setIsDirty(true);
                           }}
-                          className="rounded-xl h-11 min-w-0 border-2 text-sm font-bold text-left focus-visible:ring-primary" placeholder="0" />
+                          className={cn("rounded-xl h-11 min-w-0 border-2 text-sm font-bold text-left focus-visible:ring-primary", showErrors && (item.price.trim() === "" || !Number.isFinite(Number(item.price)) || Number(item.price) < 0 || Number(item.price) > 99999) && "border-destructive/60")} placeholder="0" />
                       </div>
                       <button type="button" onClick={() => removeItem(idx)} aria-label="حذف الصنف" data-testid={`button-remove-menu-item-${idx}`}
                         className="md:mt-5 h-11 w-full md:w-11 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors">
@@ -3135,7 +3233,7 @@ function MenuEditor({
         </CardContent>
       </Card>
 
-      <div className="flex items-center gap-4 sticky bottom-6">
+      <div className="flex flex-wrap items-center gap-3 sticky bottom-4 z-20 rounded-2xl border bg-background/95 p-3 pe-24 shadow-lg backdrop-blur">
         <Button onClick={handleSave} disabled={replaceItems.isPending || !isDirty} data-testid="button-save-menu"
           className="h-13 px-10 rounded-2xl font-bold text-base shadow-lg shadow-primary/25 gap-2">
           {replaceItems.isPending ? (

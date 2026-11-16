@@ -23,7 +23,7 @@
   "menu.addItem": "Add New Item",
   "menu.itemName": "Item Name",
   "menu.price": "Price",
-  "packages.title": "Packages & Bundles",
+  "packages.title": "Packages",
   "packages.name": "Package Name",
   "branch.completeSetup": "Complete branch setup before submitting for approval",
   "ads.add": "Add Announcement / Ad",
@@ -66,5 +66,11 @@
   "admin.engagementHint": "Visits, calls, maps, and shares",
   "admin.advancedAnalytics": "Advanced analytics",
   "admin.advancedAnalyticsHint": "Secondary metrics, historical revenue, cities, and top venues",
-  "admin.activeFiltersPrefix": "Active filters ("
+  "admin.activeFiltersPrefix": "Active filters (",
+  "packages.add": "Add Package",
+  "packages.ingredients": "Ingredients",
+  "packages.delete": "Delete this package",
+  "ads.mine": "My Ads",
+  "menu.requiredTitle": "Complete menu items",
+  "menu.requiredDesc": "Arabic item name and price are required for every item"
 }

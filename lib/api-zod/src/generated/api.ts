@@ -2108,6 +2108,40 @@ export const ChangeOwnerPasswordResponse = zod.object({
 });
 
 /**
+ * @summary Pending owner profile changes for super administrator review
+ */
+export const ListOwnerProfileRequestsResponseItem = zod.object({
+  id: zod.number(),
+  ownerId: zod.number(),
+  ownerName: zod.string(),
+  status: zod.enum(["pending", "approved", "rejected"]),
+  changes: zod.record(zod.string(), zod.string().nullable()),
+  previous: zod.record(zod.string(), zod.string().nullable()),
+  createdAt: zod.string(),
+});
+export const ListOwnerProfileRequestsResponse = zod.array(
+  ListOwnerProfileRequestsResponseItem,
+);
+
+export const ReviewOwnerProfileRequestParams = zod.object({
+  requestId: zod.coerce.number(),
+});
+
+export const ReviewOwnerProfileRequestBody = zod.object({
+  decision: zod.enum(["approved", "rejected"]),
+});
+
+export const ReviewOwnerProfileRequestResponse = zod.object({
+  id: zod.number(),
+  ownerId: zod.number(),
+  ownerName: zod.string(),
+  status: zod.enum(["pending", "approved", "rejected"]),
+  changes: zod.record(zod.string(), zod.string().nullable()),
+  previous: zod.record(zod.string(), zod.string().nullable()),
+  createdAt: zod.string(),
+});
+
+/**
  * @summary Get the current owner's master account profile
  */
 export const GetOwnerProfileResponse = zod.object({
@@ -2125,6 +2159,17 @@ export const GetOwnerProfileResponse = zod.object({
     .describe(
       "Number of unread admin-to-branch messages across all the owner's branches",
     ),
+  profileReview: zod
+    .object({
+      id: zod.number(),
+      ownerId: zod.number(),
+      ownerName: zod.string(),
+      status: zod.enum(["pending", "approved", "rejected"]),
+      changes: zod.record(zod.string(), zod.string().nullable()),
+      previous: zod.record(zod.string(), zod.string().nullable()),
+      createdAt: zod.string(),
+    })
+    .optional(),
 });
 
 /**
@@ -2154,6 +2199,17 @@ export const UpdateOwnerProfileResponse = zod.object({
     .describe(
       "Number of unread admin-to-branch messages across all the owner's branches",
     ),
+  profileReview: zod
+    .object({
+      id: zod.number(),
+      ownerId: zod.number(),
+      ownerName: zod.string(),
+      status: zod.enum(["pending", "approved", "rejected"]),
+      changes: zod.record(zod.string(), zod.string().nullable()),
+      previous: zod.record(zod.string(), zod.string().nullable()),
+      createdAt: zod.string(),
+    })
+    .optional(),
 });
 
 /**
@@ -2943,7 +2999,7 @@ export const CreateOwnerAdBody = zod.object({
 });
 
 /**
- * @summary Owner edits title, description, imageUrl, dates, or isActive of a non-ended ad
+ * @summary Edit owned ad content for re-approval, or pause/resume an approved ad
  */
 export const UpdateOwnerAdParams = zod.object({
   adId: zod.coerce.number(),
@@ -2951,15 +3007,23 @@ export const UpdateOwnerAdParams = zod.object({
 
 export const updateOwnerAdBodyTitleMax = 100;
 
+export const updateOwnerAdBodyTitleEnMax = 100;
+
 export const updateOwnerAdBodyDescriptionMax = 300;
 
+export const updateOwnerAdBodyDescriptionEnMax = 300;
+
+export const updateOwnerAdBodyImageUrlMax = 1000;
+
 export const UpdateOwnerAdBody = zod.object({
-  title: zod.string().max(updateOwnerAdBodyTitleMax).optional(),
+  title: zod.string().min(1).max(updateOwnerAdBodyTitleMax).optional(),
+  titleEn: zod.string().max(updateOwnerAdBodyTitleEnMax).nullish(),
   description: zod.string().max(updateOwnerAdBodyDescriptionMax).nullish(),
-  imageUrl: zod.string().nullish(),
-  startDate: zod.coerce.date().nullish(),
-  endDate: zod.coerce.date().nullish(),
-  isActive: zod.boolean().nullish(),
+  descriptionEn: zod.string().max(updateOwnerAdBodyDescriptionEnMax).nullish(),
+  imageUrl: zod.string().max(updateOwnerAdBodyImageUrlMax).optional(),
+  startDate: zod.coerce.date().optional(),
+  endDate: zod.coerce.date().optional(),
+  isActive: zod.boolean().optional(),
 });
 
 export const updateOwnerAdResponseTitleEnMax = 100;
@@ -2997,7 +3061,7 @@ export const UpdateOwnerAdResponse = zod.object({
 });
 
 /**
- * @summary Owner deletes a future-dated or paused ad (not running or ended)
+ * @summary Remove an owned ad from display while preserving historical invoices
  */
 export const DeleteOwnerAdParams = zod.object({
   adId: zod.coerce.number(),

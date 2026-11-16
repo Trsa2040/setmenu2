@@ -42,7 +42,7 @@ export function CurrencyPriceInput({ value, currencyCode, onValueChange, classNa
           onValueChange(amount, code);
         }}
       />
-      <span className="shrink-0 text-xs font-bold text-muted-foreground" title={code}>
+      <span className="shrink-0 w-14 truncate text-center rounded-lg bg-muted/60 px-1.5 py-1 text-[11px] font-black text-muted-foreground" title={code}>
         {symbol} <span>{code}</span>
       </span>
     </div>
@@ -53,12 +53,12 @@ export function PricingCurrencyControl() {
   const { language } = useLanguage();
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/20 p-3">
-      <p className="text-xs text-muted-foreground" data-no-translate>
+      <p className="text-xs text-muted-foreground flex-1 min-w-0" data-no-translate>
         {language === "ar"
           ? "أدخل السعر بالعملة المختارة؛ يُحفظ المبلغ مع عملته دون تحويل إلى الدولار. تبديل العرض وحده لا يغيّر الأسعار المحفوظة."
           : "Enter prices in the selected currency; amounts are saved with that currency, not converted to USD. Switching display alone does not change saved prices."}
       </p>
-      <CurrencySwitcher />
+      <CurrencySwitcher className="w-28 shrink-0 rounded-xl border-2 bg-background [&>summary]:w-full" />
     </div>
   );
 }

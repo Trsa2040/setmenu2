@@ -737,6 +737,43 @@ paths:
           description: Validation error
         "401":
           description: Not authenticated or current password wrong
+  /admin/owner-profile-requests:
+    get:
+      operationId: listOwnerProfileRequests
+      tags: [admin]
+      summary: Pending owner profile changes for super administrator review
+      responses:
+        "200":
+          description: Pending requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OwnerProfileReview"
+  /admin/owner-profile-requests/{requestId}:
+    patch:
+      operationId: reviewOwnerProfileRequest
+      tags: [admin]
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnerProfileDecision"
+      responses:
+        "200":
+          description: Reviewed request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerProfileReview"
   /owner/profile:
     get:
       operationId: getOwnerProfile
@@ -1207,7 +1244,7 @@ paths:
     patch:
       operationId: updateOwnerAd
       tags: [restaurants]
-      summary: Owner edits title, description, imageUrl, dates, or isActive of a non-ended ad
+      summary: Edit owned ad content for re-approval, or pause/resume an approved ad
       parameters:
         - in: path
           name: adId
@@ -1219,29 +1256,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                title:
-                  type: string
-                  maxLength: 100
-                description:
-                  type: string
-                  maxLength: 300
-                  nullable: true
-                imageUrl:
-                  type: string
-                  nullable: true
-                startDate:
-                  type: string
-                  format: date-time
-                  nullable: true
-                endDate:
-                  type: string
-                  format: date-time
-                  nullable: true
-                isActive:
-                  type: boolean
-                  nullable: true
+              $ref: "#/components/schemas/OwnerAdUpdate"
       responses:
         "200":
           description: Updated ad
@@ -1260,7 +1275,7 @@ paths:
     delete:
       operationId: deleteOwnerAd
       tags: [restaurants]
-      summary: Owner deletes a future-dated or paused ad (not running or ended)
+      summary: Remove an owned ad from display while preserving historical invoices
       parameters:
         - in: path
           name: adId
@@ -4369,6 +4384,49 @@ components:
           type: string
           enum: [monthly_auto, custom_days]
       required: [action]
+    OwnerAdUpdate:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 100 }
+        titleEn: { type: string, nullable: true, maxLength: 100 }
+        description: { type: string, nullable: true, maxLength: 300 }
+        descriptionEn: { type: string, nullable: true, maxLength: 300 }
+        imageUrl: { type: string, maxLength: 1000 }
+        startDate: { type: string, format: date-time }
+        endDate: { type: string, format: date-time }
+        isActive: { type: boolean }
+    OwnerProfileDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [approved, rejected]
+    OwnerProfileReview:
+      type: object
+      required: [id, ownerId, ownerName, status, changes, previous, createdAt]
+      properties:
+        id:
+          type: integer
+        ownerId:
+          type: integer
+        ownerName:
+          type: string
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        changes:
+          type: object
+          additionalProperties:
+            type: string
+            nullable: true
+        previous:
+          type: object
+          additionalProperties:
+            type: string
+            nullable: true
+        createdAt:
+          type: string
     OwnerProfile:
       type: object
       properties:
@@ -4397,6 +4455,8 @@ components:
         unreadMessageCount:
           type: integer
           description: Number of unread admin-to-branch messages across all the owner's branches
+        profileReview:
+          $ref: "#/components/schemas/OwnerProfileReview"
       required: [id, name, email, isActive, unreadMessageCount]
     UpdateOwnerProfileRequest:
       type: object

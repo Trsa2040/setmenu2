@@ -759,6 +759,60 @@ export interface UpdateOwnBranchSubscriptionRequest {
   billingMode?: UpdateOwnBranchSubscriptionRequestBillingMode;
 }
 
+export interface OwnerAdUpdate {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  title?: string;
+  /** @maxLength 100 */
+  titleEn?: string | null;
+  /** @maxLength 300 */
+  description?: string | null;
+  /** @maxLength 300 */
+  descriptionEn?: string | null;
+  /** @maxLength 1000 */
+  imageUrl?: string;
+  startDate?: string;
+  endDate?: string;
+  isActive?: boolean;
+}
+
+export type OwnerProfileDecisionDecision =
+  (typeof OwnerProfileDecisionDecision)[keyof typeof OwnerProfileDecisionDecision];
+
+export const OwnerProfileDecisionDecision = {
+  approved: "approved",
+  rejected: "rejected",
+} as const;
+
+export interface OwnerProfileDecision {
+  decision: OwnerProfileDecisionDecision;
+}
+
+export type OwnerProfileReviewStatus =
+  (typeof OwnerProfileReviewStatus)[keyof typeof OwnerProfileReviewStatus];
+
+export const OwnerProfileReviewStatus = {
+  pending: "pending",
+  approved: "approved",
+  rejected: "rejected",
+} as const;
+
+export type OwnerProfileReviewChanges = { [key: string]: string | null };
+
+export type OwnerProfileReviewPrevious = { [key: string]: string | null };
+
+export interface OwnerProfileReview {
+  id: number;
+  ownerId: number;
+  ownerName: string;
+  status: OwnerProfileReviewStatus;
+  changes: OwnerProfileReviewChanges;
+  previous: OwnerProfileReviewPrevious;
+  createdAt: string;
+}
+
 export interface OwnerProfile {
   id: number;
   name: string;
@@ -771,6 +825,7 @@ export interface OwnerProfile {
   createdAt?: string;
   /** Number of unread admin-to-branch messages across all the owner's branches */
   unreadMessageCount: number;
+  profileReview?: OwnerProfileReview;
 }
 
 export interface UpdateOwnerProfileRequest {
@@ -2122,17 +2177,6 @@ export const ListOwnerBranchAdsStatus = {
   paused: "paused",
   ended: "ended",
 } as const;
-
-export type UpdateOwnerAdBody = {
-  /** @maxLength 100 */
-  title?: string;
-  /** @maxLength 300 */
-  description?: string | null;
-  imageUrl?: string | null;
-  startDate?: string | null;
-  endDate?: string | null;
-  isActive?: boolean | null;
-};
 
 export type DeleteOwnerAd200 = {
   ok?: boolean;

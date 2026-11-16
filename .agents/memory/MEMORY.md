@@ -39,3 +39,4 @@
 - [Central admin priorities](admin-dashboard-priorities.md) — operational review comes before finance; preserve secondary capabilities and use Western digits/Gregorian dates.
 - [Vendor support knowledge](vendor-support-knowledge.md) — self-learning means fresh owner-scoped retrieval, not training; preserve free subscriptions and private-document boundaries.
 - [Visitor preferences placement](visitor-preferences-placement.md) — language and currency selectors belong on the visitor homepage only, not individual venue pages.
+- [Owner profile review](owner-profile-review-policy.md) — stage core account edits for Super Admin review; protect approved identity and ad invoice history.

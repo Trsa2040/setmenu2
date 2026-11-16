@@ -11,6 +11,7 @@ import {
   UpdateAdResponse,
   UpdateOwnBranchSubscriptionBody,
   UpdateOwnerProfileBody,
+  UpdateOwnerAdBody,
 } from "@workspace/api-zod";
 import { DAILY_SUBSCRIPTION_PRICE_USD, firstOfNextMonth } from "../lib/billingCron";
 import { requireOwner } from "../middlewares/requireOwner";
@@ -26,6 +27,7 @@ import { EmailVerificationDeliveryError, issueAndSendOwnerEmailVerification } fr
 import { hasStagedUploadCapability, isAllowedImageUrl, isManagedPrivateObjectPath } from "../lib/uploadValidation";
 import { isManagedPdfObjectPath } from "../lib/pdfUploadValidation";
 import { parseBranchTranslations } from "../lib/branchTranslations";
+import { latestProfileReview, formatProfileReview, type ProfileReviewRow } from "../lib/ownerProfileReviews";
 import { validateRegulatoryDocument } from "../lib/regulatoryDocuments";
 import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
 import { BillingError, updateUsageSubscription } from "../lib/usage-billing";
@@ -532,6 +534,7 @@ router.get("/owner/profile", ownerSessionOnly, async (req, res): Promise<void> =
     commercialRegFileUrl: owner.commercialRegFileUrl ?? null,
     createdAt: owner.createdAt instanceof Date ? owner.createdAt.toISOString() : owner.createdAt,
     unreadMessageCount,
+    profileReview: await latestProfileReview(owner.id, owner.name),
   });
 });
 
@@ -628,6 +631,16 @@ router.patch("/owner/profile", ownerSessionOnly, async (req, res): Promise<void>
       if (!isManagedPrivateObjectPath(body.data.commercialRegFileUrl) && !isManagedPdfObjectPath(body.data.commercialRegFileUrl)) {
         res.status(400).json({ error: "يجب رفع ملف السجل التجاري عبر المنصة" }); return;
       }
+      const [current] = await db.select({ file: ownerAccountsTable.commercialRegFileUrl, name: ownerAccountsTable.name })
+        .from(ownerAccountsTable).where(eq(ownerAccountsTable.id, req.session.ownerAccountId!)).limit(1);
+      const pending = current ? await latestProfileReview(req.session.ownerAccountId!, current.name) : undefined;
+      const isExistingReference = body.data.commercialRegFileUrl === current?.file ||
+        (pending?.status === "pending" && pending.changes.commercialRegFileUrl === body.data.commercialRegFileUrl);
+      if (!isExistingReference && !hasStagedUploadCapability(
+        body.data.commercialRegFileUrl, req.session.stagedCommercialRegisterObjectPaths,
+      )) {
+        res.status(403).json({ error: "ارفع ملف السجل التجاري من حسابك قبل إرساله للمراجعة." }); return;
+      }
     }
     updates.commercialRegFileUrl = body.data.commercialRegFileUrl || null;
   }
@@ -635,42 +648,36 @@ router.patch("/owner/profile", ownerSessionOnly, async (req, res): Promise<void>
     res.status(400).json({ error: "لا توجد بيانات للتحديث" });
     return;
   }
-  const [updated] = await db
-    .update(ownerAccountsTable)
-    .set(updates)
-    .where(eq(ownerAccountsTable.id, req.session.ownerAccountId!))
-    .returning();
-
-  const crFileChanged = "commercialRegFileUrl" in updates;
-
-  await Promise.all([
-    logAudit(req, "owner_profile_update", {
-      targetType: "owner",
-      targetId: updated.id,
-      targetName: updated.name,
-      details: `تحديث الملف الشخصي — الحقول: ${Object.keys(updates).join(", ")}`,
-    }),
-    // Notify via branch messages when commercial registration doc is updated
-    ...(crFileChanged ? (() => {
-      // Get all active branches for this owner to send them the notification
-      return [db
-        .select({ id: restaurantsTable.id, name: restaurantsTable.name })
-        .from(restaurantsTable)
-        .where(and(eq(restaurantsTable.ownerAccountId, updated.id), isNull(restaurantsTable.deletedAt)))
-        .limit(20)
-        .then(async (branches) => {
-          if (branches.length === 0) return;
-          await Promise.all(branches.map((b) =>
-            db.insert(branchMessagesTable).values({
-              restaurantId: b.id,
-              subject: "📄 تم تحديث وثيقة السجل التجاري",
-              body: `تم رفع نسخة جديدة من السجل التجاري لحسابك. سيتحقق فريق سيت منيو من الوثيقة قريباً.`,
-              isRead: false,
-            })
-          ));
-        })];
-    })() : []),
-  ]);
+  // Staging never changes login identity or approved public data. Lock the owner
+  // to serialize submissions and keep exactly one pending request per account.
+  const { owner: updated, review } = await db.transaction(async (tx) => {
+    const [owner] = await tx.select().from(ownerAccountsTable)
+      .where(eq(ownerAccountsTable.id, req.session.ownerAccountId!)).for("update");
+    if (!owner) throw new Error("Owner account missing");
+    const changes: Record<string, string | null> = {};
+    const previous: Record<string, string | null> = {};
+    for (const [field, value] of Object.entries(updates)) {
+      const old = owner[field as keyof typeof owner] ?? null;
+      if (value !== old) {
+        changes[field] = value as string | null;
+        previous[field] = old as string | null;
+      }
+    }
+    if (!Object.keys(changes).length) return { owner, review: undefined };
+    // A resubmission gets a new id so an admin cannot approve a newer revision
+    // using a decision made against an older screen.
+    await tx.execute(sql`DELETE FROM set_menu_owner_profile_reviews WHERE owner_id=${owner.id} AND status='pending'`);
+    const result = await tx.execute(sql`
+      INSERT INTO set_menu_owner_profile_reviews(owner_id, changes, previous)
+      VALUES (${owner.id}, ${JSON.stringify(changes)}::jsonb, ${JSON.stringify(previous)}::jsonb)
+      RETURNING id, owner_id, status, changes, previous, created_at
+    `);
+    return { owner, review: formatProfileReview(result.rows[0] as ProfileReviewRow, owner.name) };
+  });
+  await logAudit(req, "owner_profile_review_requested", {
+    targetType: "owner", targetId: updated.id, targetName: updated.name,
+    details: "طلب مراجعة تعديلات الحساب",
+  }).catch((err) => req.log.warn({ err }, "Profile review saved; audit failed"));
 
   res.json({
     id: updated.id,
@@ -681,7 +688,9 @@ router.patch("/owner/profile", ownerSessionOnly, async (req, res): Promise<void>
     vatNumber: updated.vatNumber ?? null,
     commercialRegFileUrl: updated.commercialRegFileUrl ?? null,
     isActive: updated.isActive,
-    createdAt: updated.createdAt,
+    createdAt: updated.createdAt.toISOString(),
+    unreadMessageCount: 0,
+    profileReview: review ?? await latestProfileReview(updated.id, updated.name),
   });
 });
 
@@ -1708,9 +1717,9 @@ router.get("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res): 
   const limit  = Math.min(200, Math.max(1, parseInt(String(req.query.limit  ?? "50"), 10)));
   const offset = Math.max(0, parseInt(String(req.query.offset ?? "0"), 10));
 
-  const whereClause = status === "all"
+  const whereClause = and(ne(adsTable.status, "deleted"), status === "all"
     ? eq(adsTable.restaurantId, branchId)
-    : and(eq(adsTable.restaurantId, branchId), eq(adsTable.status, status as "active" | "paused" | "ended"));
+    : and(eq(adsTable.restaurantId, branchId), eq(adsTable.status, status as "active" | "paused" | "ended")));
 
   const ads = await db
     .select()
@@ -1880,9 +1889,11 @@ router.patch("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<voi
     .from(restaurantsTable).where(and(eq(restaurantsTable.id, ad.restaurantId), isNull(restaurantsTable.deletedAt))).limit(1);
   if (!branch || branch.ownerAccountId !== req.session.ownerAccountId) { res.status(403).json({ error: "لا تملك صلاحية إدارة هذا الإعلان" }); return; }
 
-  if (ad.status === "active") { res.status(400).json({ error: "لا يمكن تعديل إعلان نشط. تواصل مع الإدارة لإجراء التعديل" }); return; }
+  if (ad.status === "deleted") { res.status(404).json({ error: "الإعلان غير موجود" }); return; }
 
-  const { title, description, imageUrl, startDate, endDate, isActive } = req.body as Record<string, unknown>;
+  const validatedAd = UpdateOwnerAdBody.safeParse(req.body);
+  if (!validatedAd.success) { res.status(400).json({ error: validatedAd.error.message }); return; }
+  const { title, description, imageUrl, startDate, endDate, isActive } = validatedAd.data;
   const updates: Partial<typeof adsTable.$inferInsert> = {};
   for (const [field, max] of [["titleEn", 100], ["descriptionEn", 300]] as const) {
     if (!(field in req.body)) continue;
@@ -1892,16 +1903,18 @@ router.patch("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<voi
     }
     updates[field] = typeof value === "string" ? value.trim() || null : null;
   }
-  if (typeof isActive === "boolean") updates.isActive = isActive;
+  if (isActive !== undefined && typeof isActive !== "boolean") {
+    res.status(400).json({ error: "حالة الإعلان غير صالحة" }); return;
+  }
   if (typeof title === "string") {
     const t = title.trim();
     if (!t) { res.status(400).json({ error: "عنوان الإعلان لا يمكن أن يكون فارغاً" }); return; }
     if (t.length > 100) { res.status(400).json({ error: "عنوان الإعلان لا يتجاوز 100 حرف" }); return; }
     updates.title = t;
   }
-  if (typeof description === "string") {
-    if (description.trim().length > 300) { res.status(400).json({ error: "وصف الإعلان لا يتجاوز 300 حرف" }); return; }
-    updates.description = description.trim();
+  if (description !== undefined) {
+    if (description && description.trim().length > 300) { res.status(400).json({ error: "وصف الإعلان لا يتجاوز 300 حرف" }); return; }
+    updates.description = description?.trim() || "";
   }
   if (typeof imageUrl === "string") {
     if (imageUrl.trim().length > 1000) { res.status(400).json({ error: "رابط صورة الإعلان طويل جداً" }); return; }
@@ -1923,7 +1936,22 @@ router.patch("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<voi
     if (eDate) updates.endDate = eDate.toISOString();
   }
 
-  if (Object.keys(updates).length === 0) { res.status(400).json({ error: "لا يوجد بيانات للتحديث" }); return; }
+  const contentChanged = Object.keys(updates).length > 0;
+  if (!contentChanged && typeof isActive === "boolean") {
+    if (!["active", "paused"].includes(ad.status)) {
+      res.status(409).json({ error: "لا يمكن تنشيط إعلان لم تعتمده الإدارة أو انتهت مدته." }); return;
+    }
+    if (isActive && ad.endDate && new Date(ad.endDate).getTime() < new Date(new Date().toISOString().slice(0, 10)).getTime()) {
+      res.status(409).json({ error: "انتهت مدة الإعلان. أرسل طلب إعلان جديد." }); return;
+    }
+    updates.isActive = isActive;
+    updates.status = isActive ? "active" : "paused";
+  } else if (contentChanged) {
+    updates.status = "pending";
+    updates.isActive = false;
+  } else {
+    res.status(400).json({ error: "لا يوجد بيانات للتحديث" }); return;
+  }
 
   // Re-check the active-ad cap if dates are being changed (an update could push a draft into an active window)
   if (startDate !== undefined || endDate !== undefined) {
@@ -1941,8 +1969,11 @@ router.patch("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<voi
     }
   }
 
-  const [updated] = await db.update(adsTable).set(updates).where(eq(adsTable.id, adId)).returning();
-  await logAudit(req, "owner_update_ad", { targetType: "restaurant", targetId: ad.restaurantId, targetName: branch.name, details: `تعديل إعلان #${adId}` });
+  const [updated] = await db.update(adsTable).set(updates)
+    .where(and(eq(adsTable.id, adId), eq(adsTable.status, ad.status))).returning();
+  if (!updated) { res.status(409).json({ error: "تم تغيير الإعلان. حدّث القائمة وحاول مجدداً." }); return; }
+  await logAudit(req, "owner_update_ad", { targetType: "restaurant", targetId: ad.restaurantId, targetName: branch.name, details: `تعديل إعلان #${adId}` })
+    .catch((err) => req.log.warn({ err }, "Ad updated; audit failed"));
   res.json(UpdateAdResponse.parse(updated));
 });
 
@@ -1960,7 +1991,7 @@ router.delete("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<vo
     .where(eq(adsTable.id, adId))
     .limit(1);
 
-  if (!ad) { res.status(404).json({ error: "الإعلان غير موجود" }); return; }
+  if (!ad || ad.status === "deleted") { res.status(404).json({ error: "الإعلان غير موجود" }); return; }
 
   // Verify ownership via the ad's restaurant
   const [branch] = await db
@@ -1973,18 +2004,13 @@ router.delete("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<vo
     res.status(403).json({ error: "لا تملك صلاحية إدارة هذا الإعلان" }); return;
   }
 
-  // Only allow deletion of pending/rejected ads; active ads cannot be unilaterally cancelled
-  if (ad.status === "active") {
-    res.status(400).json({ error: "لا يمكن حذف إعلان نشط. تواصل مع الإدارة للإلغاء" }); return;
-  }
-
-  // Cancel any pending invoices tied to this ad before deleting it
-  await db
-    .update(adInvoicesTable)
-    .set({ status: "cancelled" })
-    .where(and(eq(adInvoicesTable.adId, adId), eq(adInvoicesTable.status, "pending")));
-
-  await db.delete(adsTable).where(eq(adsTable.id, adId));
+  // Soft deletion removes the ad from all public/owner views while retaining
+  // financial history and foreign keys. Never rewrite paid invoices.
+  await db.transaction(async (tx) => {
+    await tx.update(adInvoicesTable).set({ status: "cancelled" })
+      .where(and(eq(adInvoicesTable.adId, adId), eq(adInvoicesTable.status, "pending")));
+    await tx.update(adsTable).set({ status: "deleted", isActive: false }).where(eq(adsTable.id, adId));
+  });
   res.json({ ok: true });
 });
 
@@ -2037,7 +2063,8 @@ router.get("/owner/ads", ownerSessionOnly, async (req, res): Promise<void> => {
   const filterStatusAll = filterStatus === "all";
   const ownerAdBaseConditions = [
     inArray(adsTable.restaurantId, idsToQuery),
-    ...(filterStatus && !filterStatusAll ? [eq(adsTable.status, filterStatus)] : filterStatusAll ? [] : [eq(adsTable.isActive, true)]),
+    ne(adsTable.status, "deleted"),
+    ...(filterStatus && !filterStatusAll ? [eq(adsTable.status, filterStatus)] : []),
   ];
   if (rawOwnerAdsDateFrom) ownerAdBaseConditions.push(sql`${adsTable.startDate}::date >= ${rawOwnerAdsDateFrom}::date`);
   if (rawOwnerAdsDateTo)   ownerAdBaseConditions.push(sql`${adsTable.startDate}::date <= ${rawOwnerAdsDateTo}::date`);
@@ -2231,13 +2258,11 @@ router.patch("/owner/messages/read-all", ownerSessionOnly, async (req, res): Pro
     ? and(eq(branchMessagesTable.restaurantId, optRestaurantId), eq(branchMessagesTable.isRead, false))
     : and(inArray(branchMessagesTable.restaurantId, branchIds), eq(branchMessagesTable.isRead, false));
 
-  const updated = await db
-    .update(branchMessagesTable)
-    .set({ isRead: true, updatedAt: new Date() })
-    .where(baseWhere)
-    .returning({ id: branchMessagesTable.id });
+  const updated = await db.execute(sql`
+    UPDATE set_menu_branch_messages SET is_read=true WHERE ${baseWhere} RETURNING id
+  `);
 
-  res.json({ updated: updated.length });
+  res.json({ updated: updated.rows.length });
 });
 
 router.patch("/owner/messages/:messageId/read", ownerSessionOnly, async (req, res): Promise<void> => {
@@ -2254,11 +2279,14 @@ router.patch("/owner/messages/:messageId/read", ownerSessionOnly, async (req, re
   if (branches.length === 0) { res.status(404).json({ error: "لا يوجد" }); return; }
   const branchIds = branches.map((b) => b.id);
 
-  const [updated] = await db
-    .update(branchMessagesTable)
-    .set({ isRead: true, updatedAt: new Date() })
-    .where(and(eq(branchMessagesTable.id, messageId), inArray(branchMessagesTable.restaurantId, branchIds)))
-    .returning();
+  const receipt = await db.execute(sql`
+    UPDATE set_menu_branch_messages SET is_read=true
+    WHERE ${and(eq(branchMessagesTable.id, messageId), inArray(branchMessagesTable.restaurantId, branchIds))}
+    RETURNING id, restaurant_id AS "restaurantId", subject, body, is_read AS "isRead", created_at AS "createdAt"
+  `);
+  const updated = receipt.rows[0] as {
+    id: number; restaurantId: number; subject: string; body: string; isRead: boolean; createdAt: Date;
+  } | undefined;
 
   if (!updated) { res.status(404).json({ error: "الرسالة غير موجودة" }); return; }
 
@@ -2268,7 +2296,7 @@ router.patch("/owner/messages/:messageId/read", ownerSessionOnly, async (req, re
     .where(eq(restaurantsTable.id, updated.restaurantId))
     .limit(1);
 
-  res.json({ ...updated, restaurantName: r?.name ?? "" });
+  res.json({ ...updated, createdAt: new Date(updated.createdAt).toISOString(), restaurantName: r?.name ?? "" });
 });
 
 /* ── Invoices (subscription + ad combined) ── */
@@ -2462,20 +2490,21 @@ router.post("/owner/messages", ownerSessionOnly, async (req, res): Promise<void>
 
   if (!branch) { res.status(403).json({ error: "المنشأة غير موجودة أو غير مصرح" }); return; }
 
-  // Count after validation — only authorized sends consume quota
+  // Shared-column write works with legacy message tables without updated_at.
+  const result = await db.execute(sql`
+    INSERT INTO set_menu_owner_to_admin_messages (restaurant_id, subject, body, is_read)
+    VALUES (${restaurantId}, ${trimSubject}, ${trimBody}, false)
+    RETURNING id, restaurant_id AS "restaurantId", subject, body, is_read AS "isRead", created_at AS "createdAt"
+  `);
+  const msg = result.rows[0];
   recordFailure(rlKey);
-
-  const [msg] = await db
-    .insert(ownerToAdminMessagesTable)
-    .values({ restaurantId, subject: trimSubject, body: trimBody })
-    .returning();
 
   await logAudit(req, "owner_message_to_admin", {
     targetType: "restaurant",
     targetId: restaurantId,
     targetName: branch.name,
     details: `رسالة من المالك — الموضوع: ${trimSubject.slice(0, 60)}`,
-  });
+  }).catch((err) => req.log.warn({ err }, "Message sent; audit failed"));
 
   res.status(201).json({ ...msg, restaurantName: branch.name });
 });

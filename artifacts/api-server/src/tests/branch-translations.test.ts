@@ -297,11 +297,17 @@ describe("Bilingual menu and package text", () => {
 });
 
 describe("Native-currency pricing", () => {
+  it("requires package ingredients without requiring a description", async () => {
+    const response = await request(`/restaurants/${branchId}/packages`, "POST", {
+      mealType: "offer", title: "باقة ناقصة", shortDescription: "", price: 10, currencyCode: "USD",
+    });
+    expect(response.status).toBe(400);
+  });
   it("keeps legacy packages in USD and stores new package amounts in their selected currency", async () => {
     const [legacy] = await db.select().from(mealPackagesTable).where(eq(mealPackagesTable.id, packageId));
     expect(legacy.currencyCode).toBe("USD");
     const response = await request(`/restaurants/${branchId}/packages`, "POST", {
-      mealType: "offer", title: "اختبار عملة", shortDescription: "سعر بالريال", price: 100.5, currencyCode: "SAR",
+      mealType: "offer", title: "اختبار عملة", shortDescription: "", ingredients: "مكونات الباقة", price: 100.5, currencyCode: "SAR",
     });
     expect(response.status).toBe(201);
     const pkg = UpdateMealPackageResponse.parse(await response.json());

@@ -15,6 +15,7 @@ import ownerAccountsRouter from "./ownerAccounts";
 import visitorRouter from "./visitor";
 import currencyRouter from "./currency";
 import ownerSupportRouter from "./owner-support";
+import ownerProfileReviewsRouter from "./owner-profile-reviews";
 
 const router: IRouter = Router();
 
@@ -34,5 +35,6 @@ router.use(storageRouter);
 router.use(adminRouter);
 router.use(staffRouter);
 router.use(ownerAccountsRouter);
+router.use(ownerProfileReviewsRouter);
 
 export default router;

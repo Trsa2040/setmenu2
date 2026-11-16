@@ -1047,6 +1047,9 @@ router.post("/restaurants/:restaurantId/packages", ownerOnly, async (req, res): 
   const text = parseOptionalMenuText(body.data, PACKAGE_TEXT_LIMITS);
   if (!text.data) { res.status(400).json({ error: text.error }); return; }
   const pkgDesc  = (body.data.shortDescription ?? "").trim();
+  if (!pkgTitle || !text.data.ingredients?.trim()) {
+    res.status(400).json({ error: "اسم الباقة والمكونات مطلوبان" }); return;
+  }
   if (pkgTitle.length > 100) { res.status(400).json({ error: "اسم الباقة لا يتجاوز 100 حرف" }); return; }
   if (pkgDesc.length > 300) { res.status(400).json({ error: "وصف الباقة لا يتجاوز 300 حرف" }); return; }
   if (body.data.imageUrl && body.data.imageUrl.length > 1000) { res.status(400).json({ error: "رابط صورة الباقة طويل جداً" }); return; }
@@ -1121,6 +1124,9 @@ router.patch("/restaurants/:restaurantId/packages/:packageId", ownerOnly, async 
   const text = parseOptionalMenuText(body.data, PACKAGE_TEXT_LIMITS);
   if (!text.data) { res.status(400).json({ error: text.error }); return; }
   const sanitized = { ...body.data, ...text.data };
+  if ("ingredients" in text.data && !text.data.ingredients?.trim()) {
+    res.status(400).json({ error: "مكونات الباقة مطلوبة" }); return;
+  }
   if (sanitized.title !== undefined) {
     sanitized.title = sanitized.title.trim();
     if (!sanitized.title) { res.status(400).json({ error: "اسم الباقة لا يمكن أن يكون فارغاً" }); return; }

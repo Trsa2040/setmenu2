@@ -57,6 +57,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, useEffect } from "react";
 import { AdminLoginScreen, StaffTab, AuditTab, ChangePasswordModal, OwnerAccountsTab, CitiesTab } from "@/components/admin-extensions";
+import { OwnerProfileReviews } from "@/components/owner-profile-reviews";
 import { CompanySettingsAndAgreementsTab } from "@/components/company-settings-agreements";
 import { type MealType } from "@workspace/api-client-react";
 import { ROLE_LABELS } from "@/components/admin-constants";
@@ -2574,6 +2575,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     <div className="w-full min-w-0 max-w-full space-y-6 overflow-x-clip animate-in fade-in duration-500 pb-20 md:pb-0">
 
       {showChangePassword && <ChangePasswordModal onClose={() => setShowChangePassword(false)} />}
+      {me.role === "super_admin" && <OwnerProfileReviews />}
 
       {/* Header */}
       <div className="relative overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,hsl(var(--primary)/0.15),hsl(var(--primary)/0.06)_40%,hsl(var(--background))_100%)] border shadow-[0_16px_50px_-25px_hsl(var(--primary)/0.4)] p-6 md:p-8">

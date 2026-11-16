@@ -1,0 +1,176 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import express from "express";
+import type { Server } from "node:http";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { pool } from "@workspace/db";
+async function connectIsolatedDatabase() { return pool.connect(); }
+type PoolClient = Awaited<ReturnType<typeof connectIsolatedDatabase>>;
+
+const state = vi.hoisted(() => ({
+  database: null as NodePgDatabase<Record<string, unknown>> | null,
+  connection: null as PoolClient | null,
+  audit: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("@workspace/db", async (original) => {
+  const actual = await original<typeof import("@workspace/db")>();
+  return { ...actual,
+    pool: { connect: () => actual.pool.connect(), query: (...args: unknown[]) => Reflect.apply(state.connection!.query, state.connection, args) },
+    db: new Proxy({}, { get: (_target, key) => {
+      const value = Reflect.get(state.database!, key);
+      return typeof value === "function" ? value.bind(state.database) : value;
+    } }),
+  };
+});
+vi.mock("../middlewares/requireOwner", () => ({
+  requireOwner: () => (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
+vi.mock("../middlewares/requireAdmin", () => ({
+  requireAdmin: () => (req: express.Request, res: express.Response, next: () => void) => {
+    if (req.headers["x-test-role"] !== "super_admin") { res.sendStatus(403); return; }
+    next();
+  },
+}));
+vi.mock("../lib/adminAuditLog", () => ({ logAudit: state.audit }));
+vi.mock("../lib/ipRateLimiter", () => ({ allowRequest: () => true, ipKey: () => "test" }));
+import ownerRouter from "../routes/owner";
+import reviewRouter from "../routes/owner-profile-reviews";
+
+let server: Server;
+let base: string;
+const tables = ["set_menu_owner_accounts", "set_menu_restaurants", "set_menu_branch_messages",
+  "set_menu_owner_to_admin_messages", "set_menu_owner_profile_reviews", "set_menu_ads", "set_menu_ad_invoices"];
+beforeAll(async () => {
+  state.connection = await pool.connect();
+  for (const name of ["set_menu_owner_accounts", "set_menu_restaurants", "set_menu_ads", "set_menu_ad_invoices"]) {
+    await state.connection.query(`CREATE TEMP TABLE ${name} (LIKE public.${name} INCLUDING DEFAULTS)`);
+  }
+  for (const name of ["set_menu_branch_messages", "set_menu_owner_to_admin_messages"]) {
+    // Deliberately no updated_at: reproduce the supported legacy schema.
+    await state.connection.query(`CREATE TEMP TABLE ${name} (
+      id serial PRIMARY KEY, restaurant_id integer NOT NULL, subject text NOT NULL,
+      body text NOT NULL, is_read boolean DEFAULT false, created_at timestamptz DEFAULT now()
+    )`);
+  }
+  await state.connection.query(`CREATE TEMP TABLE set_menu_owner_profile_reviews (
+    id serial PRIMARY KEY, owner_id integer NOT NULL, status text DEFAULT 'pending',
+    changes jsonb NOT NULL, previous jsonb NOT NULL, created_at timestamptz DEFAULT now(),
+    reviewed_at timestamptz, reviewed_by integer
+  )`);
+  await state.connection.query(`INSERT INTO set_menu_owner_accounts(id,name,email,password_hash,is_active) VALUES
+    (1,'Original','isolated1@example.test','not-a-password',true),(2,'Other','isolated2@example.test','not-a-password',true)`);
+  await state.connection.query(`INSERT INTO set_menu_restaurants
+    (id,owner_account_id,city_id,name,logo_url,summary,phone,google_maps_url,subscription_ends_at)
+    VALUES (10,1,1,'First','https://example.test/logo.png','','0500000000','https://maps.google.com','2030-01-01'),
+    (20,2,1,'Other','https://example.test/other.png','','0500000001','https://maps.google.com','2030-01-01')`);
+  await state.connection.query(`INSERT INTO set_menu_branch_messages(restaurant_id,subject,body) VALUES
+    (10,'First','Body'),(10,'Second','Body'),(20,'Other owner','Body')`);
+  await state.connection.query(`INSERT INTO set_menu_ads
+    (id,restaurant_id,city_id,image_url,title,start_date,end_date,status,is_active)
+    VALUES (101,10,1,'https://example.test/ad.png','Original Ad','2026-01-01','2030-12-31','active',true),
+    (102,10,1,'https://example.test/ad.png','Pending Ad','2026-01-01','2030-12-31','pending',false),
+    (103,20,1,'https://example.test/ad.png','Other Ad','2026-01-01','2030-12-31','active',true)`);
+  await state.connection.query(`INSERT INTO set_menu_ad_invoices(id,ad_id,restaurant_id,amount,status,due_date)
+    VALUES (201,101,10,10,'paid','2026-12-01'),(202,101,10,5,'pending','2026-12-01')`);
+  state.database = drizzle(state.connection);
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    Object.assign(req, { session: { ownerAccountId: 1, adminAccountId: 7 }, log: { warn: vi.fn(), error: vi.fn() } });
+    next();
+  });
+  app.use("/api", ownerRouter, reviewRouter);
+  app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    res.status(500).json({ testError: err.message });
+  });
+  server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const addr = server.address();
+  if (!addr || typeof addr === "string") throw new Error("No test listener");
+  base = `http://127.0.0.1:${addr.port}/api`;
+});
+const patch = (path: string, body: object, admin = false) => fetch(`${base}${path}`, {
+  method: "PATCH", headers: { "Content-Type": "application/json", ...(admin ? { "x-test-role": "super_admin" } : {}) }, body: JSON.stringify(body),
+});
+
+describe("Vendor dashboard persistence and review", () => {
+  it("marks a read idempotently without updated_at and prevents cross-owner access", async () => {
+    for (let n = 0; n < 2; n++) {
+      const r = await patch("/owner/messages/1/read", {});
+      expect(r.status).toBe(200);
+      expect(await r.json()).toMatchObject({ id: 1, isRead: true });
+    }
+    expect((await patch("/owner/messages/3/read", {})).status).toBe(404);
+    const all = await patch("/owner/messages/read-all", {});
+    expect(await all.json()).toEqual({ updated: 1 });
+    const r = await state.connection!.query("SELECT is_read FROM set_menu_branch_messages WHERE id=3");
+    expect(r.rows[0].is_read).toBe(false);
+  });
+  it("sends using shared columns and does not report failure when audit fails", async () => {
+    state.audit.mockRejectedValueOnce(new Error("Audit offline"));
+    const response = await fetch(`${base}/owner/messages`, { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restaurantId: 10, subject: "Support", body: "Help" }) });
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ subject: "Support", restaurantId: 10, isRead: false });
+  });
+  it("stages account edits without modifying approved data and approves atomically", async () => {
+    state.audit.mockRejectedValueOnce(new Error("Audit offline"));
+    const response = await patch("/owner/profile", { name: "Requested" });
+    expect(response.status).toBe(200);
+    const profile = await response.json() as { name: string; profileReview: { id: number; status: string } };
+    expect(profile.name).toBe("Original");
+    expect(profile.profileReview.status).toBe("pending");
+    const id = profile.profileReview.id;
+    expect((await fetch(`${base}/admin/owner-profile-requests`)).status).toBe(403);
+    const approved = await patch(`/admin/owner-profile-requests/${id}`, { decision: "approved" }, true);
+    expect(approved.status).toBe(200);
+    expect((await state.connection!.query("SELECT name FROM set_menu_owner_accounts WHERE id=1")).rows[0].name).toBe("Requested");
+    expect((await patch(`/admin/owner-profile-requests/${id}`, { decision: "approved" }, true)).status).toBe(409);
+  });
+  it("keeps existing details on rejection and gives resubmissions distinct review ids", async () => {
+    const first = await (await patch("/owner/profile", { name: "Revision 1" })).json() as { profileReview: { id: number } };
+    const second = await (await patch("/owner/profile", { name: "Revision 2" })).json() as { profileReview: { id: number } };
+    expect(second.profileReview.id).not.toBe(first.profileReview.id);
+    expect((await patch(`/admin/owner-profile-requests/${first.profileReview.id}`, { decision: "approved" }, true)).status).toBe(404);
+    expect((await patch(`/admin/owner-profile-requests/${second.profileReview.id}`, { decision: "rejected" }, true)).status).toBe(200);
+    expect((await state.connection!.query("SELECT name FROM set_menu_owner_accounts WHERE id=1")).rows[0].name).toBe("Requested");
+  });
+  it("rejects linking private documents without the owner's upload capability", async () => {
+    const response = await patch("/owner/profile", {
+      commercialRegFileUrl: "/api/storage/objects/uploads/999999999999999999999.pdf",
+    });
+    expect(response.status).toBe(403);
+  });
+  it("pauses and resumes approved ads but never self-approves pending ads", async () => {
+    const paused = await patch("/owner/ads/101", { isActive: false });
+    expect(paused.status).toBe(200);
+    expect(await paused.json()).toMatchObject({ status: "paused", isActive: false });
+    const active = await patch("/owner/ads/101", { isActive: true });
+    expect(active.status).toBe(200);
+    expect(await active.json()).toMatchObject({ status: "active", isActive: true });
+    expect((await patch("/owner/ads/102", { isActive: true })).status).toBe(409);
+    expect((await patch("/owner/ads/103", { isActive: false })).status).toBe(403);
+  });
+  it("saves bilingual ad changes, clears descriptions, and requires fresh content approval", async () => {
+    const edited = await patch("/owner/ads/101", { title: "Edited", titleEn: "English ad", description: null, descriptionEn: "English description" });
+    expect(edited.status).toBe(200);
+    expect(await edited.json()).toMatchObject({ status: "pending", isActive: false, titleEn: "English ad", description: "", descriptionEn: "English description" });
+  });
+  it("removes ads without losing paid invoices or exposing deleted ads", async () => {
+    const deleted = await fetch(`${base}/owner/ads/101`, { method: "DELETE" });
+    expect(deleted.status).toBe(200);
+    const invoices = await state.connection!.query("SELECT status FROM set_menu_ad_invoices ORDER BY id");
+    expect(invoices.rows.map((row) => row.status)).toEqual(["paid", "cancelled"]);
+    const listed = await fetch(`${base}/owner/branches/10/ads`);
+    expect(listed.status).toBe(200);
+    expect((await listed.json() as { id: number }[]).map((ad) => ad.id)).not.toContain(101);
+    expect((await patch("/owner/ads/101", { isActive: true })).status).toBe(404);
+  });
+});
+
+afterAll(async () => {
+  if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
+  if (state.connection) {
+    for (const table of tables.reverse()) await state.connection.query(`DROP TABLE IF EXISTS pg_temp.${table}`);
+    state.connection.release();
+  }
+});

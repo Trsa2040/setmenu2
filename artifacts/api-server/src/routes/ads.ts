@@ -104,7 +104,7 @@ router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {
   }
   const adListOrderBy = validAdListSorts[rawAdListSort] ?? validAdListSorts.createdAt;
 
-  const adConditions = [];
+  const adConditions = [sql`${adsTable.status} <> 'deleted'`];
   if (filterRestaurantId !== null) adConditions.push(eq(adsTable.restaurantId, filterRestaurantId));
   if (filterCityId !== null) adConditions.push(eq(adsTable.cityId, filterCityId));
   if (filterStatus) adConditions.push(eq(adsTable.status, filterStatus));

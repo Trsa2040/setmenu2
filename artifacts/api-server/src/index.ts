@@ -6,6 +6,7 @@ import { ensureBillingSchema } from "./lib/usage-billing";
 import { runDailySubscriptionMaintenance } from "./lib/billingCron";
 import { ensureLocalizationSchema } from "./lib/localizationSchema";
 import { ensurePriceCurrencySchema } from "./lib/priceCurrencySchema";
+import { ensureOwnerProfileReviewsSchema } from "./lib/ownerProfileReviews";
 
 const rawPort = process.env["PORT"];
 
@@ -24,6 +25,7 @@ if (Number.isNaN(port) || port <= 0) {
 async function startServer(): Promise<void> {
   await ensureLocalizationSchema();
   await ensurePriceCurrencySchema();
+  await ensureOwnerProfileReviewsSchema();
   await ensureSetMenuSeeded();
   await ensureBillingSchema();
   await runDailySubscriptionMaintenance();

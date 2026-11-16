@@ -207,7 +207,7 @@ export default function VendorBranchNewPage() {
               <p className="text-xs text-muted-foreground">{t("اختياري — يُستخدم اسم المدينة المعتمد عند تركه فارغاً")}</p>
             </div>
             <div className="space-y-1.5">
-              <Label className="font-bold text-sm">{t("branch.contactNumber")} / WhatsApp <span className="text-destructive">*</span></Label>
+              <Label className="font-bold text-sm">{t("branch.contactNumber")} <span className="text-destructive">*</span></Label>
               <Input data-testid="input-phone" dir="ltr" value={form.phone} onChange={(e) => set("phone", e.target.value)} maxLength={15} placeholder="05XXXXXXXX" className={cn(inputCls, "text-left", errors.phone && "border-red-500")} />
               {errText("phone")}
             </div>

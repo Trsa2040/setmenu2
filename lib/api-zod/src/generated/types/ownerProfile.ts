@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { OwnerProfileReview } from "./ownerProfileReview";
 
 export interface OwnerProfile {
   id: number;
@@ -18,4 +19,5 @@ export interface OwnerProfile {
   createdAt?: string;
   /** Number of unread admin-to-branch messages across all the owner's branches */
   unreadMessageCount: number;
+  profileReview?: OwnerProfileReview;
 }

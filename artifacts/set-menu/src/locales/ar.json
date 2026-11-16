@@ -23,7 +23,7 @@
   "menu.addItem": "إضافة صنف جديد",
   "menu.itemName": "اسم الصنف",
   "menu.price": "السعر",
-  "packages.title": "الباقات والتجمعات",
+  "packages.title": "الباقات",
   "packages.name": "اسم الباقة",
   "branch.completeSetup": "أكمل إعداد الفرع قبل إرسال طلب الاعتماد",
   "ads.add": "إضافة إعلان",
@@ -66,5 +66,11 @@
   "admin.engagementHint": "زيارات واتصالات وخرائط ومشاركات",
   "admin.advancedAnalytics": "التحليلات المتقدمة",
   "admin.advancedAnalyticsHint": "مؤشرات ثانوية، الإيرادات التاريخية، المدن، وأفضل المنشآت",
-  "admin.activeFiltersPrefix": "الفلاتر النشطة ("
+  "admin.activeFiltersPrefix": "الفلاتر النشطة (",
+  "packages.add": "إضافة باقة",
+  "packages.ingredients": "المكونات",
+  "packages.delete": "حذف هذه الباقة",
+  "ads.mine": "إعلاناتي",
+  "menu.requiredTitle": "أكمل بيانات الأصناف",
+  "menu.requiredDesc": "اسم الصنف بالعربية والسعر مطلوبان لكل صنف"
 }

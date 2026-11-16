@@ -106,6 +106,7 @@ import type {
   MenuItem,
   OkResponse,
   OwnerAdItem,
+  OwnerAdUpdate,
   OwnerBranchAnalytics,
   OwnerBranchDetail,
   OwnerEmailVerificationInput,
@@ -113,6 +114,8 @@ import type {
   OwnerEmailVerificationStatus,
   OwnerInvoiceItem,
   OwnerProfile,
+  OwnerProfileDecision,
+  OwnerProfileReview,
   OwnerRegistrationPendingResponse,
   OwnerSupportReply,
   OwnerSupportRequest,
@@ -141,7 +144,6 @@ import type {
   UpdateCountryRequest,
   UpdateMealPackageRequest,
   UpdateOwnBranchSubscriptionRequest,
-  UpdateOwnerAdBody,
   UpdateOwnerBranchProfileRequest,
   UpdateOwnerProfileRequest,
   UpdateRestaurantAdminNotes200,
@@ -3093,6 +3095,167 @@ export const useChangeOwnerPassword = <
 };
 
 /**
+ * @summary Pending owner profile changes for super administrator review
+ */
+export const getListOwnerProfileRequestsUrl = () => {
+  return `/api/admin/owner-profile-requests`;
+};
+
+export const listOwnerProfileRequests = async (
+  options?: RequestInit,
+): Promise<OwnerProfileReview[]> => {
+  return customFetch<OwnerProfileReview[]>(getListOwnerProfileRequestsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListOwnerProfileRequestsQueryKey = () => {
+  return [`/api/admin/owner-profile-requests`] as const;
+};
+
+export const getListOwnerProfileRequestsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listOwnerProfileRequests>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listOwnerProfileRequests>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListOwnerProfileRequestsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listOwnerProfileRequests>>
+  > = ({ signal }) => listOwnerProfileRequests({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listOwnerProfileRequests>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListOwnerProfileRequestsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listOwnerProfileRequests>>
+>;
+export type ListOwnerProfileRequestsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Pending owner profile changes for super administrator review
+ */
+
+export function useListOwnerProfileRequests<
+  TData = Awaited<ReturnType<typeof listOwnerProfileRequests>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listOwnerProfileRequests>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListOwnerProfileRequestsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getReviewOwnerProfileRequestUrl = (requestId: number) => {
+  return `/api/admin/owner-profile-requests/${requestId}`;
+};
+
+export const reviewOwnerProfileRequest = async (
+  requestId: number,
+  ownerProfileDecision: OwnerProfileDecision,
+  options?: RequestInit,
+): Promise<OwnerProfileReview> => {
+  return customFetch<OwnerProfileReview>(
+    getReviewOwnerProfileRequestUrl(requestId),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(ownerProfileDecision),
+    },
+  );
+};
+
+export const getReviewOwnerProfileRequestMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reviewOwnerProfileRequest>>,
+    TError,
+    { requestId: number; data: BodyType<OwnerProfileDecision> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof reviewOwnerProfileRequest>>,
+  TError,
+  { requestId: number; data: BodyType<OwnerProfileDecision> },
+  TContext
+> => {
+  const mutationKey = ["reviewOwnerProfileRequest"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof reviewOwnerProfileRequest>>,
+    { requestId: number; data: BodyType<OwnerProfileDecision> }
+  > = (props) => {
+    const { requestId, data } = props ?? {};
+
+    return reviewOwnerProfileRequest(requestId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReviewOwnerProfileRequestMutationResult = NonNullable<
+  Awaited<ReturnType<typeof reviewOwnerProfileRequest>>
+>;
+export type ReviewOwnerProfileRequestMutationBody =
+  BodyType<OwnerProfileDecision>;
+export type ReviewOwnerProfileRequestMutationError = ErrorType<unknown>;
+
+export const useReviewOwnerProfileRequest = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reviewOwnerProfileRequest>>,
+    TError,
+    { requestId: number; data: BodyType<OwnerProfileDecision> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof reviewOwnerProfileRequest>>,
+  TError,
+  { requestId: number; data: BodyType<OwnerProfileDecision> },
+  TContext
+> => {
+  return useMutation(getReviewOwnerProfileRequestMutationOptions(options));
+};
+
+/**
  * @summary Get the current owner's master account profile
  */
 export const getGetOwnerProfileUrl = () => {
@@ -4902,7 +5065,7 @@ export const useCreateOwnerAd = <
 };
 
 /**
- * @summary Owner edits title, description, imageUrl, dates, or isActive of a non-ended ad
+ * @summary Edit owned ad content for re-approval, or pause/resume an approved ad
  */
 export const getUpdateOwnerAdUrl = (adId: number) => {
   return `/api/owner/ads/${adId}`;
@@ -4910,14 +5073,14 @@ export const getUpdateOwnerAdUrl = (adId: number) => {
 
 export const updateOwnerAd = async (
   adId: number,
-  updateOwnerAdBody: UpdateOwnerAdBody,
+  ownerAdUpdate: OwnerAdUpdate,
   options?: RequestInit,
 ): Promise<OwnerAdItem> => {
   return customFetch<OwnerAdItem>(getUpdateOwnerAdUrl(adId), {
     ...options,
     method: "PATCH",
     headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(updateOwnerAdBody),
+    body: JSON.stringify(ownerAdUpdate),
   });
 };
 
@@ -4928,14 +5091,14 @@ export const getUpdateOwnerAdMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof updateOwnerAd>>,
     TError,
-    { adId: number; data: BodyType<UpdateOwnerAdBody> },
+    { adId: number; data: BodyType<OwnerAdUpdate> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof updateOwnerAd>>,
   TError,
-  { adId: number; data: BodyType<UpdateOwnerAdBody> },
+  { adId: number; data: BodyType<OwnerAdUpdate> },
   TContext
 > => {
   const mutationKey = ["updateOwnerAd"];
@@ -4949,7 +5112,7 @@ export const getUpdateOwnerAdMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof updateOwnerAd>>,
-    { adId: number; data: BodyType<UpdateOwnerAdBody> }
+    { adId: number; data: BodyType<OwnerAdUpdate> }
   > = (props) => {
     const { adId, data } = props ?? {};
 
@@ -4962,11 +5125,11 @@ export const getUpdateOwnerAdMutationOptions = <
 export type UpdateOwnerAdMutationResult = NonNullable<
   Awaited<ReturnType<typeof updateOwnerAd>>
 >;
-export type UpdateOwnerAdMutationBody = BodyType<UpdateOwnerAdBody>;
+export type UpdateOwnerAdMutationBody = BodyType<OwnerAdUpdate>;
 export type UpdateOwnerAdMutationError = ErrorType<void>;
 
 /**
- * @summary Owner edits title, description, imageUrl, dates, or isActive of a non-ended ad
+ * @summary Edit owned ad content for re-approval, or pause/resume an approved ad
  */
 export const useUpdateOwnerAd = <
   TError = ErrorType<void>,
@@ -4975,21 +5138,21 @@ export const useUpdateOwnerAd = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof updateOwnerAd>>,
     TError,
-    { adId: number; data: BodyType<UpdateOwnerAdBody> },
+    { adId: number; data: BodyType<OwnerAdUpdate> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof updateOwnerAd>>,
   TError,
-  { adId: number; data: BodyType<UpdateOwnerAdBody> },
+  { adId: number; data: BodyType<OwnerAdUpdate> },
   TContext
 > => {
   return useMutation(getUpdateOwnerAdMutationOptions(options));
 };
 
 /**
- * @summary Owner deletes a future-dated or paused ad (not running or ended)
+ * @summary Remove an owned ad from display while preserving historical invoices
  */
 export const getDeleteOwnerAdUrl = (adId: number) => {
   return `/api/owner/ads/${adId}`;
@@ -5050,7 +5213,7 @@ export type DeleteOwnerAdMutationResult = NonNullable<
 export type DeleteOwnerAdMutationError = ErrorType<void>;
 
 /**
- * @summary Owner deletes a future-dated or paused ad (not running or ended)
+ * @summary Remove an owned ad from display while preserving historical invoices
  */
 export const useDeleteOwnerAd = <
   TError = ErrorType<void>,

@@ -217,7 +217,7 @@ function AssistantInner({ userId, branchId }: { userId: number; branchId: number
 
   return (
     <div data-no-translate translate="no" dir={dir} lang={lang}
-      className="fixed z-[60] bottom-[max(1rem,env(safe-area-inset-bottom))] end-4 sm:end-6 flex flex-col items-end gap-3 pointer-events-none">
+      className="fixed z-40 bottom-[max(1rem,env(safe-area-inset-bottom))] end-4 sm:end-6 flex flex-col items-end gap-3 pointer-events-none">
       {open && (
         <section role="dialog" aria-modal="false" aria-labelledby="vsa-title"
           onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); minimize(); } }}
