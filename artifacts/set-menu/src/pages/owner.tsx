@@ -2110,7 +2110,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
       {headerEl}
 
       <Tabs key={restaurantId} defaultValue="data" className="w-full">
-        <TabsList className="w-full md:w-auto inline-flex flex-wrap h-auto p-1.5 bg-background/85 backdrop-blur border rounded-[1.4rem] shadow-sm mb-6 gap-1">
+        <TabsList className="w-full max-w-5xl grid grid-cols-2 sm:grid-cols-4 h-auto p-2 bg-background/95 backdrop-blur border rounded-2xl shadow-sm mb-8 gap-2">
           {[
             { value: "data",     icon: UserCog,            label: "بيانات الفرع" },
             { value: "overview", icon: LayoutDashboard,    label: "نظرة عامة" },
@@ -2118,8 +2118,8 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
             { value: "menu",     icon: ClipboardList,      label: t("menu.title") },
           ].map(({ value, icon: Icon, label }) => (
             <TabsTrigger key={value} value={value}
-              className="flex-1 md:flex-none rounded-[1rem] gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md data-[state=active]:shadow-primary/20 font-bold">
-              <Icon className="h-4 w-4" />
+              className="min-w-0 min-h-14 w-full px-3 py-3 md:px-5 rounded-xl gap-2.5 text-sm md:text-base whitespace-normal text-center leading-6 text-foreground/80 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md data-[state=active]:shadow-primary/20 font-bold">
+              <Icon className="h-5 w-5 shrink-0" />
               {label}
             </TabsTrigger>
           ))}
