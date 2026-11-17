@@ -1396,10 +1396,10 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   };
   const openSetupSection = (id: string) => {
     setSetupTarget(id);
-    setBranchTab("data");
+    setBranchTab(id === "venue-gallery-editor" ? "photos" : "data");
   };
   useEffect(() => {
-    if (!setupTarget || branchTab !== "data") return;
+    if (!setupTarget || branchTab !== (setupTarget === "venue-gallery-editor" ? "photos" : "data")) return;
     const frame = requestAnimationFrame(() => {
       document.getElementById(setupTarget)?.scrollIntoView({ behavior: "smooth", block: "center" });
       setSetupTarget(null);
@@ -2132,15 +2132,16 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
       {pendingReviewBanner}
       {headerEl}
 
-      <Tabs key={restaurantId} value={branchTab} onValueChange={setBranchTab} className="w-full">
-        <TabsList className="w-full max-w-5xl mx-auto grid grid-cols-2 sm:grid-cols-4 h-auto p-2 bg-background/95 backdrop-blur border rounded-2xl shadow-sm mb-8 gap-2">
+      <Tabs key={restaurantId} dir={direction} value={branchTab} onValueChange={setBranchTab} className="w-full">
+        <TabsList className="w-full max-w-5xl mx-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 h-auto p-2 bg-background/95 backdrop-blur border rounded-2xl shadow-sm mb-8 gap-2">
           {[
             { value: "data",     icon: UserCog,            label: "بيانات الفرع" },
             { value: "overview", icon: LayoutDashboard,    label: "نظرة عامة" },
             { value: "packages", icon: UtensilsCrossed,    label: t("packages.title") },
             { value: "menu",     icon: ClipboardList,      label: t("menu.title") },
+            { value: "photos",   icon: Images,             label: t("branch.photos") },
           ].map(({ value, icon: Icon, label }) => (
-            <TabsTrigger key={value} value={value}
+            <TabsTrigger key={value} value={value} data-testid={value === "photos" ? "tab-venue-photos" : undefined}
               className="min-w-0 min-h-14 w-full px-3 py-3 md:px-5 rounded-xl gap-2.5 text-sm md:text-base whitespace-normal text-center leading-6 text-foreground/80 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md data-[state=active]:shadow-primary/20 font-bold">
               <Icon className="h-5 w-5 shrink-0" />
               {label}
@@ -2165,6 +2166,10 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
             packages={restaurant.packages ?? []}
             menuItems={restaurant.menuItems ?? []}
           />
+        </TabsContent>
+
+        <TabsContent value="photos" forceMount className="data-[state=inactive]:hidden">
+          <VenueGalleryEditor key={restaurantId} restaurantId={restaurantId} images={restaurant.venueGallery ?? []} />
         </TabsContent>
 
         {/* ── Profile ── */}
@@ -2949,7 +2954,8 @@ function VenueGalleryEditor({
   images: { url: string; alt: string; sortOrder: number }[];
 }) {
   const { language, t } = useLanguage();
-  const [gallery, setGallery] = useState(images.map((img) => ({ ...img })));
+  const [draftGallery, setDraftGallery] = useState<typeof images | null>(null);
+  const gallery = draftGallery ?? images;
   const replaceGallery = useReplaceRestaurantGallery();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -2988,13 +2994,16 @@ function VenueGalleryEditor({
     for (const file of filesToUpload) {
       const result = await uploadFile(file);
       if (result) {
-        setGallery((prev) => [...prev, { url: `/api/storage${result.objectPath}`, alt: file.name, sortOrder: prev.length }]);
+        setDraftGallery((draft) => {
+          const prev = draft ?? images;
+          return [...prev, { url: `/api/storage${result.objectPath}`, alt: file.name.slice(0, 200), sortOrder: prev.length }];
+        });
       }
     }
   };
 
   const removeImage = (idx: number) =>
-    setGallery((prev) => prev.filter((_, i) => i !== idx).map((img, i) => ({ ...img, sortOrder: i })));
+    setDraftGallery((draft) => (draft ?? images).filter((_, i) => i !== idx).map((img, i) => ({ ...img, sortOrder: i })));
 
   const handleSave = () => {
     replaceGallery.mutate(
@@ -3002,6 +3011,7 @@ function VenueGalleryEditor({
       {
         onSuccess: (data) => {
           queryClient.setQueryData(getGetRestaurantQueryKey(restaurantId), data);
+          setDraftGallery(null);
           toast({ title: "تم الحفظ ✓", description: "تم تحديث معرض صور المكان" });
         },
         onError: () => toast({ variant: "destructive", title: "خطأ", description: "فشل تحديث الصور" }),
@@ -3012,12 +3022,12 @@ function VenueGalleryEditor({
   return (
     <Card id="venue-gallery-editor" className="rounded-[1.5rem] border-border/60 shadow-sm scroll-mt-24">
       <CardHeader className="pb-4">
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <CardTitle className="font-black text-xl">{t("branch.photos")}</CardTitle>
             <CardDescription className="mt-1">الصور التي تظهر في معرض منشأتك للزوار</CardDescription>
           </div>
-          <Button onClick={() => fileInputRef.current?.click()} disabled={isUploading} variant="outline"
+          <Button onClick={() => fileInputRef.current?.click()} disabled={isUploading || replaceGallery.isPending} variant="outline"
             className="shrink-0 rounded-2xl h-11 px-5 font-bold gap-2 border-2 border-primary/30 text-primary hover:bg-primary/5">
             {isUploading ? (
               <><div className="w-4 h-4 rounded-full border-2 border-primary/30 border-t-primary animate-spin" /> جاري الرفع...</>
@@ -3036,7 +3046,7 @@ function VenueGalleryEditor({
               <div key={idx} className="relative group rounded-2xl overflow-hidden aspect-square bg-muted">
                 <img src={img.url} alt={img.alt || t("صورة المكان")} className="w-full h-full object-scale-down" data-testid={`venue-gallery-image-${idx}`} />
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100">
-                  <button onClick={() => removeImage(idx)} aria-label={t("حذف الصورة")}
+                  <button onClick={() => removeImage(idx)} disabled={replaceGallery.isPending} aria-label={t("حذف الصورة")}
                     className="w-9 h-9 rounded-full bg-destructive/90 text-white flex items-center justify-center shadow-lg hover:bg-destructive transition-colors">
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -3044,14 +3054,14 @@ function VenueGalleryEditor({
                 <div className="absolute bottom-2 right-2 bg-black/50 text-white text-xs font-bold px-2 py-0.5 rounded-full">{idx + 1}</div>
               </div>
             ))}
-            <button onClick={() => fileInputRef.current?.click()} disabled={isUploading}
+            <button onClick={() => fileInputRef.current?.click()} disabled={isUploading || replaceGallery.isPending}
               className="rounded-2xl border-2 border-dashed border-primary/30 aspect-square flex flex-col items-center justify-center gap-2 text-primary/60 hover:bg-primary/5 hover:border-primary/50 transition-all disabled:opacity-50">
               <Upload className="w-6 h-6" />
               <span className="text-xs font-bold">إضافة</span>
             </button>
           </div>
         ) : (
-          <button onClick={() => fileInputRef.current?.click()} disabled={isUploading}
+          <button onClick={() => fileInputRef.current?.click()} disabled={isUploading || replaceGallery.isPending}
             className="w-full rounded-2xl border-2 border-dashed border-primary/30 py-16 flex flex-col items-center gap-3 text-muted-foreground hover:bg-primary/5 hover:border-primary/50 transition-all disabled:opacity-50">
             {isUploading ? (
               <div className="w-10 h-10 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
@@ -3065,7 +3075,7 @@ function VenueGalleryEditor({
           </button>
         )}
         <VenuePhotoHint />
-        <Button onClick={handleSave} disabled={replaceGallery.isPending}
+        <Button onClick={handleSave} disabled={replaceGallery.isPending || isUploading}
           className="rounded-2xl h-12 px-8 font-bold gap-2 shadow-sm">
           {replaceGallery.isPending ? "جاري الحفظ..." : <><Save className="ml-2 w-4 h-4" /> حفظ صور المكان</>}
         </Button>

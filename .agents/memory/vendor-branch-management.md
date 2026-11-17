@@ -21,6 +21,10 @@ Before an owner submits a branch for approval, require both a saved branch logo 
 
 **How to apply:** Enforce both requirements in the approval API as well as the UI. Saving ordinary branch details remains possible without either image.
 
+Keep “صور المكان” as a visible tab in the branch-management navigation for all branch statuses, not just as a link in the draft or rejection checklist.
+
+**Why:** The user pointed to the navigation bar and reported that the checklist-only icon did not appear where expected.
+
 Arabic remains the original branch content. English branch name, description, cuisine and city are mandatory owner-authored translations in settings. Existing legacy data may still fall back to Arabic for visitors, but saving must not clear mandatory translations.
 
 **Why:** The user wants to enter bilingual content ahead of time, not rely on automatic translation of branch text.
