@@ -42,8 +42,13 @@ export function CurrencyPriceInput({ value, currencyCode, onValueChange, classNa
           onValueChange(amount, code);
         }}
       />
-      <span className="shrink-0 w-14 truncate text-center rounded-lg bg-muted/60 px-1.5 py-1 text-[11px] font-black text-muted-foreground" title={code}>
-        {symbol} <span>{code}</span>
+      <span
+        className="shrink-0 inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-muted/60 px-2 py-1 text-[11px] font-black leading-none text-muted-foreground"
+        title={code} data-testid="badge-price-currency"
+        aria-label={language === "ar" ? `العملة: ${code}` : `Currency: ${code}`}
+      >
+        {symbol && symbol !== code && <span aria-hidden>{symbol}</span>}
+        <span lang="en">{code}</span>
       </span>
     </div>
   );

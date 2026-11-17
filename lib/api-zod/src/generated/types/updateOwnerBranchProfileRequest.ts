@@ -8,6 +8,15 @@
 import type { RestaurantKind } from "./restaurantKind";
 
 export interface UpdateOwnerBranchProfileRequest {
+  /** @maxLength 1000 */
+  agreementFileUrl?: string | null;
+  /** @maxLength 100 */
+  commercialRegName?: string;
+  /**
+   * @minItems 1
+   * @maxItems 20
+   */
+  imageUrls?: string[];
   /** @maxLength 100 */
   cityEn?: string | null;
   /** @maxLength 100 */

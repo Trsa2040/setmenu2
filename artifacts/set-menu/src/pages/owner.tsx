@@ -25,6 +25,8 @@ import {
   getListOwnerSentMessagesQueryKey,
   useMarkMessageRead,
   useListOwnerInvoices,
+  getListOwnerInvoicesQueryKey,
+  getListOwnerBranchesQueryKey,
   useGetOwnerBranchBilling,
   getGetOwnerBranchBillingQueryKey,
   useSendOwnerMessage,
@@ -90,6 +92,9 @@ import { vendorDate, subscriptionDaysLeft, remainingDaysLabel } from "@/lib/vend
 import { syncSubscriptionCache, type SubscriptionSnapshot } from "@/lib/subscription-cache";
 import { useLanguage } from "@/lib/i18n";
 import { InvoicesCenter, DaysInput } from "@/components/vendor-billing";
+import { BranchSettingsFields, EMPTY_BRANCH_SETTINGS, VenuePhotoHint, validateBranchSettings, type BranchSettingsErrors, type BranchSettingsValues } from "@/components/branch-settings-form";
+import { IsoDateInput } from "@/components/iso-date-input";
+import { ingredientsHint, ingredientsPlaceholder, ingredientsPlaceholderEn, minIngredientsFor, splitIngredients } from "@/lib/ingredients";
 import { normalizeDigits, parseDays } from "@/lib/billing-format";
 
 /* ─── Meal type metadata ─── */
@@ -274,7 +279,8 @@ function MainAccountDashboard({
   const { data: sentMessages = [] } = useListOwnerSentMessages({
     query: { queryKey: getListOwnerSentMessagesQueryKey(), refetchInterval: 60_000, refetchOnWindowFocus: true },
   });
-  const { data: ownerInvoices = [] } = useListOwnerInvoices();
+  const { data: ownerInvoices = [] } = useListOwnerInvoices(undefined, { query: { queryKey: getListOwnerInvoicesQueryKey(), refetchOnWindowFocus: true } });
+  const pendingInvoiceTotal = branches.reduce((n, b) => n + (b.pendingInvoiceCount ?? 0), 0);
   const { data: ownerAds = [] } = useListOwnerAds();
   const deleteOwnerAd = useDeleteOwnerAd();
   const updateOwnerAd = useUpdateOwnerAd();
@@ -287,7 +293,9 @@ function MainAccountDashboard({
   const unreadCount = messages.filter((m) => !m.isRead).length;
 
   const [inboxOpen, setInboxOpen] = useState(false);
-  const [inboxTab, setInboxTab] = useState<"messages" | "sent" | "invoices" | "ads">("messages");
+  const [inboxTab, setInboxTab] = useState<"messages" | "sent">("messages");
+  const [quickView, setQuickView] = useState<null | "invoices" | "ads">(null);
+  const [deleteTarget, setDeleteTarget] = useState<Branch | null>(null);
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeForm, setComposeForm] = useState({ restaurantId: "", subject: "", body: "" });
 
@@ -319,8 +327,11 @@ function MainAccountDashboard({
   const [editForm, setEditForm] = useState({ name: "", phone: "", vatNumber: "", commercialRegNumber: "", commercialRegFileUrl: "" });
   const [showChangePwd, setShowChangePwd] = useState(false);
 
-  const cityName = (cityId: number) =>
-    cities?.find((c) => c.id === cityId)?.nameAr ?? `مدينة ${cityId}`;
+  const en = language === "en";
+  const cityName = (b: Branch) => {
+    const c = cities?.find((x) => x.id === b.cityId);
+    return en ? (b.cityEn || c?.nameEn || c?.nameAr || b.cityNameAr || "—") : (b.cityNameAr || c?.nameAr || "—");
+  };
   const kindLabel: Record<string, string> = { restaurant: "مطعم", cafe: "كافيه" };
   const statusColor = (s: string) =>
     s === "approved" ? "text-emerald-600 bg-emerald-50 border-emerald-200"
@@ -465,6 +476,25 @@ function MainAccountDashboard({
         ))}
       </div>
 
+      {/* ── Quick access: invoices + ads (all branches) ── */}
+      <div className="grid grid-cols-2 gap-3" data-testid="quick-access">
+        {([
+          { key: "invoices" as const, icon: FileCheck, title: en ? "Invoices" : "الفواتير", sub: en ? "All branches" : "جميع الفروع", count: ownerInvoices.length, alert: pendingInvoiceTotal },
+          { key: "ads" as const, icon: Megaphone, title: en ? "My Ads" : "إعلاناتي", sub: en ? "All branches" : "جميع الفروع", count: ownerAds.length, alert: 0 },
+        ]).map((q) => (
+          <button key={q.key} type="button" onClick={() => setQuickView(q.key)} data-testid={`button-quick-${q.key}`}
+            className="group relative rounded-2xl border-2 border-border/60 bg-card p-4 flex items-center gap-3 text-start hover:border-primary/40 hover:bg-primary/5 transition-colors">
+            <span className="w-11 h-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform"><q.icon className="h-5 w-5" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-black text-sm">{q.title}</span>
+              <span className="block text-[11px] text-muted-foreground">{q.sub}</span>
+            </span>
+            <span className="font-black text-lg tabular-nums" dir="ltr" data-no-translate>{q.count}</span>
+            {q.alert > 0 && <span className="absolute -top-1.5 -end-1.5 min-w-[20px] h-5 px-1 rounded-full bg-orange-500 text-white text-[10px] font-black flex items-center justify-center border-2 border-background" dir="ltr">{q.alert}</span>}
+          </button>
+        ))}
+      </div>
+
       {/* ── CR File ── */}
       {profile?.commercialRegFileUrl && (
         <div className="rounded-2xl border bg-card p-4 flex items-center gap-3">
@@ -531,7 +561,7 @@ function MainAccountDashboard({
                     </span>
                   </div>
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
-                    <span className="text-sm text-muted-foreground">{branch.cityNameAr ?? cityName(branch.cityId)}</span>
+                    <span className="text-sm text-muted-foreground" data-no-translate>{cityName(branch)}</span>
                     <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${statusColor(branch.approvalStatus)}`}>
                       {statusLabel(branch.approvalStatus)}
                     </span>
@@ -635,32 +665,15 @@ function MainAccountDashboard({
                       نسخ الرابط العام
                     </button>
                   )}
-                  {(branch.approvalStatus === "draft" || branch.approvalStatus === "rejected") && (
-                    <button
-                      onClick={() => {
-                        if (!window.confirm(`هل تريد حذف فرع "${branch.name}"؟ لا يمكن التراجع عن هذا الإجراء.`)) return;
-                        deleteOwnerBranchMut.mutate(
-                          { branchId: branch.id },
-                          {
-                            onSuccess: () => {
-                              toast({ title: "تم حذف الفرع ✓" });
-                              onBranchesChanged();
-                            },
-                            onError: (err) => {
-                              const msg = (err as { message?: string }).message ?? "تعذّر حذف الفرع";
-                              toast({ variant: "destructive", title: "خطأ", description: msg });
-                            },
-                          }
-                        );
-                      }}
-                      disabled={deleteOwnerBranchMut.isPending}
-                      className="text-[10px] font-bold text-red-500 hover:text-red-600 flex items-center justify-center gap-1 transition-colors disabled:opacity-50"
-                      title="حذف الفرع"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                      حذف الفرع
-                    </button>
-                  )}
+                  <button
+                    onClick={() => setDeleteTarget(branch)}
+                    disabled={deleteOwnerBranchMut.isPending}
+                    data-testid={`button-delete-branch-${branch.id}`}
+                    className="text-[10px] font-bold text-red-500 hover:text-red-600 flex items-center justify-center gap-1 transition-colors disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    {en ? "Delete branch" : "حذف الفرع"}
+                  </button>
                 </div>
               </div>
             ))}
@@ -743,8 +756,6 @@ function MainAccountDashboard({
                 [
                   { value: "messages" as const, icon: <MessageSquare className="h-3.5 w-3.5 shrink-0" />, label: "الرسائل", badge: unreadCount > 0 ? <span className="w-5 h-5 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center shrink-0">{unreadCount}</span> : null },
                   { value: "sent"     as const, icon: <Send className="h-3.5 w-3.5 shrink-0" />,           label: "المُرسَلة", badge: sentMessages.length > 0 ? <span className={cn("w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0", inboxTab === "sent" ? "bg-white/20 text-white" : "bg-muted-foreground/20 text-foreground/70")}>{sentMessages.length}</span> : null },
-                  { value: "invoices" as const, icon: <FileCheck className="h-3.5 w-3.5 shrink-0" />,      label: "الفواتير",  badge: <span className={cn("w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0", inboxTab === "invoices" ? "bg-white/20 text-white" : "bg-muted-foreground/20 text-foreground/70")}>{ownerInvoices.length}</span> },
-                  { value: "ads"      as const, icon: <Megaphone className="h-3.5 w-3.5 shrink-0" />,      label: "إعلاناتي", badge: <span className={cn("w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0", inboxTab === "ads" ? "bg-white/20 text-white" : "bg-muted-foreground/20 text-foreground/70")}>{ownerAds.length}</span> },
                 ] as const
               ).map((tab) => (
                 <button
@@ -938,7 +949,24 @@ function MainAccountDashboard({
                     </div>
                   </div>
                 ))
-              ) : inboxTab === "ads" ? (
+              ) : null}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ── Quick view panel (invoices / ads) ── */}
+      {quickView && (
+        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm p-0 md:p-4" dir={en ? "ltr" : "rtl"} role="dialog" aria-modal="true" data-testid={`panel-quick-${quickView}`}>
+          <div className="w-full max-w-2xl bg-background rounded-t-[2rem] md:rounded-[1.5rem] shadow-2xl flex flex-col max-h-[92dvh] overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b shrink-0">
+              <h2 className="font-black text-lg flex items-center gap-2">
+                {quickView === "invoices" ? <FileCheck className="h-5 w-5 text-primary" /> : <Megaphone className="h-5 w-5 text-primary" />}
+                {quickView === "invoices" ? (en ? "Invoices — all branches" : "الفواتير — جميع الفروع") : (en ? "My Ads — all branches" : "إعلاناتي — جميع الفروع")}
+              </h2>
+              <button onClick={() => { setQuickView(null); setEditingAdId(null); }} aria-label={en ? "Close" : "إغلاق"} data-testid="button-close-quick" className="w-9 h-9 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+              {quickView === "invoices" ? <InvoicesCenter branches={branches} /> : (
                 ownerAds.length === 0 ? (
                   <div className="text-center py-12 space-y-2">
                     <Megaphone className="h-10 w-10 text-muted-foreground/30 mx-auto" />
@@ -1037,13 +1065,54 @@ function MainAccountDashboard({
                     </div>
                   );
                 })
-              ) : (
-                <InvoicesCenter branches={branches} />
               )}
             </div>
           </div>
         </div>
       )}
+
+      {/* ── Delete (archive) branch confirmation ── */}
+      <Dialog open={!!deleteTarget} onOpenChange={(o) => { if (!o && !deleteOwnerBranchMut.isPending) setDeleteTarget(null); }}>
+        <DialogContent className="rounded-[1.5rem] max-w-md" dir={en ? "ltr" : "rtl"}>
+          <DialogHeader>
+            <DialogTitle className="font-black text-xl flex items-center gap-2 text-destructive"><Trash2 className="h-5 w-5" /> {en ? "Delete branch" : "حذف الفرع"}</DialogTitle>
+            <DialogDescription className="text-sm leading-relaxed">
+              {en ? "You are about to delete " : "أنت على وشك حذف "}<span className="font-black text-foreground" data-no-translate>{deleteTarget ? branchName(deleteTarget, language) : ""}</span>.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="text-xs text-muted-foreground space-y-1.5 list-disc ps-5">
+            <li>{en ? "The branch disappears from your dashboard and from public listings." : "سيختفي الفرع من لوحتك ومن صفحات الزوار."}</li>
+            <li>{en ? "Its running ads stop and unpaid pending invoices are cancelled." : "تتوقف إعلاناته الجارية وتُلغى فواتيره المعلقة غير المدفوعة."}</li>
+            <li>{en ? "Paid and issued invoices are kept as financial history." : "تبقى الفواتير المدفوعة والصادرة محفوظة في السجل المالي."}</li>
+            <li className="font-bold text-destructive">{en ? "You cannot undo this from your account." : "لا يمكنك التراجع عن هذا من حسابك."}</li>
+          </ul>
+          <div className="flex gap-2 pt-2">
+            <Button variant="outline" className="flex-1 rounded-xl" onClick={() => setDeleteTarget(null)} disabled={deleteOwnerBranchMut.isPending} data-testid="button-cancel-delete-branch">{en ? "Keep branch" : "الإبقاء على الفرع"}</Button>
+            <Button variant="destructive" className="flex-1 rounded-xl gap-2" disabled={deleteOwnerBranchMut.isPending} data-testid="button-confirm-delete-branch"
+              onClick={() => {
+                if (!deleteTarget) return;
+                const id = deleteTarget.id;
+                deleteOwnerBranchMut.mutate({ branchId: id }, {
+                  onSuccess: () => {
+                    toast({ title: en ? "Branch deleted" : "تم حذف الفرع" });
+                    setDeleteTarget(null);
+                    void ownerQueryClient.invalidateQueries({ queryKey: getListOwnerBranchesQueryKey() });
+                    void ownerQueryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(id) });
+                    void ownerQueryClient.invalidateQueries({ queryKey: getGetOwnerBranchQueryKey(id) });
+                    void ownerQueryClient.invalidateQueries({ queryKey: getListOwnerInvoicesQueryKey() });
+                    void ownerQueryClient.invalidateQueries({ queryKey: getListOwnerAdsQueryKey() });
+                    onBranchesChanged();
+                  },
+                  onError: (err) => toast({ variant: "destructive", title: en ? "Could not delete branch" : "تعذّر حذف الفرع", description: apiErrorMessage(err, en ? "Please try again." : "حاول مرة أخرى.") }),
+                });
+              }}>
+              {deleteOwnerBranchMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              {en ? "Delete branch" : "حذف الفرع"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* ── Change Password Modal ── */}
       {showChangePwd && <ChangeOwnerPasswordModal onClose={() => setShowChangePwd(false)} />}
     </div>
@@ -1128,7 +1197,7 @@ function BranchSwitcher({
 }
 
 function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigger: React.ReactNode; onSuccess?: () => void }) {
-  const { t, direction } = useLanguage();
+  const { t, direction, language } = useLanguage();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     title: "",
@@ -1265,21 +1334,15 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
           <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3 sm:col-span-2">
             <div className="space-y-1.5">
               <Label className="font-bold text-sm">تاريخ البداية <span className="text-destructive">*</span></Label>
-              <Input
-                type="date"
-                value={form.startDate}
-                onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value }))}
-                className="rounded-xl h-11 border-2 focus-visible:ring-primary"
-              />
+              <IsoDateInput value={form.startDate} max={form.endDate || undefined} testId="input-ad-start-date"
+                ariaLabel={language === "en" ? "Start date" : "تاريخ البداية"}
+                onChange={(v) => setForm((f) => ({ ...f, startDate: v }))} className="h-11" />
             </div>
             <div className="space-y-1.5">
               <Label className="font-bold text-sm">تاريخ النهاية <span className="text-destructive">*</span></Label>
-              <Input
-                type="date"
-                value={form.endDate}
-                onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))}
-                className="rounded-xl h-11 border-2 focus-visible:ring-primary"
-              />
+              <IsoDateInput value={form.endDate} min={form.startDate || undefined} testId="input-ad-end-date"
+                ariaLabel={language === "en" ? "End date" : "تاريخ النهاية"}
+                onChange={(v) => setForm((f) => ({ ...f, endDate: v }))} className="h-11" />
             </div>
           </div>
           <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 flex items-start gap-2 text-sm text-amber-700">
@@ -1391,28 +1454,15 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
 
   // All useState/useRef MUST be above any early returns (Rules of Hooks)
   const updateBranchProfile = useUpdateOwnerBranchProfile();
-  const [profileForm, setProfileForm] = useState({
-    name: "",
-    nameEn: "",
-    summary: "",
-    summaryEn: "",
-    phone: "",
-    email: "",
-    googleMapsUrl: "",
-    cuisineType: "",
-    cuisineTypeEn: "",
-    cityEn: "",
-    latitude: "",
-    longitude: "",
-    cityId: 0,
-  });
-  const [logoUrl, setLogoUrl] = useState("");
-  const [editCrFileUrl, setEditCrFileUrl] = useState("");
-  const [editShopLicenseUrl, setEditShopLicenseUrl] = useState("");
-  const [crDocUploading, setCrDocUploading] = useState(false);
-  const [licenseDocUploading, setLicenseDocUploading] = useState(false);
-  const regDocsUploading = crDocUploading || licenseDocUploading;
-  const [profileErrors, setProfileErrors] = useState<Record<string, boolean>>({});
+  const deleteBranchMut = useDeleteOwnerBranch();
+  const [confirmDeleteBranch, setConfirmDeleteBranch] = useState(false);
+  const [profileForm, setProfileForm] = useState<BranchSettingsValues>(EMPTY_BRANCH_SETTINGS);
+  const [regDocsUploading, setRegDocsUploading] = useState(false);
+  const [profileErrors, setProfileErrors] = useState<BranchSettingsErrors>({});
+  const patchProfile = (p: Partial<BranchSettingsValues>) => {
+    setProfileForm((f) => ({ ...f, ...p }));
+    setProfileErrors((e) => { const n = { ...e }; for (const k of Object.keys(p)) delete n[k as keyof BranchSettingsErrors]; return n; });
+  };
   const isInit = useRef(false);
   const logoRemovedRef = useRef(false);
 
@@ -1428,27 +1478,31 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
     if (restaurant && restaurant.id === restaurantId && !isInit.current) {
       setProfileForm({
         name: restaurant.name || "",
-        nameEn: (restaurant as LocalizableBranch).nameEn || "",
+        nameEn: restaurant.nameEn || "",
         summary: restaurant.summary || "",
-        summaryEn: (restaurant as LocalizableBranch).summaryEn || "",
+        summaryEn: restaurant.summaryEn || "",
+        cuisineType: restaurant.cuisineType || "",
+        cuisineTypeEn: restaurant.cuisineTypeEn || "",
+        kind: restaurant.kind === "cafe" ? "cafe" : "restaurant",
+        cityId: restaurant.cityId || 0,
+        cityEn: restaurant.cityEn || "",
         phone: restaurant.phone || "",
         email: restaurant.email || "",
         googleMapsUrl: restaurant.googleMapsUrl || "",
-        cuisineType: restaurant.cuisineType || "",
-        cuisineTypeEn: (restaurant as LocalizableBranch).cuisineTypeEn || "",
-        cityEn: restaurant.cityEn || "",
         latitude: restaurant.latitude || "",
         longitude: restaurant.longitude || "",
-        cityId: restaurant.cityId || 0,
+        commercialRegName: restaurant.commercialRegName || "",
+        commercialRegNumber: restaurant.commercialRegNumber || "",
+        logoUrl: restaurant.logoUrl || "",
+        commercialRegImageUrl: restaurant.commercialRegImageUrl || "",
+        shopLicenseImageUrl: restaurant.shopLicenseImageUrl || "",
+        agreementFileUrl: restaurant.agreementFileUrl || "",
       });
-      setLogoUrl(restaurant.logoUrl || "");
-      setEditCrFileUrl(restaurant.commercialRegImageUrl || "");
-      setEditShopLicenseUrl(restaurant.shopLicenseImageUrl || "");
       isInit.current = true;
     } else if (restaurant && restaurant.id === restaurantId && isInit.current && restaurant.logoUrl) {
       // Never let a later refetch leave the form without a logo the server still has,
       // unless the owner explicitly removed it in this session.
-      setLogoUrl((cur) => (cur || logoRemovedRef.current ? cur : restaurant.logoUrl || ""));
+      setProfileForm((f) => (f.logoUrl || logoRemovedRef.current ? f : { ...f, logoUrl: restaurant.logoUrl || "" }));
     }
   }, [restaurant, restaurantId]);
 
@@ -1503,62 +1557,43 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   }
   const handleProfileSave = () => {
     if (regDocsUploading) return;
-    const trimmedPhone = profileForm.phone.trim().replace(/\s/g, "");
-    const trimmedMap   = profileForm.googleMapsUrl.trim();
-    const trimmedSummary = profileForm.summary.trim();
-    const errors: Record<string, boolean> = {};
-
-    if (!profileForm.cuisineType) errors.cuisineType = true;
-    if (!logoUrl.trim()) errors.logo = true;
-    if (profileForm.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profileForm.email.trim())) errors.email = true;
-
-    if (trimmedPhone && !PHONE_RE.test(trimmedPhone)) errors.phone = true;
-
-    if (trimmedMap && !MAPS_RE.test(trimmedMap)) errors.googleMapsUrl = true;
-
-    if (trimmedSummary.length > 500) errors.summary = true;
-    if (profileForm.summaryEn.trim().length > 500) errors.summary = true;
-
+    const v = profileForm;
+    const errors = validateBranchSettings(v, { language, mode: "edit", galleryCount: restaurant?.venueGallery?.length ?? 0 });
     if (Object.keys(errors).length > 0) {
       setProfileErrors(errors);
-      const messages: string[] = [];
-      if (errors.logo) messages.push("يرجى رفع شعار الفرع قبل حفظ البيانات.");
-      if (errors.email) messages.push("البريد الإلكتروني غير صالح");
-      if (errors.cuisineType)   messages.push("نوع المطبخ مطلوب");
-      if (errors.phone)         messages.push("رقم الهاتف غير صالح (مثال: 05xxxxxxxx)");
-      if (errors.googleMapsUrl) messages.push("رابط الخريطة غير صالح (يجب أن يكون من Google Maps)");
-      if (errors.summary)       messages.push("الوصف يجب ألا يتجاوز 500 حرف");
-      toast({ variant: "destructive", title: t("يرجى تصحيح البيانات"), description: messages.map(t).join(" • ") });
+      toast({ variant: "destructive", title: language === "en" ? "Please complete all required fields" : "يرجى إكمال جميع الحقول الإلزامية", description: Object.values(errors).slice(0, 4).join(" • ") });
       return;
     }
     setProfileErrors({});
     updateBranchProfile.mutate(
       { branchId: restaurantId, data: {
-        name: profileForm.name.trim() || undefined,
-        nameEn: emptyToNull(profileForm.nameEn),
-        summary: trimmedSummary || undefined,
-        summaryEn: emptyToNull(profileForm.summaryEn),
-        cuisineTypeEn: emptyToNull(profileForm.cuisineTypeEn),
-        cityEn: emptyToNull(profileForm.cityEn),
-        phone: trimmedPhone || undefined,
-        email: profileForm.email.trim().toLowerCase() || null,
-        googleMapsUrl: trimmedMap || undefined,
-        // Only an explicit removal may clear the logo; otherwise omit to preserve.
-        ...(logoUrl.trim() ? { logoUrl: logoUrl.trim() } : logoRemovedRef.current ? { logoUrl: "" } : {}),
-        // Empty string clears the document; omitting would preserve it.
-        commercialRegImageUrl: editCrFileUrl,
-        shopLicenseImageUrl: editShopLicenseUrl,
-        cuisineType: profileForm.cuisineType || undefined,
-        latitude: profileForm.latitude.trim() || undefined,
-        longitude: profileForm.longitude.trim() || undefined,
-        cityId: profileForm.cityId || undefined,
+        name: v.name.trim(),
+        nameEn: v.nameEn.trim(),
+        summary: v.summary.trim(),
+        summaryEn: v.summaryEn.trim(),
+        cuisineType: v.cuisineType,
+        cuisineTypeEn: v.cuisineTypeEn.trim(),
+        cityId: v.cityId,
+        cityEn: v.cityEn.trim(),
+        phone: v.phone.trim().replace(/\s/g, ""),
+        email: v.email.trim().toLowerCase(),
+        googleMapsUrl: v.googleMapsUrl.trim(),
+        latitude: v.latitude.trim() || undefined,
+        longitude: v.longitude.trim() || undefined,
+        logoUrl: v.logoUrl.trim(),
+        commercialRegName: v.commercialRegName.trim(),
+        commercialRegNumber: v.commercialRegNumber.trim(),
+        commercialRegImageUrl: v.commercialRegImageUrl,
+        shopLicenseImageUrl: v.shopLicenseImageUrl,
+        agreementFileUrl: v.agreementFileUrl,
       }},
       {
         onSuccess: () => {
           void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
           void queryClient.invalidateQueries({ queryKey: getGetOwnerBranchQueryKey(restaurantId) });
+          void queryClient.invalidateQueries({ queryKey: getListOwnerBranchesQueryKey() });
           void refetch();
-          toast({ title: "تم الحفظ ✓", description: "تم تحديث البيانات بنجاح" });
+          toast({ title: language === "en" ? "Saved" : "تم الحفظ", description: language === "en" ? "Branch settings updated." : "تم تحديث إعدادات الفرع." });
         },
         onError: (err) => toast({ variant: "destructive", title: "خطأ", description: apiErrorMessage(err, "فشل حفظ البيانات") }),
       }
@@ -1767,7 +1802,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
       {/* Billing is always visible; the Automatic shortcut scrolls here. */}
       {restaurantId > 0 && (
         <div id="branch-billing-section" data-testid="branch-billing-section" className="scroll-mt-6 space-y-4">
-          <InvoicesCenter key={restaurantId} branches={(user?.branches ?? []).filter((branch) => branch.id === restaurantId)} />
+          <InvoicesCenter key={restaurantId} branchId={restaurantId} branches={user?.branches ?? []} />
         </div>
       )}
 
@@ -2157,97 +2192,9 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
           </Card>
 
           <div className="space-y-6" data-testid="section-branch-data">
-            <FormSection index="01" title={t("branch.generalInfo")} description={t("branch.generalInfoHint")}>
-              <BilingualRow
-                label="اسم المنشأة"
-                hint={<span className="text-amber-600">{t("branch.nameReviewWarning")}</span>}
-                ar={<Input data-testid="input-branch-name" value={profileForm.name} onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })} className={inputCls} placeholder="اسم المطعم أو الكافيه" maxLength={100} />}
-                en={<Input data-testid="input-branch-name-en" dir="ltr" value={profileForm.nameEn} onChange={(e) => setProfileForm({ ...profileForm, nameEn: e.target.value })} className={inputCls} placeholder="Restaurant or cafe name" maxLength={100} />}
-              />
-              <BilingualRow
-                label="وصف قصير عن المنشأة"
-                hint={<span dir="ltr" className="tabular-nums">{profileForm.summary.length}/500 · {profileForm.summaryEn.length}/500</span>}
-                ar={<Textarea data-testid="input-branch-summary" value={profileForm.summary} onChange={(e) => setProfileForm({ ...profileForm, summary: e.target.value.slice(0, 500) })} className={cn("rounded-xl resize-none min-h-[100px] border-2", profileErrors.summary && "border-red-500")} placeholder="اكتب وصفاً جذاباً يُعرّف بمنشأتك..." maxLength={500} />}
-                en={<Textarea data-testid="input-branch-summary-en" dir="ltr" value={profileForm.summaryEn} onChange={(e) => setProfileForm({ ...profileForm, summaryEn: e.target.value.slice(0, 500) })} className="rounded-xl resize-none min-h-[100px] border-2" placeholder="Short description in English" maxLength={500} />}
-              />
-              <BilingualRow
-                label="branch.cuisine" required
-                ar={<CuisinePicker value={profileForm.cuisineType} invalid={profileErrors.cuisineType} onChange={(v) => { setProfileForm({ ...profileForm, cuisineType: v }); setProfileErrors((e) => ({ ...e, cuisineType: false })); }} />}
-                en={<CuisineEnPicker testId="input-branch-cuisine-en" value={profileForm.cuisineTypeEn} onChange={(v) => setProfileForm((f) => ({ ...f, cuisineTypeEn: v }))} />}
-              />
-            </FormSection>
-
-            <FormSection index="02" title={t("branch.contactLocation")}>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="branch-email" className="font-bold">{t("branch.email")}</Label>
-                  <Input id="branch-email" data-testid="input-branch-email" type="email" dir="ltr" maxLength={254} value={profileForm.email} onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })} className={cn(inputCls, profileErrors.email && "border-red-500")} placeholder="contact@example.com" />
-                  <p className="text-xs text-muted-foreground">{t("branch.emailHint")}</p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="phone" className="font-bold">{t("branch.contactNumber")}</Label>
-                  <Input id="phone" data-testid="input-branch-phone" value={profileForm.phone} onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })} className={cn(inputCls, "text-left", profileErrors.phone && "border-red-500")} dir="ltr" placeholder="05xxxxxxxx أو +966xxxxxxxxx" maxLength={15} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="map" className="font-bold">رابط خرائط جوجل</Label>
-                  <Input id="map" data-testid="input-branch-maps" value={profileForm.googleMapsUrl} onChange={(e) => setProfileForm({ ...profileForm, googleMapsUrl: e.target.value })} className={cn(inputCls, "text-left", profileErrors.googleMapsUrl && "border-red-500")} dir="ltr" placeholder="https://maps.google.com/..." maxLength={500} />
-                </div>
-                <div className="space-y-2">
-                  <Label className="font-bold">{t("branch.city")}</Label>
-                  <select
-                    data-testid="select-branch-city"
-                    value={profileForm.cityId || ""}
-                    onChange={(e) => setProfileForm({ ...profileForm, cityId: Number(e.target.value), cityEn: "" })}
-                    className="w-full rounded-xl h-12 border-2 px-3 bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                    dir={direction}
-                  >
-                    <option value="">{t("branch.selectCity")}</option>
-                    {cities?.map((c) => (<option key={c.id} value={c.id} data-no-translate>{language === "en" ? c.nameEn || c.nameAr : c.nameAr}</option>))}
-                  </select>
-                  <p className="text-xs text-amber-600">{t("branch.cityReviewWarning")}</p>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="branch-city-en" className="font-bold">{t("المدينة بالإنجليزية")}</Label>
-                  <Input id="branch-city-en" data-testid="input-branch-city-en" dir="ltr" lang="en" maxLength={100} value={profileForm.cityEn} onChange={(e) => setProfileForm((f) => ({ ...f, cityEn: e.target.value }))} placeholder={cities?.find((c) => c.id === profileForm.cityId)?.nameEn || "City (English)"} className={inputCls} />
-                  <p className="text-xs text-muted-foreground">{t("اختياري — يُستخدم اسم المدينة المعتمد عند تركه فارغاً")}</p>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <Label htmlFor="latitude" className="font-bold text-xs text-muted-foreground">خط العرض (Latitude)</Label>
-                    <Input id="latitude" data-testid="input-branch-lat" value={profileForm.latitude} dir="ltr" onChange={(e) => setProfileForm({ ...profileForm, latitude: e.target.value })} className="rounded-xl h-12 border-2 text-sm" placeholder="24.7136" type="number" step="any" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="longitude" className="font-bold text-xs text-muted-foreground">خط الطول (Longitude)</Label>
-                    <Input id="longitude" data-testid="input-branch-lng" value={profileForm.longitude} dir="ltr" onChange={(e) => setProfileForm({ ...profileForm, longitude: e.target.value })} className="rounded-xl h-12 border-2 text-sm" placeholder="46.6753" type="number" step="any" />
-                  </div>
-                </div>
-              </div>
-            </FormSection>
-
-            <FormSection index="03" title={t("branch.legalDocuments")}>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="flex items-center gap-4">
-                  <ImageUploadButton onUploaded={(url) => { logoRemovedRef.current = false; setLogoUrl(url); }} existingUrl={logoUrl} onRemove={() => { logoRemovedRef.current = true; setLogoUrl(""); }} label="رفع" compact fit="contain" aspectRatio={1} maxWidth={500} maxHeight={500} />
-                  <div>
-                    <p className={cn("font-bold text-sm", profileErrors.logo && "text-destructive")}>{t("الشعار")} <span className="text-destructive">*</span></p>
-                    {profileErrors.logo && <p role="alert" className="text-xs text-destructive">{t("يرجى رفع شعار الفرع قبل حفظ البيانات.")}</p>}
-                    <p className="text-xs text-muted-foreground mt-0.5">صورة مربّعة · PNG أو JPG</p>
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label className="font-bold text-sm flex items-center gap-1.5 flex-wrap">
-                    {t("branch.commercialRegister")}
-                    <span className="text-[10px] font-normal text-amber-600 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5">يستلزم إعادة مراجعة</span>
-                  </Label>
-                  <DocumentUploadButton purpose="commercial_register" testId="upload-branch-cr-pdf" existingUrl={editCrFileUrl} onUploaded={setEditCrFileUrl} onRemove={() => setEditCrFileUrl("")} onUploadingChange={setCrDocUploading} />
-                  <p className="text-[11px] text-muted-foreground">تحديث السجل التجاري يُرسل الفرع للمراجعة مجدداً</p>
-                </div>
-                <div className="space-y-2 md:col-start-2">
-                  <Label className="font-bold text-sm">{t("branch.storeLicense")}</Label>
-                  <DocumentUploadButton purpose="shop_license" testId="upload-branch-license-pdf" existingUrl={editShopLicenseUrl} onUploaded={setEditShopLicenseUrl} onRemove={() => setEditShopLicenseUrl("")} onUploadingChange={setLicenseDocUploading} />
-                </div>
-              </div>
-            </FormSection>
+            <BranchSettingsFields mode="edit" values={profileForm} onChange={patchProfile} errors={profileErrors} cities={cities}
+              onBusyChange={setRegDocsUploading} onLogoRemoved={(r) => { logoRemovedRef.current = r; }} />
+            {profileErrors.gallery && <p role="alert" className="text-xs text-red-600 font-bold" data-testid="text-gallery-required">{profileErrors.gallery}</p>}
 
             <div className="sticky bottom-4 z-20 rounded-2xl border bg-background/95 backdrop-blur shadow-lg p-3 pe-24 flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground hidden sm:block">احفظ الأقسام أعلاه معاً. صور المكان تُحفظ من قسمها مباشرة.</p>
@@ -2260,6 +2207,49 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
             <FormSection index="04" title="branch.photos" description="معرض الصور الذي يظهر أعلى صفحة منشأتك">
               <VenueGalleryEditor key={restaurantId} restaurantId={restaurantId} images={restaurant.venueGallery || []} />
             </FormSection>
+
+            <section className="rounded-[1.5rem] border-2 border-red-200 bg-red-50/40 p-5 flex flex-col sm:flex-row sm:items-center gap-4" data-testid="section-delete-branch">
+              <div className="flex-1">
+                <h3 className="font-black text-red-700 flex items-center gap-2"><Trash2 className="h-4 w-4" />{language === "en" ? "Delete this branch" : "حذف هذا الفرع"}</h3>
+                <p className="text-xs text-red-700/80 mt-1 leading-relaxed">{language === "en" ? "Removes the branch from your account and public pages, stops its ads and cancels unpaid pending invoices. Paid and issued invoices are kept as financial history." : "يزيل الفرع من حسابك ومن صفحات الزوار، ويوقف إعلاناته ويلغي فواتيره المعلقة غير المدفوعة. تبقى الفواتير المدفوعة والصادرة محفوظة في السجل المالي."}</p>
+              </div>
+              <Button variant="outline" className="rounded-xl border-red-300 text-red-600 hover:bg-red-100 gap-2" onClick={() => setConfirmDeleteBranch(true)} data-testid="button-delete-branch-manage">
+                <Trash2 className="h-4 w-4" />{language === "en" ? "Delete branch" : "حذف الفرع"}
+              </Button>
+            </section>
+            <Dialog open={confirmDeleteBranch} onOpenChange={(o) => { if (!deleteBranchMut.isPending) setConfirmDeleteBranch(o); }}>
+              <DialogContent className="rounded-[1.5rem] max-w-md" dir={direction}>
+                <DialogHeader>
+                  <DialogTitle className="font-black text-xl text-destructive">{language === "en" ? "Delete branch?" : "حذف الفرع؟"}</DialogTitle>
+                  <DialogDescription className="leading-relaxed">
+                    <span className="font-black text-foreground" data-no-translate>{branchName(restaurant as LocalizableBranch, language)}</span>
+                    {language === "en" ? " will be removed. Ads stop, unpaid pending invoices are cancelled, and paid or issued invoices stay in your financial history. You cannot undo this from your account." : " سيُحذف. تتوقف الإعلانات وتُلغى الفواتير المعلقة غير المدفوعة، وتبقى الفواتير المدفوعة والصادرة في سجلك المالي. لا يمكنك التراجع من حسابك."}
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="flex gap-2 pt-2">
+                  <Button variant="outline" className="flex-1 rounded-xl" disabled={deleteBranchMut.isPending} onClick={() => setConfirmDeleteBranch(false)}>{language === "en" ? "Keep branch" : "الإبقاء على الفرع"}</Button>
+                  <Button variant="destructive" className="flex-1 rounded-xl gap-2" disabled={deleteBranchMut.isPending} data-testid="button-confirm-delete-branch-manage"
+                    onClick={() => deleteBranchMut.mutate({ branchId: restaurantId }, {
+                      onSuccess: async () => {
+                        setConfirmDeleteBranch(false);
+                        toast({ title: language === "en" ? "Branch deleted" : "تم حذف الفرع" });
+                        void queryClient.invalidateQueries({ queryKey: getListOwnerBranchesQueryKey() });
+                        void queryClient.invalidateQueries({ queryKey: getListOwnerInvoicesQueryKey() });
+                        void queryClient.invalidateQueries({ queryKey: getListOwnerAdsQueryKey() });
+                        queryClient.removeQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
+                        queryClient.removeQueries({ queryKey: getGetOwnerBranchQueryKey(restaurantId) });
+                        clearActiveBranch();
+                        await refetch();
+                        navigate("/vendor", { replace: true });
+                      },
+                      onError: (err) => toast({ variant: "destructive", title: language === "en" ? "Could not delete branch" : "تعذّر حذف الفرع", description: apiErrorMessage(err, language === "en" ? "Please try again." : "حاول مرة أخرى.") }),
+                    })}>
+                    {deleteBranchMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                    {language === "en" ? "Delete branch" : "حذف الفرع"}
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
           </div>
         </TabsContent>
       </Tabs>
@@ -2288,9 +2278,10 @@ const MEAL_TYPES_BY_KIND: Record<string, string[]> = {
 };
 
 function AnalyticsOverviewTab({ restaurantId, analytics }: { restaurantId: number; analytics: { visitClicks?: number; callClicks: number; locationClicks: number; shareClicks: number } }) {
+  const { language } = useLanguage();
   const [analyticsFrom, setAnalyticsFrom] = useState("");
   const [analyticsTo, setAnalyticsTo] = useState("");
-  const analyticsDateError = analyticsFrom && analyticsTo && analyticsFrom > analyticsTo ? "تاريخ البداية يجب أن يكون قبل تاريخ النهاية" : "";
+  const analyticsDateError = analyticsFrom && analyticsTo && analyticsFrom > analyticsTo ? (language === "en" ? "Start date must be before end date" : "تاريخ البداية يجب أن يكون قبل تاريخ النهاية") : "";
   const analyticsParams = (analyticsFrom || analyticsTo) && !analyticsDateError ? { from: analyticsFrom || undefined, to: analyticsTo || undefined } : {};
   const { data: analyticsData, isLoading: analyticsLoading, isError: analyticsError, refetch: analyticsRefetch } = useGetOwnerBranchAnalytics(restaurantId, analyticsParams, { query: { enabled: restaurantId > 0, queryKey: [...getGetOwnerBranchAnalyticsQueryKey(restaurantId), analyticsFrom, analyticsTo] } });
   const daily = analyticsData?.daily ?? [];
@@ -2363,15 +2354,15 @@ function AnalyticsOverviewTab({ restaurantId, analytics }: { restaurantId: numbe
       {/* Date range picker */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2">
-          <label className="text-[11px] font-bold text-muted-foreground">من</label>
-          <input type="date" value={analyticsFrom} onChange={(e) => setAnalyticsFrom(e.target.value)} className="rounded-xl border text-sm px-3 py-1.5 bg-background" />
+          <label className="text-[11px] font-bold text-muted-foreground">{language === "en" ? "From" : "من"}</label>
+          <IsoDateInput value={analyticsFrom} max={analyticsTo || undefined} onChange={setAnalyticsFrom} testId="input-analytics-from" ariaLabel={language === "en" ? "From date" : "من تاريخ"} />
         </div>
         <div className="flex items-center gap-2">
-          <label className="text-[11px] font-bold text-muted-foreground">إلى</label>
-          <input type="date" value={analyticsTo} onChange={(e) => setAnalyticsTo(e.target.value)} className="rounded-xl border text-sm px-3 py-1.5 bg-background" />
+          <label className="text-[11px] font-bold text-muted-foreground">{language === "en" ? "To" : "إلى"}</label>
+          <IsoDateInput value={analyticsTo} min={analyticsFrom || undefined} onChange={setAnalyticsTo} testId="input-analytics-to" ariaLabel={language === "en" ? "To date" : "إلى تاريخ"} />
         </div>
         {(analyticsFrom || analyticsTo) && (
-          <button onClick={() => { setAnalyticsFrom(""); setAnalyticsTo(""); }} className="text-xs text-muted-foreground hover:text-foreground underline">إعادة تعيين</button>
+          <button onClick={() => { setAnalyticsFrom(""); setAnalyticsTo(""); }} className="text-xs text-muted-foreground hover:text-foreground underline">{language === "en" ? "Reset" : "إعادة تعيين"}</button>
         )}
         {(!analyticsFrom && !analyticsTo) && <span className="text-[11px] text-muted-foreground">آخر 30 يوم (افتراضي)</span>}
       </div>
@@ -2422,7 +2413,7 @@ function AnalyticsOverviewTab({ restaurantId, analytics }: { restaurantId: numbe
   );
 }
 
-function AddPackageForm({ restaurantId, mealType, label, onDone }: { restaurantId: number; mealType: string; label: string; onDone: () => void }) {
+function AddPackageForm({ restaurantId, mealType, label, kind, onDone }: { restaurantId: number; mealType: string; label: string; kind: string; onDone: () => void }) {
   const { t, language } = useLanguage();
   const en = language === "en";
   const { country } = useCurrency();
@@ -2444,7 +2435,8 @@ function AddPackageForm({ restaurantId, mealType, label, onDone }: { restaurantI
     const missing: string[] = [];
     if (!title.trim()) missing.push(t("packages.name"));
     if (!priceOk) missing.push(`${t("menu.price")} (0 – 99999 ${currency})`);
-    if (!ingredients.trim()) missing.push(t("packages.ingredients"));
+    const minIng = minIngredientsFor(kind);
+    if (splitIngredients(ingredients).length < minIng) missing.push(en ? `Ingredients (at least ${minIng})` : `المكونات (${minIng} على الأقل)`);
     if (missing.length) {
       toast({ variant: "destructive", title: t("يرجى إكمال الحقول الإلزامية"), description: missing.join(" • ") });
       return;
@@ -2485,12 +2477,13 @@ function AddPackageForm({ restaurantId, mealType, label, onDone }: { restaurantI
             </div>
             <div className="space-y-1">
               <Label className="font-bold text-xs text-muted-foreground">{t("packages.ingredients")} <span className="text-destructive">*</span></Label>
-              <Textarea required dir="rtl" lang="ar" data-testid={`input-new-package-ingredients-${mealType}`} value={ingredients} maxLength={1000} onChange={(e) => setIngredients(e.target.value)} placeholder={en ? "Example: rice, chicken, salad, drink" : "مثال: أرز، دجاج، سلطة، مشروب"}
-                className={cn("rounded-xl min-h-[72px] border-2 resize-none text-sm", tried && !ingredients.trim() && "border-destructive/60")} />
+              <Textarea required dir="rtl" lang="ar" data-testid={`input-new-package-ingredients-${mealType}`} value={ingredients} maxLength={1000} onChange={(e) => setIngredients(e.target.value)} placeholder={ingredientsPlaceholder(kind, language)}
+                className={cn("rounded-xl min-h-[72px] border-2 resize-none text-sm", tried && splitIngredients(ingredients).length < minIngredientsFor(kind) && "border-destructive/60")} />
+              <p className="text-[11px] text-muted-foreground" data-testid={`hint-ingredients-${mealType}`}>{ingredientsHint(kind, language)} <span dir="ltr" className="font-bold tabular-nums">({splitIngredients(ingredients).length}/{minIngredientsFor(kind)})</span></p>
             </div>
             <div className="space-y-1">
               <Label className="font-bold text-xs text-muted-foreground" {...noTranslate}>{en ? "Ingredients (English, optional)" : "المكونات بالإنجليزية (اختياري)"}</Label>
-              <Textarea data-testid={`input-new-package-ingredients-en-${mealType}`} dir="ltr" value={ingredientsEn} maxLength={1000} onChange={(e) => setIngredientsEn(e.target.value)} className="rounded-xl min-h-[72px] border-2 resize-none text-sm" {...noTranslate} />
+              <Textarea data-testid={`input-new-package-ingredients-en-${mealType}`} dir="ltr" value={ingredientsEn} maxLength={1000} onChange={(e) => setIngredientsEn(e.target.value)} placeholder={ingredientsPlaceholderEn(kind)} className="rounded-xl min-h-[72px] border-2 resize-none text-sm" {...noTranslate} />
             </div>
           </div>
           <div className="flex justify-center gap-2">
@@ -2535,7 +2528,7 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
               )}
             </div>
 
-            {adding && <AddPackageForm restaurantId={restaurantId} mealType={mealType} label={t(meta.label)} onDone={() => setAddingType(null)} />}
+            {adding && <AddPackageForm restaurantId={restaurantId} mealType={mealType} label={t(meta.label)} kind={kind} onDone={() => setAddingType(null)} />}
 
             {group.length === 0 ? (
               !adding && (
@@ -2551,7 +2544,7 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 {group.map((pkg) => (
-                  <PackageEditor key={pkg.id} pkg={pkg} restaurantId={restaurantId} />
+                  <PackageEditor key={pkg.id} pkg={pkg} restaurantId={restaurantId} kind={kind} />
                 ))}
               </div>
             )}
@@ -2566,8 +2559,8 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
 /* ================================================================== */
 /* PACKAGE EDITOR                                                       */
 /* ================================================================== */
-function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: number }) {
-  const { t } = useLanguage();
+function PackageEditor({ pkg, restaurantId, kind }: { pkg: MealPackage; restaurantId: number; kind: string }) {
+  const { t, language } = useLanguage();
   const { formatPrice } = useCurrency();
   const [isActive,         setIsActive]         = useState<boolean>(pkg.isActive);
   const [title,            setTitle]            = useState<string>(pkg.title || "");
@@ -2606,10 +2599,11 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
 
   const handleSaveFields = () => {
     const parsedPrice = Number(price);
-    if (!title.trim() || !ingredients.trim() || !price || !Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 99999) {
+    const ingCount = splitIngredients(ingredients).length;
+    if (!title.trim() || ingCount < minIngredientsFor(kind) || !price || !Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 99999) {
       const missing: string[] = [];
       if (!title.trim())       missing.push(t("packages.name"));
-      if (!ingredients.trim()) missing.push(t("packages.ingredients"));
+      if (ingCount < minIngredientsFor(kind)) missing.push(language === "en" ? `Ingredients (at least ${minIngredientsFor(kind)})` : `المكونات (${minIngredientsFor(kind)} على الأقل)`);
       if (!price || !Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 99999) missing.push(`${t("menu.price")} (0 – 99999 ${priceCurrency})`);
       toast({ variant: "destructive", title: "يرجى إكمال الحقول الإلزامية", description: missing.join(" • ") });
       return;
@@ -2640,7 +2634,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
 
   const handleConfirmPreview = async () => {
     if (!previewFile) return;
-    const processed = await processImageForUpload(previewFile, { maxWidth: 800, maxHeight: 600, aspectRatio: 4 / 3 }).catch(() => previewFile);
+    const processed = await processImageForUpload(previewFile, { maxWidth: 900, maxHeight: 1200, aspectRatio: 3 / 4 }).catch(() => previewFile);
     const res = await uploadFile(processed);
     if (res) {
       setImageUrl(`/api/storage/objects${res.objectPath.replace(/^\/objects/, "")}`);
@@ -2742,7 +2736,8 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-muted-foreground">
             <Upload className="h-7 w-7" />
-            <span className="text-xs font-bold">رفع صورة هنا</span>
+            <span className="text-xs font-bold">{language === "en" ? "Upload image" : "رفع صورة هنا"}</span>
+            <span className="text-[10px] px-3 text-center" data-testid={`hint-package-image-${pkg.id}`}>{language === "en" ? "Portrait 3:4 · recommended 900×1200 px" : "طولية 3:4 · يُنصح بـ 900×1200 بكسل"}</span>
           </div>
         )}
         {/* Upload overlay on hover */}
@@ -2785,12 +2780,13 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
             <Label className="font-bold text-xs text-muted-foreground">{t("packages.ingredients")} <span className="text-destructive">*</span></Label>
             <Textarea
               value={ingredients} onChange={(e) => setIngredients(e.target.value.slice(0, 1000))}
-              className={`rounded-xl resize-none text-sm border-2 min-h-[64px] ${!ingredients.trim() ? "border-destructive/50" : ""}`} placeholder="مثال: أرز، دجاج، سلطة، مشروب" maxLength={1000}
+              className={`rounded-xl resize-none text-sm border-2 min-h-[64px] ${splitIngredients(ingredients).length < minIngredientsFor(kind) ? "border-destructive/50" : ""}`} placeholder={ingredientsPlaceholder(kind, language)} maxLength={1000}
               data-testid={`input-package-ingredients-${pkg.id}`}
             />
+            <p className="text-[11px] text-muted-foreground">{ingredientsHint(kind, language)} <span dir="ltr" className="font-bold tabular-nums">({splitIngredients(ingredients).length}/{minIngredientsFor(kind)})</span></p>
             <Textarea
               dir="ltr" value={ingredientsEn} onChange={(e) => setIngredientsEn(e.target.value.slice(0, 1000))}
-              className="rounded-xl resize-none text-sm border-2 min-h-[64px]" placeholder="Ingredients in English (optional)" maxLength={1000}
+              className="rounded-xl resize-none text-sm border-2 min-h-[64px]" placeholder={ingredientsPlaceholderEn(kind)} maxLength={1000}
               data-testid={`input-package-ingredients-en-${pkg.id}`} {...noTranslate}
             />
           </div>
@@ -2828,7 +2824,7 @@ function PackageEditor({ pkg, restaurantId }: { pkg: MealPackage; restaurantId: 
                 if (val) {
                   const missing = [];
                   if (!title.trim()) missing.push(t("packages.name"));
-                  if (!ingredients.trim()) missing.push(t("packages.ingredients"));
+                  if (splitIngredients(ingredients).length < minIngredientsFor(kind)) missing.push(language === "en" ? `Ingredients (at least ${minIngredientsFor(kind)})` : `المكونات (${minIngredientsFor(kind)} على الأقل)`);
                   const parsedPriceSwitch = Number(price);
                   if (!price || !Number.isFinite(parsedPriceSwitch) || parsedPriceSwitch <= 0 || parsedPriceSwitch > 99999) missing.push(`${t("menu.price")} (0 – 99999 ${priceCurrency})`);
                   if (!imageUrl) missing.push("صورة الباقة");
@@ -3021,6 +3017,7 @@ function VenueGalleryEditor({
             <p className="text-xs opacity-60">JPG, PNG, WEBP — يمكنك اختيار أكثر من صورة</p>
           </button>
         )}
+        <VenuePhotoHint />
         <Button onClick={handleSave} disabled={replaceGallery.isPending}
           className="rounded-2xl h-12 px-8 font-bold gap-2 shadow-sm">
           {replaceGallery.isPending ? "جاري الحفظ..." : <><Save className="ml-2 w-4 h-4" /> حفظ صور المكان</>}
@@ -3149,7 +3146,7 @@ function MenuEditor({
           {filledCount > 0 && (
             <div className="shrink-0 text-center">
               <div className="text-2xl font-black text-primary">{filledCount}</div>
-              <div className="text-xs text-muted-foreground font-medium">صنف</div>
+              <div className="text-xs text-muted-foreground font-medium">{language === "en" ? (filledCount === 1 ? "item" : "items") : "صنف"}</div>
             </div>
           )}
         </CardContent>
@@ -3160,9 +3157,9 @@ function MenuEditor({
         <CardHeader className="border-b px-6 py-4 bg-muted/30">
           <div className="flex items-center justify-between">
             <CardTitle className="font-black text-base flex items-center gap-2">
-              الأصناف
+              {language === "en" ? "Items" : "الأصناف"}
               {filledCount > 0 && (
-                <Badge variant="secondary" className="text-xs font-bold rounded-full">{filledCount} صنف</Badge>
+                <Badge variant="secondary" className="text-xs font-bold rounded-full"><span dir="ltr" data-no-translate>{filledCount}</span>&nbsp;{language === "en" ? (filledCount === 1 ? "item" : "items") : "صنف"}</Badge>
               )}
             </CardTitle>
             <Button variant="outline" size="sm" onClick={addItem} data-testid="button-add-menu-item"
@@ -3179,8 +3176,8 @@ function MenuEditor({
               <div className="w-14 h-14 rounded-2xl bg-primary/8 flex items-center justify-center">
                 <Plus className="h-7 w-7 text-primary/60" />
               </div>
-              <p className="font-bold text-sm">لا توجد أصناف بعد</p>
-              <p className="text-xs opacity-60">اضغط لإضافة أول صنف في منيوك</p>
+              <p className="font-bold text-sm">{language === "en" ? "No items yet" : "لا توجد أصناف بعد"}</p>
+              <p className="text-xs opacity-60">{language === "en" ? "Click to add the first item to your menu" : "اضغط لإضافة أول صنف في منيوك"}</p>
             </button>
           ) : (
             <div className="space-y-3">
@@ -3191,12 +3188,12 @@ function MenuEditor({
                       <div className="space-y-1">
                         <span className="text-[11px] font-bold text-muted-foreground">{t("menu.itemName")} ({t("العربية")}) <span className="text-destructive">*</span></span>
                         <Input required data-testid={`input-menu-name-${idx}`} value={item.name} onChange={(e) => updateItem(idx, "name", e.target.value)}
-                          className={cn("rounded-xl h-11 border-2 text-sm focus-visible:ring-primary", showErrors && !item.name.trim() && "border-destructive/60")} placeholder="مثال: كبسة دجاج" maxLength={100} />
+                          className={cn("rounded-xl h-11 border-2 text-sm focus-visible:ring-primary", showErrors && !item.name.trim() && "border-destructive/60")} maxLength={100} />
                       </div>
                       <div className="space-y-1" dir="ltr">
                         <span className="text-[11px] font-bold text-muted-foreground" {...noTranslate}>{language === "en" ? "Name (English, optional)" : "الاسم بالإنجليزية (اختياري)"}</span>
                         <Input data-testid={`input-menu-name-en-${idx}`} value={item.nameEn} onChange={(e) => updateItem(idx, "nameEn", e.target.value)}
-                          className="rounded-xl h-11 border-2 text-sm focus-visible:ring-primary" placeholder="e.g. Chicken Kabsa" maxLength={100} />
+                          className="rounded-xl h-11 border-2 text-sm focus-visible:ring-primary" maxLength={100} />
                       </div>
                       <div className="space-y-1">
                         <span className="text-[11px] font-bold text-muted-foreground">{t("menu.price")} <span className="text-destructive">*</span></span>

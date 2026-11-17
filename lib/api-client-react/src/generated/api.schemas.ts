@@ -570,6 +570,7 @@ export type OwnerBranchDetailAnalytics = {
 };
 
 export interface OwnerBranchDetail {
+  agreementFileUrl?: string | null;
   /** @maxLength 100 */
   cityEn?: string | null;
   nameEn?: string | null;
@@ -607,6 +608,15 @@ export interface OwnerBranchDetail {
 }
 
 export interface UpdateOwnerBranchProfileRequest {
+  /** @maxLength 1000 */
+  agreementFileUrl?: string | null;
+  /** @maxLength 100 */
+  commercialRegName?: string;
+  /**
+   * @minItems 1
+   * @maxItems 20
+   */
+  imageUrls?: string[];
   /** @maxLength 100 */
   cityEn?: string | null;
   /** @maxLength 100 */
@@ -932,6 +942,15 @@ export interface OwnerEmailVerificationStatus {
 }
 
 export interface CreateBranchRequest {
+  /** @maxLength 1000 */
+  logoUrl?: string;
+  /** @maxLength 1000 */
+  agreementFileUrl?: string;
+  /**
+   * @minItems 1
+   * @maxItems 20
+   */
+  imageUrls?: string[];
   /** @maxLength 100 */
   cityEn?: string | null;
   /** @maxLength 100 */
@@ -1023,6 +1042,7 @@ export interface AnalyticsSummary {
 }
 
 export type RestaurantDetail = RestaurantCard & {
+  agreementFileUrl?: string | null;
   /** @maxLength 100 */
   cityEn?: string | null;
   /**
@@ -1563,6 +1583,7 @@ export const OwnerInvoiceItemCurrency = {
 } as const;
 
 export interface OwnerInvoiceItem {
+  restaurantNameEn?: string | null;
   id: number;
   type: OwnerInvoiceItemType;
   restaurantId: number;
@@ -2782,6 +2803,11 @@ export const DownloadOwnerInvoicePdfLanguage = {
 } as const;
 
 export type ListOwnerInvoicesParams = {
+  /**
+   * Restrict invoices to this owned branch before pagination.
+   * @minimum 1
+   */
+  branchId?: number;
   /**
    * Filter by invoice type
    */

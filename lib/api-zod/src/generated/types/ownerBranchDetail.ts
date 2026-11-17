@@ -13,6 +13,7 @@ import type { RestaurantKind } from "./restaurantKind";
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export interface OwnerBranchDetail {
+  agreementFileUrl?: string | null;
   /** @maxLength 100 */
   cityEn?: string | null;
   nameEn?: string | null;

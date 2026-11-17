@@ -14,6 +14,7 @@ import type { RestaurantCard } from "./restaurantCard";
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export type RestaurantDetail = RestaurantCard & {
+  agreementFileUrl?: string | null;
   /** @maxLength 100 */
   cityEn?: string | null;
   /**

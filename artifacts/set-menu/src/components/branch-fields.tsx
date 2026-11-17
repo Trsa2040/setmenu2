@@ -45,7 +45,7 @@ export function FormSection({ index, title, description, children, id }: {
 
 /**
  * Arabic + English side by side on desktop (Arabic on the reading-start side), stacked on phones.
- * English is always optional and never machine-translated.
+ * When `required`, both languages are mandatory. English input is never machine-translated.
  */
 export function BilingualRow({ label, required, hint, ar, en, testId }: {
   label: string; required?: boolean; hint?: ReactNode; ar: ReactNode; en: ReactNode; testId?: string;
@@ -63,7 +63,7 @@ export function BilingualRow({ label, required, hint, ar, en, testId }: {
         </div>
         <div className="space-y-1" dir="ltr" lang="en" data-no-translate>
           <span className="text-[11px] font-bold text-muted-foreground flex items-center gap-1.5" data-no-translate translate="no">
-            English <span className="font-normal opacity-70">(optional)</span>
+            English {required ? <span className="text-destructive">*</span> : <span className="font-normal opacity-70">(optional)</span>}
           </span>
           {en}
         </div>

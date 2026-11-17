@@ -678,6 +678,7 @@ export const GetRestaurantResponse = zod
   })
   .and(
     zod.object({
+      agreementFileUrl: zod.string().nullish(),
       cityEn: zod.string().max(getRestaurantResponseTwoCityEnMax).nullish(),
       email: zod
         .string()
@@ -951,6 +952,7 @@ export const UpdateRestaurantProfileResponse = zod
   })
   .and(
     zod.object({
+      agreementFileUrl: zod.string().nullish(),
       cityEn: zod
         .string()
         .max(updateRestaurantProfileResponseTwoCityEnMax)
@@ -1194,6 +1196,7 @@ export const ReplaceRestaurantGalleryResponse = zod
   })
   .and(
     zod.object({
+      agreementFileUrl: zod.string().nullish(),
       cityEn: zod
         .string()
         .max(replaceRestaurantGalleryResponseTwoCityEnMax)
@@ -1433,6 +1436,7 @@ export const ReplaceMenuGalleryResponse = zod
   })
   .and(
     zod.object({
+      agreementFileUrl: zod.string().nullish(),
       cityEn: zod
         .string()
         .max(replaceMenuGalleryResponseTwoCityEnMax)
@@ -1784,6 +1788,7 @@ export const ReplaceMenuItemsResponse = zod
   })
   .and(
     zod.object({
+      agreementFileUrl: zod.string().nullish(),
       cityEn: zod.string().max(replaceMenuItemsResponseTwoCityEnMax).nullish(),
       email: zod
         .string()
@@ -2345,6 +2350,14 @@ export const ListOwnerBranchesResponse = zod.array(
 /**
  * @summary Add a new branch as a draft
  */
+export const createOwnerBranchBodyLogoUrlMax = 1000;
+
+export const createOwnerBranchBodyAgreementFileUrlMax = 1000;
+
+export const createOwnerBranchBodyImageUrlsItemMax = 1000;
+
+export const createOwnerBranchBodyImageUrlsMax = 20;
+
 export const createOwnerBranchBodyCityEnMax = 100;
 
 export const createOwnerBranchBodyNameEnMax = 100;
@@ -2362,6 +2375,16 @@ export const createOwnerBranchBodyNameMax = 100;
 export const createOwnerBranchBodyEmailMax = 254;
 
 export const CreateOwnerBranchBody = zod.object({
+  logoUrl: zod.string().max(createOwnerBranchBodyLogoUrlMax).optional(),
+  agreementFileUrl: zod
+    .string()
+    .max(createOwnerBranchBodyAgreementFileUrlMax)
+    .optional(),
+  imageUrls: zod
+    .array(zod.string().max(createOwnerBranchBodyImageUrlsItemMax))
+    .min(1)
+    .max(createOwnerBranchBodyImageUrlsMax)
+    .optional(),
   cityEn: zod.string().max(createOwnerBranchBodyCityEnMax).nullish(),
   nameEn: zod.string().max(createOwnerBranchBodyNameEnMax).nullish(),
   summaryEn: zod.string().max(createOwnerBranchBodySummaryEnMax).nullish(),
@@ -2452,6 +2475,7 @@ export const getOwnerBranchResponseCityEnMax = 100;
 export const getOwnerBranchResponseRequiresReApprovalDefault = false;
 
 export const GetOwnerBranchResponse = zod.object({
+  agreementFileUrl: zod.string().nullish(),
   cityEn: zod.string().max(getOwnerBranchResponseCityEnMax).nullish(),
   nameEn: zod.string().nullish(),
   summaryEn: zod.string().nullish(),
@@ -2542,6 +2566,14 @@ export const UpdateOwnerBranchProfileParams = zod.object({
   branchId: zod.coerce.number(),
 });
 
+export const updateOwnerBranchProfileBodyAgreementFileUrlMax = 1000;
+
+export const updateOwnerBranchProfileBodyCommercialRegNameMax = 100;
+
+export const updateOwnerBranchProfileBodyImageUrlsItemMax = 1000;
+
+export const updateOwnerBranchProfileBodyImageUrlsMax = 20;
+
 export const updateOwnerBranchProfileBodyCityEnMax = 100;
 
 export const updateOwnerBranchProfileBodyNameEnMax = 100;
@@ -2565,6 +2597,19 @@ export const updateOwnerBranchProfileBodyCommercialRegImageUrlMax = 1000;
 export const updateOwnerBranchProfileBodyShopLicenseImageUrlMax = 1000;
 
 export const UpdateOwnerBranchProfileBody = zod.object({
+  agreementFileUrl: zod
+    .string()
+    .max(updateOwnerBranchProfileBodyAgreementFileUrlMax)
+    .nullish(),
+  commercialRegName: zod
+    .string()
+    .max(updateOwnerBranchProfileBodyCommercialRegNameMax)
+    .optional(),
+  imageUrls: zod
+    .array(zod.string().max(updateOwnerBranchProfileBodyImageUrlsItemMax))
+    .min(1)
+    .max(updateOwnerBranchProfileBodyImageUrlsMax)
+    .optional(),
   cityEn: zod.string().max(updateOwnerBranchProfileBodyCityEnMax).nullish(),
   nameEn: zod.string().max(updateOwnerBranchProfileBodyNameEnMax).nullish(),
   summaryEn: zod
@@ -5256,6 +5301,7 @@ export const UpdateRestaurantApprovalResponse = zod
   })
   .and(
     zod.object({
+      agreementFileUrl: zod.string().nullish(),
       cityEn: zod
         .string()
         .max(updateRestaurantApprovalResponseTwoCityEnMax)
@@ -5691,6 +5737,7 @@ export const DownloadOwnerInvoicePdfQueryParams = zod.object({
 /**
  * @summary List all invoices (subscription + ad) for the owner's branches
  */
+
 export const listOwnerInvoicesQueryLimitDefault = 50;
 export const listOwnerInvoicesQueryLimitMax = 200;
 
@@ -5698,6 +5745,11 @@ export const listOwnerInvoicesQueryOffsetDefault = 0;
 export const listOwnerInvoicesQueryOffsetMin = 0;
 
 export const ListOwnerInvoicesQueryParams = zod.object({
+  branchId: zod.coerce
+    .number()
+    .min(1)
+    .optional()
+    .describe("Restrict invoices to this owned branch before pagination."),
   type: zod
     .enum(["subscription", "ad"])
     .optional()
@@ -5720,6 +5772,7 @@ export const ListOwnerInvoicesQueryParams = zod.object({
 });
 
 export const ListOwnerInvoicesResponseItem = zod.object({
+  restaurantNameEn: zod.string().nullish(),
   id: zod.number(),
   type: zod.enum(["subscription", "ad"]),
   restaurantId: zod.number(),
@@ -6028,6 +6081,7 @@ export const UpdateRestaurantSubscriptionResponse = zod
   })
   .and(
     zod.object({
+      agreementFileUrl: zod.string().nullish(),
       cityEn: zod
         .string()
         .max(updateRestaurantSubscriptionResponseTwoCityEnMax)

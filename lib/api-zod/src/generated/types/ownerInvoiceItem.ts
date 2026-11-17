@@ -9,6 +9,7 @@ import type { OwnerInvoiceItemCurrency } from "./ownerInvoiceItemCurrency";
 import type { OwnerInvoiceItemType } from "./ownerInvoiceItemType";
 
 export interface OwnerInvoiceItem {
+  restaurantNameEn?: string | null;
   id: number;
   type: OwnerInvoiceItemType;
   restaurantId: number;

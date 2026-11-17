@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { and, asc, count, desc, eq, ilike, inArray, isNull, sql, gte } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { MENU_TEXT_LIMITS, PACKAGE_TEXT_LIMITS, parseOptionalMenuText } from "../lib/menuTranslations";
+import { validatePackageIngredients } from "../lib/branchSetup";
 import {
   adsTable,
   adminAccountsTable,
@@ -144,6 +145,7 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[], { includeIna
     rejectionReason: restaurant.rejectionReason,
     // Admin/owner-only fields — included for full detail; stripped from public responses by the caller.
     shopLicenseImageUrl: restaurant.shopLicenseImageUrl,
+    agreementFileUrl: restaurant.agreementFileUrl,
     commercialRegImageUrl: restaurant.commercialRegImageUrl,
     commercialRegNumber: restaurant.commercialRegNumber,
     commercialRegName: restaurant.commercialRegName,
@@ -304,7 +306,7 @@ router.get("/restaurants", async (req, res): Promise<void> => {
   ]);
   const details = await buildRestaurantDetails(restaurants);
   // Strip internal visibility fields from the public list response
-  const publicDetails = details.map(({ approvalStatus: _a, subscriptionStatus: _s, subscriptionEndsAt: _e, requiresReApproval: _r, rejectionReason: _rj, shopLicenseImageUrl: _sl, commercialRegImageUrl: _ci, commercialRegNumber: _cn, commercialRegName: _cm, ...pub }) => pub);
+  const publicDetails = details.map(({ approvalStatus: _a, subscriptionStatus: _s, subscriptionEndsAt: _e, requiresReApproval: _r, rejectionReason: _rj, agreementFileUrl: _af, shopLicenseImageUrl: _sl, commercialRegImageUrl: _ci, commercialRegNumber: _cn, commercialRegName: _cm, ...pub }) => pub);
   res.setHeader("X-Total-Count", total);
   res.setHeader("X-Limit", limit);
   res.setHeader("X-Offset", offset);
@@ -696,7 +698,7 @@ router.get("/restaurants/:restaurantId", async (req, res): Promise<void> => {
           return ownerView;
         })()
       : (() => {
-          const { rejectionReason: _rj, commercialRegImageUrl: _ci, shopLicenseImageUrl: _sl, commercialRegNumber: _cn, commercialRegName: _cm, subscriptionEndsAt: _sea, subscriptionStatus: _ss, adminNotes: _an, approvalStatus: _as, analytics: _analytics, ...pub } = detail as typeof detail & { rejectionReason?: unknown; shopLicenseImageUrl?: unknown; commercialRegNumber?: unknown; commercialRegName?: unknown; subscriptionEndsAt?: unknown; subscriptionStatus?: unknown; adminNotes?: unknown; approvalStatus?: unknown; analytics?: unknown };
+          const { rejectionReason: _rj, agreementFileUrl: _af, commercialRegImageUrl: _ci, shopLicenseImageUrl: _sl, commercialRegNumber: _cn, commercialRegName: _cm, subscriptionEndsAt: _sea, subscriptionStatus: _ss, adminNotes: _an, approvalStatus: _as, analytics: _analytics, ...pub } = detail as typeof detail & { rejectionReason?: unknown; shopLicenseImageUrl?: unknown; commercialRegNumber?: unknown; commercialRegName?: unknown; subscriptionEndsAt?: unknown; subscriptionStatus?: unknown; adminNotes?: unknown; approvalStatus?: unknown; analytics?: unknown };
           return pub;
         })();
 
@@ -1047,6 +1049,11 @@ router.post("/restaurants/:restaurantId/packages", ownerOnly, async (req, res): 
   const text = parseOptionalMenuText(body.data, PACKAGE_TEXT_LIMITS);
   if (!text.data) { res.status(400).json({ error: text.error }); return; }
   const pkgDesc  = (body.data.shortDescription ?? "").trim();
+  const [packageBranch] = await db.select({ kind: restaurantsTable.kind }).from(restaurantsTable)
+    .where(eq(restaurantsTable.id, restaurantId)).limit(1);
+  if (!packageBranch) { res.status(404).json({ error: "Branch not found" }); return; }
+  const ingredientsError = validatePackageIngredients(text.data.ingredients, packageBranch.kind);
+  if (ingredientsError) { res.status(400).json({ error: ingredientsError }); return; }
   if (!pkgTitle || !text.data.ingredients?.trim()) {
     res.status(400).json({ error: "اسم الباقة والمكونات مطلوبان" }); return;
   }
@@ -1142,9 +1149,16 @@ router.patch("/restaurants/:restaurantId/packages/:packageId", ownerOnly, async 
   if (sanitized.imageUrl && !isAllowedImageUrl(sanitized.imageUrl)) {
     res.status(400).json({ error: "رابط صورة الباقة غير صالح" }); return;
   }
-  const [existingPackage] = await db.select({ currencyCode: mealPackagesTable.currencyCode, price: mealPackagesTable.price }).from(mealPackagesTable)
+  const [existingPackage] = await db.select({ currencyCode: mealPackagesTable.currencyCode, price: mealPackagesTable.price, ingredients: mealPackagesTable.ingredients }).from(mealPackagesTable)
     .where(and(eq(mealPackagesTable.id, params.data.packageId), eq(mealPackagesTable.restaurantId, params.data.restaurantId))).limit(1);
   if (!existingPackage) { res.status(404).json({ error: "Package not found" }); return; }
+  // A pause/delete remains possible for old incomplete packages; saves and activation require complete ingredients.
+  if (sanitized.isActive !== false || Object.keys(sanitized).some((key) => key !== "isActive")) {
+    const [packageBranch] = await db.select({ kind: restaurantsTable.kind }).from(restaurantsTable)
+      .where(eq(restaurantsTable.id, params.data.restaurantId)).limit(1);
+    const ingredientsError = validatePackageIngredients(sanitized.ingredients ?? existingPackage.ingredients, packageBranch?.kind ?? "restaurant");
+    if (ingredientsError) { res.status(400).json({ error: ingredientsError }); return; }
+  }
   if (sanitized.price !== undefined || sanitized.currencyCode !== undefined) {
     const currencyError = await validatePriceCurrency(sanitized.currencyCode ?? existingPackage.currencyCode, sanitized.price ?? existingPackage.price);
     if (currencyError) { res.status(400).json({ error: currencyError }); return; }

@@ -14,6 +14,7 @@ export interface Branch {
   rating?: string;
   ratingCount?: number;
   cityNameAr?: string;
+  cityEn?: string | null;
   rejectionReason?: string | null;
   commercialRegImageUrl?: string | null;
   pendingInvoiceCount?: number;

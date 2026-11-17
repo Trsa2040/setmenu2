@@ -10,6 +10,11 @@ import type { ListOwnerInvoicesType } from "./listOwnerInvoicesType";
 
 export type ListOwnerInvoicesParams = {
   /**
+   * Restrict invoices to this owned branch before pagination.
+   * @minimum 1
+   */
+  branchId?: number;
+  /**
    * Filter by invoice type
    */
   type?: ListOwnerInvoicesType;

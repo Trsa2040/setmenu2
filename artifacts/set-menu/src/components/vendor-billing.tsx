@@ -189,20 +189,25 @@ function Stat({ label, value, hint }: { label: string; value: React.ReactNode; h
 /* ───────────── Invoices center ───────────── */
 const PAGE = 100;
 
-export function InvoicesCenter({ branches }: { branches: (LocalizableBranch & { id: number })[] }) {
+/**
+ * Pass `branchId` only from a branch management page: the server filters to that branch.
+ * The main dashboard omits it to list invoices across all branches.
+ */
+export function InvoicesCenter({ branches: allBranches, branchId, hidePreferences }: { branches: (LocalizableBranch & { id: number })[]; branchId?: number; hidePreferences?: boolean }) {
   const { language } = useLanguage();
   const lang = language as Lang;
+  const branches = branchId ? allBranches.filter((b) => b.id === branchId) : allBranches;
   const [offset, setOffset] = useState(0);
-  const [prefsBranch, setPrefsBranch] = useState<number>(branches[0]?.id ?? 0);
+  const [prefsBranch, setPrefsBranch] = useState<number>(branchId ?? branches[0]?.id ?? 0);
   const [preview, setPreview] = useState<OwnerInvoiceItem | null>(null);
-  const params: ListOwnerInvoicesParams = { limit: PAGE, offset };
+  const params: ListOwnerInvoicesParams = branchId ? { limit: PAGE, offset, branchId } : { limit: PAGE, offset };
   const q = useListOwnerInvoices(params, { query: { queryKey: getListOwnerInvoicesQueryKey(params), ...FRESH } });
   const rows = useMemo(() => q.data ?? [], [q.data]);
   const hasNext = rows.length === PAGE;
 
   return (
     <div className="space-y-5" data-testid="invoices-center">
-      {branches.length > 0 && (
+      {!hidePreferences && branches.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-black text-sm flex items-center gap-1.5"><CalendarClock className="h-4 w-4 text-primary" />{pick(lang, "تفضيلات الفوترة للفرع", "Branch billing preferences")}</h3>
@@ -261,6 +266,10 @@ export function InvoicesCenter({ branches }: { branches: (LocalizableBranch & { 
   );
 }
 
+function invoiceVenue(inv: OwnerInvoiceItem, lang: Lang) {
+  return lang === "en" ? inv.restaurantNameEn || inv.restaurantName : inv.restaurantName;
+}
+
 function InvoiceRow({ inv, onPreview }: { inv: OwnerInvoiceItem; onPreview: () => void }) {
   const { language } = useLanguage();
   const lang = language as Lang;
@@ -276,7 +285,7 @@ function InvoiceRow({ inv, onPreview }: { inv: OwnerInvoiceItem; onPreview: () =
             </span>
             {inv.invoiceNumber && <span className="text-[11px] font-mono text-muted-foreground" dir="ltr" data-no-translate>{inv.invoiceNumber}</span>}
           </div>
-          <p className="font-bold text-sm truncate" data-no-translate>{inv.restaurantName}</p>
+          <p className="font-bold text-sm truncate" data-no-translate>{invoiceVenue(inv, lang)}</p>
           {inv.periodStart && inv.periodEnd && (
             <p className="text-[11px] text-muted-foreground">
               {pick(lang, "الفترة ", "Period ")}<span dir="ltr" data-no-translate>{vendorDate(inv.periodStart)} – {vendorDate(inv.periodEnd)}</span>
@@ -312,6 +321,7 @@ function InvoicePreviewDialog({ inv, onClose }: { inv: OwnerInvoiceItem; onClose
   const [url, setUrl] = useState<string | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
+  const [view, setView] = useState<"document" | "pdf">("document");
   const frameRef = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -370,7 +380,17 @@ function InvoicePreviewDialog({ inv, onClose }: { inv: OwnerInvoiceItem; onClose
             <button type="button" onClick={onClose} aria-label={pick(lang, "إغلاق المعاينة", "Close preview")} className="w-9 h-9 rounded-full bg-muted flex items-center justify-center" data-testid="button-close-invoice"><X className="h-4 w-4" /></button>
           </div>
         </div>
-        <div className="flex-1 min-h-[60dvh] bg-muted/40">
+        <div className="flex gap-1 px-5 pt-3" role="tablist">
+          {(["document", "pdf"] as const).map((v) => (
+            <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} data-testid={`tab-invoice-${v}`}
+              className={cn("h-8 px-3 rounded-lg text-xs font-black", view === v ? "bg-foreground text-background" : "bg-muted text-muted-foreground")}>
+              {v === "document" ? pick(lang, "المستند", "Document") : "PDF"}
+            </button>
+          ))}
+        </div>
+        <div className="flex-1 overflow-y-auto bg-muted/40">
+          {view === "document" && <ClassicInvoiceSheet inv={inv} />}
+          <div className={cn("min-h-[60dvh]", view === "document" && "fixed top-0 -left-[300vw] w-[800px] opacity-0 pointer-events-none")} aria-hidden={view === "document" || undefined}>
           {state === "loading" && <div className="h-[60dvh] flex items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>}
           {state === "error" && (
             <div className="h-[60dvh] flex flex-col items-center justify-center gap-3 text-center p-6">
@@ -382,9 +402,90 @@ function InvoicePreviewDialog({ inv, onClose }: { inv: OwnerInvoiceItem; onClose
             </div>
           )}
           {state === "ready" && url && <iframe ref={frameRef} src={url} title="invoice" className="w-full h-[70dvh] border-0" />}
+          </div>
         </div>
       </div>
     </div>,
     document.body,
+  );
+}
+
+/* ───────────── Classic invoice document (subscription + ad) ───────────── */
+function ClassicInvoiceSheet({ inv }: { inv: OwnerInvoiceItem }) {
+  const { language } = useLanguage();
+  const lang = language as Lang;
+  const st = invoiceStatus(inv);
+  const days = inv.usageDays ?? periodDays(inv.periodStart, inv.periodEnd);
+  const isSub = inv.type === "subscription";
+  const description = isSub
+    ? pick(lang, "اشتراك منصة القائمة", "Platform subscription")
+    : `${pick(lang, "إعلان", "Advertisement")}${inv.adTitle ? `: ${inv.adTitle}` : ""}`;
+  const qty = isSub && days != null ? days : 1;
+  const unit = isSub && inv.dailyRateUsd != null ? inv.dailyRateUsd : inv.amount;
+  const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
+    <div className="flex justify-between gap-4 py-1"><span className="text-[#6b5d4f]">{k}</span><span className="font-bold text-end" dir="ltr" data-no-translate>{v}</span></div>
+  );
+  return (
+    <div className="p-4 md:p-8">
+      <article data-testid={`invoice-document-${inv.type}-${inv.id}`}
+        className="mx-auto max-w-[720px] bg-[#fffdf8] text-[#2b2118] border border-[#d9cbb5] shadow-[0_20px_50px_-30px_rgba(60,40,20,0.5)] px-6 md:px-12 py-10 font-serif">
+        <header className="flex items-start justify-between gap-6 border-b-4 border-double border-[#2b2118] pb-5">
+          <div>
+            <p className="text-[11px] tracking-[0.3em] uppercase text-[#8a7a66]" lang="en">Set Menu</p>
+            <h2 className="text-3xl font-black tracking-tight mt-1">{pick(lang, "فاتورة", "INVOICE")}</h2>
+            <p className="text-xs mt-1 text-[#6b5d4f]">{isSub ? pick(lang, "فاتورة اشتراك", "Subscription invoice") : pick(lang, "فاتورة إعلان", "Advertising invoice")}</p>
+          </div>
+          <div className="text-end text-xs space-y-0.5 min-w-[11rem]">
+            <Row k={pick(lang, "رقم الفاتورة", "Invoice no.")} v={inv.invoiceNumber ?? `#${inv.id}`} />
+            <Row k={pick(lang, "تاريخ الإصدار", "Issue date")} v={vendorDate(inv.issueDate ?? inv.createdAt)} />
+            <Row k={pick(lang, "تاريخ الاستحقاق", "Due date")} v={vendorDate(inv.dueDate)} />
+          </div>
+        </header>
+        <section className="grid sm:grid-cols-2 gap-6 py-6 text-sm">
+          <div>
+            <p className="text-[10px] font-black tracking-widest uppercase text-[#8a7a66] mb-1">{pick(lang, "فاتورة إلى", "Bill to")}</p>
+            <p className="font-bold text-base" data-no-translate>{invoiceVenue(inv, lang)}</p>
+          </div>
+          {inv.periodStart && inv.periodEnd && (
+            <div className="sm:text-end">
+              <p className="text-[10px] font-black tracking-widest uppercase text-[#8a7a66] mb-1">{pick(lang, "فترة الخدمة", "Service period")}</p>
+              <p className="font-bold" dir="ltr" data-no-translate>{vendorDate(inv.periodStart)} – {vendorDate(inv.periodEnd)}</p>
+            </div>
+          )}
+        </section>
+        <table className="w-full text-sm border-collapse">
+          <thead>
+            <tr className="border-y border-[#2b2118] text-[11px] uppercase tracking-wider">
+              <th className="text-start py-2 font-black">{pick(lang, "البيان", "Description")}</th>
+              <th className="text-center py-2 font-black w-16">{isSub ? pick(lang, "الأيام", "Days") : pick(lang, "الكمية", "Qty")}</th>
+              <th className="text-end py-2 font-black w-24">{pick(lang, "السعر", "Rate")}</th>
+              <th className="text-end py-2 font-black w-24">{pick(lang, "المبلغ", "Amount")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="border-b border-dashed border-[#d9cbb5]">
+              <td className="py-3" data-no-translate>{description}</td>
+              <td className="py-3 text-center tabular-nums" dir="ltr">{qty}</td>
+              <td className="py-3 text-end tabular-nums" dir="ltr">{usd(unit)}</td>
+              <td className="py-3 text-end tabular-nums font-bold" dir="ltr">{usd(inv.amount)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div className="flex justify-end mt-4">
+          <div className="w-full sm:w-64 text-sm">
+            <div className="flex justify-between border-t-2 border-[#2b2118] pt-2 text-base font-black">
+              <span>{pick(lang, "الإجمالي", "Total")}</span>
+              <span dir="ltr" className="tabular-nums" data-no-translate>{usd(inv.amount)}</span>
+            </div>
+          </div>
+        </div>
+        <footer className="mt-10 pt-4 border-t border-[#d9cbb5] flex items-center justify-between gap-3 text-xs text-[#6b5d4f]">
+          <span>{pick(lang, "الحالة", "Status")}: <span className="font-black text-[#2b2118]">{STATUS_META[st][lang]}</span>
+            {inv.paidAt && <> · {pick(lang, "دفعت في ", "Paid on ")}<span dir="ltr" data-no-translate>{vendorDate(inv.paidAt)}</span></>}</span>
+          <span>{pick(lang, "لتنزيل النسخة الرسمية استخدم زر PDF.", "Use the PDF button for the official copy.")}</span>
+        </footer>
+        {inv.notes && <p className="mt-3 text-xs text-[#6b5d4f]" data-no-translate>{inv.notes}</p>}
+      </article>
+    </div>
   );
 }

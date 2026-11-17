@@ -39,6 +39,7 @@ async function getBranches(ownerAccountId: number) {
       id: restaurantsTable.id,
       name: restaurantsTable.name,
       nameEn: restaurantsTable.nameEn,
+      cityEn: restaurantsTable.cityEn,
       kind: restaurantsTable.kind,
       cityId: restaurantsTable.cityId,
       logoUrl: restaurantsTable.logoUrl,

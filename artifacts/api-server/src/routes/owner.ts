@@ -32,6 +32,7 @@ import { validateRegulatoryDocument } from "../lib/regulatoryDocuments";
 import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
 import { BillingError, updateUsageSubscription } from "../lib/usage-billing";
 import { businessDate } from "../lib/billing-calendar";
+import { validateBranchSetup } from "../lib/branchSetup";
 
 const router: IRouter = Router();
 
@@ -782,6 +783,11 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
   }
 
   // Enforce non-empty required fields with trim
+  const setupError = validateBranchSetup(body.data as Record<string, unknown>);
+  if (setupError) { res.status(400).json({ error: setupError }); return; }
+  if (!isAllowedImageUrl(body.data.logoUrl!) || body.data.imageUrls!.some((url) => !isAllowedImageUrl(url))) {
+    res.status(400).json({ error: "رابط الشعار أو صور المكان غير صالح / Invalid image URL" }); return;
+  }
   const branchName = body.data.name.trim();
   const translations = parseBranchTranslations(body.data);
   if (!translations.data) { res.status(400).json({ error: translations.error }); return; }
@@ -793,7 +799,7 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
   if (body.data.shopLicenseImageUrl && body.data.shopLicenseImageUrl.length > 1000) {
     res.status(400).json({ error: "رابط صورة رخصة المحل طويل جداً" }); return;
   }
-  for (const value of [body.data.commercialRegImageUrl, body.data.shopLicenseImageUrl]) {
+  for (const value of [body.data.commercialRegImageUrl, body.data.shopLicenseImageUrl, body.data.agreementFileUrl]) {
     const documentError = await validateRegulatoryDocument(value, null, req.session.stagedCommercialRegisterObjectPaths, req.sessionID);
     if (documentError) { res.status(400).json({ error: documentError }); return; }
   }
@@ -896,7 +902,7 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
         kind,
         name: branchName,
         ...translations.data,
-        logoUrl: "",
+        logoUrl: body.data.logoUrl!.trim(),
         summary: body.data.summary?.trim() ?? "",
         cuisineType: body.data.cuisineType?.trim() || null,
         phone: branchPhone,
@@ -905,6 +911,7 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
         commercialRegNumber: branchCR || null,
         commercialRegImageUrl: body.data.commercialRegImageUrl ?? null,
         shopLicenseImageUrl: body.data.shopLicenseImageUrl ?? null,
+        agreementFileUrl: body.data.agreementFileUrl!.trim(),
         email: branchEmail,
         passwordHash: null,
         approvalStatus: "draft",
@@ -914,6 +921,9 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
       .returning();
 
     await tx.insert(restaurantAnalyticsTable).values({ restaurantId: restaurant.id });
+    await tx.insert(restaurantImagesTable).values(body.data.imageUrls!.map((url, index) => ({
+      restaurantId: restaurant.id, imageType: "venue", url, alt: branchName, sortOrder: index,
+    })));
 
     const slots = MEAL_TYPES_BY_KIND[kind] ?? MEAL_TYPES_BY_KIND.restaurant;
     await tx.insert(mealPackagesTable).values(
@@ -972,7 +982,7 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
   });
 
   req.session.stagedCommercialRegisterObjectPaths = (req.session.stagedCommercialRegisterObjectPaths ?? [])
-    .filter((path) => path !== created.commercialRegImageUrl && path !== created.shopLicenseImageUrl);
+    .filter((path) => path !== created.commercialRegImageUrl && path !== created.shopLicenseImageUrl && path !== created.agreementFileUrl);
   res.status(201).json({
     id: created.id,
     name: created.name,
@@ -1048,6 +1058,7 @@ router.get("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Prom
       commercialRegNumber: restaurantsTable.commercialRegNumber,
       commercialRegName: restaurantsTable.commercialRegName,
       shopLicenseImageUrl: restaurantsTable.shopLicenseImageUrl,
+      agreementFileUrl: restaurantsTable.agreementFileUrl,
       ownerAccountId: restaurantsTable.ownerAccountId,
       requiresReApproval: restaurantsTable.requiresReApproval,
       updatedAt: restaurantsTable.updatedAt,
@@ -1125,6 +1136,7 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
       email: restaurantsTable.email,
       commercialRegImageUrl: restaurantsTable.commercialRegImageUrl,
       shopLicenseImageUrl: restaurantsTable.shopLicenseImageUrl,
+      agreementFileUrl: restaurantsTable.agreementFileUrl,
     })
     .from(restaurantsTable)
     .where(and(eq(restaurantsTable.id, branchId), isNull(restaurantsTable.deletedAt)))
@@ -1304,6 +1316,36 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
     }
   }
 
+  if (req.body.agreementFileUrl !== undefined) {
+    const value = req.body.agreementFileUrl;
+    if (typeof value !== "string" || !isManagedPdfObjectPath(value) || value.length > 1000) {
+      res.status(400).json({ error: "ملف الاتفاقية PDF مطلوب / Agreement PDF is required" }); return;
+    }
+    const documentError = await validateRegulatoryDocument(value, branch.agreementFileUrl, req.session.stagedCommercialRegisterObjectPaths, req.sessionID);
+    if (documentError) { res.status(400).json({ error: documentError }); return; }
+    updates.agreementFileUrl = value;
+    if (value !== branch.agreementFileUrl) requiresReApproval = true;
+  }
+  if (req.body.commercialRegName !== undefined) {
+    if (typeof req.body.commercialRegName !== "string" || !req.body.commercialRegName.trim() || req.body.commercialRegName.trim().length > 100) {
+      res.status(400).json({ error: "اسم السجل التجاري مطلوب ولا يتجاوز 100 حرف / Commercial registration name is required (max 100)" }); return;
+    }
+    updates.commercialRegName = req.body.commercialRegName.trim();
+    requiresReApproval = true;
+  }
+  const [storedSettings] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, branchId)).limit(1);
+  const storedGallery = await db.select({ url: restaurantImagesTable.url }).from(restaurantImagesTable)
+    .where(and(eq(restaurantImagesTable.restaurantId, branchId), eq(restaurantImagesTable.imageType, "venue")));
+  const incomingImages = req.body.imageUrls as unknown;
+  if (incomingImages !== undefined && (!Array.isArray(incomingImages) || incomingImages.length > 20 ||
+    incomingImages.some((url: unknown) => typeof url !== "string" || url.length > 1000 || !isAllowedImageUrl(url)))) {
+    res.status(400).json({ error: "صور المكان غير صالحة / Invalid venue images" }); return;
+  }
+  const setupError = validateBranchSetup({
+    ...storedSettings, ...updates, imageUrls: incomingImages ?? storedGallery.map((image) => image.url),
+  });
+  if (setupError) { res.status(400).json({ error: setupError }); return; }
+
   if (Object.keys(updates).length === 0) { res.status(400).json({ error: "لا يوجد بيانات للتحديث" }); return; }
 
   // When significant fields change, flag for re-approval. When no re-approval fields changed, preserve the existing flag.
@@ -1315,14 +1357,20 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
     }
   }
 
-  const [updated] = await db
-    .update(restaurantsTable)
-    .set({ ...updates, updatedAt: new Date() })
-    .where(eq(restaurantsTable.id, branchId))
-    .returning();
+  const updated = await db.transaction(async (tx) => {
+    const [saved] = await tx.update(restaurantsTable).set({ ...updates, updatedAt: new Date() })
+      .where(eq(restaurantsTable.id, branchId)).returning();
+    if (Array.isArray(incomingImages)) {
+      await tx.delete(restaurantImagesTable).where(and(eq(restaurantImagesTable.restaurantId, branchId), eq(restaurantImagesTable.imageType, "venue")));
+      await tx.insert(restaurantImagesTable).values(incomingImages.map((url, index) => ({
+        restaurantId: branchId, imageType: "venue", url: url as string, alt: saved.name, sortOrder: index,
+      })));
+    }
+    return saved;
+  });
 
   req.session.stagedCommercialRegisterObjectPaths = (req.session.stagedCommercialRegisterObjectPaths ?? [])
-    .filter((path) => path !== updated.commercialRegImageUrl && path !== updated.shopLicenseImageUrl);
+    .filter((path) => path !== updated.commercialRegImageUrl && path !== updated.shopLicenseImageUrl && path !== updated.agreementFileUrl);
   // Only notify once per 5 minutes for profile updates (avoid spam)
   const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
   // Throttle: skip generic update notification if one was already sent in the last 5 minutes.
@@ -1407,32 +1455,24 @@ router.delete("/owner/branches/:branchId", ownerSessionOnly, async (req, res): P
     .limit(1);
   if (!branch) { res.status(404).json({ error: "الفرع غير موجود" }); return; }
   if (branch.ownerAccountId !== req.session.ownerAccountId) { res.status(403).json({ error: "لا تملك صلاحية حذف هذا الفرع" }); return; }
-  // Only allow self-deletion of branches in draft or rejected state
-  const deletableStates = ["draft", "rejected"] as const;
-  if (!(deletableStates as readonly string[]).includes(branch.approvalStatus)) {
-    res.status(400).json({ error: "لا يمكن حذف الفرع بحالته الحالية — تواصل مع الإدارة" }); return;
-  }
+  // Archive atomically: keep paid invoices/history, stop public visibility and future activity.
+  await db.transaction(async (tx) => {
+    await tx.update(restaurantsTable).set({ deletedAt: new Date(), subscriptionStatus: "inactive" }).where(eq(restaurantsTable.id, branchId));
+    await tx.update(subscriptionInvoicesTable).set({ status: "cancelled" })
+      .where(and(eq(subscriptionInvoicesTable.restaurantId, branchId), eq(subscriptionInvoicesTable.status, "pending")));
+    await tx.update(adInvoicesTable).set({ status: "cancelled" })
+      .where(and(eq(adInvoicesTable.restaurantId, branchId), eq(adInvoicesTable.status, "pending")));
+    await tx.update(adsTable).set({ isActive: false, status: "deleted" }).where(eq(adsTable.restaurantId, branchId));
+    await tx.update(billingSessionsTable).set({ stoppedOn: businessDate() })
+      .where(and(eq(billingSessionsTable.branchId, branchId), isNull(billingSessionsTable.stoppedOn)));
+  });
 
-  await Promise.all([
-    db.update(restaurantsTable).set({ deletedAt: new Date(), subscriptionStatus: "inactive" }).where(eq(restaurantsTable.id, branchId)),
-    db.update(subscriptionInvoicesTable).set({ status: "cancelled" })
-      .where(and(eq(subscriptionInvoicesTable.restaurantId, branchId), eq(subscriptionInvoicesTable.status, "pending"))),
-  ]);
-
-  await Promise.all([
-    logAudit(req, "owner_delete_branch", {
+  await logAudit(req, "owner_delete_branch", {
       targetType: "restaurant",
       targetId: branchId,
       targetName: branch.name,
-      details: "حذف الفرع من قِبل المالك قبل الاعتماد",
-    }),
-    db.insert(branchMessagesTable).values({
-      restaurantId: branchId,
-      subject: "🗑️ تم حذف طلب الفرع",
-      body: `تم حذف طلب تسجيل منشأتك «${branch.name}» بنجاح. يمكنك تقديم طلب جديد في أي وقت.`,
-      isRead: false,
-    }),
-  ]);
+      details: "أرشفة الفرع بطلب المالك مع الاحتفاظ بالسجل المالي",
+    }).catch((err) => req.log.warn({ err }, "Branch archived; audit failed"));
 
   res.json({ ok: true });
 });
@@ -2314,12 +2354,21 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
     res.status(400).json({ error: "قيمة status غير صالحة. القيم المتاحة: pending, paid, cancelled, overdue" }); return;
   }
   const statusFilter = statusFilterRaw;
+  const invoiceBranchId = req.query.branchId === undefined ? undefined : Number(req.query.branchId);
+  if (invoiceBranchId !== undefined && (!Number.isInteger(invoiceBranchId) || invoiceBranchId < 1)) {
+    res.status(400).json({ error: "معرّف الفرع غير صالح / Invalid branch ID" }); return;
+  }
 
   // Include soft-deleted branches so historical invoices remain visible
   const branches = await db
-    .select({ id: restaurantsTable.id, name: restaurantsTable.name })
+    .select({ id: restaurantsTable.id, name: restaurantsTable.name, nameEn: restaurantsTable.nameEn })
     .from(restaurantsTable)
-    .where(eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId!));
+    .where(and(eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId!),
+      invoiceBranchId === undefined ? undefined : eq(restaurantsTable.id, invoiceBranchId)));
+
+  if (invoiceBranchId !== undefined && !branches.length) {
+    res.status(404).json({ error: "الفرع غير موجود / Branch not found" }); return;
+  }
 
   if (branches.length === 0) {
     res.setHeader("X-Total-Count", "0");
@@ -2357,6 +2406,7 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
       type: "subscription" as const,
       restaurantId: i.restaurantId,
       restaurantName: nameMap[i.restaurantId] ?? "",
+      restaurantNameEn: branches.find((branch) => branch.id === i.restaurantId)?.nameEn ?? null,
       amount: i.amount,
       status: i.status,
       dueDate: i.dueDate,
@@ -2378,6 +2428,7 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
       type: "ad" as const,
       restaurantId: i.restaurantId,
       restaurantName: nameMap[i.restaurantId] ?? "",
+      restaurantNameEn: branches.find((branch) => branch.id === i.restaurantId)?.nameEn ?? null,
       amount: i.amount,
       status: i.status,
       dueDate: i.dueDate,

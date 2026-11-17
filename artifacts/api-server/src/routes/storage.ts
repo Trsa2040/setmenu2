@@ -207,6 +207,7 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
           or(
             eq(restaurantsTable.commercialRegImageUrl, apiPath),
             eq(restaurantsTable.shopLicenseImageUrl, apiPath),
+            eq(restaurantsTable.agreementFileUrl, apiPath),
           ),
         ))
         .limit(1),
