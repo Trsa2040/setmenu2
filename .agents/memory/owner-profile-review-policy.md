@@ -14,3 +14,9 @@ Owner ad management must not allow self-approval of pending ads. Pausing/resumin
 **Why:** The user requested owner-side save, activate/pause and delete controls; financial history and central approval remain protected.
 
 **How to apply:** Preserve invoice references and authorization boundaries across owner and admin views.
+
+Live ad refresh must reconcile each text field independently and save only edited fields; retaining an entire dirty form is not sufficient.
+
+**Why:** Preserving a drafted title while freezing the whole form caused an untouched, stale description to overwrite a newer server description on save.
+
+**How to apply:** Refresh untouched fields, retain genuine local edits, preserve explicit clearing, and exclude unchanged fields from save requests.

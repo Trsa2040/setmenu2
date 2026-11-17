@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getListOwnerAdsQueryKey, getListOwnerInvoicesQueryKey, getGetOwnerBranchBillingQueryKey, type OwnerAdItem } from "@workspace/api-client-react";
 import { CalendarDays, Loader2, Megaphone, Pause, Play, RefreshCw, Save, Trash2 } from "lucide-react";
@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { branchAdsQueryKey } from "@/lib/branch-ads-query";
+import { adDraft, adTextPatch, mergeAdDraft } from "@/lib/branch-ad-draft";
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -41,14 +42,18 @@ function AdRow({ ad, branchId }: { ad: OwnerAdItem; branchId: number }) {
   const en = language === "en";
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [form, setForm] = useState({ title: ad.title ?? "", titleEn: ad.titleEn ?? "", description: ad.description ?? "", descriptionEn: ad.descriptionEn ?? "" });
+  const [form, setForm] = useState(() => adDraft(ad));
+  const serverForm = useRef(form);
   const [busy, setBusy] = useState<null | "save" | "toggle" | "delete">(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   useEffect(() => {
-    setForm({ title: ad.title ?? "", titleEn: ad.titleEn ?? "", description: ad.description ?? "", descriptionEn: ad.descriptionEn ?? "" });
+    const previous = serverForm.current;
+    const next = adDraft(ad);
+    serverForm.current = next;
+    setForm((current) => mergeAdDraft(current, previous, next));
   }, [ad.id, ad.title, ad.titleEn, ad.description, ad.descriptionEn]);
 
-  const dirty = form.title !== (ad.title ?? "") || form.titleEn !== (ad.titleEn ?? "") || form.description !== (ad.description ?? "") || form.descriptionEn !== (ad.descriptionEn ?? "");
+  const dirty = Object.keys(adTextPatch(form, ad)).length > 0;
   const canToggle = ad.status === "active" || ad.status === "paused";
   const meta = statusMeta(ad, en);
 
@@ -76,10 +81,13 @@ function AdRow({ ad, branchId }: { ad: OwnerAdItem; branchId: number }) {
       toast({ variant: "destructive", title: en ? "Error" : "خطأ", description: en ? "Arabic title is required" : "العنوان بالعربية مطلوب" });
       return;
     }
-    void run("save", () => api(`/api/owner/ads/${ad.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ title: form.title.trim(), titleEn: form.titleEn.trim() || null, description: form.description.trim() || null, descriptionEn: form.descriptionEn.trim() || null }),
-    }), en ? "Ad updated" : "تم حفظ الإعلان", ad.status === "active" || ad.status === "paused" ? (en ? "Content changes go back to admin review." : "تعديل المحتوى يعيد الإعلان لمراجعة الإدارة.") : undefined);
+    void run("save", async () => {
+      const saved = await api<OwnerAdItem>(`/api/owner/ads/${ad.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(adTextPatch(form, ad)),
+      });
+      setForm(adDraft(saved));
+    }, en ? "Ad updated" : "تم حفظ الإعلان", ad.status === "active" || ad.status === "paused" ? (en ? "Content changes go back to admin review." : "تعديل المحتوى يعيد الإعلان لمراجعة الإدارة.") : undefined);
   };
   const toggle = () => {
     const next = ad.status !== "active";
@@ -161,6 +169,10 @@ export function BranchAdsManager({ branchId, trigger }: { branchId: number; trig
     queryKey: branchAdsQueryKey(branchId),
     queryFn: () => api<OwnerAdItem[]>(`/api/owner/branches/${branchId}/ads`),
     enabled: open && branchId > 0,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchInterval: open ? 15_000 : false,
   });
   const ads = data ?? [];
   return (

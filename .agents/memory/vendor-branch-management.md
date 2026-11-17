@@ -27,7 +27,7 @@ Menu items expose Arabic and optional English names plus price only; do not rein
 
 **How to apply:** Preserve historical menu details during name/price edits without displaying them. Cover creation, edits, explicit clearing, reloads and visitor display. Changing branches must not carry one branch's menu drafts into another branch's save.
 
-Use “الباقات” / “Packages” and “إضافة باقة” / “Add Package”, without “التجمعات” or “بكيج”. Show billing and invoices by default. Menu rows must have an Arabic name and a price; never silently discard incomplete rows during a save.
+Use “الباقات” / “Packages” and “إضافة باقة” / “Add Package”, without “التجمعات” or “بكيج”, including setup checklists. Billing and invoices must remain directly visible, without a collapse control; billing shortcuts may scroll to the section. Use “رقم التواصل” / “Contact Number” without WhatsApp in both forms and checklists. Menu rows must have an Arabic name and a price; never silently discard incomplete rows during a save.
 
 **Why:** The user explicitly requested these labels, default visibility and required fields to simplify branch management and avoid missed entries.
 

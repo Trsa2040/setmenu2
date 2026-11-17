@@ -1344,7 +1344,6 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   const { data: branchBilling } = useGetOwnerBranchBilling(restaurantId, {
     query: { queryKey: getGetOwnerBranchBillingQueryKey(restaurantId), enabled: restaurantId > 0, staleTime: 30_000, refetchInterval: 30_000, refetchOnWindowFocus: true },
   });
-  const [billingPrefsOpen, setBillingPrefsOpen] = useState(true);
   const [selectedSubscriptionDays, setSelectedSubscriptionDays] = useState<{ branchId: number; text: string }>({ branchId: 0, text: "" });
   const nextBillingMode: "monthly_auto" | "custom_days" = branchBilling?.mode ?? "monthly_auto";
   const subscriptionDaysText = selectedSubscriptionDays.branchId === restaurantId
@@ -1713,7 +1712,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                 </span>
               )
             ) : nextBillingMode === "monthly_auto" ? (
-              <button type="button" onClick={() => setBillingPrefsOpen(true)} className="min-w-12 h-9 px-2 rounded-xl border-2 border-dashed border-primary/30 text-center text-xs font-black text-primary" data-testid="text-billing-auto" title={language === "en" ? "Change billing mode" : "تغيير نمط الفوترة"}>
+              <button type="button" onClick={() => document.getElementById("branch-billing-section")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="min-w-12 h-9 px-2 rounded-xl border-2 border-dashed border-primary/30 text-center text-xs font-black text-primary" data-testid="text-billing-auto" title={language === "en" ? "Change billing mode" : "تغيير نمط الفوترة"}>
                 {language === "en" ? "Automatic" : "تلقائي"}
               </button>
             ) : (
@@ -1761,21 +1760,13 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
             >
               إيقاف
             </button>
-            <button
-              type="button"
-              onClick={() => setBillingPrefsOpen((v) => !v)}
-              className="h-9 px-2.5 rounded-xl border text-xs font-bold hover:bg-muted transition-colors whitespace-nowrap"
-              data-testid="button-toggle-billing-prefs"
-            >
-              {language === "en" ? "Billing" : "الفوترة"}
-            </button>
           </div>
         </div>
       </div>
 
-      {/* ── Step 1: Confirm subscription request ── */}
-      {billingPrefsOpen && restaurantId > 0 && (
-        <div className="animate-in fade-in slide-in-from-top-2 duration-200 space-y-4">
+      {/* Billing is always visible; the Automatic shortcut scrolls here. */}
+      {restaurantId > 0 && (
+        <div id="branch-billing-section" data-testid="branch-billing-section" className="scroll-mt-6 space-y-4">
           <InvoicesCenter key={restaurantId} branches={(user?.branches ?? []).filter((branch) => branch.id === restaurantId)} />
         </div>
       )}
@@ -1915,10 +1906,10 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         {[
           { done: hasLogo,        label: "الهوية البصرية (اللوغو)" },
-          { done: hasPackages,    label: "الباكيجات والعروض" },
+          { done: hasPackages,    label: t("packages.title") },
           { done: hasMenu,        label: "المنيو التفصيلي" },
           { done: hasCuisineType, label: "نوع المطبخ" },
-          { done: hasPhone,       label: "رقم التواصل / واتساب" },
+          { done: hasPhone,       label: t("branch.contactNumber") },
           { done: hasMapsUrl,     label: "رابط خرائط جوجل" },
         ].map(({ done, label }) => (
           <div key={label} className={cn(
@@ -1980,10 +1971,10 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         {[
           { done: hasLogo,        label: "الهوية البصرية (اللوغو)" },
-          { done: hasPackages,    label: "الباكيجات والعروض" },
+          { done: hasPackages,    label: t("packages.title") },
           { done: hasMenu,        label: "المنيو التفصيلي" },
           { done: hasCuisineType, label: "نوع المطبخ" },
-          { done: hasPhone,       label: "رقم التواصل / واتساب" },
+          { done: hasPhone,       label: t("branch.contactNumber") },
           { done: hasMapsUrl,     label: "رابط خرائط جوجل" },
         ].map(({ done, label }) => (
           <div key={label} className={cn(
@@ -2479,26 +2470,26 @@ function AddPackageForm({ restaurantId, mealType, label, onDone }: { restaurantI
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="font-bold text-xs text-muted-foreground">{t("packages.name")} <span className="text-destructive">*</span></Label>
-              <Input data-testid={`input-new-package-title-${mealType}`} value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} placeholder={label}
+              <Input required dir="rtl" lang="ar" data-testid={`input-new-package-title-${mealType}`} value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} placeholder={label}
                 className={cn("rounded-xl h-10 border-2 font-bold", tried && !title.trim() && "border-destructive/60")} />
             </div>
             <div className="space-y-1">
-              <Label className="font-bold text-xs text-muted-foreground" {...noTranslate}>Name (English, optional)</Label>
+              <Label className="font-bold text-xs text-muted-foreground" {...noTranslate}>{en ? "Name (English, optional)" : "الاسم بالإنجليزية (اختياري)"}</Label>
               <Input data-testid={`input-new-package-title-en-${mealType}`} dir="ltr" value={titleEn} maxLength={100} onChange={(e) => setTitleEn(e.target.value)} className="rounded-xl h-10 border-2" {...noTranslate} />
             </div>
             <div className="space-y-1 sm:col-span-2">
               <Label className="font-bold text-xs text-muted-foreground">{t("menu.price")} <span className="text-destructive">*</span></Label>
-              <CurrencyPriceInput data-testid={`input-new-package-price-${mealType}`} value={price} currencyCode={currency}
+              <CurrencyPriceInput required data-testid={`input-new-package-price-${mealType}`} value={price} currencyCode={currency}
                 onValueChange={(v, c) => { setPrice(v); setCurrency(c); }}
                 className={cn("rounded-xl h-10 border-2 font-bold", tried && !priceOk && "border-destructive/60")} placeholder="0" />
             </div>
             <div className="space-y-1">
               <Label className="font-bold text-xs text-muted-foreground">{t("packages.ingredients")} <span className="text-destructive">*</span></Label>
-              <Textarea data-testid={`input-new-package-ingredients-${mealType}`} value={ingredients} maxLength={1000} onChange={(e) => setIngredients(e.target.value)} placeholder="مثال: أرز، دجاج، سلطة، مشروب"
+              <Textarea required dir="rtl" lang="ar" data-testid={`input-new-package-ingredients-${mealType}`} value={ingredients} maxLength={1000} onChange={(e) => setIngredients(e.target.value)} placeholder={en ? "Example: rice, chicken, salad, drink" : "مثال: أرز، دجاج، سلطة، مشروب"}
                 className={cn("rounded-xl min-h-[72px] border-2 resize-none text-sm", tried && !ingredients.trim() && "border-destructive/60")} />
             </div>
             <div className="space-y-1">
-              <Label className="font-bold text-xs text-muted-foreground" {...noTranslate}>Ingredients (English, optional)</Label>
+              <Label className="font-bold text-xs text-muted-foreground" {...noTranslate}>{en ? "Ingredients (English, optional)" : "المكونات بالإنجليزية (اختياري)"}</Label>
               <Textarea data-testid={`input-new-package-ingredients-en-${mealType}`} dir="ltr" value={ingredientsEn} maxLength={1000} onChange={(e) => setIngredientsEn(e.target.value)} className="rounded-xl min-h-[72px] border-2 resize-none text-sm" {...noTranslate} />
             </div>
           </div>
@@ -3060,7 +3051,7 @@ function MenuEditor({
   packages: MealPackage[];
   menuItems: MenuItem[];
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { country } = useCurrency();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -3203,7 +3194,7 @@ function MenuEditor({
                           className={cn("rounded-xl h-11 border-2 text-sm focus-visible:ring-primary", showErrors && !item.name.trim() && "border-destructive/60")} placeholder="مثال: كبسة دجاج" maxLength={100} />
                       </div>
                       <div className="space-y-1" dir="ltr">
-                        <span className="text-[11px] font-bold text-muted-foreground" {...noTranslate}>Name (English, optional)</span>
+                        <span className="text-[11px] font-bold text-muted-foreground" {...noTranslate}>{language === "en" ? "Name (English, optional)" : "الاسم بالإنجليزية (اختياري)"}</span>
                         <Input data-testid={`input-menu-name-en-${idx}`} value={item.nameEn} onChange={(e) => updateItem(idx, "nameEn", e.target.value)}
                           className="rounded-xl h-11 border-2 text-sm focus-visible:ring-primary" placeholder="e.g. Chicken Kabsa" maxLength={100} />
                       </div>
