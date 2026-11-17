@@ -3046,8 +3046,8 @@ function VenueGalleryEditor({
           <Images className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
           <p className="font-semibold leading-6">
             {language === "en"
-              ? "Add at least 3 venue photos. Include one wide photo that clearly shows a large area of the venue."
-              : "أضف 3 صور للمكان على الأقل، واجعل إحداها صورة عريضة وواضحة تُظهر مساحة كبيرة من المكان."}
+              ? "Add at least 3 venue photos. The photos must show a large area of the venue. Adding photos is mandatory before submitting for approval."
+              : "أضف 3 صور للمكان على الأقل، ويجب أن تُظهر الصور مساحة كبيرة من المكان. إضافة الصور إلزامية قبل إرسال طلب الاعتماد."}
           </p>
         </div>
         {gallery.length > 0 ? (

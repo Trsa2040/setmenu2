@@ -21,7 +21,7 @@ Before an owner submits a branch for approval, require both a saved branch logo 
 
 **How to apply:** Enforce both requirements in the approval API as well as the UI. Saving ordinary branch details remains possible without either image.
 
-Keep “صور المكان” as a visible tab in the branch-management navigation for all branch statuses, not just as a link in the draft or rejection checklist. Explain that the owner needs at least three photos, including one wide image showing a large area.
+Keep “صور المكان” as a visible tab in the branch-management navigation for all branch statuses, not just as a link in the draft or rejection checklist. Explain that at least three photos are mandatory before approval submission and that the photos must show a large area of the venue.
 
 **Why:** The user pointed to the navigation bar and reported that the checklist-only icon did not appear where expected.
 
