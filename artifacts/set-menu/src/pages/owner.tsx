@@ -2110,7 +2110,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
       {headerEl}
 
       <Tabs key={restaurantId} defaultValue="data" className="w-full">
-        <TabsList className="w-full max-w-5xl grid grid-cols-2 sm:grid-cols-4 h-auto p-2 bg-background/95 backdrop-blur border rounded-2xl shadow-sm mb-8 gap-2">
+        <TabsList className="w-full max-w-5xl mx-auto grid grid-cols-2 sm:grid-cols-4 h-auto p-2 bg-background/95 backdrop-blur border rounded-2xl shadow-sm mb-8 gap-2">
           {[
             { value: "data",     icon: UserCog,            label: "بيانات الفرع" },
             { value: "overview", icon: LayoutDashboard,    label: "نظرة عامة" },

@@ -57,7 +57,7 @@ export function CurrencyPriceInput({ value, currencyCode, onValueChange, classNa
 export function PricingCurrencyControl() {
   const { language } = useLanguage();
   return (
-    <div dir="ltr" className="flex w-full items-center justify-start gap-3 py-1" data-testid="pricing-currency-control">
+    <div dir="ltr" className="flex w-full items-center justify-center gap-3 py-1" data-testid="pricing-currency-control">
       <span className="text-sm md:text-base font-bold text-foreground/80" data-no-translate title={language === "ar"
         ? "يُحفظ السعر بالعملة المختارة دون تحويل إلى الدولار. تغيير عملة العرض لا يغيّر الأسعار المحفوظة."
         : "Prices are saved in the selected currency, not converted to USD. Display changes do not change saved prices."}>
