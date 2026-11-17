@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateBranchSetup, validatePackageIngredients } from "../lib/branchSetup";
+import { REQUIRED_BRANCH_TEXT_FIELDS, validateBranchSetup, validatePackageIngredients } from "../lib/branchSetup";
 
 const complete = {
   name: "فرع", nameEn: "Branch", summary: "وصف", summaryEn: "Description",
@@ -14,14 +14,16 @@ const complete = {
 
 describe("Required bilingual branch setup", () => {
   it("accepts a complete setup", () => expect(validateBranchSetup(complete)).toBeNull());
-  it.each(Object.keys(complete))("rejects missing %s", (field) => {
+  it.each([...REQUIRED_BRANCH_TEXT_FIELDS, "cityId"])("rejects missing %s", (field) => {
     const data: Record<string, unknown> = { ...complete };
     delete data[field];
     expect(validateBranchSetup(data)).toContain(field);
   });
-  it("rejects blank translations and an empty gallery", () => {
+  it("rejects blank translations but allows omitted removed attachments", () => {
     expect(validateBranchSetup({ ...complete, nameEn: " ", imageUrls: [] })).toContain("nameEn");
-    expect(validateBranchSetup({ ...complete, imageUrls: [] })).toContain("imageUrls");
+    const { logoUrl, agreementFileUrl, imageUrls, ...settings } = complete;
+    expect(validateBranchSetup(settings)).toBeNull();
+    expect(validateBranchSetup({ ...settings, imageUrls: [] })).toBeNull();
   });
 });
 describe("Package components by venue kind", () => {

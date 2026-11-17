@@ -2375,12 +2375,16 @@ export const createOwnerBranchBodyNameMax = 100;
 export const createOwnerBranchBodyEmailMax = 254;
 
 export const CreateOwnerBranchBody = zod.object({
-  logoUrl: zod.string().max(createOwnerBranchBodyLogoUrlMax),
-  agreementFileUrl: zod.string().max(createOwnerBranchBodyAgreementFileUrlMax),
+  logoUrl: zod.string().max(createOwnerBranchBodyLogoUrlMax).optional(),
+  agreementFileUrl: zod
+    .string()
+    .max(createOwnerBranchBodyAgreementFileUrlMax)
+    .optional(),
   imageUrls: zod
     .array(zod.string().max(createOwnerBranchBodyImageUrlsItemMax))
     .min(1)
-    .max(createOwnerBranchBodyImageUrlsMax),
+    .max(createOwnerBranchBodyImageUrlsMax)
+    .optional(),
   cityEn: zod.string().max(createOwnerBranchBodyCityEnMax).nullable(),
   nameEn: zod.string().max(createOwnerBranchBodyNameEnMax).nullable(),
   summaryEn: zod.string().max(createOwnerBranchBodySummaryEnMax).nullable(),

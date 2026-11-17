@@ -2,23 +2,17 @@ import { useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCreateOwnerBranch, useListCities, getListOwnerBranchesQueryKey } from "@workspace/api-client-react";
-import { ArrowLeft, ArrowRight, AlertCircle, Loader2, Save, Settings2, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, ArrowRight, AlertCircle, Loader2, Save, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FormSection } from "@/components/branch-fields";
 import {
-  BranchSettingsFields, EMPTY_BRANCH_SETTINGS, VenuePhotoHint, validateBranchSettings,
+  BranchSettingsFields, EMPTY_BRANCH_SETTINGS, validateBranchSettings,
   type BranchSettingsErrors, type BranchSettingsValues,
 } from "@/components/branch-settings-form";
 import { useToast } from "@/hooks/use-toast";
-import { useSecureImageUpload } from "@/hooks/use-secure-image-upload";
 import { useAuth } from "@/lib/auth";
 import { apiErrorMessage } from "@/lib/branch-locale";
 import { pick, type Lang } from "@/lib/billing-format";
 import { useLanguage } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
-
-const MAX_GALLERY = 15;
-const MAX_MB = 5;
 
 /**
  * /vendor/branches/new — the Branch Settings page itself.
@@ -33,15 +27,12 @@ export default function VendorBranchNewPage() {
   const { toast } = useToast();
   const { data: cities, isLoading: citiesLoading } = useListCities();
   const createBranch = useCreateOwnerBranch();
-  const { uploadFile, isUploading: galleryUploading } = useSecureImageUpload();
 
   const [values, setValues] = useState<BranchSettingsValues>(EMPTY_BRANCH_SETTINGS);
-  const [gallery, setGallery] = useState<string[]>([]);
   const [errors, setErrors] = useState<BranchSettingsErrors>({});
   const [docsBusy, setDocsBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const submitting = useRef(false);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const patch = (p: Partial<BranchSettingsValues>) => {
     setValues((v) => ({ ...v, ...p }));
@@ -52,25 +43,14 @@ export default function VendorBranchNewPage() {
     });
   };
 
-  const addPhotos = async (files: File[]) => {
-    const tooBig = files.filter((f) => f.size > MAX_MB * 1024 * 1024);
-    if (tooBig.length) { toast({ variant: "destructive", title: pick(l, `الحد الأقصى ${MAX_MB} ميجابايت لكل صورة`, `Maximum ${MAX_MB} MB per image`) }); return; }
-    const room = MAX_GALLERY - gallery.length;
-    for (const file of files.slice(0, Math.max(0, room))) {
-      if (!file.type.startsWith("image/")) continue;
-      const res = await uploadFile(file);
-      if (res) { setGallery((g) => [...g, `/api/storage${res.objectPath}`]); setErrors((e) => ({ ...e, gallery: undefined })); }
-      else toast({ variant: "destructive", title: pick(l, "فشل رفع الصورة", "Photo upload failed") });
-    }
-  };
 
   const busy = createBranch.isPending || createBranch.isSuccess;
-  const uploadsBusy = docsBusy || galleryUploading;
+  const uploadsBusy = docsBusy;
 
   const save = () => {
     if (submitting.current || busy || uploadsBusy) return;
     setServerError(null);
-    const e = validateBranchSettings(values, { language, mode: "create", galleryCount: gallery.length });
+    const e = validateBranchSettings(values, { language, mode: "create", galleryCount: 0 });
     if (Object.keys(e).length) {
       setErrors(e);
       toast({ variant: "destructive", title: pick(l, "يرجى إكمال جميع الحقول الإلزامية", "Please complete all required fields"), description: Object.values(e).slice(0, 4).join(" • ") });
@@ -89,9 +69,8 @@ export default function VendorBranchNewPage() {
           phone: v.phone.trim().replace(/\s/g, ""), email: v.email.trim().toLowerCase(),
           googleMapsUrl: v.googleMapsUrl.trim(),
           commercialRegName: v.commercialRegName.trim(), commercialRegNumber: v.commercialRegNumber.trim(),
-          logoUrl: v.logoUrl, commercialRegImageUrl: v.commercialRegImageUrl,
-          shopLicenseImageUrl: v.shopLicenseImageUrl, agreementFileUrl: v.agreementFileUrl,
-          imageUrls: gallery,
+          commercialRegImageUrl: v.commercialRegImageUrl,
+          shopLicenseImageUrl: v.shopLicenseImageUrl,
         },
       },
       {
@@ -139,32 +118,6 @@ export default function VendorBranchNewPage() {
 
       <form onSubmit={(e) => { e.preventDefault(); save(); }} className="space-y-6" noValidate>
         <BranchSettingsFields mode="create" values={values} onChange={patch} errors={errors} cities={cities} citiesLoading={citiesLoading} onBusyChange={setDocsBusy} />
-
-        <FormSection index="04" title={pick(l, "صور المكان", "Venue photos")} description={pick(l, "صورة واحدة على الأقل، تظهر أعلى صفحة منشأتك", "At least one photo, shown at the top of your public page")}>
-          <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" data-testid="input-gallery-files"
-            onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ""; void addPhotos(f); }} />
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            {gallery.map((url, i) => (
-              <div key={url} className="relative rounded-2xl overflow-hidden aspect-video bg-muted group">
-                <img src={url} alt="" className="w-full h-full object-cover" data-testid={`img-new-gallery-${i}`} />
-                <button type="button" onClick={() => setGallery((g) => g.filter((_, j) => j !== i))} aria-label={pick(l, "حذف الصورة", "Remove photo")}
-                  className="absolute top-2 end-2 w-8 h-8 rounded-full bg-background/90 text-destructive flex items-center justify-center shadow" data-testid={`button-remove-gallery-${i}`}>
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
-            {gallery.length < MAX_GALLERY && (
-              <button type="button" onClick={() => fileRef.current?.click()} disabled={galleryUploading} data-testid="button-add-gallery"
-                className={cn("rounded-2xl border-2 border-dashed aspect-video flex flex-col items-center justify-center gap-1.5 text-sm font-bold text-primary hover:bg-primary/5 disabled:opacity-50",
-                  errors.gallery ? "border-red-400" : "border-primary/30")}>
-                {galleryUploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
-                {galleryUploading ? pick(l, "جاري الرفع...", "Uploading...") : pick(l, "إضافة صور", "Add photos")}
-              </button>
-            )}
-          </div>
-          {errors.gallery && <p role="alert" className="text-xs text-red-600 font-bold">{errors.gallery}</p>}
-          <VenuePhotoHint />
-        </FormSection>
 
         <div className="sticky bottom-4 z-20 rounded-2xl border bg-background/95 backdrop-blur shadow-lg p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <p className="text-xs text-muted-foreground flex-1">{pick(l, "بعد الحفظ تنتقل لإدارة الفرع لإضافة الباقات والمنيو وإرسال طلب الاعتماد.", "After saving you go to branch management to add packages, menu, and submit for approval.")}</p>

@@ -7,12 +7,11 @@ export async function ensureBranchSetupSchema() {
 
 export const REQUIRED_BRANCH_TEXT_FIELDS = ["name", "nameEn", "summary", "summaryEn", "cuisineType", "cuisineTypeEn",
     "cityEn", "kind", "phone", "email", "googleMapsUrl", "commercialRegName", "commercialRegNumber",
-    "logoUrl", "commercialRegImageUrl", "shopLicenseImageUrl", "agreementFileUrl"];
+    "commercialRegImageUrl", "shopLicenseImageUrl"];
 
 export function validateBranchSetup(data: Record<string, unknown>): string | null {
   const missing = REQUIRED_BRANCH_TEXT_FIELDS.filter((field) => typeof data[field] !== "string" || !String(data[field]).trim());
   if (!Number.isInteger(Number(data.cityId)) || Number(data.cityId) < 1) missing.push("cityId");
-  if (!Array.isArray(data.imageUrls) || !data.imageUrls.length) missing.push("imageUrls");
   return missing.length ? `جميع بيانات الفرع بالعربية والإنجليزية والمرفقات مطلوبة / All branch fields and attachments are required: ${missing.join(", ")}` : null;
 }
 

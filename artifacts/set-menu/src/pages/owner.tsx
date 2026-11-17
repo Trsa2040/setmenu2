@@ -1580,12 +1580,10 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
         googleMapsUrl: v.googleMapsUrl.trim(),
         latitude: v.latitude.trim() || undefined,
         longitude: v.longitude.trim() || undefined,
-        logoUrl: v.logoUrl.trim(),
         commercialRegName: v.commercialRegName.trim(),
         commercialRegNumber: v.commercialRegNumber.trim(),
         commercialRegImageUrl: v.commercialRegImageUrl,
         shopLicenseImageUrl: v.shopLicenseImageUrl,
-        agreementFileUrl: v.agreementFileUrl,
       }},
       {
         onSuccess: () => {
@@ -2194,7 +2192,6 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
           <div className="space-y-6" data-testid="section-branch-data">
             <BranchSettingsFields mode="edit" values={profileForm} onChange={patchProfile} errors={profileErrors} cities={cities}
               onBusyChange={setRegDocsUploading} onLogoRemoved={(r) => { logoRemovedRef.current = r; }} />
-            {profileErrors.gallery && <p role="alert" className="text-xs text-red-600 font-bold" data-testid="text-gallery-required">{profileErrors.gallery}</p>}
 
             <div className="sticky bottom-4 z-20 rounded-2xl border bg-background/95 backdrop-blur shadow-lg p-3 pe-24 flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground hidden sm:block">احفظ الأقسام أعلاه معاً. صور المكان تُحفظ من قسمها مباشرة.</p>
@@ -2204,9 +2201,6 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               </Button>
             </div>
 
-            <FormSection index="04" title="branch.photos" description="معرض الصور الذي يظهر أعلى صفحة منشأتك">
-              <VenueGalleryEditor key={restaurantId} restaurantId={restaurantId} images={restaurant.venueGallery || []} />
-            </FormSection>
 
             <section className="rounded-[1.5rem] border-2 border-red-200 bg-red-50/40 p-5 flex flex-col sm:flex-row sm:items-center gap-4" data-testid="section-delete-branch">
               <div className="flex-1">

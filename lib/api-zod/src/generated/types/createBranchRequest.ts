@@ -9,14 +9,14 @@ import type { RestaurantKind } from "./restaurantKind";
 
 export interface CreateBranchRequest {
   /** @maxLength 1000 */
-  logoUrl: string;
+  logoUrl?: string;
   /** @maxLength 1000 */
-  agreementFileUrl: string;
+  agreementFileUrl?: string;
   /**
    * @minItems 1
    * @maxItems 20
    */
-  imageUrls: string[];
+  imageUrls?: string[];
   /** @maxLength 100 */
   cityEn: string | null;
   /** @maxLength 100 */

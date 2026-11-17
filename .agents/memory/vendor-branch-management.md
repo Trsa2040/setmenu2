@@ -9,9 +9,9 @@ Adding a branch must open Branch Settings directly, not a popup or preliminary c
 
 **How to apply:** Do not create database drafts just by opening settings. Save complete settings in one operation. Keep separate menu/package business tools without scattering the branch profile across them. Use “رقم التواصل” for vendor phone labels.
 
-All initial branch settings are mandatory, including English fields, contact/location/commercial details, logo, venue photos, and commercial-register, license and agreement PDFs. Existing branches retain their data but must complete missing settings when saving. Agreement PDF is a separate attachment, not a substitute for accepting registration terms. Subscription activation still requires the logo and regulatory PDFs.
+Branch settings require English fields, contact/location/commercial details, and commercial-register and license PDFs. Do not show branch logo, agreement upload, or venue photos in new/edit branch settings, or require them to save. Preserve previously uploaded files and visitor images. Subscription activation requirements remain separate.
 
-**Why:** On 2026-11-17 the user explicitly confirmed “نعم، جميع الحقول والمرفقات إلزامية”, superseding earlier incomplete-draft and optional-English behavior.
+**Why:** The user subsequently requested “في إعدادات الفرع قسم الشعار والمرفققات النظامية اخذف شعار الفرع و احذف الاتفاقية واحذف صورالمكان”, superseding the earlier requirement for these three attachments.
 
 **How to apply:** Keep the full editing page accessible without a logo, explain save failures, and enforce activation requirements on the server across owner and administrative activation paths, not only on the button.
 

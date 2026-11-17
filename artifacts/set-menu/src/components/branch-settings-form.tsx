@@ -4,7 +4,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DocumentUploadButton } from "@/components/document-upload";
-import { ImageUploadButton } from "@/components/image-upload";
 import { BilingualRow, CuisineEnPicker, CuisinePicker, FormSection, MAPS_RE, PHONE_RE, inputCls } from "@/components/branch-fields";
 import { useLanguage } from "@/lib/i18n";
 import { pick, type Lang } from "@/lib/billing-format";
@@ -41,8 +40,8 @@ export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Single source of truth for branch settings rules (create + edit).
- * Every setup field is mandatory in both languages; documents and logo are mandatory;
- * at least one venue photo is mandatory.
+ * Bilingual details and the two legal PDFs are required.
+ * Logo, agreement attachment and venue photos are not part of this form.
  */
 export function validateBranchSettings(
   v: BranchSettingsValues,
@@ -72,11 +71,8 @@ export function validateBranchSettings(
   req("commercialRegName", !!v.commercialRegName.trim(), "الاسم في السجل التجاري مطلوب", "Commercial registration name is required");
   req("commercialRegNumber", !!v.commercialRegNumber.trim(), "رقم السجل التجاري مطلوب", "Commercial registration number is required");
   req("commercialRegNumber", !v.commercialRegNumber.trim() || /^\d{10}$/.test(v.commercialRegNumber.trim()), "رقم السجل التجاري يجب أن يتكون من 10 أرقام", "Commercial registration number must be 10 digits");
-  req("logoUrl", !!v.logoUrl.trim(), "شعار الفرع مطلوب", "Branch logo is required");
   req("commercialRegImageUrl", !!v.commercialRegImageUrl, "ملف السجل التجاري PDF مطلوب", "Commercial registration PDF is required");
-  req("agreementFileUrl", !!v.agreementFileUrl, "ملف الاتفاقية PDF مطلوب", "Agreement PDF is required");
   req("shopLicenseImageUrl", !!v.shopLicenseImageUrl, "رخصة المحل PDF مطلوبة", "Shop license PDF is required");
-  req("gallery", opts.galleryCount > 0, "أضف صورة واحدة على الأقل للمكان", "Add at least one venue photo");
   return e;
 }
 
@@ -89,7 +85,7 @@ function Err({ msg }: { msg?: string }) {
  * Used by /vendor/branches/new (create) and the branch management profile tab (edit).
  */
 export function BranchSettingsFields({
-  mode, values, onChange, errors, cities, citiesLoading, onBusyChange, onLogoRemoved,
+  mode, values, onChange, errors, cities, citiesLoading, onBusyChange,
 }: {
   mode: "create" | "edit";
   values: BranchSettingsValues;
@@ -207,21 +203,8 @@ export function BranchSettingsFields({
         </div>
       </FormSection>
 
-      <FormSection index="03" title={pick(l, "الشعار والمرفقات النظامية", "Logo and legal documents")} description={pick(l, "جميع المرفقات إلزامية بصيغة PDF (حتى 5 ميجابايت). تحديثها يُعيد الفرع للمراجعة.", "All documents are required as PDF (up to 5 MB). Updating them sends the branch back for review.")}>
+      <FormSection index="03" title={pick(l, "المرفقات النظامية", "Legal documents")} description={pick(l, "السجل التجاري ورخصة المحل إلزاميان بصيغة PDF (حتى 5 ميجابايت). تحديثهما يُعيد الفرع للمراجعة.", "Commercial registration and shop license are required as PDF (up to 5 MB). Updating them sends the branch back for review.")}>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="flex items-center gap-4 md:col-span-2">
-            <ImageUploadButton
-              onUploaded={(url) => { onLogoRemoved?.(false); onChange({ logoUrl: url }); }}
-              existingUrl={values.logoUrl}
-              onRemove={() => { onLogoRemoved?.(true); onChange({ logoUrl: "" }); }}
-              label={pick(l, "رفع", "Upload")} compact fit="contain" aspectRatio={1} maxWidth={500} maxHeight={500}
-            />
-            <div>
-              <p className={cn("font-bold text-sm", errors.logoUrl && "text-destructive")}>{pick(l, "شعار الفرع", "Branch logo")} {star}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{pick(l, "مربّع 1:1 · يُنصح بـ 500×500 بكسل · PNG أو JPG", "Square 1:1 · recommended 500×500 px · PNG or JPG")}</p>
-              <Err msg={errors.logoUrl} />
-            </div>
-          </div>
           {(
             <div className="space-y-1.5">
               <Label className="font-bold text-sm">{pick(l, "الاسم في السجل التجاري", "Name on commercial registration")} {star}</Label>
@@ -238,11 +221,6 @@ export function BranchSettingsFields({
             <Label className="font-bold text-sm">{pick(l, "السجل التجاري (PDF)", "Commercial registration (PDF)")} {star}</Label>
             <DocumentUploadButton purpose="commercial_register" testId="upload-cr-pdf" existingUrl={values.commercialRegImageUrl} onUploaded={(u) => onChange({ commercialRegImageUrl: u })} onRemove={() => onChange({ commercialRegImageUrl: "" })} onUploadingChange={track("cr")} />
             <Err msg={errors.commercialRegImageUrl} />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm">{pick(l, "الاتفاقية (PDF)", "Agreement (PDF)")} {star}</Label>
-            <DocumentUploadButton purpose="agreement" testId="upload-agreement-pdf" existingUrl={values.agreementFileUrl} onUploaded={(u) => onChange({ agreementFileUrl: u })} onRemove={() => onChange({ agreementFileUrl: "" })} onUploadingChange={track("agreement")} />
-            <Err msg={errors.agreementFileUrl} />
           </div>
           <div className="space-y-1.5">
             <Label className="font-bold text-sm">{pick(l, "رخصة المحل (PDF)", "Shop license (PDF)")} {star}</Label>

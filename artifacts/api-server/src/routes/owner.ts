@@ -785,7 +785,7 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
   // Enforce non-empty required fields with trim
   const setupError = validateBranchSetup(body.data as Record<string, unknown>);
   if (setupError) { res.status(400).json({ error: setupError }); return; }
-  if (!isAllowedImageUrl(body.data.logoUrl!) || body.data.imageUrls!.some((url) => !isAllowedImageUrl(url))) {
+  if ((body.data.logoUrl && !isAllowedImageUrl(body.data.logoUrl)) || body.data.imageUrls?.some((url) => !isAllowedImageUrl(url))) {
     res.status(400).json({ error: "رابط الشعار أو صور المكان غير صالح / Invalid image URL" }); return;
   }
   const branchName = body.data.name.trim();
@@ -800,6 +800,7 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
     res.status(400).json({ error: "رابط صورة رخصة المحل طويل جداً" }); return;
   }
   for (const value of [body.data.commercialRegImageUrl, body.data.shopLicenseImageUrl, body.data.agreementFileUrl]) {
+    if (!value) continue;
     const documentError = await validateRegulatoryDocument(value, null, req.session.stagedCommercialRegisterObjectPaths, req.sessionID);
     if (documentError) { res.status(400).json({ error: documentError }); return; }
   }
@@ -902,7 +903,7 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
         kind,
         name: branchName,
         ...translations.data,
-        logoUrl: body.data.logoUrl!.trim(),
+        logoUrl: body.data.logoUrl?.trim() || "",
         summary: body.data.summary?.trim() ?? "",
         cuisineType: body.data.cuisineType?.trim() || null,
         phone: branchPhone,
@@ -911,7 +912,7 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
         commercialRegNumber: branchCR || null,
         commercialRegImageUrl: body.data.commercialRegImageUrl ?? null,
         shopLicenseImageUrl: body.data.shopLicenseImageUrl ?? null,
-        agreementFileUrl: body.data.agreementFileUrl!.trim(),
+        agreementFileUrl: body.data.agreementFileUrl?.trim() || null,
         email: branchEmail,
         passwordHash: null,
         approvalStatus: "draft",
@@ -921,7 +922,7 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
       .returning();
 
     await tx.insert(restaurantAnalyticsTable).values({ restaurantId: restaurant.id });
-    await tx.insert(restaurantImagesTable).values(body.data.imageUrls!.map((url, index) => ({
+    if (body.data.imageUrls?.length) await tx.insert(restaurantImagesTable).values(body.data.imageUrls.map((url, index) => ({
       restaurantId: restaurant.id, imageType: "venue", url, alt: branchName, sortOrder: index,
     })));
 
@@ -1156,10 +1157,6 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
   const translations = parseBranchTranslations(req.body as Record<string, unknown>);
   if (!translations.data) { res.status(400).json({ error: translations.error }); return; }
   Object.assign(updates, translations.data);
-  const effectiveLogo = typeof logoUrl === "string" ? logoUrl.trim() : branch.logoUrl?.trim();
-  if (!effectiveLogo) {
-    res.status(400).json({ error: "يرجى رفع شعار الفرع قبل حفظ البيانات." }); return;
-  }
   // Track whether significant fields that require re-approval were changed
   let requiresReApproval = false;
   if (

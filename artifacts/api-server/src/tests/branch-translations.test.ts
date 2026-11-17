@@ -156,7 +156,7 @@ describe("Bilingual branch persistence", () => {
     // New drafts already include all required setup fields and a logo.
     expect((await request(`/owner/branches/${branchId}`, "PATCH", { summaryEn: "Updated" })).status).toBe(200);
     expect((await request(`/owner/branches/${branchId}`, "PATCH", { logoUrl: "https://example.com/logo.jpg" })).status).toBe(200);
-    expect((await request(`/owner/branches/${branchId}`, "PATCH", { logoUrl: "" })).status).toBe(400);
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", { logoUrl: "" })).status).toBe(200);
     expect((await request(`/owner/branches/${branchId}`, "PATCH", { summaryEn: "Updated English" })).status).toBe(200);
     expect((await request(`/owner/branches/${branchId}`, "PATCH", { summary: "تحديث عربي" })).status).toBe(200);
     expect(await (await request(`/owner/branches/${branchId}`)).json()).toMatchObject({
@@ -451,6 +451,7 @@ describe("Owner subscription activation safeguards", () => {
   });
   it("activates with validated attachments without charging free subscriptions and rejects repeat activation", async () => {
     await db.update(restaurantsTable).set({
+      logoUrl: "https://example.com/logo.jpg",
       commercialRegImageUrl: pdfPaths[0], shopLicenseImageUrl: pdfPaths[1],
     }).where(eq(restaurantsTable.id, branchId));
     const response = await request(`/owner/branches/${branchId}/subscription`, "PATCH", { action: "extend", days: 9 });
