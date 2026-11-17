@@ -26,6 +26,6 @@ export function ingredientsPlaceholderEn(kind: string | null | undefined): strin
 export function ingredientsHint(kind: string | null | undefined, language: string): string {
   const min = minIngredientsFor(kind);
   return language === "en"
-    ? `At least ${min} components. Separate with a comma, Arabic comma, period, semicolon, or a new line.`
-    : `${min} مكونات على الأقل. افصل بينها بفاصلة (، أو ,) أو نقطة أو فاصلة منقوطة أو سطر جديد.`;
+    ? `At least ${min} ingredients. Separate them with a period.`
+    : `${min} مكونات على الأقل. افصل بينها بنقطة.`;
 }
