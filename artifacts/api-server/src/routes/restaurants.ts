@@ -505,13 +505,7 @@ router.post("/restaurants", async (req, res): Promise<void> => {
 
     await tx.insert(restaurantAnalyticsTable).values({ restaurantId: restaurant.id });
 
-    // Send a welcome in-app message to the newly registered restaurant
-    await tx.insert(branchMessagesTable).values({
-      restaurantId: restaurant.id,
-      subject: "🎉 تم استلام طلب تسجيلك بنجاح",
-      body: `مرحباً ${regName2}،\n\nشكراً لتسجيلك في منصة سيت منيو!\n\nتم استلام طلب تسجيل منشأتك «${regName2}» وسيقوم فريقنا بمراجعة بياناتك في أقرب وقت ممكن. سيتم إشعارك بقرار القبول أو الرفض عبر هذه الرسائل.\n\nفي حال وجود أي استفسار، يمكنك التواصل معنا عبر قسم المراسلات.\n\nأهلاً بك في عائلة سيت منيو!`,
-      isRead: false,
-    });
+    // The approval workflow sends the owner notification after review.
 
     // Auto-create empty package slots based on kind
     const mealTypesByKind: Record<string, Array<{ key: string; label: string }>> = {

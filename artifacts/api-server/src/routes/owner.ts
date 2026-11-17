@@ -939,25 +939,7 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
       }))
     );
 
-    const welcomeSubject = "🎉 تم استلام طلب تسجيل منشأتك";
-    const welcomeBody = `مرحباً،
-
-تم استلام طلب تسجيل منشأتك «${restaurant.name}» بنجاح وهو قيد المراجعة من قِبل فريق سيت منيو.
-
-📋 الخطوات التالية:
-1. أكمل بيانات ملف المنشأة (الشعار، الوصف، الجوال، الموقع).
-2. أضف قائمتك وصورها.
-3. انتظر موافقة الإدارة — سيتم إشعارك فور اتخاذ أي قرار.
-
-شكراً لتسجيلك معنا، يسعدنا خدمتك!`;
-
-    // Production message tables may predate the optional updated_at column.
-    // Insert only the shared columns so branch creation stays backward-compatible.
-    await tx.execute(sql`
-      INSERT INTO set_menu_branch_messages (restaurant_id, subject, body, is_read)
-      VALUES (${restaurant.id}, ${welcomeSubject}, ${welcomeBody}, false)
-    `);
-
+    // Owner inbox notifications are sent by the approval workflow, not draft creation.
     await tx.execute(sql`
       INSERT INTO set_menu_owner_to_admin_messages (restaurant_id, subject, body, is_read)
       VALUES (
@@ -2171,6 +2153,17 @@ router.get("/owner/ads", ownerSessionOnly, async (req, res): Promise<void> => {
 
 /* ── Messages ── */
 
+// Preserve legacy receipt messages without showing them (or counting them)
+// while a branch is still awaiting approval. Other correspondence stays visible.
+const visibleOwnerInboxMessage = sql`(
+  ${branchMessagesTable.subject} NOT IN (${"🎉 تم استلام طلب تسجيل منشأتك"}, ${"🎉 تم استلام طلب تسجيلك بنجاح"})
+  OR EXISTS (
+    SELECT 1 FROM set_menu_restaurants receipt_branch
+    WHERE receipt_branch.id = ${branchMessagesTable.restaurantId}
+      AND receipt_branch.approval_status = 'approved'
+  )
+)`;
+
 router.get("/owner/messages", ownerSessionOnly, async (req, res): Promise<void> => {
   const msgRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   if (!allowRequest(ipKey("owner_messages_list", msgRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
@@ -2204,7 +2197,7 @@ router.get("/owner/messages", ownerSessionOnly, async (req, res): Promise<void> 
   const msgBaseCondition = msgBranchIdFilter
     ? eq(branchMessagesTable.restaurantId, msgBranchIdFilter)
     : inArray(branchMessagesTable.restaurantId, branchIds);
-  const extraConditions = [];
+  const extraConditions = [visibleOwnerInboxMessage];
   if (escapedSearch) extraConditions.push(sql`(${branchMessagesTable.subject} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${branchMessagesTable.body} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\')`);
   if (filterIsRead !== null) extraConditions.push(eq(branchMessagesTable.isRead, filterIsRead));
   const msgWhereClause = extraConditions.length > 0
@@ -2496,7 +2489,7 @@ router.get("/owner/overview", ownerSessionOnly, async (req, res): Promise<void> 
 
   const [unreadMsgRow, pendingSubInvRow, pendingAdInvRow, revenueRow] = await Promise.all([
     db.select({ cnt: count() }).from(branchMessagesTable)
-      .where(and(inArray(branchMessagesTable.restaurantId, allBranchIds), eq(branchMessagesTable.isRead, false))),
+      .where(and(inArray(branchMessagesTable.restaurantId, allBranchIds), eq(branchMessagesTable.isRead, false), visibleOwnerInboxMessage)),
     db.select({ cnt: count() }).from(subscriptionInvoicesTable)
       .where(and(inArray(subscriptionInvoicesTable.restaurantId, allBranchIds), eq(subscriptionInvoicesTable.status, "pending"))),
     db.select({ cnt: count() }).from(adInvoicesTable)

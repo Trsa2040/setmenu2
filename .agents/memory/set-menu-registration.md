@@ -13,6 +13,12 @@ Keep agreement acceptance and email verification. Review must support an owner w
 
 **How to apply:** Treat account registration and establishment creation as separate user actions. Do not reintroduce establishment requirements or remove existing account/branch data when updating registration.
 
+Do not send the vendor inbox receipt “تم استلام طلب تسجيل منشأتك” at registration or branch creation. The owner receives the approval notification after administrative approval; the administration's incoming new-branch alert remains enabled. Legacy receipt messages must not appear or count as unread before branch approval.
+
+**Why:** The user explicitly requested “عدم ارسال تم استلام طلب تسجيل منشأتك في صندوق الوارد إلا بعد الاعتماد”.
+
+**How to apply:** Keep operational/admin alerts and other owner correspondence unchanged. Preserve historical messages instead of deleting them, and apply the visibility rule to both list totals and unread counters.
+
 ## Central administration review
 
 Account approval is a separate queue from establishment approval. New account requests become reviewable after email confirmation, including accounts with no establishments. Do not use account activity alone as evidence of registration approval.

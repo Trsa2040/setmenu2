@@ -139,6 +139,9 @@ describe("Bilingual branch persistence", () => {
     expect(created).not.toHaveProperty("venueType");
     branchId = created.id;
     branchIds.push(branchId);
+    expect(await db.select({ id: branchMessagesTable.id }).from(branchMessagesTable).where(eq(branchMessagesTable.restaurantId, branchId))).toHaveLength(0);
+    // Central administration still receives the new-branch review notification.
+    expect(await db.select({ id: ownerToAdminMessagesTable.id }).from(ownerToAdminMessagesTable).where(eq(ownerToAdminMessagesTable.restaurantId, branchId))).toHaveLength(1);
     const detail = await request(`/owner/branches/${branchId}`);
     const branchDetail = await detail.json();
     expect(branchDetail).not.toHaveProperty("venueType");

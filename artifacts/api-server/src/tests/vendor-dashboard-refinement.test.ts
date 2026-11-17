@@ -95,6 +95,25 @@ const patch = (path: string, body: object, admin = false) => fetch(`${base}${pat
 });
 
 describe("Vendor dashboard persistence and review", () => {
+  it("hides legacy registration receipts and their counts until approval without hiding other messages", async () => {
+    await state.connection!.query(`INSERT INTO set_menu_branch_messages(restaurant_id,subject,body)
+      VALUES (10,'🎉 تم استلام طلب تسجيل منشأتك','Legacy receipt'),
+        (10,'🎉 تم استلام طلب تسجيلك بنجاح','Legacy receipt')`);
+    try {
+      await state.connection!.query(`UPDATE set_menu_restaurants SET approval_status='pending' WHERE id=10`);
+      const pending = await fetch(`${base}/owner/messages`);
+      const pendingMessages = await pending.json() as { subject: string }[];
+      expect(pendingMessages.map((m: { subject: string }) => m.subject)).toEqual(expect.arrayContaining(["First", "Second"]));
+      expect(pendingMessages.some((m: { subject: string }) => m.subject.includes("تم استلام طلب"))).toBe(false);
+      expect(Number(pending.headers.get("X-Total-Count"))).toBe(pendingMessages.length);
+      await state.connection!.query(`UPDATE set_menu_restaurants SET approval_status='approved' WHERE id=10`);
+      const approved = await fetch(`${base}/owner/messages`);
+      expect((await approved.json() as { subject: string }[]).filter((m) => m.subject.includes("تم استلام طلب"))).toHaveLength(2);
+    } finally {
+      await state.connection!.query(`DELETE FROM set_menu_branch_messages WHERE body='Legacy receipt'`);
+      await state.connection!.query(`UPDATE set_menu_restaurants SET approval_status='pending' WHERE id=10`);
+    }
+  });
   it("marks a read idempotently without updated_at and prevents cross-owner access", async () => {
     for (let n = 0; n < 2; n++) {
       const r = await patch("/owner/messages/1/read", {});
