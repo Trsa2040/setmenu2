@@ -38,10 +38,12 @@ import reviewRouter from "../routes/owner-profile-reviews";
 let server: Server;
 let base: string;
 const tables = ["set_menu_owner_accounts", "set_menu_restaurants", "set_menu_branch_messages",
-  "set_menu_owner_to_admin_messages", "set_menu_owner_profile_reviews", "set_menu_ads", "set_menu_ad_invoices"];
+  "set_menu_owner_to_admin_messages", "set_menu_owner_profile_reviews", "set_menu_ads", "set_menu_ad_invoices",
+  "set_menu_subscription_invoices", "set_menu_monthly_billing_invoices", "set_menu_billing_sessions"];
 beforeAll(async () => {
   state.connection = await pool.connect();
-  for (const name of ["set_menu_owner_accounts", "set_menu_restaurants", "set_menu_ads", "set_menu_ad_invoices"]) {
+  for (const name of ["set_menu_owner_accounts", "set_menu_restaurants", "set_menu_ads", "set_menu_ad_invoices",
+    "set_menu_subscription_invoices", "set_menu_monthly_billing_invoices", "set_menu_billing_sessions"]) {
     await state.connection.query(`CREATE TEMP TABLE ${name} (LIKE public.${name} INCLUDING DEFAULTS)`);
   }
   for (const name of ["set_menu_branch_messages", "set_menu_owner_to_admin_messages"]) {
@@ -164,6 +166,36 @@ describe("Vendor dashboard persistence and review", () => {
     expect(listed.status).toBe(200);
     expect((await listed.json() as { id: number }[]).map((ad) => ad.id)).not.toContain(101);
     expect((await patch("/owner/ads/101", { isActive: true })).status).toBe(404);
+  });
+  it("filters branch invoices before pagination and rejects another owner's branch", async () => {
+    await state.connection!.query(`INSERT INTO set_menu_restaurants
+      (id,owner_account_id,city_id,name,name_en,logo_url,summary,phone,google_maps_url,subscription_ends_at)
+      VALUES (30,1,1,'Second','Second branch','','','','','2030-01-01')`);
+    await state.connection!.query(`INSERT INTO set_menu_subscription_invoices(id,restaurant_id,amount,status,due_date)
+      VALUES (301,10,10,'paid','2026-12-01'),(302,30,20,'pending','2026-12-01')`);
+    const filtered = await fetch(`${base}/owner/invoices?branchId=30&limit=1`);
+    expect(filtered.status).toBe(200);
+    expect(filtered.headers.get("X-Total-Count")).toBe("1");
+    expect(await filtered.json()).toMatchObject([{ restaurantId: 30, restaurantNameEn: "Second branch" }]);
+    expect((await fetch(`${base}/owner/invoices?branchId=20`)).status).toBe(404);
+    expect((await fetch(`${base}/owner/invoices?branchId=invalid`)).status).toBe(400);
+  });
+  it("archives an approved branch, stops its ads, cancels pending invoices and retains paid history", async () => {
+    await state.connection!.query("UPDATE set_menu_restaurants SET approval_status='approved',subscription_status='active' WHERE id=10");
+    await state.connection!.query(`INSERT INTO set_menu_billing_sessions(branch_id,mode,starts_on,daily_rate_usd)
+      VALUES (10,'monthly_auto','2026-11-01',0)`);
+    const result = await fetch(`${base}/owner/branches/10`, { method: "DELETE" });
+    expect(result.status).toBe(200);
+    const branch = (await state.connection!.query("SELECT deleted_at,subscription_status FROM set_menu_restaurants WHERE id=10")).rows[0];
+    expect(branch.deleted_at).not.toBeNull();
+    expect(branch.subscription_status).toBe("inactive");
+    expect((await state.connection!.query("SELECT status,is_active FROM set_menu_ads WHERE id=102")).rows[0]).toMatchObject({ status: "deleted", is_active: false });
+    expect((await state.connection!.query("SELECT status FROM set_menu_subscription_invoices WHERE id=301")).rows[0].status).toBe("paid");
+    expect((await state.connection!.query("SELECT stopped_on FROM set_menu_billing_sessions WHERE branch_id=10")).rows[0].stopped_on).not.toBeNull();
+    const history = await fetch(`${base}/owner/invoices?branchId=10`);
+    expect(history.status).toBe(200);
+    expect((await history.json() as { id: number }[]).some((invoice) => invoice.id === 301)).toBe(true);
+    expect((await fetch(`${base}/owner/branches/20`, { method: "DELETE" })).status).toBe(403);
   });
 });
 

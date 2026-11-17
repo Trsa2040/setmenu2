@@ -1,6 +1,6 @@
 - [Admin auth system](admin-auth-system.md) — admin_accounts table, requireAdmin middleware, audit log helper, useGetAdminMe requires queryKey in options.
 - [Set Menu registration flow](set-menu-registration.md) — account-only registration; establishments are added later, commercial register is PDF, and VAT is omitted only from registration.
-- [Vendor branch management](vendor-branch-management.md) — full-page creation and unified branch data entry; optional owner-authored English with Arabic fallback.
+- [Vendor branch management](vendor-branch-management.md) — direct settings with mandatory bilingual fields and PDFs; restaurant/cafe component counts and image guidance.
 - [Admin table JSX fragments](admin-jsx-pattern.md) — when mapping rows with an optional sub-row (e.g. commercial reg preview row), use React.Fragment with explicit key instead of <> to avoid JSX closing-tag mismatch errors.
 - [RTL modal verification](rtl-modal-verification.md) — mobile screenshot clipping can persist despite correct dialog bounds; portal and scroll locking did not establish a fix.
 - [Drizzle date serialization](drizzle-date-fix.md) — Drizzle returns Date objects for timestamp columns; always .toISOString() before passing to Zod string schemas to avoid runtime ZodError "received date, expected string".
@@ -13,7 +13,7 @@
 - [Branch create validations](branch-create-validations.md) — owner branch create (POST /owner/branches) validates: name max 100, CR 10 digits, phone Saudi regex, commercialRegName max 100, googleMapsUrl max 500 + must start with https://, imageUrls max 1000.
 - [Input validation conventions](input-validation-conventions.md) — email max 254 (RFC), imageUrl/fileUrl max 1000, alt max 200, logoUrl max 1000; IP rate limit on all public write routes (register, rate, events); recordFailure on all validation errors in rate-limited routes.
 - [Deactivated owner flow](deactivated-owner-flow.md) — requireOwner middleware checks isActive DB field; 403 destroys session; frontend owner 403 handler calls onLogout + toast.
-- [Soft-delete cascade rules](soft-delete-cascade.md) — admin soft-delete sets subscriptionStatus="inactive" + cancels pending subscriptionInvoices; owner self-delete (unapproved only) does same; permanent delete removes all child rows.
+- [Soft-delete cascade rules](soft-delete-cascade.md) — owner-confirmed branch archival works in all states; stop ads/sessions, cancel pending invoices, and retain financial history.
 - [IP rate limiting coverage](ip-rate-limiting.md) — all public mutation routes + owner write routes now rate-limited via allowRequest/ipKey; admin package routes also rate-limited; meal-package delete added; daily-analytics route protected.
 - [Owner profile fields](owner-profile-fields.md) — ownerAccountsTable has NO commercialRegName column (only commercialRegNumber); commercialRegName lives on restaurantsTable; owner PATCH /owner/profile must not attempt to set commercialRegName on ownerAccountsTable.
 - [Admin package CRUD](admin-package-crud.md) — POST/PATCH/DELETE /admin/restaurants/:restaurantId/packages added in admin.ts; super_admin/verifier can create+update, super_admin only can delete; documented in openapi.yaml; AdminPackagesPanel component added to admin.tsx with inline add/edit/delete UI.

@@ -2171,9 +2171,9 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <LockedField label="اسم المنشأة" value={restaurant.name} />
+                <LockedField label="اسم المنشأة" value={language === "en" ? restaurant.nameEn || restaurant.name : restaurant.name} />
                 <LockedField label="نوع المنشأة" value={kindLabel[restaurant.kind] ?? restaurant.kind} />
-                <LockedField label="المدينة" value={restaurant.cityNameAr} />
+                <LockedField label="المدينة" value={language === "en" ? restaurant.cityEn || restaurant.cityNameEn || restaurant.cityNameAr : restaurant.cityNameAr} />
               </div>
               {/* Commercial reg image — read-only, viewable by owner */}
               <div className="rounded-xl border border-amber-200 bg-white/60 p-3 space-y-2">

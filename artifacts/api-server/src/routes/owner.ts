@@ -32,7 +32,7 @@ import { validateRegulatoryDocument } from "../lib/regulatoryDocuments";
 import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
 import { BillingError, updateUsageSubscription } from "../lib/usage-billing";
 import { businessDate } from "../lib/billing-calendar";
-import { validateBranchSetup } from "../lib/branchSetup";
+import { REQUIRED_BRANCH_TEXT_FIELDS, validateBranchSetup } from "../lib/branchSetup";
 
 const router: IRouter = Router();
 
@@ -1133,6 +1133,7 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
       cuisineType: restaurantsTable.cuisineType,
       logoUrl: restaurantsTable.logoUrl,
       commercialRegNumber: restaurantsTable.commercialRegNumber,
+      commercialRegName: restaurantsTable.commercialRegName,
       email: restaurantsTable.email,
       commercialRegImageUrl: restaurantsTable.commercialRegImageUrl,
       shopLicenseImageUrl: restaurantsTable.shopLicenseImageUrl,
@@ -1146,6 +1147,11 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
   if (branch.ownerAccountId !== req.session.ownerAccountId) { res.status(403).json({ error: "لا تملك صلاحية تعديل هذا الفرع" }); return; }
 
   const { name, kind, summary, phone, email: branchEmail, googleMapsUrl, latitude, longitude, cuisineType, logoUrl, cityId, commercialRegImageUrl, shopLicenseImageUrl, commercialRegNumber: newCRNumber } = req.body as Record<string, unknown>;
+  const emptyFields = REQUIRED_BRANCH_TEXT_FIELDS.filter((field) =>
+    field in req.body && (typeof req.body[field] !== "string" || !req.body[field].trim()));
+  if (emptyFields.length) {
+    res.status(400).json({ error: `لا يمكن إفراغ الحقول الإلزامية / Required fields cannot be empty: ${emptyFields.join(", ")}` }); return;
+  }
   const updates: Partial<typeof restaurantsTable.$inferInsert> = {};
   const translations = parseBranchTranslations(req.body as Record<string, unknown>);
   if (!translations.data) { res.status(400).json({ error: translations.error }); return; }
@@ -1331,7 +1337,7 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
       res.status(400).json({ error: "اسم السجل التجاري مطلوب ولا يتجاوز 100 حرف / Commercial registration name is required (max 100)" }); return;
     }
     updates.commercialRegName = req.body.commercialRegName.trim();
-    requiresReApproval = true;
+    if (updates.commercialRegName !== branch.commercialRegName) requiresReApproval = true;
   }
   const [storedSettings] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, branchId)).limit(1);
   const storedGallery = await db.select({ url: restaurantImagesTable.url }).from(restaurantImagesTable)
@@ -1346,7 +1352,15 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
   });
   if (setupError) { res.status(400).json({ error: setupError }); return; }
 
-  if (Object.keys(updates).length === 0) { res.status(400).json({ error: "لا يوجد بيانات للتحديث" }); return; }
+  if (Object.keys(updates).length === 0 && incomingImages === undefined) {
+    res.json({
+      id: storedSettings.id, name: storedSettings.name, kind: storedSettings.kind, cityId: storedSettings.cityId,
+      logoUrl: storedSettings.logoUrl, approvalStatus: storedSettings.approvalStatus,
+      subscriptionStatus: storedSettings.subscriptionStatus, subscriptionEndsAt: storedSettings.subscriptionEndsAt,
+      rejectionReason: storedSettings.rejectionReason, commercialRegImageUrl: storedSettings.commercialRegImageUrl,
+    });
+    return;
+  }
 
   // When significant fields change, flag for re-approval. When no re-approval fields changed, preserve the existing flag.
   if (requiresReApproval) {
@@ -1425,7 +1439,7 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
     `));
   }
 
-  await Promise.all(notificationTasks);
+  await Promise.all(notificationTasks.map((task) => task.catch((err) => req.log.warn({ err }, "Branch saved; notification failed"))));
 
   res.json({
     id: updated.id,

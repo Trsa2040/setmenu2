@@ -14,3 +14,9 @@ The default vendor subscription selector must literally display “تلقائي�
 **Why:** The user repeatedly rejected numeric substitutes and supplied a screenshot specifically because “تلقائي” was missing.
 
 **How to apply:** Keep automatic and custom-day modes distinct in both UI and requests. Do not silently invent a custom duration. Changes to preferences apply to the next activation, not retroactively to a running session or an issued invoice.
+
+The main vendor dashboard exposes Invoices and My Ads directly, not as inbox navigation. Branch management shows only that branch's invoices, while the main dashboard includes all owned branches and preserved historical invoices.
+
+**Why:** The user explicitly requested separating financial/advertising tools from correspondence and preventing other branches' invoices appearing in branch management.
+
+**How to apply:** Apply branch filtering on the server before pagination with owner authorization; never infer a global-versus-branch view just from the number of branches.

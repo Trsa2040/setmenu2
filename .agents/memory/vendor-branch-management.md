@@ -3,25 +3,25 @@ name: Vendor branch management
 description: Full-page branch entry and owner-authored bilingual branch data requirements.
 ---
 
-Adding a branch must use a standalone page, not a popup. Branch data editing must expose basics, contact/location, attachments and venue images together, without a blocking setup wizard when a logo is missing. Keep draft completeness and administrative approval checks; incomplete drafts may still be edited.
+Adding a branch must open Branch Settings directly, not a popup or preliminary creation page. New and existing branches share the full settings form. Keep the page accessible for older incomplete branches, but enforce completeness when saving.
 
 **Why:** The user requested a comfortable full-page workflow and explicitly rejected the add-branch modal and scattered branch-data entry.
 
-**How to apply:** Route all new-branch entry points to the same page and open the created branch's data page immediately. Keep separate menu/package business tools without scattering the branch profile across them. Use “رقم التواصل” for vendor phone labels.
+**How to apply:** Do not create database drafts just by opening settings. Save complete settings in one operation. Keep separate menu/package business tools without scattering the branch profile across them. Use “رقم التواصل” for vendor phone labels.
 
-Draft creation may remain incomplete, but saving the branch profile requires a logo. Any subsequent subscription activation requires a logo and both commercial-register and municipal-license PDFs; legacy image documents remain readable but do not satisfy activation requirements.
+All initial branch settings are mandatory, including English fields, contact/location/commercial details, logo, venue photos, and commercial-register, license and agreement PDFs. Existing branches retain their data but must complete missing settings when saving. Agreement PDF is a separate attachment, not a substitute for accepting registration terms. Subscription activation still requires the logo and regulatory PDFs.
 
-**Why:** The user explicitly made the logo mandatory on profile save and all three attachments mandatory before activation.
+**Why:** On 2026-11-17 the user explicitly confirmed “نعم، جميع الحقول والمرفقات إلزامية”, superseding earlier incomplete-draft and optional-English behavior.
 
 **How to apply:** Keep the full editing page accessible without a logo, explain save failures, and enforce activation requirements on the server across owner and administrative activation paths, not only on the button.
 
-Arabic remains the original branch content. English name, description and cuisine/specialty are optional, owner-authored translations. Visitors see the selected language, falling back to Arabic when an English value is absent. Clearing a translation must not erase Arabic.
+Arabic remains the original branch content. English branch name, description, cuisine and city are mandatory owner-authored translations in settings. Existing legacy data may still fall back to Arabic for visitors, but saving must not clear mandatory translations.
 
 **Why:** The user wants to enter bilingual content ahead of time, not rely on automatic translation of branch text.
 
 **How to apply:** Keep authored branch text outside the DOM vocabulary translator and preserve language-switch reload behavior. Treat English identity changes with the same review policy as Arabic identity changes.
 
-Menu items expose Arabic and optional English names plus price only; do not reintroduce description or ingredient inputs or visitor menu details. Packages expose bilingual names and ingredients, not description inputs; preserve historical descriptions during edits. Arabic package ingredients are mandatory. English is optional, and fallback is per field rather than per item. English cuisine choices should correspond one-to-one with the Arabic choices; retain existing custom values instead of silently erasing them.
+Menu items expose Arabic and optional English names plus price only; do not reintroduce description or ingredient inputs or visitor menu details. Packages expose bilingual names and ingredients, not description inputs; preserve historical descriptions during edits. Arabic package ingredients require at least 4 components for restaurants and 3 for cafes, separated by punctuation or newlines. Cafe placeholder is “لاتيه. ماء. كعكه”. Package English remains optional, with per-field fallback. English cuisine choices correspond one-to-one with Arabic; preserve custom values.
 
 **Why:** The user simplified menu items to name and price only, then removed description from the Add Package form and required package ingredients. They did not request deletion of historical content.
 

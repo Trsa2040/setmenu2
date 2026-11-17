@@ -2375,35 +2375,31 @@ export const createOwnerBranchBodyNameMax = 100;
 export const createOwnerBranchBodyEmailMax = 254;
 
 export const CreateOwnerBranchBody = zod.object({
-  logoUrl: zod.string().max(createOwnerBranchBodyLogoUrlMax).optional(),
-  agreementFileUrl: zod
-    .string()
-    .max(createOwnerBranchBodyAgreementFileUrlMax)
-    .optional(),
+  logoUrl: zod.string().max(createOwnerBranchBodyLogoUrlMax),
+  agreementFileUrl: zod.string().max(createOwnerBranchBodyAgreementFileUrlMax),
   imageUrls: zod
     .array(zod.string().max(createOwnerBranchBodyImageUrlsItemMax))
     .min(1)
-    .max(createOwnerBranchBodyImageUrlsMax)
-    .optional(),
-  cityEn: zod.string().max(createOwnerBranchBodyCityEnMax).nullish(),
-  nameEn: zod.string().max(createOwnerBranchBodyNameEnMax).nullish(),
-  summaryEn: zod.string().max(createOwnerBranchBodySummaryEnMax).nullish(),
+    .max(createOwnerBranchBodyImageUrlsMax),
+  cityEn: zod.string().max(createOwnerBranchBodyCityEnMax).nullable(),
+  nameEn: zod.string().max(createOwnerBranchBodyNameEnMax).nullable(),
+  summaryEn: zod.string().max(createOwnerBranchBodySummaryEnMax).nullable(),
   cuisineTypeEn: zod
     .string()
     .max(createOwnerBranchBodyCuisineTypeEnMax)
-    .nullish(),
-  summary: zod.string().max(createOwnerBranchBodySummaryMax).optional(),
-  cuisineType: zod.string().max(createOwnerBranchBodyCuisineTypeMax).optional(),
+    .nullable(),
+  summary: zod.string().max(createOwnerBranchBodySummaryMax),
+  cuisineType: zod.string().max(createOwnerBranchBodyCuisineTypeMax),
   name: zod.string().max(createOwnerBranchBodyNameMax),
   cityId: zod.number(),
-  kind: zod.enum(["restaurant", "cafe"]).optional(),
+  kind: zod.enum(["restaurant", "cafe"]),
   phone: zod.string(),
-  googleMapsUrl: zod.string().optional(),
-  commercialRegName: zod.string().optional(),
-  commercialRegNumber: zod.string().optional(),
-  commercialRegImageUrl: zod.string().optional(),
-  shopLicenseImageUrl: zod.string().optional(),
-  email: zod.string().email().max(createOwnerBranchBodyEmailMax).nullish(),
+  googleMapsUrl: zod.string(),
+  commercialRegName: zod.string(),
+  commercialRegNumber: zod.string(),
+  commercialRegImageUrl: zod.string(),
+  shopLicenseImageUrl: zod.string(),
+  email: zod.string().email().max(createOwnerBranchBodyEmailMax).nullable(),
 });
 
 /**

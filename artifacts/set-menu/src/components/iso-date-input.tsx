@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const AR_DIGITS = /[\u0660-\u0669\u06F0-\u06F9]/g;
 
-export function parseIsoDate(v: string): Date | null {
+function parseIsoDate(v: string): Date | null {
   const m = ISO_RE.exec(v);
   if (!m) return null;
   const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
@@ -16,7 +16,7 @@ export function parseIsoDate(v: string): Date | null {
   return date.getFullYear() === y && date.getMonth() === mo - 1 && date.getDate() === d ? date : null;
 }
 
-export function toIsoDate(d: Date): string {
+function toIsoDate(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }

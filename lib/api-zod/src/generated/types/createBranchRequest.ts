@@ -9,36 +9,36 @@ import type { RestaurantKind } from "./restaurantKind";
 
 export interface CreateBranchRequest {
   /** @maxLength 1000 */
-  logoUrl?: string;
+  logoUrl: string;
   /** @maxLength 1000 */
-  agreementFileUrl?: string;
+  agreementFileUrl: string;
   /**
    * @minItems 1
    * @maxItems 20
    */
-  imageUrls?: string[];
+  imageUrls: string[];
   /** @maxLength 100 */
-  cityEn?: string | null;
+  cityEn: string | null;
   /** @maxLength 100 */
-  nameEn?: string | null;
+  nameEn: string | null;
   /** @maxLength 500 */
-  summaryEn?: string | null;
+  summaryEn: string | null;
   /** @maxLength 100 */
-  cuisineTypeEn?: string | null;
+  cuisineTypeEn: string | null;
   /** @maxLength 500 */
-  summary?: string;
+  summary: string;
   /** @maxLength 100 */
-  cuisineType?: string;
+  cuisineType: string;
   /** @maxLength 100 */
   name: string;
   cityId: number;
-  kind?: RestaurantKind;
+  kind: RestaurantKind;
   phone: string;
-  googleMapsUrl?: string;
-  commercialRegName?: string;
-  commercialRegNumber?: string;
-  commercialRegImageUrl?: string;
-  shopLicenseImageUrl?: string;
+  googleMapsUrl: string;
+  commercialRegName: string;
+  commercialRegNumber: string;
+  commercialRegImageUrl: string;
+  shopLicenseImageUrl: string;
   /** @maxLength 254 */
-  email?: string | null;
+  email: string | null;
 }

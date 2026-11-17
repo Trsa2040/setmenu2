@@ -47,7 +47,7 @@ export function CurrencyPriceInput({ value, currencyCode, onValueChange, classNa
         title={code} data-testid="badge-price-currency"
         aria-label={language === "ar" ? `العملة: ${code}` : `Currency: ${code}`}
       >
-        {symbol && symbol !== code && <span aria-hidden>{symbol}</span>}
+        {symbol && symbol !== code && (language === "ar" || !/[\u0600-\u06ff]/.test(symbol)) && <span aria-hidden>{symbol}</span>}
         <span lang="en">{code}</span>
       </span>
     </div>
