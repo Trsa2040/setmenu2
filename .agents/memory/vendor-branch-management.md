@@ -15,13 +15,13 @@ Branch settings require English fields, contact/location/commercial details, and
 
 **How to apply:** Keep the full editing page accessible without a logo, explain save failures, and enforce activation requirements on the server across owner and administrative activation paths, not only on the button.
 
-Before an owner submits a branch for approval, require both a saved branch logo and at least one venue gallery image. Keep their upload controls outside the legal-documents section, show their completion state in the checklist, and link checklist items directly to the relevant controls.
+Before an owner submits a branch for approval, require both a saved branch logo and at least three venue gallery images. Keep their upload controls outside the legal-documents section, show their completion state in the checklist, and link checklist items directly to the relevant controls.
 
 **Why:** The user explicitly requested the photo and visual-identity checklist items, then confirmed venue photos are a submission prerequisite.
 
 **How to apply:** Enforce both requirements in the approval API as well as the UI. Saving ordinary branch details remains possible without either image.
 
-Keep “صور المكان” as a visible tab in the branch-management navigation for all branch statuses, not just as a link in the draft or rejection checklist.
+Keep “صور المكان” as a visible tab in the branch-management navigation for all branch statuses, not just as a link in the draft or rejection checklist. Explain that the owner needs at least three photos, including one wide image showing a large area.
 
 **Why:** The user pointed to the navigation bar and reported that the checklist-only icon did not appear where expected.
 

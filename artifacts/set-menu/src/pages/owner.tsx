@@ -1937,7 +1937,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
 
   const isDraft = restaurant.approvalStatus === "draft";
   const hasLogo         = !!restaurant.logoUrl;
-  const hasVenuePhotos  = (restaurant.venueGallery?.length ?? 0) > 0;
+  const hasVenuePhotos  = (restaurant.venueGallery?.length ?? 0) >= 3;
   const hasPackages     = restaurant.packages?.some((p) => p.isActive) ?? false;
   const hasMenu         = (restaurant.menuItems?.length ?? 0) > 0;
   const hasCuisineType  = !!(restaurant.cuisineType);
@@ -1961,7 +1961,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
         {[
           { done: hasLogo, icon: Palette, label: language === "en" ? "Visual identity (logo)" : "الهوية البصرية (الشعار)", target: "branch-visual-identity" },
-          { done: hasVenuePhotos, icon: Images, label: language === "en" ? "Venue photos" : "صور المكان", target: "venue-gallery-editor" },
+          { done: hasVenuePhotos, icon: Images, label: language === "en" ? "Venue photos (3 minimum)" : "صور المكان (3 على الأقل)", target: "venue-gallery-editor" },
           { done: hasPackages, icon: UtensilsCrossed, label: t("packages.title"), target: null },
           { done: hasMenu, icon: ClipboardList, label: language === "en" ? "Detailed menu" : "المنيو التفصيلي", target: null },
           { done: hasCuisineType, icon: UtensilsCrossed, label: language === "en" ? "Cuisine type" : "نوع المطبخ", target: "branch-visual-identity" },
@@ -2028,7 +2028,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
         {[
           { done: hasLogo, icon: Palette, label: language === "en" ? "Visual identity (logo)" : "الهوية البصرية (الشعار)", target: "branch-visual-identity" },
-          { done: hasVenuePhotos, icon: Images, label: language === "en" ? "Venue photos" : "صور المكان", target: "venue-gallery-editor" },
+          { done: hasVenuePhotos, icon: Images, label: language === "en" ? "Venue photos (3 minimum)" : "صور المكان (3 على الأقل)", target: "venue-gallery-editor" },
           { done: hasPackages, icon: UtensilsCrossed, label: t("packages.title"), target: null },
           { done: hasMenu, icon: ClipboardList, label: language === "en" ? "Detailed menu" : "المنيو التفصيلي", target: null },
           { done: hasCuisineType, icon: UtensilsCrossed, label: language === "en" ? "Cuisine type" : "نوع المطبخ", target: "branch-visual-identity" },
@@ -3025,7 +3025,9 @@ function VenueGalleryEditor({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <CardTitle className="font-black text-xl">{t("branch.photos")}</CardTitle>
-            <CardDescription className="mt-1">الصور التي تظهر في معرض منشأتك للزوار</CardDescription>
+            <CardDescription className="mt-1">
+              {language === "en" ? "Photos shown in your public venue gallery." : "الصور التي تظهر في معرض منشأتك للزوار."}
+            </CardDescription>
           </div>
           <Button onClick={() => fileInputRef.current?.click()} disabled={isUploading || replaceGallery.isPending} variant="outline"
             className="shrink-0 rounded-2xl h-11 px-5 font-bold gap-2 border-2 border-primary/30 text-primary hover:bg-primary/5">
@@ -3040,6 +3042,14 @@ function VenueGalleryEditor({
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
+        <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm" data-testid="venue-photo-requirement">
+          <Images className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+          <p className="font-semibold leading-6">
+            {language === "en"
+              ? "Add at least 3 venue photos. Include one wide photo that clearly shows a large area of the venue."
+              : "أضف 3 صور للمكان على الأقل، واجعل إحداها صورة عريضة وواضحة تُظهر مساحة كبيرة من المكان."}
+          </p>
+        </div>
         {gallery.length > 0 ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
             {gallery.map((img, idx) => (

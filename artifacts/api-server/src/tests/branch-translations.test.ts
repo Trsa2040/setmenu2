@@ -128,17 +128,30 @@ beforeAll(async () => {
 }, 30_000);
 
 describe("Bilingual branch persistence", () => {
-  it("requires at least one venue photo before an owner can request approval", async () => {
+  it("requires at least three venue photos before an owner can request approval", async () => {
     const created = await request("/owner/branches", "POST", {
-      name: `No gallery ${suffix}`, cityId, phone: "0500000003",
-      logoUrl: undefined, imageUrls: undefined,
+      name: `Gallery requirement ${suffix}`, cityId, phone: "0500000003",
+      imageUrls: ["https://example.com/venue-1.jpg", "https://example.com/venue-2.jpg"],
     });
     expect(created.status).toBe(201);
     const branch = await created.json() as { id: number };
     branchIds.push(branch.id);
-    const approval = await request(`/owner/branches/${branch.id}/request-approval`, "POST", {});
-    expect(approval.status).toBe(400);
-    expect(await approval.json()).toMatchObject({ error: expect.stringContaining("صورة واحدة للمكان على الأقل") });
+
+    const twoPhotoApproval = await request(`/owner/branches/${branch.id}/request-approval`, "POST", {});
+    expect(twoPhotoApproval.status).toBe(400);
+    const twoPhotoError = await twoPhotoApproval.json() as { error: string };
+    expect(twoPhotoError.error).toContain("3 صور للمكان على الأقل");
+
+    const galleryUpdate = await request(`/restaurants/${branch.id}/gallery`, "PUT", {
+      images: Array.from({ length: 3 }, (_, index) => ({
+        url: `https://example.com/venue-${index + 1}.jpg`, alt: `Venue ${index + 1}`, sortOrder: index,
+      })),
+    });
+    expect(galleryUpdate.status).toBe(200);
+    const threePhotoApproval = await request(`/owner/branches/${branch.id}/request-approval`, "POST", {});
+    expect(threePhotoApproval.status).toBe(400);
+    const threePhotoError = await threePhotoApproval.json() as { error: string };
+    expect(threePhotoError.error).not.toContain("3 صور للمكان على الأقل");
   });
 
   it("reuses an archived branch email and saves without logo, agreement or venue images", async () => {

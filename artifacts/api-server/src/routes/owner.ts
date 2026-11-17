@@ -1582,7 +1582,7 @@ router.post("/owner/branches/:branchId/request-approval", ownerSessionOnly, asyn
     .select({ venuePhotoCount: count() })
     .from(restaurantImagesTable)
     .where(and(eq(restaurantImagesTable.restaurantId, branchId), eq(restaurantImagesTable.imageType, "venue")));
-  if (venuePhotoCount === 0) missingFields.push("صورة واحدة للمكان على الأقل");
+  if (venuePhotoCount < 3) missingFields.push("3 صور للمكان على الأقل");
 
   // At least one active meal package
   const [{ activePkgCount }] = await db
