@@ -2520,7 +2520,7 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
 
         return (
           <div key={mealType} className="space-y-4">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
               <div className="flex items-center gap-3">
                 <span className={cn("text-xs font-bold px-3 py-1.5 rounded-full", meta.color)}>{meta.label}</span>
                 <Badge variant="secondary" className="text-xs font-bold rounded-full">
@@ -2529,7 +2529,7 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
               </div>
               {!adding && (
                 <Button variant="outline" size="sm" onClick={() => setAddingType(mealType)} data-testid={`button-add-package-${mealType}`}
-                  className="rounded-xl gap-1.5 text-xs font-bold border-primary/30 text-primary hover:bg-primary/5">
+                  className="justify-self-center sm:col-start-2 sm:row-start-1 rounded-xl gap-1.5 text-xs font-bold border-primary/30 text-primary hover:bg-primary/5">
                   <Plus className="h-3.5 w-3.5" />{t("packages.add")}
                 </Button>
               )}

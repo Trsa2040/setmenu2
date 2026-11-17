@@ -33,6 +33,12 @@ Use “الباقات” / “Packages” and “إضافة باقة” / “Add
 
 **How to apply:** Validate before persistence and keep currency selection compact in both menus and packages. The user repeated that the currency icon remained too large: use a small standalone selector, not a full-width explanatory panel, and do not change visitor controls for this request.
 
+Place the compact currency selector on the physical left of the menu/packages section. Center the “Add Package” trigger itself above each group, not just the form it opens.
+
+**Why:** The user clarified “يسار الصفحة حسب السهم” after an earlier request for the right side and explicitly pointed out that the add button was not centered.
+
+**How to apply:** Keep physical left positioning in both interface languages and center the button independently of the category badge width.
+
 New commercial-register and municipal-license attachments are PDF documents, while old image attachments remain available. Logos and venue/gallery photographs remain images. The prominent add-ad action must not become a mandatory approval checklist item or bypass its existing approval gate.
 
 **Why:** The user requested official PDFs for both regulatory documents and a clearer advertising button, without requesting deletion of old files or changes to advertising eligibility.

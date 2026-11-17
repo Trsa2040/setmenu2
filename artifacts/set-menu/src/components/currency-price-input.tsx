@@ -52,13 +52,13 @@ export function CurrencyPriceInput({ value, currencyCode, onValueChange, classNa
 export function PricingCurrencyControl() {
   const { language } = useLanguage();
   return (
-    <div dir="ltr" className="flex w-full items-center justify-end gap-2" data-testid="pricing-currency-control">
+    <div dir="ltr" className="flex w-full items-center justify-start gap-2" data-testid="pricing-currency-control">
       <span className="text-xs text-muted-foreground" data-no-translate title={language === "ar"
         ? "يُحفظ السعر بالعملة المختارة دون تحويل إلى الدولار. تغيير عملة العرض لا يغيّر الأسعار المحفوظة."
         : "Prices are saved in the selected currency, not converted to USD. Display changes do not change saved prices."}>
         {language === "ar" ? "العملة" : "Currency"}
       </span>
-      <CurrencySwitcher compact className="w-20 max-w-20 flex-none rounded-lg border bg-background [&>summary]:w-full [&>summary]:text-xs [&>div]:top-10 [&>div]:!left-auto [&>div]:!right-0 [&>div]:w-52 [&>div]:max-w-[calc(100vw-2rem)] [&>div]:rounded-xl [&>div_button]:gap-2 [&>div_button]:px-2 [&>div_button]:py-2 [&>div_button>span:first-child]:text-base" />
+      <CurrencySwitcher compact className="w-20 max-w-20 flex-none rounded-lg border bg-background [&>summary]:w-full [&>summary]:text-xs [&>div]:top-10 [&>div]:!left-0 [&>div]:!right-auto [&>div]:w-52 [&>div]:max-w-[calc(100vw-2rem)] [&>div]:rounded-xl [&>div_button]:gap-2 [&>div_button]:px-2 [&>div_button]:py-2 [&>div_button>span:first-child]:text-base" />
     </div>
   );
 }
