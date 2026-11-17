@@ -3130,26 +3130,6 @@ function MenuEditor({
 
   return (
     <div className="space-y-6">
-      <Card className="rounded-[1.5rem] border-border/60 shadow-sm bg-gradient-to-br from-primary/8 to-primary/3 border-primary/15">
-        <CardContent className="p-6 flex items-start gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-primary/15 flex items-center justify-center shrink-0">
-            <ClipboardList className="h-6 w-6 text-primary" />
-          </div>
-          <div className="flex-1">
-            <h2 className="font-black text-lg">{t("menu.title")}</h2>
-            <p className="text-sm text-muted-foreground mt-0.5 leading-6">
-              أضف أصناف منشأتك مع أسعارها. الحقول الإنجليزية اختيارية وتظهر لزوار الواجهة الإنجليزية، وإلا يظهر النص العربي.
-            </p>
-          </div>
-          {filledCount > 0 && (
-            <div className="shrink-0 text-center">
-              <div className="text-2xl font-black text-primary">{filledCount}</div>
-              <div className="text-xs text-muted-foreground font-medium">{language === "en" ? (filledCount === 1 ? "item" : "items") : "صنف"}</div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
       <PricingCurrencyControl />
       <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
         <CardHeader className="border-b px-6 py-4 bg-muted/30">
