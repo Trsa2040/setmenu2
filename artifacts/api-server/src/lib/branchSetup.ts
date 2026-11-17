@@ -3,6 +3,14 @@ import { sql } from "drizzle-orm";
 
 export async function ensureBranchSetupSchema() {
   await db.execute(sql`ALTER TABLE set_menu_restaurants ADD COLUMN IF NOT EXISTS agreement_file_url text`);
+  // A branch's contact email is reusable after archival. Install the replacement
+  // before removing the legacy constraint so active branches stay protected.
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS idx_restaurants_active_email_unique
+      ON set_menu_restaurants (email) WHERE deleted_at IS NULL`);
+    await tx.execute(sql`ALTER TABLE set_menu_restaurants
+      DROP CONSTRAINT IF EXISTS set_menu_restaurants_email_unique`);
+  });
 }
 
 export const REQUIRED_BRANCH_TEXT_FIELDS = ["name", "nameEn", "summary", "summaryEn", "cuisineType", "cuisineTypeEn",

@@ -1225,12 +1225,21 @@ router.patch("/admin/restaurants/:restaurantId/restore", requireAdmin(["super_ad
   if (isNaN(restaurantId)) { res.status(400).json({ error: "معرّف غير صالح" }); return; }
 
   const [existing] = await db
-    .select({ id: restaurantsTable.id, name: restaurantsTable.name, deletedAt: restaurantsTable.deletedAt })
+    .select({ id: restaurantsTable.id, name: restaurantsTable.name, email: restaurantsTable.email, deletedAt: restaurantsTable.deletedAt })
     .from(restaurantsTable)
     .where(and(eq(restaurantsTable.id, restaurantId), isNotNull(restaurantsTable.deletedAt)))
     .limit(1);
 
   if (!existing) { res.status(404).json({ error: "المنشأة غير موجودة في الأرشيف" }); return; }
+
+  if (existing.email) {
+    const [conflict] = await db.select({ id: restaurantsTable.id }).from(restaurantsTable)
+      .where(and(eq(restaurantsTable.email, existing.email), isNull(restaurantsTable.deletedAt)))
+      .limit(1);
+    if (conflict) {
+      res.status(409).json({ error: "تعذرت الاستعادة: البريد مرتبط بمنشأة غير مؤرشفة. عدّل البريد المتعارض أولاً." }); return;
+    }
+  }
 
   // Restore only the specific restaurant (admin must restore sibling branches individually if needed)
   await db.update(restaurantsTable)

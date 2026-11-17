@@ -128,6 +128,38 @@ beforeAll(async () => {
 }, 30_000);
 
 describe("Bilingual branch persistence", () => {
+  it("reuses an archived branch email and saves without logo, agreement or venue images", async () => {
+    const sharedEmail = `archived-contact-${suffix}@test.invalid`;
+    const first = await request("/owner/branches", "POST", {
+      name: `Archived contact ${suffix}`, cityId, phone: "0500000000", email: sharedEmail,
+    });
+    expect(first.status).toBe(201);
+    const archived = await first.json() as { id: number };
+    branchIds.push(archived.id);
+    await db.update(restaurantsTable).set({ deletedAt: new Date() }).where(eq(restaurantsTable.id, archived.id));
+    const second = await request("/owner/branches", "POST", {
+      name: `Replacement contact ${suffix}`, cityId, phone: "0500000001", email: sharedEmail,
+      logoUrl: undefined, agreementFileUrl: undefined, imageUrls: undefined,
+    });
+    expect(second.status).toBe(201);
+    const replacement = await second.json() as { id: number };
+    branchIds.push(replacement.id);
+    const detailResponse = await request(`/owner/branches/${replacement.id}`);
+    expect(detailResponse.status).toBe(200);
+    expect(await detailResponse.json()).toMatchObject({
+      email: sharedEmail, logoUrl: "", agreementFileUrl: null,
+    });
+    expect(await db.select({ id: restaurantImagesTable.id }).from(restaurantImagesTable)
+      .where(eq(restaurantImagesTable.restaurantId, replacement.id))).toHaveLength(0);
+    const [historical] = await db.select({ deletedAt: restaurantsTable.deletedAt }).from(restaurantsTable)
+      .where(eq(restaurantsTable.id, archived.id));
+    expect(historical.deletedAt).not.toBeNull();
+    const duplicate = await request("/owner/branches", "POST", {
+      name: `Duplicate active contact ${suffix}`, cityId, phone: "0500000002", email: sharedEmail,
+    });
+    expect(duplicate.status).toBe(409);
+  });
+
   it("creates a bilingual draft and returns stored translations in list and detail", async () => {
     const response = await request("/owner/branches", "POST", {
       name: `فرع اختبار ${suffix}`, nameEn: "  English branch  ", summary: "وصف عربي",

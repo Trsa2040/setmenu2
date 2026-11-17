@@ -156,7 +156,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   const [restaurant] = await db
     .select()
     .from(restaurantsTable)
-    .where(eq(restaurantsTable.email, email))
+    .where(and(eq(restaurantsTable.email, email), isNull(restaurantsTable.deletedAt)))
     .limit(1);
 
   const restaurantMatch = restaurant && restaurant.passwordHash

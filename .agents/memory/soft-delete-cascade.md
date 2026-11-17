@@ -17,6 +17,12 @@ description: What happens to related data when a restaurant is soft-deleted or p
 
 **How to apply:** Preserve ownership checks and cancellation confirmation. A secondary audit failure must not falsely report a failed archival.
 
+Archived branch contact emails may be reused; uniqueness applies only to non-archived branches. An archived legacy branch must not shadow a live branch during email login. Restoring an archive whose email has been reused must report a conflict, not overwrite the live branch or its history.
+
+**Why:** The create/edit API already ignored archived email matches, but the old database-wide unique constraint still rejected inserts, causing a server error when creating a replacement branch.
+
+**How to apply:** Keep database constraints, create/edit checks, archive restoration and legacy sign-in consistent. Preserve archived email/history rather than clearing historical fields to work around a conflict.
+
 **Permanent delete (admin super_admin only):**
 - Hard-deletes: adInvoices, ads, subscriptionInvoices, branchMessages, ownerToAdminMessages, restaurantAnalytics, restaurantAnalyticsDaily, menuItems, mealPackages, restaurantImages, then the restaurant itself.
 - Code in `artifacts/api-server/src/routes/admin.ts` DELETE /admin/restaurants/:restaurantId/permanent.

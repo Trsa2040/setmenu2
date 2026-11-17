@@ -1,4 +1,5 @@
 import { createInsertSchema } from "drizzle-zod";
+import { sql } from "drizzle-orm";
 import { boolean, date, index, integer, numeric, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 
@@ -81,7 +82,7 @@ export const restaurantsTable = pgTable("set_menu_restaurants", {
   subscriptionStatus: text("subscription_status").notNull().default("expired"),
   subscriptionEndsAt: date("subscription_ends_at").notNull(),
   cuisineType: text("cuisine_type"),
-  email: text("email").unique(),
+  email: text("email"),
   passwordHash: text("password_hash"),
   commercialRegImageUrl: text("commercial_reg_image_url"),
   commercialRegName: text("commercial_reg_name"),
@@ -96,6 +97,7 @@ export const restaurantsTable = pgTable("set_menu_restaurants", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, (t) => [
   index("idx_restaurants_deleted_at").on(t.deletedAt),
+  uniqueIndex("idx_restaurants_active_email_unique").on(t.email).where(sql`${t.deletedAt} IS NULL`),
   index("idx_restaurants_owner_account_id").on(t.ownerAccountId),
   index("idx_restaurants_approval_status").on(t.approvalStatus),
   index("idx_restaurants_subscription_status").on(t.subscriptionStatus),
