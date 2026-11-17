@@ -31,7 +31,7 @@ Use “الباقات” / “Packages” and “إضافة باقة” / “Add
 
 **Why:** The user explicitly requested these labels, default visibility and required fields to simplify branch management and avoid missed entries.
 
-**How to apply:** Validate before persistence and keep currency selection compact in both menus and packages.
+**How to apply:** Validate before persistence and keep currency selection compact in both menus and packages. The user repeated that the currency icon remained too large: use a small standalone selector, not a full-width explanatory panel, and do not change visitor controls for this request.
 
 New commercial-register and municipal-license attachments are PDF documents, while old image attachments remain available. Logos and venue/gallery photographs remain images. The prominent add-ad action must not become a mandatory approval checklist item or bypass its existing approval gate.
 
