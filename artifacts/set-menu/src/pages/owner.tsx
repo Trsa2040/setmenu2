@@ -51,6 +51,7 @@ import {
 } from "@workspace/api-client-react";
 import { PasswordStrengthBar } from "@/components/admin-extensions";
 import { BranchAdsManager } from "@/components/branch-ads-manager";
+import { VendorRegistrationAgreement } from "@/components/vendor-registration-agreement";
 import { branchAdsQueryKey } from "@/lib/branch-ads-query";
 import { CurrencyPriceInput, PricingCurrencyControl } from "@/components/currency-price-input";
 import { useCurrency } from "@/lib/currency-context";
@@ -77,7 +78,7 @@ import {
   Building2, Calendar, ChevronDown, GitBranch, Clock, Mail, Phone, Star,
   Hash, Receipt, Edit3, ArrowLeft, ShieldCheck, ChevronsUpDown, Check,
   Megaphone, Camera, Loader2,
-  Bell, MessageSquare, FileCheck, Send, Pencil,
+  Bell, MessageSquare, FileCheck, FileText, Send, Pencil,
 } from "lucide-react";
 import { useAuth, type Branch } from "@/lib/auth";
 import { useSecureImageUpload } from "@/hooks/use-secure-image-upload";
@@ -295,6 +296,7 @@ function MainAccountDashboard({
   const [inboxOpen, setInboxOpen] = useState(false);
   const [inboxTab, setInboxTab] = useState<"messages" | "sent">("messages");
   const [quickView, setQuickView] = useState<null | "invoices" | "ads">(null);
+  const [agreementOpen, setAgreementOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Branch | null>(null);
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeForm, setComposeForm] = useState({ restaurantId: "", subject: "", body: "" });
@@ -476,20 +478,21 @@ function MainAccountDashboard({
         ))}
       </div>
 
-      {/* ── Quick access: invoices + ads (all branches) ── */}
-      <div className="grid grid-cols-2 gap-3" data-testid="quick-access">
+      {/* ── Quick access: invoices, ads and registration agreement ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" data-testid="quick-access">
         {([
           { key: "invoices" as const, icon: FileCheck, title: en ? "Invoices" : "الفواتير", sub: en ? "All branches" : "جميع الفروع", count: ownerInvoices.length, alert: pendingInvoiceTotal },
           { key: "ads" as const, icon: Megaphone, title: en ? "My Ads" : "إعلاناتي", sub: en ? "All branches" : "جميع الفروع", count: ownerAds.length, alert: 0 },
+          { key: "agreement" as const, icon: FileText, title: en ? "Agreement" : "الاتفاقية", sub: en ? "Registration terms" : "شروط التسجيل", count: null, alert: 0 },
         ]).map((q) => (
-          <button key={q.key} type="button" onClick={() => setQuickView(q.key)} data-testid={`button-quick-${q.key}`}
+          <button key={q.key} type="button" onClick={() => q.key === "agreement" ? setAgreementOpen(true) : setQuickView(q.key)} data-testid={`button-quick-${q.key}`}
             className="group relative rounded-2xl border-2 border-border/60 bg-card p-4 flex items-center gap-3 text-start hover:border-primary/40 hover:bg-primary/5 transition-colors">
             <span className="w-11 h-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform"><q.icon className="h-5 w-5" /></span>
             <span className="min-w-0 flex-1">
               <span className="block font-black text-sm">{q.title}</span>
               <span className="block text-[11px] text-muted-foreground">{q.sub}</span>
             </span>
-            <span className="font-black text-lg tabular-nums" dir="ltr" data-no-translate>{q.count}</span>
+            {q.count !== null && <span className="font-black text-lg tabular-nums" dir="ltr" data-no-translate>{q.count}</span>}
             {q.alert > 0 && <span className="absolute -top-1.5 -end-1.5 min-w-[20px] h-5 px-1 rounded-full bg-orange-500 text-white text-[10px] font-black flex items-center justify-center border-2 border-background" dir="ltr">{q.alert}</span>}
           </button>
         ))}
@@ -955,6 +958,7 @@ function MainAccountDashboard({
         </div>
       )}
       {/* ── Quick view panel (invoices / ads) ── */}
+      <VendorRegistrationAgreement open={agreementOpen} onOpenChange={setAgreementOpen} />
       {quickView && (
         <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/40 backdrop-blur-sm p-0 md:p-4" dir={en ? "ltr" : "rtl"} role="dialog" aria-modal="true" data-testid={`panel-quick-${quickView}`}>
           <div className="w-full max-w-2xl bg-background rounded-t-[2rem] md:rounded-[1.5rem] shadow-2xl flex flex-col max-h-[92dvh] overflow-hidden">
