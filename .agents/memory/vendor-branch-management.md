@@ -15,6 +15,12 @@ Branch settings require English fields, contact/location/commercial details, and
 
 **How to apply:** Keep the full editing page accessible without a logo, explain save failures, and enforce activation requirements on the server across owner and administrative activation paths, not only on the button.
 
+Before an owner submits a branch for approval, require both a saved branch logo and at least one venue gallery image. Keep their upload controls outside the legal-documents section, show their completion state in the checklist, and link checklist items directly to the relevant controls.
+
+**Why:** The user explicitly requested the photo and visual-identity checklist items, then confirmed venue photos are a submission prerequisite.
+
+**How to apply:** Enforce both requirements in the approval API as well as the UI. Saving ordinary branch details remains possible without either image.
+
 Arabic remains the original branch content. English branch name, description, cuisine and city are mandatory owner-authored translations in settings. Existing legacy data may still fall back to Arabic for visitors, but saving must not clear mandatory translations.
 
 **Why:** The user wants to enter bilingual content ahead of time, not rely on automatic translation of branch text.
@@ -41,7 +47,7 @@ The user later circled branch tabs and the currency selector and requested “ت
 
 **How to apply:** Keep physical left positioning in both interface languages and center the button independently of the category badge width.
 
-New commercial-register and municipal-license attachments are PDF documents, while old image attachments remain available. Logos and venue/gallery photographs remain images. The prominent add-ad action must not become a mandatory approval checklist item or bypass its existing approval gate.
+New commercial-register and municipal-license attachments are PDF documents, while old image attachments remain available. Logos and venue/gallery photographs remain images. Both are approval prerequisites but are edited in their own sections, separate from legal documents. The prominent add-ad action must not become a mandatory approval checklist item or bypass its existing approval gate.
 
 **Why:** The user requested official PDFs for both regulatory documents and a clearer advertising button, without requesting deletion of old files or changes to advertising eligibility.
 

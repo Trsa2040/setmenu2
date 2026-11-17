@@ -128,6 +128,19 @@ beforeAll(async () => {
 }, 30_000);
 
 describe("Bilingual branch persistence", () => {
+  it("requires at least one venue photo before an owner can request approval", async () => {
+    const created = await request("/owner/branches", "POST", {
+      name: `No gallery ${suffix}`, cityId, phone: "0500000003",
+      logoUrl: undefined, imageUrls: undefined,
+    });
+    expect(created.status).toBe(201);
+    const branch = await created.json() as { id: number };
+    branchIds.push(branch.id);
+    const approval = await request(`/owner/branches/${branch.id}/request-approval`, "POST", {});
+    expect(approval.status).toBe(400);
+    expect(await approval.json()).toMatchObject({ error: expect.stringContaining("صورة واحدة للمكان على الأقل") });
+  });
+
   it("reuses an archived branch email and saves without logo, agreement or venue images", async () => {
     const sharedEmail = `archived-contact-${suffix}@test.invalid`;
     const first = await request("/owner/branches", "POST", {

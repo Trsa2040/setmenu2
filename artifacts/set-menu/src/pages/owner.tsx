@@ -71,7 +71,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Save, Image as ImageIcon, Plus, CheckCircle2, PhoneCall, MapPin,
+  Save, Image as ImageIcon, Images, Palette, Plus, CheckCircle2, PhoneCall, MapPin,
   Share2, TrendingUp, LayoutDashboard, UtensilsCrossed, UserCog, Eye,
   LogOut, Lock, Trash2, GalleryHorizontal, Upload, ChevronLeft,
   ChevronRight, Sparkles, X, ClipboardList, GripVertical,
@@ -1376,6 +1376,8 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
 export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: number } = {}) {
   const { language, direction, t } = useLanguage();
   const { user, logout, activeBranchId, setActiveBranchId, clearActiveBranch, refetch, updateBranchSubscription } = useAuth();
+  const [branchTab, setBranchTab] = useState("data");
+  const [setupTarget, setSetupTarget] = useState<string | null>(null);
   const [, navigate] = useLocation();
   // URL is authoritative on /vendor/branches/:id; legacy /vendor keeps the stored selection.
   const restaurantId = routeBranchId ?? activeBranchId ?? 0;
@@ -1392,6 +1394,18 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
     clearActiveBranch();
     navigate("/vendor");
   };
+  const openSetupSection = (id: string) => {
+    setSetupTarget(id);
+    setBranchTab("data");
+  };
+  useEffect(() => {
+    if (!setupTarget || branchTab !== "data") return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(setupTarget)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setSetupTarget(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [branchTab, setupTarget]);
 
   const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, {
     request: { cache: "no-store" },
@@ -1474,6 +1488,8 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   useEffect(() => {
     isInit.current = false;
     logoRemovedRef.current = false;
+    setBranchTab("data");
+    setSetupTarget(null);
   }, [restaurantId]);
 
   // Initialize profile form from server data once (and whenever restaurantId changes)
@@ -1586,6 +1602,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
         longitude: v.longitude.trim() || undefined,
         commercialRegName: v.commercialRegName.trim(),
         commercialRegNumber: v.commercialRegNumber.trim(),
+        ...(v.logoUrl.trim() ? { logoUrl: v.logoUrl.trim() } : logoRemovedRef.current ? { logoUrl: "" } : {}),
         commercialRegImageUrl: v.commercialRegImageUrl,
         shopLicenseImageUrl: v.shopLicenseImageUrl,
       }},
@@ -1920,13 +1937,14 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
 
   const isDraft = restaurant.approvalStatus === "draft";
   const hasLogo         = !!restaurant.logoUrl;
+  const hasVenuePhotos  = (restaurant.venueGallery?.length ?? 0) > 0;
   const hasPackages     = restaurant.packages?.some((p) => p.isActive) ?? false;
   const hasMenu         = (restaurant.menuItems?.length ?? 0) > 0;
   const hasCuisineType  = !!(restaurant.cuisineType);
   const hasPhone        = !!(restaurant.phone?.trim());
   const hasMapsUrl      = !!(restaurant.googleMapsUrl?.trim());
 
-  const allRequiredDone = hasLogo && hasPackages && hasMenu && hasCuisineType && hasPhone && hasMapsUrl;
+  const allRequiredDone = hasLogo && hasVenuePhotos && hasPackages && hasMenu && hasCuisineType && hasPhone && hasMapsUrl;
 
   /* ── Draft setup checklist banner ── */
   const draftBanner = isDraft && (
@@ -1937,28 +1955,30 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
         </div>
         <div>
           <p className="font-black text-base text-primary">{t("branch.completeSetup")}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">يجب إكمال البنود الستة أدناه قبل إرسال الطلب</p>
+          <p className="text-xs text-muted-foreground mt-0.5">{language === "en" ? "Complete all seven items below before submitting." : "يجب إكمال البنود السبعة أدناه قبل إرسال الطلب"}</p>
         </div>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
         {[
-          { done: hasLogo,        label: "الهوية البصرية (اللوغو)" },
-          { done: hasPackages,    label: t("packages.title") },
-          { done: hasMenu,        label: "المنيو التفصيلي" },
-          { done: hasCuisineType, label: "نوع المطبخ" },
-          { done: hasPhone,       label: t("branch.contactNumber") },
-          { done: hasMapsUrl,     label: "رابط خرائط جوجل" },
-        ].map(({ done, label }) => (
-          <div key={label} className={cn(
-            "flex items-center gap-2 rounded-xl px-3 py-2.5 border text-sm font-bold",
-            done
-              ? "bg-emerald-50 border-emerald-200 text-emerald-700"
-              : "bg-red-50 border-red-200 text-red-600"
-          )}>
-            <CheckCircle2 className={cn("h-4 w-4 shrink-0", done ? "text-emerald-600" : "text-red-300")} />
-            {label}
-          </div>
-        ))}
+          { done: hasLogo, icon: Palette, label: language === "en" ? "Visual identity (logo)" : "الهوية البصرية (الشعار)", target: "branch-visual-identity" },
+          { done: hasVenuePhotos, icon: Images, label: language === "en" ? "Venue photos" : "صور المكان", target: "venue-gallery-editor" },
+          { done: hasPackages, icon: UtensilsCrossed, label: t("packages.title"), target: null },
+          { done: hasMenu, icon: ClipboardList, label: language === "en" ? "Detailed menu" : "المنيو التفصيلي", target: null },
+          { done: hasCuisineType, icon: UtensilsCrossed, label: language === "en" ? "Cuisine type" : "نوع المطبخ", target: "branch-visual-identity" },
+          { done: hasPhone, icon: Phone, label: t("branch.contactNumber"), target: "branch-visual-identity" },
+          { done: hasMapsUrl, icon: MapPin, label: language === "en" ? "Google Maps link" : "رابط خرائط جوجل", target: "branch-visual-identity" },
+        ].map(({ done, icon: ItemIcon, label, target }) => {
+          const className = cn(
+            "flex items-center gap-2 rounded-xl px-3 py-2.5 border text-sm font-bold text-start",
+            done ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-red-50 border-red-200 text-red-600",
+            target && "hover:ring-2 hover:ring-primary/30 cursor-pointer"
+          );
+          const content = <><ItemIcon className="h-4 w-4 shrink-0" /><CheckCircle2 className={cn("h-4 w-4 shrink-0", done ? "text-emerald-600" : "text-red-300")} />{label}</>;
+          return target
+            ? <button key={label} type="button" onClick={() => openSetupSection(target)} className={className}
+                data-testid={target === "venue-gallery-editor" ? "checklist-venue-photos" : "checklist-visual-identity"}>{content}</button>
+            : <div key={label} className={className}>{content}</div>;
+        })}
       </div>
       <Button
         onClick={() => {
@@ -2005,23 +2025,26 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
         </div>
       </div>
       {/* Re-submit checklist */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
         {[
-          { done: hasLogo,        label: "الهوية البصرية (اللوغو)" },
-          { done: hasPackages,    label: t("packages.title") },
-          { done: hasMenu,        label: "المنيو التفصيلي" },
-          { done: hasCuisineType, label: "نوع المطبخ" },
-          { done: hasPhone,       label: t("branch.contactNumber") },
-          { done: hasMapsUrl,     label: "رابط خرائط جوجل" },
-        ].map(({ done, label }) => (
-          <div key={label} className={cn(
-            "flex items-center gap-2 rounded-xl px-3 py-2.5 border text-sm font-bold",
-            done ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-red-100 border-red-300 text-red-700"
-          )}>
-            <CheckCircle2 className={cn("h-4 w-4 shrink-0", done ? "text-emerald-600" : "text-red-300")} />
-            {label}
-          </div>
-        ))}
+          { done: hasLogo, icon: Palette, label: language === "en" ? "Visual identity (logo)" : "الهوية البصرية (الشعار)", target: "branch-visual-identity" },
+          { done: hasVenuePhotos, icon: Images, label: language === "en" ? "Venue photos" : "صور المكان", target: "venue-gallery-editor" },
+          { done: hasPackages, icon: UtensilsCrossed, label: t("packages.title"), target: null },
+          { done: hasMenu, icon: ClipboardList, label: language === "en" ? "Detailed menu" : "المنيو التفصيلي", target: null },
+          { done: hasCuisineType, icon: UtensilsCrossed, label: language === "en" ? "Cuisine type" : "نوع المطبخ", target: "branch-visual-identity" },
+          { done: hasPhone, icon: Phone, label: t("branch.contactNumber"), target: "branch-visual-identity" },
+          { done: hasMapsUrl, icon: MapPin, label: language === "en" ? "Google Maps link" : "رابط خرائط جوجل", target: "branch-visual-identity" },
+        ].map(({ done, icon: ItemIcon, label, target }) => {
+          const className = cn(
+            "flex items-center gap-2 rounded-xl px-3 py-2.5 border text-sm font-bold text-start",
+            done ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-red-100 border-red-300 text-red-700",
+            target && "hover:ring-2 hover:ring-primary/30 cursor-pointer"
+          );
+          const content = <><ItemIcon className="h-4 w-4 shrink-0" /><CheckCircle2 className={cn("h-4 w-4 shrink-0", done ? "text-emerald-600" : "text-red-300")} />{label}</>;
+          return target
+            ? <button key={label} type="button" onClick={() => openSetupSection(target)} className={className}>{content}</button>
+            : <div key={label} className={className}>{content}</div>;
+        })}
       </div>
       <Button
         onClick={() => {
@@ -2109,7 +2132,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
       {pendingReviewBanner}
       {headerEl}
 
-      <Tabs key={restaurantId} defaultValue="data" className="w-full">
+      <Tabs key={restaurantId} value={branchTab} onValueChange={setBranchTab} className="w-full">
         <TabsList className="w-full max-w-5xl mx-auto grid grid-cols-2 sm:grid-cols-4 h-auto p-2 bg-background/95 backdrop-blur border rounded-2xl shadow-sm mb-8 gap-2">
           {[
             { value: "data",     icon: UserCog,            label: "بيانات الفرع" },
@@ -2194,6 +2217,32 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
           </Card>
 
           <div className="space-y-6" data-testid="section-branch-data">
+            <Card id="branch-visual-identity" className="rounded-[1.5rem] border-border/60 shadow-sm scroll-mt-24">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Palette className="h-5 w-5 text-primary" />
+                  {language === "en" ? "Visual identity" : "الهوية البصرية"}
+                </CardTitle>
+                <CardDescription>
+                  {language === "en" ? "Add a branch logo before requesting approval." : "أضف شعار الفرع قبل إرسال طلب الاعتماد."}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-wrap items-center gap-4">
+                <ImageUploadButton
+                  onUploaded={(url) => { logoRemovedRef.current = false; patchProfile({ logoUrl: url }); }}
+                  existingUrl={profileForm.logoUrl || undefined}
+                  onRemove={() => { logoRemovedRef.current = true; patchProfile({ logoUrl: "" }); }}
+                  label={language === "en" ? "Upload branch logo" : "رفع شعار الفرع"}
+                  compact fit="contain" aspectRatio={1} maxWidth={500} maxHeight={500}
+                />
+                <div className="max-w-md text-sm text-muted-foreground">
+                  <p>{language === "en" ? "Square image recommended (500×500 px). Save branch details after uploading." : "يُنصح بصورة مربعة (500×500 بكسل). احفظ بيانات الفرع بعد رفع الشعار."}</p>
+                  <p className={cn("mt-2 font-bold", hasLogo ? "text-emerald-700" : "text-destructive")}>
+                    {hasLogo ? (language === "en" ? "Logo saved" : "تم حفظ الشعار") : (language === "en" ? "Logo required before approval" : "الشعار مطلوب قبل الاعتماد")}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
             <BranchSettingsFields mode="edit" values={profileForm} onChange={patchProfile} errors={profileErrors} cities={cities}
               onBusyChange={setRegDocsUploading} onLogoRemoved={(r) => { logoRemovedRef.current = r; }} />
 
@@ -2961,7 +3010,7 @@ function VenueGalleryEditor({
   };
 
   return (
-    <Card className="rounded-[1.5rem] border-border/60 shadow-sm">
+    <Card id="venue-gallery-editor" className="rounded-[1.5rem] border-border/60 shadow-sm scroll-mt-24">
       <CardHeader className="pb-4">
         <div className="flex items-start justify-between gap-4">
           <div>

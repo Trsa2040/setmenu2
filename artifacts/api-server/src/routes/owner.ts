@@ -1578,6 +1578,12 @@ router.post("/owner/branches/:branchId/request-approval", ownerSessionOnly, asyn
   if (!branch.phone)          missingFields.push("رقم التواصل");
   if (!branch.googleMapsUrl)  missingFields.push("رابط خرائط جوجل");
 
+  const [{ venuePhotoCount }] = await db
+    .select({ venuePhotoCount: count() })
+    .from(restaurantImagesTable)
+    .where(and(eq(restaurantImagesTable.restaurantId, branchId), eq(restaurantImagesTable.imageType, "venue")));
+  if (venuePhotoCount === 0) missingFields.push("صورة واحدة للمكان على الأقل");
+
   // At least one active meal package
   const [{ activePkgCount }] = await db
     .select({ activePkgCount: count() })
