@@ -7,8 +7,14 @@ export type UsageSession = {
   dailyRateUsd: number;
 };
 
+const businessDateFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Riyadh", calendar: "gregory", numberingSystem: "latn",
+  year: "numeric", month: "2-digit", day: "2-digit",
+});
 export function businessDate(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const parts = businessDateFormat.formatToParts(now);
+  const byType = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${byType.year}-${byType.month}-${byType.day}`;
 }
 export function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);

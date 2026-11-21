@@ -34,6 +34,8 @@ vi.mock("../lib/adminAuditLog", () => ({ logAudit: state.audit }));
 vi.mock("../lib/ipRateLimiter", () => ({ allowRequest: () => true, ipKey: () => "test" }));
 import ownerRouter from "../routes/owner";
 import reviewRouter from "../routes/owner-profile-reviews";
+import adsRouter from "../routes/ads";
+import { addDays, businessDate } from "../lib/billing-calendar";
 
 let server: Server;
 let base: string;
@@ -80,7 +82,7 @@ beforeAll(async () => {
     Object.assign(req, { session: { ownerAccountId: 1, adminAccountId: 7 }, log: { warn: vi.fn(), error: vi.fn() } });
     next();
   });
-  app.use("/api", ownerRouter, reviewRouter);
+  app.use("/api", ownerRouter, reviewRouter, adsRouter);
   app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     res.status(500).json({ testError: err.message });
   });
@@ -95,6 +97,58 @@ const patch = (path: string, body: object, admin = false) => fetch(`${base}${pat
 });
 
 describe("Vendor dashboard persistence and review", () => {
+  it("expires ads at Riyadh midnight without excluding their final calendar day", () => {
+    expect(businessDate(new Date("2026-11-21T20:59:59.999Z"))).toBe("2026-11-21");
+    expect(businessDate(new Date("2026-11-21T21:00:00.000Z"))).toBe("2026-11-22");
+  });
+
+  it("excludes stale active ads for visitors and requires a valid new range for owner renewal", async () => {
+    const today = businessDate();
+    const yesterday = addDays(today, -1);
+    const tomorrow = addDays(today, 1);
+    const db = state.connection!;
+    await db.query(`INSERT INTO set_menu_ads
+      (id,restaurant_id,city_id,image_url,title,start_date,end_date,status,is_active)
+      VALUES
+      (401,10,1,'https://example.test/ad.png','Expired',$1,$1,'active',true),
+      (402,10,1,'https://example.test/ad.png','Last day',$1,$2,'active',true),
+      (403,10,1,'https://example.test/ad.png','Future',$3,$3,'active',true),
+      (404,10,1,'https://example.test/ad.png','Expired paused',$1,$1,'paused',false),
+      (405,10,1,'https://example.test/ad.png','Expired deleted',$1,$1,'deleted',false)`, [yesterday, today, tomorrow]);
+    try {
+      for (const path of ["/owner/ads", "/owner/branches/10/ads"]) {
+        const expired = await fetch(`${base}${path}?status=ended`);
+        expect(expired.status).toBe(200);
+        const rows = await expired.json() as { id: number; status: string; isActive: boolean }[];
+        expect(rows).toEqual(expect.arrayContaining([
+          expect.objectContaining({ id: 401, status: "ended", isActive: false }),
+          expect.objectContaining({ id: 404, status: "ended", isActive: false }),
+        ]));
+        expect(rows.map(({ id }) => id)).not.toContain(405);
+        const active = await (await fetch(`${base}${path}?status=active`)).json() as { id: number }[];
+        expect(active.map(({ id }) => id)).not.toContain(401);
+      }
+      const publicAds = await fetch(`${base}/ads?restaurantId=10`);
+      expect(publicAds.status).toBe(200);
+      expect(publicAds.headers.get("Cache-Control")).toBe("no-store");
+      const publicIds = (await publicAds.json() as { id: number }[]).filter(({ id }) => id >= 400).map(({ id }) => id);
+      expect(publicIds).toEqual([402]);
+      expect((await patch("/owner/ads/401", { isActive: true })).status).toBe(409);
+      expect((await patch("/admin/ads/401", { status: "active" }, true)).status).toBe(409);
+      expect((await patch("/owner/ads/401", { startDate: yesterday, endDate: today })).status).toBe(409);
+      expect((await patch("/owner/ads/401", { startDate: today })).status).toBe(409);
+      expect((await patch("/owner/ads/401", { startDate: "2031-02-30", endDate: "2031-03-10" })).status).toBe(400);
+      const renewed = await patch("/owner/ads/401", { startDate: today, endDate: today, isActive: true });
+      expect(renewed.status).toBe(200);
+      expect(await renewed.json()).toMatchObject({ status: "pending", isActive: false });
+      const waiting = await (await fetch(`${base}/ads?restaurantId=10`)).json() as { id: number }[];
+      expect(waiting.map(({ id }) => id)).not.toContain(401);
+      expect((await patch("/owner/ads/401", { isActive: true })).status).toBe(409);
+    } finally {
+      await db.query("DELETE FROM set_menu_ads WHERE id BETWEEN 401 AND 405");
+    }
+  });
+
   it("hides legacy registration receipts and their counts until approval without hiding other messages", async () => {
     await state.connection!.query(`INSERT INTO set_menu_branch_messages(restaurant_id,subject,body)
       VALUES (10,'🎉 تم استلام طلب تسجيل منشأتك','Legacy receipt'),

@@ -4,6 +4,7 @@ import { and, asc, count, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { adInvoicesTable, adsTable, branchMessagesTable, citiesTable, db, ownerAccountsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import { DAILY_SUBSCRIPTION_PRICE_USD, firstOfNextMonth } from "../lib/billingCron";
+import { businessDate } from "../lib/billing-calendar";
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
 import { isAllowedImageUrl } from "../lib/uploadValidation";
@@ -30,8 +31,6 @@ import {
 
 const router: IRouter = Router();
 
-const today = () => new Date().toISOString().split("T")[0];
-
 router.get("/ads", async (req, res): Promise<void> => {
   const pubAdsRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   if (!allowRequest(ipKey("public_ads_list", pubAdsRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
@@ -46,7 +45,8 @@ router.get("/ads", async (req, res): Promise<void> => {
   const limit  = Number.isFinite(rawLimit)  && rawLimit  > 0 ? Math.min(rawLimit, 200) : 50;
   const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
 
-  const conditions = [eq(adsTable.status, "active"), eq(adsTable.isActive, true), lte(adsTable.startDate, today()), gte(adsTable.endDate, today())];
+  const today = businessDate();
+  const conditions = [eq(adsTable.status, "active"), eq(adsTable.isActive, true), lte(adsTable.startDate, today), gte(adsTable.endDate, today)];
   if (query.data.cityId) conditions.push(eq(adsTable.cityId, query.data.cityId));
   if (query.data.kind) conditions.push(eq(adsTable.kind, query.data.kind));
   if (query.data.restaurantId) conditions.push(eq(adsTable.restaurantId, query.data.restaurantId));
@@ -57,6 +57,7 @@ router.get("/ads", async (req, res): Promise<void> => {
   ]);
 
   res.setHeader("X-Total-Count", String(total));
+  res.setHeader("Cache-Control", "no-store");
   res.json(ListAdsResponse.parse(ads));
 });
 
@@ -108,8 +109,9 @@ router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {
   if (filterRestaurantId !== null) adConditions.push(eq(adsTable.restaurantId, filterRestaurantId));
   if (filterCityId !== null) adConditions.push(eq(adsTable.cityId, filterCityId));
   if (filterStatus) adConditions.push(eq(adsTable.status, filterStatus));
-  if (filterIsActive === true)  adConditions.push(sql`${adsTable.startDate}::date <= CURRENT_DATE AND ${adsTable.endDate}::date >= CURRENT_DATE`);
-  if (filterIsActive === false) adConditions.push(sql`NOT (${adsTable.startDate}::date <= CURRENT_DATE AND ${adsTable.endDate}::date >= CURRENT_DATE)`);
+  const today = businessDate();
+  if (filterIsActive === true)  adConditions.push(sql`${adsTable.startDate} <= ${today}::date AND ${adsTable.endDate} >= ${today}::date`);
+  if (filterIsActive === false) adConditions.push(sql`NOT (${adsTable.startDate} <= ${today}::date AND ${adsTable.endDate} >= ${today}::date)`);
   if (escapedSearch) adConditions.push(sql`(${adsTable.title} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${restaurantsTable.name} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\')`);
   if (rawAdDateFrom) adConditions.push(sql`${adsTable.startDate}::date >= ${rawAdDateFrom}::date`);
   if (rawAdDateTo)   adConditions.push(sql`${adsTable.startDate}::date <= ${rawAdDateTo}::date`);
@@ -195,12 +197,13 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
   if (body.data.imageUrl && body.data.imageUrl.length > 1000) { res.status(400).json({ error: "رابط صورة الإعلان طويل جداً" }); return; }
   if (body.data.imageUrl && !isAllowedImageUrl(body.data.imageUrl)) { res.status(400).json({ error: "رابط صورة الإعلان غير صالح" }); return; }
 
+  const today = businessDate();
   // Enforce per-restaurant active ad cap (max 10 active ads per restaurant)
   if (body.data.restaurantId) {
     const [{ adCount }] = await db
       .select({ adCount: sql<number>`count(*)` })
       .from(adsTable)
-      .where(and(eq(adsTable.restaurantId, body.data.restaurantId), eq(adsTable.status, "active")));
+      .where(and(eq(adsTable.restaurantId, body.data.restaurantId), eq(adsTable.status, "active"), gte(adsTable.endDate, today)));
     if (Number(adCount) >= 10) {
       res.status(409).json({ error: "لا يمكن إنشاء أكثر من 10 إعلانات نشطة لنفس المنشأة" });
       return;
@@ -239,7 +242,7 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
       price: body.data.price,
       status: "active",
       // Compute isActive from dates: only active today (not future-dated)
-      isActive: body.data.startDate.toISOString().slice(0, 10) <= new Date().toISOString().slice(0, 10) && body.data.endDate.toISOString().slice(0, 10) >= new Date().toISOString().slice(0, 10),
+      isActive: body.data.startDate.toISOString().slice(0, 10) <= today && body.data.endDate.toISOString().slice(0, 10) >= today,
     })
     .returning();
 
@@ -263,8 +266,8 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
     return;
   }
 
-  // Verify ad exists (also fetch status/isActive to guard against editing ended ads and auto-recompute isActive)
-  const [existing] = await db.select({ id: adsTable.id, status: adsTable.status, isActive: adsTable.isActive }).from(adsTable).where(eq(adsTable.id, params.data.adId)).limit(1);
+  // Compare against the stored range when an approval or edit omits dates.
+  const [existing] = await db.select({ id: adsTable.id, status: adsTable.status, startDate: adsTable.startDate, endDate: adsTable.endDate }).from(adsTable).where(eq(adsTable.id, params.data.adId)).limit(1);
   if (!existing) { res.status(404).json({ error: "الإعلان غير موجود" }); return; }
 
   // Prevent any update to an already-ended ad (treat as immutable)
@@ -292,10 +295,16 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
     if (trimmedDesc.length > 300) { res.status(400).json({ error: "وصف الإعلان لا يتجاوز 300 حرف" }); return; }
     updates.description = trimmedDesc;
   }
-  // For date ordering, we need to compare against the persisted dates if only one is supplied
-  const [currentAd] = body.data.startDate !== undefined || body.data.endDate !== undefined
-    ? await db.select({ startDate: adsTable.startDate, endDate: adsTable.endDate }).from(adsTable).where(eq(adsTable.id, params.data.adId)).limit(1)
-    : [null];
+  const today = businessDate();
+  const dateChanged = body.data.startDate !== undefined || body.data.endDate !== undefined;
+  const effectiveStart = body.data.startDate?.toISOString().slice(0, 10) ?? existing.startDate;
+  const effectiveEnd = body.data.endDate?.toISOString().slice(0, 10) ?? existing.endDate;
+  if (dateChanged && effectiveEnd < effectiveStart) {
+    res.status(400).json({ error: "تاريخ انتهاء الإعلان يجب ألا يسبق تاريخ البداية" }); return;
+  }
+  if ((body.data.status === "active" || body.data.isActive === true) && effectiveEnd < today) {
+    res.status(409).json({ error: "لا يمكن تفعيل إعلان انتهت صلاحيته. عدّل تاريخ الانتهاء أولاً." }); return;
+  }
 
   if (body.data.startDate   !== undefined) updates.startDate   = body.data.startDate.toISOString();
   if (body.data.endDate     !== undefined) updates.endDate     = body.data.endDate.toISOString();
@@ -304,47 +313,16 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
     updates.price = body.data.price;
   }
   if (body.data.status !== undefined) {
-    // Prevent reactivating an ended ad
-    if (existing && body.data.status !== "ended") {
-      const [currentStatus] = await db.select({ status: adsTable.status }).from(adsTable).where(eq(adsTable.id, params.data.adId)).limit(1);
-      if (currentStatus?.status === "ended") {
-        res.status(409).json({ error: "لا يمكن إعادة تفعيل إعلان انتهى. أنشئ إعلاناً جديداً." });
-        return;
-      }
-    }
-    // When activating an ad, ensure its dates are still valid (startDate <= today <= endDate)
-    if (body.data.status === "active") {
-      const [adDates] = await db.select({ startDate: adsTable.startDate, endDate: adsTable.endDate }).from(adsTable).where(eq(adsTable.id, params.data.adId)).limit(1);
-      const effectiveStartForActive = body.data.startDate ? body.data.startDate.toISOString().slice(0, 10) : (adDates?.startDate ? String(adDates.startDate).slice(0, 10) : null);
-      const effectiveEndForActive   = body.data.endDate   ? body.data.endDate.toISOString().slice(0, 10)   : (adDates?.endDate   ? String(adDates.endDate).slice(0, 10)   : null);
-      const todayForActive = new Date().toISOString().slice(0, 10);
-      if (effectiveEndForActive && effectiveEndForActive < todayForActive) {
-        res.status(409).json({ error: "لا يمكن تفعيل إعلان انتهت صلاحيته. عدّل تاريخ الانتهاء أولاً." }); return;
-      }
-      if (effectiveStartForActive && effectiveStartForActive > todayForActive) {
-        res.status(409).json({ error: "لا يمكن تفعيل إعلان قبل تاريخ بدايته." }); return;
-      }
+    if (body.data.status === "active" && effectiveStart > today) {
+      res.status(409).json({ error: "لا يمكن تفعيل إعلان قبل تاريخ بدايته." }); return;
     }
     updates.status = body.data.status;
   }
   if (body.data.isActive !== undefined) updates.isActive = body.data.isActive;
 
-  // Auto-recompute isActive when startDate/endDate change (unless status is explicitly set or ad is paused)
-  const existingStatus = existing?.status;
-  if ((body.data.startDate !== undefined || body.data.endDate !== undefined) && body.data.isActive === undefined && existingStatus !== "paused" && existingStatus !== "ended") {
-    const todayCompute = new Date().toISOString().slice(0, 10);
-    const effStart = body.data.startDate ? body.data.startDate.toISOString().slice(0, 10) : (currentAd?.startDate ? String(currentAd.startDate).slice(0, 10) : null);
-    const effEnd   = body.data.endDate   ? body.data.endDate.toISOString().slice(0, 10)   : (currentAd?.endDate   ? String(currentAd.endDate).slice(0, 10)   : null);
-    if (effStart && effEnd) {
-      updates.isActive = effStart <= todayCompute && effEnd >= todayCompute;
-    }
-  }
-
-  // Date ordering check — compare against persisted dates when only one side is provided
-  const effectiveStart = body.data.startDate ?? (currentAd?.startDate ? new Date(currentAd.startDate as string) : undefined);
-  const effectiveEnd   = body.data.endDate   ?? (currentAd?.endDate   ? new Date(currentAd.endDate   as string) : undefined);
-  if (effectiveStart && effectiveEnd && effectiveEnd <= effectiveStart) {
-    res.status(400).json({ error: "تاريخ انتهاء الإعلان يجب أن يكون بعد تاريخ البداية" }); return;
+  // Recompute the public flag on schedule or status changes unless explicitly supplied.
+  if (body.data.isActive === undefined && (dateChanged || body.data.status !== undefined)) {
+    updates.isActive = (body.data.status ?? existing.status) === "active" && effectiveStart <= today && effectiveEnd >= today;
   }
 
   const [ad] = await db.update(adsTable).set(updates).where(eq(adsTable.id, params.data.adId)).returning();
@@ -1052,62 +1030,6 @@ router.delete("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_ad
     details: "حذف فاتورة اشتراك",
   });
   res.json({ ok: true });
-});
-
-/* ── Owner: update own ad (title, imageUrl, description only — no date/price changes) ── */
-router.patch("/owner/ads/:adId", async (req, res): Promise<void> => {
-  const ownerId = req.session?.ownerAccountId;
-  if (!ownerId) { res.status(401).json({ error: "غير مصرح" }); return; }
-  const adsOwnerPatchRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
-  if (!allowRequest(ipKey("ads_owner_patch", adsOwnerPatchRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
-  const adId = parseInt(String(req.params.adId), 10);
-  if (!Number.isInteger(adId) || adId <= 0) { res.status(400).json({ error: "معرّف الإعلان غير صالح" }); return; }
-
-  // Verify owner account is active
-  const [ownerAccount] = await db.select({ id: ownerAccountsTable.id, isActive: ownerAccountsTable.isActive })
-    .from(ownerAccountsTable).where(eq(ownerAccountsTable.id, ownerId)).limit(1);
-  if (!ownerAccount || !ownerAccount.isActive) { res.status(403).json({ error: "الحساب غير نشط" }); return; }
-
-  // Verify ad belongs to a restaurant owned by this owner
-  const [existing] = await db
-    .select({ id: adsTable.id, title: adsTable.title, status: adsTable.status, restaurantId: adsTable.restaurantId, ownerAccountId: restaurantsTable.ownerAccountId })
-    .from(adsTable)
-    .innerJoin(restaurantsTable, eq(restaurantsTable.id, adsTable.restaurantId))
-    .where(and(eq(adsTable.id, adId), eq(restaurantsTable.ownerAccountId, ownerId), isNull(restaurantsTable.deletedAt)))
-    .limit(1);
-  if (!existing) { res.status(404).json({ error: "الإعلان غير موجود أو لا ينتمي إلى حسابك" }); return; }
-  if (existing.status === "ended") { res.status(409).json({ error: "لا يمكن تعديل إعلان انتهى" }); return; }
-
-  const b = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
-  const updates: Record<string, unknown> = {};
-
-  if (typeof b.title === "string") {
-    const trimmedTitle = b.title.trim();
-    if (!trimmedTitle || trimmedTitle.length > 100) { res.status(400).json({ error: "عنوان الإعلان مطلوب ولا يتجاوز 100 حرف" }); return; }
-    updates.title = trimmedTitle;
-  }
-  if (typeof b.description === "string") {
-    const trimmedDesc = b.description.trim();
-    if (trimmedDesc.length > 300) { res.status(400).json({ error: "وصف الإعلان لا يتجاوز 300 حرف" }); return; }
-    updates.description = trimmedDesc;
-  }
-  if (typeof b.imageUrl === "string") {
-    const trimmedUrl = b.imageUrl.trim();
-    if (trimmedUrl && (!isAllowedImageUrl(trimmedUrl) || trimmedUrl.length > 1000)) {
-      res.status(400).json({ error: "رابط الصورة غير صالح أو يتجاوز 1000 حرف" }); return;
-    }
-    updates.imageUrl = trimmedUrl || null;
-  }
-
-  if (Object.keys(updates).length === 0) { res.status(400).json({ error: "لم يتم توفير أي حقول للتحديث" }); return; }
-
-  const [updated] = await db.update(adsTable).set(updates).where(eq(adsTable.id, adId)).returning();
-  res.json({
-    ...updated,
-    startDate: (updated.startDate as unknown) instanceof Date ? (updated.startDate as unknown as Date).toISOString() : updated.startDate,
-    endDate:   (updated.endDate   as unknown) instanceof Date ? (updated.endDate   as unknown as Date).toISOString() : updated.endDate,
-    createdAt: updated.createdAt instanceof Date ? updated.createdAt.toISOString() : updated.createdAt,
-  });
 });
 
 /* ── Owner: delete own ad (only if pending or paused — not yet active/ended) ── */

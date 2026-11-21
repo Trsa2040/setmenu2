@@ -35,14 +35,15 @@ function normalise(raw: string): string {
 
 /**
  * Locale-independent date field. Always shows YYYY-MM-DD with Western digits, so the
- * browser never injects localized placeholder glyphs. Emits only "" or a valid in-range date.
+ * browser never injects localized placeholder glyphs. By default emits only "" or a valid in-range date.
  */
 export function IsoDateInput({
-  value, onChange, min, max, testId, ariaLabel, className, invalid, inlineCalendar,
+  value, onChange, min, max, testId, ariaLabel, className, invalid, inlineCalendar, reportDraft,
 }: {
   value: string; onChange: (v: string) => void;
   min?: string; max?: string; testId?: string; ariaLabel?: string; className?: string; invalid?: boolean;
   inlineCalendar?: { open: boolean; onOpenChange: (open: boolean) => void };
+  reportDraft?: boolean;
 }) {
   const { language, direction } = useLanguage();
   const en = language === "en";
@@ -70,7 +71,7 @@ export function IsoDateInput({
 
   const commit = (v: string) => {
     setText(v);
-    if (v === "") onChange("");
+    if (reportDraft || v === "") onChange(v);
     else if (v.length === 10 && check(v) === "ok") onChange(v);
   };
 
@@ -113,7 +114,7 @@ export function IsoDateInput({
           placeholder="YYYY-MM-DD" maxLength={10} value={text}
           id={testId} aria-label={ariaLabel} aria-invalid={bad || undefined} data-testid={testId}
           onChange={(e) => commit(normalise(e.target.value))}
-          onBlur={() => { if (status === "partial") setText(value); }}
+          onBlur={() => { if (!reportDraft && status === "partial") setText(value); }}
           className="h-full w-[7.5rem] min-w-0 flex-1 bg-transparent px-3 text-sm font-bold tabular-nums outline-none placeholder:font-medium placeholder:text-muted-foreground/60"
         />
         {inlineCalendar ? trigger : <Popover open={open} onOpenChange={setOpen}>

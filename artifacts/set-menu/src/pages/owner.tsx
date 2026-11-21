@@ -51,6 +51,8 @@ import {
 } from "@workspace/api-client-react";
 import { PasswordStrengthBar } from "@/components/admin-extensions";
 import { BranchAdsManager } from "@/components/branch-ads-manager";
+import { AdRenewalDates } from "@/components/ad-renewal-dates";
+import { adDatePayload, adDay, adStatusAt, adStatusMeta, useAdBusinessDate, validAdRenewal } from "@/lib/ad-schedule";
 import { VendorRegistrationAgreement } from "@/components/vendor-registration-agreement";
 import { branchAdsQueryKey } from "@/lib/branch-ads-query";
 import { CurrencyPriceInput, PricingCurrencyControl } from "@/components/currency-price-input";
@@ -282,11 +284,16 @@ function MainAccountDashboard({
   });
   const { data: ownerInvoices = [] } = useListOwnerInvoices(FIRST_SUBSCRIPTION_INVOICE_PAGE, { query: { queryKey: getListOwnerInvoicesQueryKey(FIRST_SUBSCRIPTION_INVOICE_PAGE), refetchOnWindowFocus: true, staleTime: 30_000 } });
   const pendingInvoiceTotal = branches.reduce((n, b) => n + (b.pendingInvoiceCount ?? 0), 0);
-  const { data: ownerAds = [] } = useListOwnerAds();
+  const [quickView, setQuickView] = useState<null | "invoices" | "ads">(null);
+  const { data: ownerAds = [] } = useListOwnerAds(undefined, {
+    query: { queryKey: getListOwnerAdsQueryKey(), refetchOnWindowFocus: true, refetchInterval: quickView === "ads" ? 30_000 : false },
+  });
+  const today = useAdBusinessDate();
   const deleteOwnerAd = useDeleteOwnerAd();
   const updateOwnerAd = useUpdateOwnerAd();
   const [editingAdId, setEditingAdId] = useState<number | null>(null);
   const [adEditForm, setAdEditForm] = useState<{ title: string; description: string }>({ title: "", description: "" });
+  const [adRenewal, setAdRenewal] = useState({ startDate: "", endDate: "" });
   const ownerQueryClient = useQueryClient();
   const markRead = useMarkMessageRead();
   const markAllRead = useMarkAllMessagesRead();
@@ -295,7 +302,6 @@ function MainAccountDashboard({
 
   const [inboxOpen, setInboxOpen] = useState(false);
   const [inboxTab, setInboxTab] = useState<"messages" | "sent">("messages");
-  const [quickView, setQuickView] = useState<null | "invoices" | "ads">(null);
   const [agreementOpen, setAgreementOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Branch | null>(null);
   const [composeOpen, setComposeOpen] = useState(false);
@@ -978,24 +984,19 @@ function MainAccountDashboard({
                     <p className="text-xs text-muted-foreground/70">ستظهر هنا طلبات الإعلانات التي رفعتها</p>
                   </div>
                 ) : ownerAds.map((ad: OwnerAdItem) => {
-                  const adStatusLabel: Record<string, string> = { active: "نشط", paused: "موقوف", expired: "منتهي", pending: "قيد المراجعة", rejected: "مرفوض" };
-                  const adStatusColor: Record<string, string> = {
-                    active: "bg-emerald-100 text-emerald-700",
-                    paused: "bg-amber-100 text-amber-700",
-                    expired: "bg-gray-100 text-gray-600",
-                    pending: "bg-blue-100 text-blue-700",
-                    rejected: "bg-red-100 text-red-700",
-                  };
-                  const canDelete = ad.status !== "active";
-                  const canEdit = ad.status === "paused" || ad.status === "pending";
+                  const status = adStatusAt(ad, today);
+                  const meta = adStatusMeta(status, en);
+                  const expired = status === "ended";
+                  const canDelete = status !== "active";
+                  const canEdit = expired || status === "paused" || status === "pending";
                   const isEditingThis = editingAdId === ad.id;
                   return (
                     <div key={ad.id} className="rounded-2xl border bg-card p-4 space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div className="space-y-1 min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className={cn("text-[10px] font-black px-2 py-0.5 rounded-full", adStatusColor[ad.status] ?? "bg-gray-100 text-gray-600")}>
-                              {adStatusLabel[ad.status] ?? ad.status}
+                            <span data-testid={`status-owner-ad-${ad.id}`} className={cn("text-[10px] font-black px-2 py-0.5 rounded-full", meta.cls)}>
+                              {meta.label}
                             </span>
                             <span className="text-xs text-muted-foreground truncate">{ad.restaurantName}</span>
                           </div>
@@ -1007,9 +1008,9 @@ function MainAccountDashboard({
                           </span>
                           {canEdit && !isEditingThis && (
                             <button
-                              onClick={() => { setEditingAdId(ad.id); setAdEditForm({ title: ad.title ?? "", description: ad.description ?? "" }); }}
+                              onClick={() => { setEditingAdId(ad.id); setAdEditForm({ title: ad.title ?? "", description: ad.description ?? "" }); setAdRenewal({ startDate: "", endDate: "" }); }}
                               className="w-7 h-7 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 flex items-center justify-center transition-colors"
-                              title="تعديل الإعلان"
+                              title={expired ? (en ? "Renew ad dates" : "تجديد تواريخ الإعلان") : (en ? "Edit ad" : "تعديل الإعلان")}
                             ><Pencil className="h-3.5 w-3.5" /></button>
                           )}
                           {canDelete && (
@@ -1040,18 +1041,25 @@ function MainAccountDashboard({
                         <div className="space-y-2 border-t pt-3 mt-1">
                           <input className="w-full rounded-xl border px-3 py-2 text-sm bg-background" placeholder="عنوان الإعلان" value={adEditForm.title} onChange={(e) => setAdEditForm((f) => ({ ...f, title: e.target.value }))} />
                           <textarea className="w-full rounded-xl border px-3 py-2 text-sm bg-background resize-none" rows={2} placeholder="وصف (اختياري)" value={adEditForm.description} onChange={(e) => setAdEditForm((f) => ({ ...f, description: e.target.value }))} />
+                          {expired && <AdRenewalDates range={adRenewal} today={today} id={`renew-owner-ad-${ad.id}`} onChange={setAdRenewal} />}
                           <div className="flex gap-2 pt-1">
                             <button
                               onClick={() => {
                                 updateOwnerAd.mutate(
-                                  { adId: ad.id, data: { title: adEditForm.title, description: adEditForm.description } },
+                                  { adId: ad.id, data: { title: adEditForm.title, description: adEditForm.description, ...(expired ? adDatePayload(adRenewal) : {}) } },
                                   {
-                                    onSuccess: () => { void ownerQueryClient.invalidateQueries({ queryKey: getListOwnerAdsQueryKey() }); setEditingAdId(null); toast({ title: "تم تعديل الإعلان" }); },
+                                    onSuccess: (saved) => {
+                                      ownerQueryClient.setQueryData<OwnerAdItem[]>(getListOwnerAdsQueryKey(), (list) => list?.map((item) => item.id === ad.id ? { ...item, ...saved } : item));
+                                      void ownerQueryClient.invalidateQueries({ queryKey: getListOwnerAdsQueryKey() });
+                                      void ownerQueryClient.invalidateQueries({ queryKey: branchAdsQueryKey(ad.restaurantId) });
+                                      setEditingAdId(null);
+                                      toast({ title: expired ? (en ? "Ad sent for review" : "أُعيد إرسال الإعلان للمراجعة") : (en ? "Ad updated" : "تم تعديل الإعلان") });
+                                    },
                                     onError: (err: unknown) => toast({ variant: "destructive", title: (err as { response?: { data?: { error?: string } } })?.response?.data?.error ?? "تعذّر تعديل الإعلان" }),
                                   }
                                 );
                               }}
-                              disabled={updateOwnerAd.isPending || !adEditForm.title.trim()}
+                              disabled={updateOwnerAd.isPending || !adEditForm.title.trim() || (expired && !validAdRenewal(adRenewal, today))}
                               className="flex-1 rounded-xl bg-primary text-primary-foreground text-sm font-bold py-2 disabled:opacity-40"
                             >حفظ</button>
                             <button onClick={() => setEditingAdId(null)} className="rounded-xl border px-4 py-2 text-sm font-bold hover:bg-muted">إلغاء</button>
@@ -1061,7 +1069,7 @@ function MainAccountDashboard({
                         <>
                           {ad.description && <p className="text-xs text-muted-foreground line-clamp-2">{ad.description}</p>}
                           <div className="flex items-center gap-3 text-[11px] text-muted-foreground pt-1">
-                            <span>{vendorDate(ad.startDate)} — {vendorDate(ad.endDate)}</span>
+                            <span dir="ltr" data-no-translate>{adDay(ad.startDate)} → {adDay(ad.endDate)}</span>
                             <span className="font-bold text-foreground">{ad.price} ريال</span>
                           </div>
                         </>
@@ -1207,6 +1215,7 @@ function BranchSwitcher({
 
 function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigger: React.ReactNode; onSuccess?: () => void }) {
   const { t, direction, language } = useLanguage();
+  const today = useAdBusinessDate();
   const [open, setOpen] = useState(false);
   const [openCalendar, setOpenCalendar] = useState<"start" | "end" | null>(null);
   const [form, setForm] = useState({
@@ -1249,8 +1258,7 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
       return;
     }
     // Start date must not be earlier than today
-    const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
-    if (startTs < todayStart.getTime()) {
+    if (form.startDate < today) {
       toast({ variant: "destructive", title: "تاريخ البداية غير صالح", description: "يجب أن يكون تاريخ البداية اليوم أو لاحقاً" });
       return;
     }
@@ -1351,14 +1359,14 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
           <div className="grid grid-cols-1 items-start gap-4 sm:col-span-2 sm:grid-cols-2">
             <div className="min-w-0 space-y-1.5">
               <Label htmlFor="input-ad-start-date" className="font-bold text-sm">{language === "en" ? "Start date" : "تاريخ البداية"} <span className="text-destructive">*</span></Label>
-              <IsoDateInput value={form.startDate} max={form.endDate || undefined} testId="input-ad-start-date"
+              <IsoDateInput value={form.startDate} min={today} max={form.endDate || undefined} testId="input-ad-start-date"
                 ariaLabel={language === "en" ? "Start date" : "تاريخ البداية"}
                 inlineCalendar={{ open: openCalendar === "start", onOpenChange: (expanded) => setOpenCalendar(expanded ? "start" : null) }}
                 onChange={(v) => setForm((f) => ({ ...f, startDate: v }))} className="h-11" />
             </div>
             <div className="min-w-0 space-y-1.5">
               <Label htmlFor="input-ad-end-date" className="font-bold text-sm">{language === "en" ? "End date" : "تاريخ النهاية"} <span className="text-destructive">*</span></Label>
-              <IsoDateInput value={form.endDate} min={form.startDate || undefined} testId="input-ad-end-date"
+              <IsoDateInput value={form.endDate} min={form.startDate || today} testId="input-ad-end-date"
                 ariaLabel={language === "en" ? "End date" : "تاريخ النهاية"}
                 inlineCalendar={{ open: openCalendar === "end", onOpenChange: (expanded) => setOpenCalendar(expanded ? "end" : null) }}
                 onChange={(v) => setForm((f) => ({ ...f, endDate: v }))} className="h-11" />

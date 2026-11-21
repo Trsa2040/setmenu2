@@ -2922,10 +2922,10 @@ export const listOwnerAdsQueryOffsetMin = 0;
 export const ListOwnerAdsQueryParams = zod.object({
   restaurantId: zod.coerce.number().optional(),
   status: zod
-    .enum(["active", "paused", "pending", "all"])
+    .enum(["active", "paused", "pending", "ended", "all"])
     .optional()
     .describe(
-      "Filter by ad status. Use 'all' to retrieve every ad regardless of isActive. Default: active ads only.",
+      "Filter by effective ad status. Ads past their end day are ended. Defaults to all non-deleted ads.",
     ),
   dateFrom: zod
     .date()
@@ -3044,6 +3044,7 @@ export const CreateOwnerAdBody = zod.object({
 });
 
 /**
+ * Expired ads require a valid new date range and return to pending review when renewed.
  * @summary Edit owned ad content for re-approval, or pause/resume an approved ad
  */
 export const UpdateOwnerAdParams = zod.object({
@@ -3117,7 +3118,7 @@ export const DeleteOwnerAdResponse = zod.object({
 });
 
 /**
- * @summary List active ads filtered by city, kind, and restaurant
+ * @summary List published ads within their inclusive Riyadh calendar date range, filtered by city, kind, and restaurant
  */
 export const ListAdsQueryParams = zod.object({
   cityId: zod.coerce.number().optional(),

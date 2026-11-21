@@ -32,6 +32,7 @@ import { validateRegulatoryDocument } from "../lib/regulatoryDocuments";
 import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
 import { BillingError, updateUsageSubscription } from "../lib/usage-billing";
 import { businessDate } from "../lib/billing-calendar";
+import { ownerAdStatusAt, ownerAdStatusSql, withOwnerAdStatus } from "../lib/ad-schedule";
 import { REQUIRED_BRANCH_TEXT_FIELDS, validateBranchSetup } from "../lib/branchSetup";
 
 const router: IRouter = Router();
@@ -1756,9 +1757,10 @@ router.get("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res): 
   const limit  = Math.min(200, Math.max(1, parseInt(String(req.query.limit  ?? "50"), 10)));
   const offset = Math.max(0, parseInt(String(req.query.offset ?? "0"), 10));
 
+  const today = businessDate();
   const whereClause = and(ne(adsTable.status, "deleted"), status === "all"
     ? eq(adsTable.restaurantId, branchId)
-    : and(eq(adsTable.restaurantId, branchId), eq(adsTable.status, status as "active" | "paused" | "ended")));
+    : and(eq(adsTable.restaurantId, branchId), eq(ownerAdStatusSql(today), status)));
 
   const ads = await db
     .select()
@@ -1770,7 +1772,7 @@ router.get("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res): 
 
   const toIsoSafe = (v: unknown) => v instanceof Date ? v.toISOString() : (v ? String(v) : null);
   res.json(ads.map(a => ({
-    ...a,
+    ...withOwnerAdStatus(a, today),
     startDate: toIsoSafe(a.startDate),
     endDate:   toIsoSafe(a.endDate),
     createdAt: toIsoSafe(a.createdAt),
@@ -1811,17 +1813,12 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
   if (body.data.imageUrl && !isAllowedImageUrl(body.data.imageUrl)) {
     res.status(400).json({ error: "رابط صورة الإعلان غير صالح" }); return;
   }
-  const startMs = body.data.startDate.getTime();
-  const endMs   = body.data.endDate.getTime();
-  if (isNaN(startMs) || isNaN(endMs)) {
-    res.status(400).json({ error: "تواريخ الإعلان غير صالحة" }); return;
-  }
-  if (endMs < startMs) {
+  const startDay = body.data.startDate.toISOString().slice(0, 10);
+  const endDay = body.data.endDate.toISOString().slice(0, 10);
+  if (endDay < startDay) {
     res.status(400).json({ error: "تاريخ انتهاء الإعلان يجب أن يكون بعد تاريخ البداية" }); return;
   }
-  // Start date must not be before today
-  const todayMs = new Date().setHours(0, 0, 0, 0);
-  if (startMs < todayMs) {
+  if (startDay < businessDate()) {
     res.status(400).json({ error: "تاريخ بداية الإعلان لا يمكن أن يكون في الماضي" }); return;
   }
 
@@ -1875,8 +1872,8 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
         titleEn,
         description: trimDesc,
         descriptionEn,
-        startDate: body.data.startDate.toISOString(),
-        endDate: body.data.endDate.toISOString(),
+        startDate: startDay,
+        endDate: endDay,
         price: 0,
         status: "paused",
       })
@@ -1960,28 +1957,31 @@ router.patch("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<voi
     if (imageUrl.trim() && !isAllowedImageUrl(imageUrl.trim())) { res.status(400).json({ error: "رابط صورة الإعلان غير صالح" }); return; }
     updates.imageUrl = imageUrl.trim() || undefined;
   }
-  if (startDate !== undefined || endDate !== undefined) {
-    const sDate = startDate ? new Date(String(startDate)) : undefined;
-    const eDate = endDate ? new Date(String(endDate)) : undefined;
-    if (sDate && isNaN(sDate.getTime())) { res.status(400).json({ error: "تاريخ البداية غير صالح" }); return; }
-    if (eDate && isNaN(eDate.getTime())) { res.status(400).json({ error: "تاريخ النهاية غير صالح" }); return; }
-    // Compare supplied dates against the persisted counterpart when only one side is supplied
-    const effectiveStart = sDate ?? (ad.startDate ? new Date(String(ad.startDate)) : undefined);
-    const effectiveEnd   = eDate ?? (ad.endDate   ? new Date(String(ad.endDate))   : undefined);
-    if (effectiveStart && effectiveEnd && effectiveEnd < effectiveStart) { res.status(400).json({ error: "تاريخ النهاية يجب أن يكون بعد تاريخ البداية" }); return; }
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    if (sDate && sDate < today) { res.status(400).json({ error: "تاريخ البداية لا يمكن أن يكون في الماضي" }); return; }
-    if (sDate) updates.startDate = sDate.toISOString();
-    if (eDate) updates.endDate = eDate.toISOString();
+  const today = businessDate();
+  const effectiveStatus = ownerAdStatusAt(ad, today);
+  const startDay = startDate?.toISOString().slice(0, 10);
+  const endDay = endDate?.toISOString().slice(0, 10);
+  if ((startDay && (typeof req.body.startDate !== "string" || req.body.startDate.slice(0, 10) !== startDay))
+    || (endDay && (typeof req.body.endDate !== "string" || req.body.endDate.slice(0, 10) !== endDay))) {
+    res.status(400).json({ error: "تواريخ الإعلان غير صالحة / Invalid ad dates." }); return;
+  }
+  if (effectiveStatus === "ended" && (!startDay || !endDay || startDay < today || endDay < startDay)) {
+    res.status(409).json({ error: "انتهت مدة الإعلان. احفظ تاريخ بداية ونهاية جديدين لإرساله للمراجعة. / This ad has expired. Save a valid new date range to submit it for review." }); return;
+  }
+  if (startDay || endDay) {
+    const effectiveEnd = endDay ?? ad.endDate;
+    if (effectiveEnd < (startDay ?? ad.startDate) || effectiveEnd < today) {
+      res.status(400).json({ error: "تاريخ النهاية يجب أن يكون اليوم أو لاحقًا وألا يسبق تاريخ البداية" }); return;
+    }
+    if (startDay && startDay < today) { res.status(400).json({ error: "تاريخ البداية لا يمكن أن يكون في الماضي" }); return; }
+    if (startDay) updates.startDate = startDay;
+    if (endDay) updates.endDate = endDay;
   }
 
   const contentChanged = Object.keys(updates).length > 0;
   if (!contentChanged && typeof isActive === "boolean") {
-    if (!["active", "paused"].includes(ad.status)) {
+    if (!["active", "paused"].includes(effectiveStatus)) {
       res.status(409).json({ error: "لا يمكن تنشيط إعلان لم تعتمده الإدارة أو انتهت مدته." }); return;
-    }
-    if (isActive && ad.endDate && new Date(ad.endDate).getTime() < new Date(new Date().toISOString().slice(0, 10)).getTime()) {
-      res.status(409).json({ error: "انتهت مدة الإعلان. أرسل طلب إعلان جديد." }); return;
     }
     updates.isActive = isActive;
     updates.status = isActive ? "active" : "paused";
@@ -2000,6 +2000,7 @@ router.patch("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<voi
       .where(and(
         eq(adsTable.restaurantId, ad.restaurantId),
         eq(adsTable.status, "active"),
+        gte(adsTable.endDate, today),
         sql`${adsTable.id} != ${adId}`,
       ));
     if (activeCount >= 10) {
@@ -2009,7 +2010,7 @@ router.patch("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<voi
   }
 
   const [updated] = await db.update(adsTable).set(updates)
-    .where(and(eq(adsTable.id, adId), eq(adsTable.status, ad.status))).returning();
+    .where(and(eq(adsTable.id, adId), eq(adsTable.status, ad.status), eq(adsTable.startDate, ad.startDate), eq(adsTable.endDate, ad.endDate))).returning();
   if (!updated) { res.status(409).json({ error: "تم تغيير الإعلان. حدّث القائمة وحاول مجدداً." }); return; }
   await logAudit(req, "owner_update_ad", { targetType: "restaurant", targetId: ad.restaurantId, targetName: branch.name, details: `تعديل إعلان #${adId}` })
     .catch((err) => req.log.warn({ err }, "Ad updated; audit failed"));
@@ -2063,7 +2064,7 @@ router.get("/owner/ads", ownerSessionOnly, async (req, res): Promise<void> => {
     res.status(400).json({ error: "restaurantId غير صالح" }); return;
   }
   const filterStatus = typeof req.query.status === "string" && req.query.status.trim() ? req.query.status.trim() : null;
-  const validAdStatuses = ["active", "paused", "pending", "all"];
+  const validAdStatuses = ["active", "paused", "pending", "ended", "all"];
   if (filterStatus && !validAdStatuses.includes(filterStatus)) {
     res.status(400).json({ error: "status غير صالح" }); return;
   }
@@ -2098,12 +2099,12 @@ router.get("/owner/ads", ownerSessionOnly, async (req, res): Promise<void> => {
 
   const idsToQuery = filterBranchId !== null ? [filterBranchId] : branchIds;
 
-  // Restrict to isActive=true by default unless an explicit status filter is given (status='all' fetches everything)
+  const today = businessDate();
   const filterStatusAll = filterStatus === "all";
   const ownerAdBaseConditions = [
     inArray(adsTable.restaurantId, idsToQuery),
     ne(adsTable.status, "deleted"),
-    ...(filterStatus && !filterStatusAll ? [eq(adsTable.status, filterStatus)] : []),
+    ...(filterStatus && !filterStatusAll ? [eq(ownerAdStatusSql(today), filterStatus)] : []),
   ];
   if (rawOwnerAdsDateFrom) ownerAdBaseConditions.push(sql`${adsTable.startDate}::date >= ${rawOwnerAdsDateFrom}::date`);
   if (rawOwnerAdsDateTo)   ownerAdBaseConditions.push(sql`${adsTable.startDate}::date <= ${rawOwnerAdsDateTo}::date`);
@@ -2148,7 +2149,7 @@ router.get("/owner/ads", ownerSessionOnly, async (req, res): Promise<void> => {
 
   res.setHeader("X-Total-Count", String(adTotal));
   res.json(ads.map((a) => ({
-    ...a,
+    ...withOwnerAdStatus(a, today),
     invoiceStatus: a.invoiceStatus ?? null,
     invoiceId: a.invoiceId ?? null,
     startDate: (a.startDate as unknown) instanceof Date ? (a.startDate as unknown as Date).toISOString() : a.startDate,

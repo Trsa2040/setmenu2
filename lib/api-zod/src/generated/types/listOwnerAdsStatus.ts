@@ -13,5 +13,6 @@ export const ListOwnerAdsStatus = {
   active: "active",
   paused: "paused",
   pending: "pending",
+  ended: "ended",
   all: "all",
 } as const;

@@ -10,7 +10,7 @@ import type { ListOwnerAdsStatus } from "./listOwnerAdsStatus";
 export type ListOwnerAdsParams = {
   restaurantId?: number;
   /**
-   * Filter by ad status. Use 'all' to retrieve every ad regardless of isActive. Default: active ads only.
+   * Filter by effective ad status. Ads past their end day are ended. Defaults to all non-deleted ads.
    */
   status?: ListOwnerAdsStatus;
   /**

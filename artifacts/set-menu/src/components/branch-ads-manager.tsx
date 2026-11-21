@@ -12,6 +12,8 @@ import { useLanguage } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { branchAdsQueryKey } from "@/lib/branch-ads-query";
 import { adDraft, adTextPatch, mergeAdDraft } from "@/lib/branch-ad-draft";
+import { adDatePayload, adDay, adStatusAt, adStatusMeta, useAdBusinessDate, validAdRenewal } from "@/lib/ad-schedule";
+import { AdRenewalDates } from "@/components/ad-renewal-dates";
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -28,21 +30,13 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 
-function statusMeta(ad: OwnerAdItem, en: boolean) {
-  switch (ad.status) {
-    case "active": return { label: en ? "Live" : "نشط", cls: "bg-emerald-100 text-emerald-700" };
-    case "paused": return { label: en ? "Paused" : "موقوف", cls: "bg-slate-200 text-slate-700" };
-    case "ended": return { label: en ? "Ended" : "منتهي", cls: "bg-muted text-muted-foreground" };
-    default: return { label: en ? "Pending review" : "قيد المراجعة", cls: "bg-amber-100 text-amber-700" };
-  }
-}
-
-function AdRow({ ad, branchId }: { ad: OwnerAdItem; branchId: number }) {
+function AdRow({ ad, branchId, today }: { ad: OwnerAdItem; branchId: number; today: string }) {
   const { language } = useLanguage();
   const en = language === "en";
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [form, setForm] = useState(() => adDraft(ad));
+  const [renewal, setRenewal] = useState({ startDate: "", endDate: "" });
   const serverForm = useRef(form);
   const [busy, setBusy] = useState<null | "save" | "toggle" | "delete">(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -53,9 +47,11 @@ function AdRow({ ad, branchId }: { ad: OwnerAdItem; branchId: number }) {
     setForm((current) => mergeAdDraft(current, previous, next));
   }, [ad.id, ad.title, ad.titleEn, ad.description, ad.descriptionEn]);
 
-  const dirty = Object.keys(adTextPatch(form, ad)).length > 0;
-  const canToggle = ad.status === "active" || ad.status === "paused";
-  const meta = statusMeta(ad, en);
+  const status = adStatusAt(ad, today);
+  const expired = status === "ended";
+  const canSave = expired ? validAdRenewal(renewal, today) : Object.keys(adTextPatch(form, ad)).length > 0;
+  const canToggle = status === "active" || status === "paused";
+  const meta = adStatusMeta(status, en);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: branchAdsQueryKey(branchId) });
@@ -77,6 +73,7 @@ function AdRow({ ad, branchId }: { ad: OwnerAdItem; branchId: number }) {
   };
 
   const save = () => {
+    if (!canSave) return;
     if (!form.title.trim()) {
       toast({ variant: "destructive", title: en ? "Error" : "خطأ", description: en ? "Arabic title is required" : "العنوان بالعربية مطلوب" });
       return;
@@ -84,13 +81,16 @@ function AdRow({ ad, branchId }: { ad: OwnerAdItem; branchId: number }) {
     void run("save", async () => {
       const saved = await api<OwnerAdItem>(`/api/owner/ads/${ad.id}`, {
         method: "PATCH",
-        body: JSON.stringify(adTextPatch(form, ad)),
+        body: JSON.stringify({ ...adTextPatch(form, ad), ...(expired ? adDatePayload(renewal) : {}) }),
       });
       setForm(adDraft(saved));
-    }, en ? "Ad updated" : "تم حفظ الإعلان", ad.status === "active" || ad.status === "paused" ? (en ? "Content changes go back to admin review." : "تعديل المحتوى يعيد الإعلان لمراجعة الإدارة.") : undefined);
+      setRenewal({ startDate: "", endDate: "" });
+      queryClient.setQueryData<OwnerAdItem[]>(branchAdsQueryKey(branchId), (current) => current?.map((item) => item.id === saved.id ? { ...item, ...saved } : item));
+    }, en ? "Ad updated" : "تم حفظ الإعلان", expired || canToggle ? (en ? "The ad was sent back for admin review." : "أُعيد إرسال الإعلان لمراجعة الإدارة.") : undefined);
   };
   const toggle = () => {
-    const next = ad.status !== "active";
+    if (!canToggle) return;
+    const next = status !== "active";
     void run("toggle", () => api(`/api/owner/ads/${ad.id}`, { method: "PATCH", body: JSON.stringify({ isActive: next }) }),
       next ? (en ? "Ad activated" : "تم تنشيط الإعلان") : (en ? "Ad paused" : "تم إيقاف الإعلان"));
   };
@@ -106,10 +106,10 @@ function AdRow({ ad, branchId }: { ad: OwnerAdItem; branchId: number }) {
           <div className="flex items-center gap-2 flex-wrap">
             <span data-testid={`status-branch-ad-${ad.id}`} className={cn("text-[11px] font-black px-2.5 py-0.5 rounded-full", meta.cls)}>{meta.label}</span>
             <span className="text-[11px] text-muted-foreground flex items-center gap-1" dir="ltr" data-no-translate>
-              <CalendarDays className="h-3 w-3" />{ad.startDate.slice(0, 10)} → {ad.endDate.slice(0, 10)}
+              <CalendarDays className="h-3 w-3" />{adDay(ad.startDate)} → {adDay(ad.endDate)}
             </span>
           </div>
-          {!canToggle && ad.status === "pending" && (
+          {status === "pending" && (
             <p className="text-[11px] text-amber-700">{en ? "Activation is available after admin approval." : "يتاح التنشيط بعد موافقة الإدارة."}</p>
           )}
         </div>
@@ -132,16 +132,17 @@ function AdRow({ ad, branchId }: { ad: OwnerAdItem; branchId: number }) {
           <Textarea data-testid={`input-ad-desc-en-${ad.id}`} dir="ltr" lang="en" maxLength={300} value={form.descriptionEn} onChange={(e) => setForm((f) => ({ ...f, descriptionEn: e.target.value }))} className="rounded-xl min-h-[64px] border-2 resize-none" />
         </div>
       </div>
+      {expired && <div className="px-3 pb-3"><AdRenewalDates range={renewal} today={today} id={`renew-branch-ad-${ad.id}`} onChange={setRenewal} /></div>}
       <div className="px-3 pb-3 flex flex-wrap items-center gap-2">
-        <Button size="sm" data-testid={`button-save-ad-${ad.id}`} disabled={!dirty || busy !== null} onClick={save} className="rounded-xl gap-1.5 font-bold">
+        <Button size="sm" data-testid={`button-save-ad-${ad.id}`} disabled={!canSave || busy !== null} onClick={save} className="rounded-xl gap-1.5 font-bold">
           {busy === "save" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{en ? "Save" : "حفظ"}
         </Button>
-        <Button size="sm" variant="outline" data-testid={`button-toggle-ad-${ad.id}`} disabled={!canToggle || busy !== null} onClick={toggle}
+        {!expired && <Button size="sm" variant="outline" data-testid={`button-toggle-ad-${ad.id}`} disabled={!canToggle || busy !== null} onClick={toggle}
           title={!canToggle ? (en ? "Only approved ads can be activated or paused" : "يمكن تنشيط أو إيقاف الإعلانات المعتمدة فقط") : undefined}
           className="rounded-xl gap-1.5 font-bold">
-          {busy === "toggle" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : ad.status === "active" ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-          {ad.status === "active" ? (en ? "Pause" : "إيقاف") : (en ? "Activate" : "تنشيط")}
-        </Button>
+          {busy === "toggle" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : status === "active" ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+          {status === "active" ? (en ? "Pause" : "إيقاف") : (en ? "Activate" : "تنشيط")}
+        </Button>}
         <div className="ms-auto flex gap-2">
           {!confirmDelete ? (
             <Button size="sm" variant="ghost" data-testid={`button-delete-ad-${ad.id}`} disabled={busy !== null} onClick={() => setConfirmDelete(true)} className="rounded-xl gap-1.5 font-bold text-muted-foreground hover:text-destructive">
@@ -163,6 +164,7 @@ function AdRow({ ad, branchId }: { ad: OwnerAdItem; branchId: number }) {
 
 export function BranchAdsManager({ branchId, trigger }: { branchId: number; trigger: ReactNode }) {
   const { language, direction } = useLanguage();
+  const today = useAdBusinessDate();
   const en = language === "en";
   const [open, setOpen] = useState(false);
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -196,7 +198,7 @@ export function BranchAdsManager({ branchId, trigger }: { branchId: number; trig
             <p className="font-bold text-sm">{en ? "No ads for this branch yet" : "لا توجد إعلانات لهذا الفرع بعد"}</p>
           </div>
         ) : (
-          <div className="space-y-3">{ads.map((ad) => <AdRow key={ad.id} ad={ad} branchId={branchId} />)}</div>
+          <div className="space-y-3">{ads.map((ad) => <AdRow key={ad.id} ad={ad} branchId={branchId} today={today} />)}</div>
         )}
       </DialogContent>
     </Dialog>

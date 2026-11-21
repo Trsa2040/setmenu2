@@ -1,4 +1,5 @@
-import { useListCities, useListCountries, useListRestaurants, useListAds, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
+import { useListCities, useListCountries, useListRestaurants, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
+import { useCurrentVisitorAds } from "@/hooks/use-current-visitor-ads";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
 import { Heart, Star, Store, Check, Navigation, X, Search, ChevronLeft, ChevronUp } from "lucide-react";
@@ -76,7 +77,7 @@ export default function Home() {
 
   const hasMore = (pageData?.length ?? 0) === PAGE_SIZE;
   const restaurants = allRestaurants;
-  const { data: ads } = useListAds({ cityId, kind: "restaurant" });
+  const ads = useCurrentVisitorAds({ cityId, kind: "restaurant" });
   const { toggleFavorite, isFavorite } = useFavorites();
   const { coords, request: requestLocation } = useGeolocation();
 

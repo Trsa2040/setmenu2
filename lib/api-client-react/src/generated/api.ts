@@ -5065,6 +5065,7 @@ export const useCreateOwnerAd = <
 };
 
 /**
+ * Expired ads require a valid new date range and return to pending review when renewed.
  * @summary Edit owned ad content for re-approval, or pause/resume an approved ad
  */
 export const getUpdateOwnerAdUrl = (adId: number) => {
@@ -5236,7 +5237,7 @@ export const useDeleteOwnerAd = <
 };
 
 /**
- * @summary List active ads filtered by city, kind, and restaurant
+ * @summary List published ads within their inclusive Riyadh calendar date range, filtered by city, kind, and restaurant
  */
 export const getListAdsUrl = (params?: ListAdsParams) => {
   const normalizedParams = new URLSearchParams();
@@ -5299,7 +5300,7 @@ export type ListAdsQueryResult = NonNullable<
 export type ListAdsQueryError = ErrorType<unknown>;
 
 /**
- * @summary List active ads filtered by city, kind, and restaurant
+ * @summary List published ads within their inclusive Riyadh calendar date range, filtered by city, kind, and restaurant
  */
 
 export function useListAds<
