@@ -20,3 +20,15 @@ The main vendor dashboard exposes Invoices and My Ads directly, not as inbox nav
 **Why:** The user explicitly requested separating financial/advertising tools from correspondence and preventing other branches' invoices appearing in branch management.
 
 **How to apply:** Apply branch filtering on the server before pagination with owner authorization; never infer a global-versus-branch view just from the number of branches.
+
+In the all-branch vendor view, “Invoices” shows subscription history only; advertising invoices have their own section inside “My Ads.”
+
+**Why:** The user requested a clear separation between advertising fees and regular branch billing without removing any invoice history.
+
+**How to apply:** Pass the invoice type to the server before pagination, and keep the dashboard shortcut count scoped to subscription invoices. Do not change the invoice list inside an individual branch as part of the all-branch split.
+
+Keep advertisement date calendars in a reserved row below their input inside the scrollable ad dialog, not floating over other fields.
+
+**Why:** Viewport collision handling can flip a floating calendar over the title or description in the tall form. The date grid and its labels must also hold up on a 320 px Arabic screen.
+
+**How to apply:** Use the real seven-column month grid from DayPicker v9, preserve RTL/LTR direction, and explicitly request Western digits even with the Arabic calendar locale.

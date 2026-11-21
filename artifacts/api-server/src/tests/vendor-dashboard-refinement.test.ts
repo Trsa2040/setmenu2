@@ -199,6 +199,18 @@ describe("Vendor dashboard persistence and review", () => {
     expect((await fetch(`${base}/owner/invoices?branchId=20`)).status).toBe(404);
     expect((await fetch(`${base}/owner/invoices?branchId=invalid`)).status).toBe(400);
   });
+  it("lists advertising and subscription invoices separately across the owner's branches", async () => {
+    const subscription = await fetch(`${base}/owner/invoices?type=subscription&limit=1&offset=1`);
+    expect(subscription.status).toBe(200);
+    expect(subscription.headers.get("X-Total-Count")).toBe("2");
+    expect(await subscription.json()).toMatchObject([{ type: "subscription", restaurantId: 10 }]);
+
+    const ads = await fetch(`${base}/owner/invoices?type=ad`);
+    expect(ads.status).toBe(200);
+    const adInvoices = await ads.json();
+    expect(adInvoices).toHaveLength(2);
+    expect(adInvoices).toMatchObject([{ type: "ad", restaurantId: 10 }, { type: "ad", restaurantId: 10 }]);
+  });
   it("archives an approved branch, stops its ads, cancels pending invoices and retains paid history", async () => {
     await state.connection!.query("UPDATE set_menu_restaurants SET approval_status='approved',subscription_status='active' WHERE id=10");
     await state.connection!.query(`INSERT INTO set_menu_billing_sessions(branch_id,mode,starts_on,daily_rate_usd)

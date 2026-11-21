@@ -96,7 +96,7 @@ import { InvoicesCenter, DaysInput } from "@/components/vendor-billing";
 import { BranchSettingsFields, EMPTY_BRANCH_SETTINGS, VenuePhotoHint, validateBranchSettings, type BranchSettingsErrors, type BranchSettingsValues } from "@/components/branch-settings-form";
 import { IsoDateInput } from "@/components/iso-date-input";
 import { ingredientsHint, ingredientsPlaceholder, ingredientsPlaceholderEn, minIngredientsFor, splitIngredients } from "@/lib/ingredients";
-import { normalizeDigits, parseDays } from "@/lib/billing-format";
+import { FIRST_SUBSCRIPTION_INVOICE_PAGE, normalizeDigits, parseDays } from "@/lib/billing-format";
 
 /* ─── Meal type metadata ─── */
 const MEAL_TYPE_META: Record<string, { label: string; color: string }> = {
@@ -280,7 +280,7 @@ function MainAccountDashboard({
   const { data: sentMessages = [] } = useListOwnerSentMessages({
     query: { queryKey: getListOwnerSentMessagesQueryKey(), refetchInterval: 60_000, refetchOnWindowFocus: true },
   });
-  const { data: ownerInvoices = [] } = useListOwnerInvoices(undefined, { query: { queryKey: getListOwnerInvoicesQueryKey(), refetchOnWindowFocus: true } });
+  const { data: ownerInvoices = [] } = useListOwnerInvoices(FIRST_SUBSCRIPTION_INVOICE_PAGE, { query: { queryKey: getListOwnerInvoicesQueryKey(FIRST_SUBSCRIPTION_INVOICE_PAGE), refetchOnWindowFocus: true, staleTime: 30_000 } });
   const pendingInvoiceTotal = branches.reduce((n, b) => n + (b.pendingInvoiceCount ?? 0), 0);
   const { data: ownerAds = [] } = useListOwnerAds();
   const deleteOwnerAd = useDeleteOwnerAd();
@@ -481,7 +481,7 @@ function MainAccountDashboard({
       {/* ── Quick access: invoices, ads and registration agreement ── */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" data-testid="quick-access">
         {([
-          { key: "invoices" as const, icon: FileCheck, title: en ? "Invoices" : "الفواتير", sub: en ? "All branches" : "جميع الفروع", count: ownerInvoices.length, alert: pendingInvoiceTotal },
+          { key: "invoices" as const, icon: FileCheck, title: en ? "Invoices" : "الفواتير", sub: en ? "All branches" : "جميع الفروع", count: ownerInvoices.length === FIRST_SUBSCRIPTION_INVOICE_PAGE.limit ? `${ownerInvoices.length}+` : ownerInvoices.length, alert: pendingInvoiceTotal },
           { key: "ads" as const, icon: Megaphone, title: en ? "My Ads" : "إعلاناتي", sub: en ? "All branches" : "جميع الفروع", count: ownerAds.length, alert: 0 },
           { key: "agreement" as const, icon: FileText, title: en ? "Agreement" : "الاتفاقية", sub: en ? "Registration terms" : "شروط التسجيل", count: null, alert: 0 },
         ]).map((q) => (
@@ -970,7 +970,7 @@ function MainAccountDashboard({
               <button onClick={() => { setQuickView(null); setEditingAdId(null); }} aria-label={en ? "Close" : "إغلاق"} data-testid="button-close-quick" className="w-9 h-9 rounded-full bg-muted flex items-center justify-center hover:bg-muted/80"><X className="h-4 w-4" /></button>
             </div>
             <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
-              {quickView === "invoices" ? <InvoicesCenter branches={branches} /> : (
+              {quickView === "invoices" ? <InvoicesCenter branches={branches} type="subscription" /> : (
                 ownerAds.length === 0 ? (
                   <div className="text-center py-12 space-y-2">
                     <Megaphone className="h-10 w-10 text-muted-foreground/30 mx-auto" />
@@ -1069,6 +1069,11 @@ function MainAccountDashboard({
                     </div>
                   );
                 })
+              )}
+              {quickView === "ads" && (
+                <section className="border-t pt-5 mt-5">
+                  <InvoicesCenter branches={branches} type="ad" />
+                </section>
               )}
             </div>
           </div>
@@ -1203,6 +1208,7 @@ function BranchSwitcher({
 function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigger: React.ReactNode; onSuccess?: () => void }) {
   const { t, direction, language } = useLanguage();
   const [open, setOpen] = useState(false);
+  const [openCalendar, setOpenCalendar] = useState<"start" | "end" | null>(null);
   const [form, setForm] = useState({
     title: "",
     titleEn: "",
@@ -1266,6 +1272,7 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
           toast({ title: "تم إرسال الإعلان", description: "سيظهر الإعلان بعد مراجعة الإدارة وتفعيله" });
           void queryClient.invalidateQueries({ queryKey: getListOwnerAdsQueryKey() });
           void queryClient.invalidateQueries({ queryKey: branchAdsQueryKey(branchId) });
+          setOpenCalendar(null);
           setOpen(false);
           resetForm();
           onSuccess?.();
@@ -1276,9 +1283,15 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(nextOpen) => { setOpen(nextOpen); if (!nextOpen) setOpenCalendar(null); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="rounded-[1.5rem] max-w-2xl max-h-[90dvh] overflow-y-auto" dir={direction}>
+      <DialogContent className="w-[calc(100%-1rem)] rounded-[1.5rem] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6" dir={direction}
+        onEscapeKeyDown={(event) => {
+          if (!openCalendar) return;
+          event.preventDefault();
+          document.getElementById(`input-ad-${openCalendar}-date-calendar-trigger`)?.focus({ preventScroll: true });
+          setOpenCalendar(null);
+        }}>
         <DialogHeader>
           <DialogTitle className="font-black text-xl flex items-center gap-2">
             <Megaphone className="h-5 w-5 text-primary" />
@@ -1335,17 +1348,19 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
             <Label htmlFor="ad-description-en" className="font-bold text-sm">{t("وصف الإعلان بالإنجليزية")}</Label>
             <Textarea id="ad-description-en" data-testid="input-ad-description-en" dir="ltr" lang="en" value={form.descriptionEn} maxLength={300} onChange={(e) => setForm((f) => ({ ...f, descriptionEn: e.target.value }))} placeholder="Ad description (English)" className="rounded-xl min-h-24 border-2" />
           </div>
-          <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3 sm:col-span-2">
-            <div className="space-y-1.5">
-              <Label className="font-bold text-sm">تاريخ البداية <span className="text-destructive">*</span></Label>
+          <div className="grid grid-cols-1 items-start gap-4 sm:col-span-2 sm:grid-cols-2">
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="input-ad-start-date" className="font-bold text-sm">{language === "en" ? "Start date" : "تاريخ البداية"} <span className="text-destructive">*</span></Label>
               <IsoDateInput value={form.startDate} max={form.endDate || undefined} testId="input-ad-start-date"
                 ariaLabel={language === "en" ? "Start date" : "تاريخ البداية"}
+                inlineCalendar={{ open: openCalendar === "start", onOpenChange: (expanded) => setOpenCalendar(expanded ? "start" : null) }}
                 onChange={(v) => setForm((f) => ({ ...f, startDate: v }))} className="h-11" />
             </div>
-            <div className="space-y-1.5">
-              <Label className="font-bold text-sm">تاريخ النهاية <span className="text-destructive">*</span></Label>
+            <div className="min-w-0 space-y-1.5">
+              <Label htmlFor="input-ad-end-date" className="font-bold text-sm">{language === "en" ? "End date" : "تاريخ النهاية"} <span className="text-destructive">*</span></Label>
               <IsoDateInput value={form.endDate} min={form.startDate || undefined} testId="input-ad-end-date"
                 ariaLabel={language === "en" ? "End date" : "تاريخ النهاية"}
+                inlineCalendar={{ open: openCalendar === "end", onOpenChange: (expanded) => setOpenCalendar(expanded ? "end" : null) }}
                 onChange={(v) => setForm((f) => ({ ...f, endDate: v }))} className="h-11" />
             </div>
           </div>

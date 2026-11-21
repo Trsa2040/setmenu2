@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { CalendarDays } from "lucide-react";
+import { ar, enUS } from "react-day-picker/locale";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { useLanguage } from "@/lib/i18n";
@@ -37,16 +38,24 @@ function normalise(raw: string): string {
  * browser never injects localized placeholder glyphs. Emits only "" or a valid in-range date.
  */
 export function IsoDateInput({
-  value, onChange, min, max, testId, ariaLabel, className, invalid,
+  value, onChange, min, max, testId, ariaLabel, className, invalid, inlineCalendar,
 }: {
   value: string; onChange: (v: string) => void;
   min?: string; max?: string; testId?: string; ariaLabel?: string; className?: string; invalid?: boolean;
+  inlineCalendar?: { open: boolean; onOpenChange: (open: boolean) => void };
 }) {
-  const { language } = useLanguage();
+  const { language, direction } = useLanguage();
   const en = language === "en";
   const [text, setText] = useState(value);
   const [open, setOpen] = useState(false);
+  const calendarId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const inlineOpen = inlineCalendar?.open ?? false;
   useEffect(() => { setText(value); }, [value]);
+  useEffect(() => {
+    if (inlineOpen) panelRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [inlineOpen]);
 
   const minD = min ? parseIsoDate(min) : null;
   const maxD = max ? parseIsoDate(max) : null;
@@ -66,36 +75,63 @@ export function IsoDateInput({
   };
 
   const selected = parseIsoDate(value) ?? undefined;
+  const calendarLabel = en ? "Open calendar" : "فتح التقويم";
+  const calendar = (
+    <Calendar
+      mode="single"
+      dir={direction} lang={language} locale={en ? enUS : ar} numerals="latn"
+      selected={selected}
+      defaultMonth={selected ?? minD ?? undefined}
+      disabled={[...(minD ? [{ before: minD }] : []), ...(maxD ? [{ after: maxD }] : [])]}
+      onSelect={(d) => {
+        if (!d) return;
+        commit(toIsoDate(d));
+        if (inlineCalendar) {
+          inlineCalendar.onOpenChange(false);
+          triggerRef.current?.focus({ preventScroll: true });
+        } else setOpen(false);
+      }}
+    />
+  );
+  const trigger = (
+    <button ref={triggerRef} id={testId ? `${testId}-calendar-trigger` : undefined}
+      type="button" className="h-full shrink-0 rounded-e-[inherit] border-s px-2.5 text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+      aria-label={ariaLabel ? `${calendarLabel}: ${ariaLabel}` : calendarLabel}
+      data-testid={testId ? `${testId}-calendar` : undefined}
+      aria-expanded={inlineCalendar ? inlineOpen : undefined}
+      aria-controls={inlineOpen ? calendarId : undefined}
+      onClick={inlineCalendar ? () => inlineCalendar.onOpenChange(!inlineOpen) : undefined}
+    >
+      <CalendarDays className="h-4 w-4" />
+    </button>
+  );
   return (
     <div className="space-y-1">
       <div className={cn("flex h-10 items-center rounded-xl border-2 bg-background focus-within:ring-2 focus-within:ring-primary/30", bad && "border-destructive/60", className)} dir="ltr">
         <input
           type="text" inputMode="numeric" lang="en" dir="ltr" autoComplete="off" data-no-translate
           placeholder="YYYY-MM-DD" maxLength={10} value={text}
-          aria-label={ariaLabel} aria-invalid={bad || undefined} data-testid={testId}
+          id={testId} aria-label={ariaLabel} aria-invalid={bad || undefined} data-testid={testId}
           onChange={(e) => commit(normalise(e.target.value))}
           onBlur={() => { if (status === "partial") setText(value); }}
           className="h-full w-[7.5rem] min-w-0 flex-1 bg-transparent px-3 text-sm font-bold tabular-nums outline-none placeholder:font-medium placeholder:text-muted-foreground/60"
         />
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <button type="button" className="h-full px-2.5 text-muted-foreground hover:text-primary border-s" aria-label={en ? "Open calendar" : "فتح التقويم"} data-testid={testId ? `${testId}-calendar` : undefined}>
-              <CalendarDays className="h-4 w-4" />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start" dir="ltr">
-            <Calendar
-              mode="single"
-              selected={selected}
-              defaultMonth={selected ?? minD ?? undefined}
-              disabled={[...(minD ? [{ before: minD }] : []), ...(maxD ? [{ after: maxD }] : [])]}
-              onSelect={(d) => { if (d) { commit(toIsoDate(d)); setOpen(false); } }}
-            />
+        {inlineCalendar ? trigger : <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+          <PopoverContent className="w-72 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl p-0" align="end" sideOffset={8} collisionPadding={8} dir={direction}>
+            {calendar}
           </PopoverContent>
-        </Popover>
+        </Popover>}
       </div>
       {status === "format" && <p className="text-[11px] font-bold text-destructive">{en ? "Invalid date. Use YYYY-MM-DD." : "تاريخ غير صالح. استخدم الصيغة YYYY-MM-DD."}</p>}
       {status === "range" && <p className="text-[11px] font-bold text-destructive">{en ? "Date is outside the allowed range." : "التاريخ خارج النطاق المسموح."}</p>}
+      {inlineOpen && (
+        <div ref={panelRef} id={calendarId} dir={direction} role="region" aria-label={ariaLabel ? `${calendarLabel}: ${ariaLabel}` : calendarLabel}
+          data-testid={testId ? `${testId}-calendar-panel` : undefined}
+          className="relative z-50 mt-2 w-72 max-w-full overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg">
+          {calendar}
+        </div>
+      )}
     </div>
   );
 }

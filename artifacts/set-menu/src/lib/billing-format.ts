@@ -2,6 +2,8 @@ import type { OwnerInvoiceItem } from "@workspace/api-client-react";
 
 export type Lang = "ar" | "en";
 export const pick = (language: Lang, ar: string, en: string) => (language === "en" ? en : ar);
+export const OWNER_INVOICE_PAGE_SIZE = 100;
+export const FIRST_SUBSCRIPTION_INVOICE_PAGE = { type: "subscription", limit: OWNER_INVOICE_PAGE_SIZE, offset: 0 } as const;
 
 /** Convert Arabic-Indic / Persian digits to Western digits 0-9. */
 export function normalizeDigits(value: string): string {

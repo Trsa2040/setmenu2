@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -20,7 +20,7 @@ import { useLanguage } from "@/lib/i18n";
 import { vendorDate } from "@/lib/vendor-format";
 import { branchName, type LocalizableBranch } from "@/lib/branch-locale";
 import {
-  pick, parseDays, sanitizeDaysInput, usd, invoiceStatus, STATUS_META, periodDays, fetchInvoicePdf, type Lang,
+  pick, parseDays, sanitizeDaysInput, usd, invoiceStatus, STATUS_META, periodDays, fetchInvoicePdf, OWNER_INVOICE_PAGE_SIZE, type Lang,
 } from "@/lib/billing-format";
 
 const FRESH = { staleTime: 30_000, refetchOnWindowFocus: true } as const;
@@ -187,27 +187,26 @@ function Stat({ label, value, hint }: { label: string; value: React.ReactNode; h
 }
 
 /* ───────────── Invoices center ───────────── */
-const PAGE = 100;
-
 /**
  * Pass `branchId` only from a branch management page: the server filters to that branch.
- * The main dashboard omits it to list invoices across all branches.
+ * The main dashboard omits it and selects the invoice type for each panel.
  */
-export function InvoicesCenter({ branches: allBranches, branchId, hidePreferences }: { branches: (LocalizableBranch & { id: number })[]; branchId?: number; hidePreferences?: boolean }) {
+export function InvoicesCenter({ branches: allBranches, branchId, type }: { branches: (LocalizableBranch & { id: number })[]; branchId?: number; type?: OwnerInvoiceItem["type"] }) {
   const { language } = useLanguage();
   const lang = language as Lang;
   const branches = branchId ? allBranches.filter((b) => b.id === branchId) : allBranches;
   const [offset, setOffset] = useState(0);
   const [prefsBranch, setPrefsBranch] = useState<number>(branchId ?? branches[0]?.id ?? 0);
   const [preview, setPreview] = useState<OwnerInvoiceItem | null>(null);
-  const params: ListOwnerInvoicesParams = branchId ? { limit: PAGE, offset, branchId } : { limit: PAGE, offset };
+  const params: ListOwnerInvoicesParams = { type, limit: OWNER_INVOICE_PAGE_SIZE, offset, branchId };
   const q = useListOwnerInvoices(params, { query: { queryKey: getListOwnerInvoicesQueryKey(params), ...FRESH } });
-  const rows = useMemo(() => q.data ?? [], [q.data]);
-  const hasNext = rows.length === PAGE;
+  const rows = q.data ?? [];
+  const hasNext = rows.length === OWNER_INVOICE_PAGE_SIZE;
+  const adsOnly = type === "ad";
 
   return (
-    <div className="space-y-5" data-testid="invoices-center">
-      {!hidePreferences && branches.length > 0 && (
+    <div className="space-y-5" data-testid={adsOnly ? "ad-invoices-center" : "invoices-center"}>
+      {!adsOnly && branches.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-black text-sm flex items-center gap-1.5"><CalendarClock className="h-4 w-4 text-primary" />{pick(lang, "تفضيلات الفوترة للفرع", "Branch billing preferences")}</h3>
@@ -223,7 +222,7 @@ export function InvoicesCenter({ branches: allBranches, branchId, hidePreference
       )}
 
       <div className="space-y-2">
-        <h3 className="font-black text-sm flex items-center gap-1.5"><Receipt className="h-4 w-4 text-primary" />{pick(lang, "الفواتير", "Invoices")}</h3>
+        <h3 className="font-black text-sm flex items-center gap-1.5"><Receipt className="h-4 w-4 text-primary" />{adsOnly ? pick(lang, "فواتير الإعلانات", "Advertising invoices") : pick(lang, "الفواتير", "Invoices")}</h3>
         {q.isLoading ? (
           <div className="space-y-2" data-testid="invoices-loading">
             {[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-2xl bg-muted animate-pulse" />)}
@@ -239,10 +238,14 @@ export function InvoicesCenter({ branches: allBranches, branchId, hidePreference
         ) : rows.length === 0 ? (
           <div className="rounded-2xl border-2 border-dashed p-8 text-center space-y-2" data-testid="invoices-empty">
             <FileText className="h-9 w-9 text-muted-foreground/40 mx-auto" />
-            <p className="font-bold text-muted-foreground">{offset > 0 ? pick(lang, "لا مزيد من الفواتير", "No more invoices") : pick(lang, "لا توجد فواتير بعد", "No invoices yet")}</p>
-            <p className="text-xs text-muted-foreground/70 max-w-xs mx-auto leading-relaxed">
-              {pick(lang, "الاشتراك مجاني، ولا تصدر فواتير اشتراك جديدة. ستظهر الفواتير السابقة أو فواتير الإعلانات هنا إن وجدت.", "Subscriptions are free; no new subscription invoices are issued. Historical invoices or advertising invoices appear here if available.")}
-            </p>
+            <p className="font-bold text-muted-foreground">{offset > 0
+              ? pick(lang, "لا مزيد من الفواتير", "No more invoices")
+              : adsOnly ? pick(lang, "لا توجد فواتير إعلانات بعد", "No advertising invoices yet") : pick(lang, "لا توجد فواتير بعد", "No invoices yet")}</p>
+            {offset === 0 && !adsOnly && (
+              <p className="text-xs text-muted-foreground/70 max-w-xs mx-auto leading-relaxed">
+                {pick(lang, "الاشتراك مجاني، ولا تصدر فواتير اشتراك جديدة. تظهر فواتير الاشتراك السابقة هنا إن وُجدت.", "Subscriptions are free; no new subscription invoices are issued. Historical subscription invoices appear here if available.")}
+              </p>
+            )}
           </div>
         ) : (
           <div className="space-y-2">
@@ -251,11 +254,11 @@ export function InvoicesCenter({ branches: allBranches, branchId, hidePreference
         )}
         {(offset > 0 || hasNext) && (
           <div className="flex items-center justify-between pt-2" data-testid="invoices-pagination">
-            <button disabled={offset === 0 || q.isFetching} onClick={() => setOffset(Math.max(0, offset - PAGE))} className="h-9 px-3 rounded-xl border text-xs font-bold disabled:opacity-40 flex items-center gap-1" data-testid="button-invoices-prev">
+            <button disabled={offset === 0 || q.isFetching} onClick={() => setOffset(Math.max(0, offset - OWNER_INVOICE_PAGE_SIZE))} className="h-9 px-3 rounded-xl border text-xs font-bold disabled:opacity-40 flex items-center gap-1" data-testid="button-invoices-prev">
               <ChevronRight className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" /> {pick(lang, "السابق", "Previous")}
             </button>
-            <span className="text-[11px] text-muted-foreground" dir="ltr" data-no-translate>{offset + 1}–{offset + rows.length}</span>
-            <button disabled={!hasNext || q.isFetching} onClick={() => setOffset(offset + PAGE)} className="h-9 px-3 rounded-xl border text-xs font-bold disabled:opacity-40 flex items-center gap-1" data-testid="button-invoices-next">
+            {rows.length > 0 && <span className="text-[11px] text-muted-foreground" dir="ltr" data-no-translate>{offset + 1}–{offset + rows.length}</span>}
+            <button disabled={!hasNext || q.isFetching} onClick={() => setOffset(offset + OWNER_INVOICE_PAGE_SIZE)} className="h-9 px-3 rounded-xl border text-xs font-bold disabled:opacity-40 flex items-center gap-1" data-testid="button-invoices-next">
               {pick(lang, "التالي", "Next")} <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" />
             </button>
           </div>
@@ -286,6 +289,7 @@ function InvoiceRow({ inv, onPreview }: { inv: OwnerInvoiceItem; onPreview: () =
             {inv.invoiceNumber && <span className="text-[11px] font-mono text-muted-foreground" dir="ltr" data-no-translate>{inv.invoiceNumber}</span>}
           </div>
           <p className="font-bold text-sm truncate" data-no-translate>{invoiceVenue(inv, lang)}</p>
+          {inv.type === "ad" && inv.adTitle && <p className="text-xs text-muted-foreground break-words" data-no-translate>{inv.adTitle}</p>}
           {inv.periodStart && inv.periodEnd && (
             <p className="text-[11px] text-muted-foreground">
               {pick(lang, "الفترة ", "Period ")}<span dir="ltr" data-no-translate>{vendorDate(inv.periodStart)} – {vendorDate(inv.periodEnd)}</span>
