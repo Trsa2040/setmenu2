@@ -991,7 +991,7 @@ function MainAccountDashboard({
                   const canEdit = expired || status === "paused" || status === "pending";
                   const isEditingThis = editingAdId === ad.id;
                   return (
-                    <div key={ad.id} className="rounded-2xl border bg-card p-4 space-y-2">
+                    <div key={ad.id} data-testid={`card-owner-ad-${ad.id}`} className="rounded-2xl border bg-card p-4 space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div className="space-y-1 min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
@@ -1003,7 +1003,7 @@ function MainAccountDashboard({
                           <p className="font-bold text-sm truncate">{ad.title}</p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                          <span dir="ltr" data-no-translate className="text-[10px] text-muted-foreground whitespace-nowrap tabular-nums">
                             {vendorDate(ad.createdAt)}
                           </span>
                           {canEdit && !isEditingThis && (
@@ -1068,10 +1068,11 @@ function MainAccountDashboard({
                       ) : (
                         <>
                           {ad.description && <p className="text-xs text-muted-foreground line-clamp-2">{ad.description}</p>}
-                          <div className="flex items-center gap-3 text-[11px] text-muted-foreground pt-1">
-                            <span dir="ltr" data-no-translate>{adDay(ad.startDate)} → {adDay(ad.endDate)}</span>
-                            <span className="font-bold text-foreground">{ad.price} ريال</span>
-                          </div>
+                          <p className="pt-1 text-start text-[11px] text-muted-foreground">
+                            <bdi dir="ltr" data-no-translate data-testid={`dates-owner-ad-${ad.id}`} className="whitespace-nowrap tabular-nums">
+                              {adDay(ad.startDate)} → {adDay(ad.endDate)}
+                            </bdi>
+                          </p>
                         </>
                       )}
                     </div>
