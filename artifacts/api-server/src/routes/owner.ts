@@ -34,6 +34,7 @@ import { BillingError, updateUsageSubscription } from "../lib/usage-billing";
 import { businessDate } from "../lib/billing-calendar";
 import { ownerAdStatusAt, ownerAdStatusSql, withOwnerAdStatus } from "../lib/ad-schedule";
 import { invoiceNote } from "../lib/invoice-language";
+import { effectiveInvoiceAmount, invoiceAmount } from "../lib/invoice-discounts";
 import { REQUIRED_BRANCH_TEXT_FIELDS, validateBranchSetup } from "../lib/branchSetup";
 
 const router: IRouter = Router();
@@ -2408,7 +2409,7 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
     fetchSub ? db.select().from(subscriptionInvoicesTable).where(subWhere).orderBy(desc(subscriptionInvoicesTable.createdAt), desc(subscriptionInvoicesTable.id)).limit(perTypeCap) : Promise.resolve([]),
     fetchAd ? db.select({
       id: adInvoicesTable.id, adId: adInvoicesTable.adId, restaurantId: adInvoicesTable.restaurantId,
-      amount: adInvoicesTable.amount, status: adInvoicesTable.status, dueDate: adInvoicesTable.dueDate,
+      amount: adInvoicesTable.amount, discount: adInvoicesTable.discount, status: adInvoicesTable.status, dueDate: adInvoicesTable.dueDate,
       paidAt: adInvoicesTable.paidAt, notes: adInvoicesTable.notes, createdAt: adInvoicesTable.createdAt,
       adTitle: adsTable.title, adTitleEn: adsTable.titleEn,
       adDescription: adsTable.description, adDescriptionEn: adsTable.descriptionEn,
@@ -2427,7 +2428,8 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
       restaurantId: i.restaurantId,
       restaurantName: nameMap[i.restaurantId] ?? "",
       restaurantNameEn: branches.find((branch) => branch.id === i.restaurantId)?.nameEn ?? null,
-      amount: i.amount,
+      amount: invoiceAmount(i),
+      discount: i.discount ?? undefined,
       status: i.status,
       dueDate: i.dueDate,
       paidAt: i.paidAt ?? null,
@@ -2451,7 +2453,8 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
       restaurantId: i.restaurantId,
       restaurantName: nameMap[i.restaurantId] ?? "",
       restaurantNameEn: branches.find((branch) => branch.id === i.restaurantId)?.nameEn ?? null,
-      amount: i.amount,
+      amount: invoiceAmount(i),
+      discount: i.discount ?? undefined,
       status: i.status,
       dueDate: i.dueDate,
       paidAt: i.paidAt ?? null,
@@ -2517,7 +2520,7 @@ router.get("/owner/overview", ownerSessionOnly, async (req, res): Promise<void> 
       .where(and(inArray(subscriptionInvoicesTable.restaurantId, allBranchIds), eq(subscriptionInvoicesTable.status, "pending"))),
     db.select({ cnt: count() }).from(adInvoicesTable)
       .where(and(inArray(adInvoicesTable.restaurantId, allBranchIds), eq(adInvoicesTable.status, "pending"))),
-    db.select({ total: sql<string>`COALESCE(SUM(amount), 0)` }).from(subscriptionInvoicesTable)
+    db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)` }).from(subscriptionInvoicesTable)
       .where(and(inArray(subscriptionInvoicesTable.restaurantId, allBranchIds), eq(subscriptionInvoicesTable.status, "paid"))),
   ]);
 

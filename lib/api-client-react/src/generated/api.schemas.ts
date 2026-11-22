@@ -396,6 +396,45 @@ export interface UpdateAdRequest {
   isActive?: boolean;
 }
 
+export type InvoiceDiscountMethod =
+  (typeof InvoiceDiscountMethod)[keyof typeof InvoiceDiscountMethod];
+
+export const InvoiceDiscountMethod = {
+  fixed: "fixed",
+  percentage: "percentage",
+} as const;
+
+export interface InvoiceDiscount {
+  method: InvoiceDiscountMethod;
+  value: number;
+  subtotal: number;
+  deducted: number;
+  total: number;
+}
+
+export type InvoiceDiscountUpdateMethod =
+  (typeof InvoiceDiscountUpdateMethod)[keyof typeof InvoiceDiscountUpdateMethod];
+
+export const InvoiceDiscountUpdateMethod = {
+  fixed: "fixed",
+  percentage: "percentage",
+  remove: "remove",
+} as const;
+
+export interface InvoiceDiscountUpdate {
+  method: InvoiceDiscountUpdateMethod;
+  /**
+   * USD or percentage
+   * @minimum 0
+   */
+  value?: number;
+}
+
+export interface InvoiceDiscountResult {
+  amount: number;
+  discount?: InvoiceDiscount;
+}
+
 export interface AdInvoiceWithDetails {
   id: number;
   adId: number;
@@ -407,6 +446,7 @@ export interface AdInvoiceWithDetails {
   ownerEmail?: string | null;
   ownerPhone?: string | null;
   amount: number;
+  discount?: InvoiceDiscount;
   status: AdInvoiceStatus;
   dueDate: string;
   paidAt?: string | null;
@@ -425,6 +465,11 @@ export interface CreateAdInvoiceRequest {
 export interface UpdateAdInvoiceRequest {
   status: AdInvoiceStatus;
   notes?: string;
+  /**
+   * Final amount confirmed by the admin before marking paid
+   * @minimum 0
+   */
+  expectedAmount?: number;
 }
 
 export interface SubscriptionInvoiceWithDetails {
@@ -437,6 +482,7 @@ export interface SubscriptionInvoiceWithDetails {
   ownerEmail: string | null;
   ownerPhone?: string | null;
   amount: number;
+  discount?: InvoiceDiscount;
   status: AdInvoiceStatus;
   dueDate: string;
   paidAt?: string | null;
@@ -471,6 +517,11 @@ export interface CreateSubscriptionInvoiceRequest {
 }
 
 export interface UpdateSubscriptionInvoiceRequest {
+  /**
+   * Final amount confirmed by the admin before marking paid
+   * @minimum 0
+   */
+  expectedAmount?: number;
   status: AdInvoiceStatus;
   notes?: string;
   /** Timestamp of payment. Defaults to now when status=paid and omitted. */
@@ -1591,6 +1642,7 @@ export interface OwnerInvoiceItem {
   restaurantId: number;
   restaurantName: string;
   amount: number;
+  discount?: InvoiceDiscount;
   status: string;
   dueDate: string;
   paidAt?: string | null;

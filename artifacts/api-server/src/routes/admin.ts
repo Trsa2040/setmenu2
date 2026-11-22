@@ -58,6 +58,8 @@ import {
 } from "../lib/registrationAgreementHistory";
 import { sendOwnerRegistrationDecisionEmail } from "../lib/ownerRegistrationDecisionEmail";
 import { adminCsv, sendAdminCsv } from "../lib/admin-csv";
+import { calculateInvoiceDiscount, effectiveInvoiceAmount, invoiceAmount, pendingInvoiceUpdate } from "../lib/invoice-discounts";
+import { UpdateAdminInvoiceDiscountBody, UpdateAdminInvoiceDiscountParams } from "@workspace/api-zod";
 
 function lastOfCurrentMonth(): string {
   const d = new Date();
@@ -341,13 +343,13 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
   // Total revenue: sum of all paid subscription + ad invoices
   // Analytics totals: DB-level SUM to avoid 2000-row in-memory cap
   const [[revenueRow], [adRevenueRow], [pendingSubRevRow], [analyticsRow], [menuItemsCountRow]] = await Promise.all([
-    db.select({ total: sql<string>`COALESCE(SUM(amount), 0)` })
+    db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)` })
       .from(subscriptionInvoicesTable)
       .where(eq(subscriptionInvoicesTable.status, "paid")),
-    db.select({ total: sql<string>`COALESCE(SUM(amount), 0)` })
+    db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(adInvoicesTable)}), 0)` })
       .from(adInvoicesTable)
       .where(eq(adInvoicesTable.status, "paid")),
-    db.select({ total: sql<string>`COALESCE(SUM(amount), 0)` })
+    db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)` })
       .from(subscriptionInvoicesTable)
       .where(eq(subscriptionInvoicesTable.status, "pending")),
     db.select({
@@ -425,14 +427,14 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
       sql`${ownerAccountsTable.createdAt}::date >= ${startOfMonthStr}::date`,
     ),
     // Revenue from subscription invoices paid this month
-    db.select({ total: sql<string>`COALESCE(SUM(amount), 0)` })
+    db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)` })
       .from(subscriptionInvoicesTable)
       .where(and(
         eq(subscriptionInvoicesTable.status, "paid"),
         sql`${subscriptionInvoicesTable.paidAt}::date >= ${startOfMonthStr}::date`,
       )),
     // Revenue from ad invoices paid this month
-    db.select({ total: sql<string>`COALESCE(SUM(amount), 0)` })
+    db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(adInvoicesTable)}), 0)` })
       .from(adInvoicesTable)
       .where(and(
         eq(adInvoicesTable.status, "paid"),
@@ -957,7 +959,7 @@ router.get("/admin/restaurants/:restaurantId/full", requireAdmin(), async (req, 
       createdAt: branchMessagesTable.createdAt,
     }).from(branchMessagesTable).where(eq(branchMessagesTable.restaurantId, row.id)).orderBy(desc(branchMessagesTable.createdAt)).limit(20),
     db.select().from(adsTable).where(eq(adsTable.restaurantId, row.id)).orderBy(desc(adsTable.createdAt)).limit(50),
-    db.select({ total: sql<string>`COALESCE(SUM(amount), 0)` }).from(subscriptionInvoicesTable).where(and(eq(subscriptionInvoicesTable.restaurantId, row.id), eq(subscriptionInvoicesTable.status, "paid"))),
+    db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)` }).from(subscriptionInvoicesTable).where(and(eq(subscriptionInvoicesTable.restaurantId, row.id), eq(subscriptionInvoicesTable.status, "paid"))),
     row.ownerAccountId
       ? db.select({ cnt: count() }).from(restaurantsTable).where(and(eq(restaurantsTable.ownerAccountId, row.ownerAccountId), isNull(restaurantsTable.deletedAt)))
       : Promise.resolve([{ cnt: 0 }]),
@@ -2278,6 +2280,41 @@ router.post("/admin/restaurants/:restaurantId/reset-rating", requireAdmin(["supe
   res.json({ success: true });
 });
 
+router.patch("/admin/invoices/:invoiceType/:invoiceId/discount", requireAdmin(["super_admin"]), async (req, res) => {
+  if (!allowRequest(ipKey("admin_invoice_discount", String(req.session?.adminAccountId ?? req.ip)), 30, 60_000)) {
+    res.status(429).json({ error: "Too many requests", code: "DISCOUNT_RATE_LIMIT" }); return;
+  }
+  const params = UpdateAdminInvoiceDiscountParams.safeParse(req.params);
+  const body = UpdateAdminInvoiceDiscountBody.safeParse(req.body);
+  if (!params.success || !body.success || !Number.isInteger(params.data.invoiceId) || params.data.invoiceId < 1 ||
+      params.data.invoiceId > 2147483647 || (body.data.method === "remove" ? body.data.value !== undefined : body.data.value === undefined)) {
+    res.status(400).json({ error: "Invalid invoice discount", code: "INVALID_DISCOUNT" }); return;
+  }
+  const { invoiceId, invoiceType } = params.data;
+  const { method, value } = body.data;
+  const table = invoiceType === "subscription" ? subscriptionInvoicesTable : adInvoicesTable;
+  const result = await db.transaction(async (tx) => {
+    const [invoice] = await tx.select({ amount: table.amount, status: table.status, discount: table.discount })
+      .from(table).where(eq(table.id, invoiceId)).for("update");
+    if (!invoice) return { status: 404 as const, code: "INVOICE_NOT_FOUND" };
+    if (invoice.status !== "pending") return { status: 409 as const, code: "INVOICE_NOT_PENDING" };
+    const discount = method === "remove" ? null : calculateInvoiceDiscount(invoice.amount, { method, value: value! });
+    if (method !== "remove" && !discount) return { status: 400 as const, code: "INVALID_DISCOUNT" };
+    await tx.update(table).set({ discount }).where(eq(table.id, invoiceId));
+    const amount = discount?.total ?? invoice.amount;
+    await logAudit(req, method === "remove" ? "remove_invoice_discount" : "set_invoice_discount", {
+      targetType: `${invoiceType}_invoice`, targetId: invoiceId,
+      targetName: `SM-${invoiceType === "ad" ? "AD" : "SUB"}-${String(invoiceId).padStart(6, "0")}`,
+      details: JSON.stringify({ previous: invoice.discount, current: discount, amount, currency: "USD" }),
+    }, tx);
+    return { status: 200 as const, amount, discount };
+  });
+  if (result.status !== 200) {
+    res.status(result.status).json({ error: result.code, code: result.code }); return;
+  }
+  res.json({ amount: result.amount, discount: result.discount ?? undefined });
+});
+
 /* ── CSV Export ── */
 
 router.get("/admin/export/restaurants", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
@@ -2424,7 +2461,7 @@ router.get("/admin/subscription-invoices", requireAdmin(), async (req, res): Pro
   const validSubInvSorts: Record<string, SQL> = {
     createdAt: desc(subscriptionInvoicesTable.createdAt),
     dueDate: desc(subscriptionInvoicesTable.dueDate),
-    amount: desc(subscriptionInvoicesTable.amount),
+    amount: desc(effectiveInvoiceAmount(subscriptionInvoicesTable)),
   };
   const rawSort = typeof req.query.sort === "string" ? req.query.sort.trim() : "createdAt";
   if (rawSort && !validSubInvSorts[rawSort]) {
@@ -2442,7 +2479,8 @@ router.get("/admin/subscription-invoices", requireAdmin(), async (req, res): Pro
       ownerName: ownerAccountsTable.name,
       ownerEmail: ownerAccountsTable.email,
       ownerPhone: ownerAccountsTable.phone,
-      amount: subscriptionInvoicesTable.amount,
+      amount: effectiveInvoiceAmount(subscriptionInvoicesTable),
+      discount: subscriptionInvoicesTable.discount,
       status: subscriptionInvoicesTable.status,
       dueDate: subscriptionInvoicesTable.dueDate,
       paidAt: subscriptionInvoicesTable.paidAt,
@@ -2468,6 +2506,7 @@ router.get("/admin/subscription-invoices", requireAdmin(), async (req, res): Pro
   res.setHeader("X-Total-Count", String(total));
   res.json(rows.map((r) => ({
     ...r,
+    discount: r.discount ?? undefined,
     restaurantName: r.restaurantName ?? null,
     restaurantPhone: r.restaurantPhone ?? null,
     cityNameAr: r.cityNameAr ?? null,
@@ -2562,7 +2601,10 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
   const invoiceId = parseInt(String(req.params.invoiceId), 10);
   if (isNaN(invoiceId) || invoiceId <= 0) { res.status(400).json({ error: "معرّف الفاتورة غير صالح" }); return; }
 
-  const { status: newStatus, paidAt: rawPaidAt, notes: rawNotes, amount: rawAmountField } = req.body as Record<string, unknown>;
+  const { status: newStatus, paidAt: rawPaidAt, notes: rawNotes, amount: rawAmountField, expectedAmount } = req.body as Record<string, unknown>;
+  if (expectedAmount !== undefined && (typeof expectedAmount !== "number" || !Number.isFinite(expectedAmount) || expectedAmount < 0)) {
+    res.status(400).json({ error: "Invalid expected amount" }); return;
+  }
   const validStatusValues = ["paid", "cancelled", "pending"];
   if (typeof newStatus !== "string" || !validStatusValues.includes(newStatus)) {
     res.status(400).json({ error: `status يجب أن يكون أحد: ${validStatusValues.join(", ")}` }); return;
@@ -2575,18 +2617,17 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
   }
 
   const [inv] = await db
-    .select({ id: subscriptionInvoicesTable.id, status: subscriptionInvoicesTable.status, restaurantId: subscriptionInvoicesTable.restaurantId, amount: subscriptionInvoicesTable.amount, dueDate: subscriptionInvoicesTable.dueDate })
+    .select({ id: subscriptionInvoicesTable.id, status: subscriptionInvoicesTable.status, restaurantId: subscriptionInvoicesTable.restaurantId, amount: subscriptionInvoicesTable.amount, discount: subscriptionInvoicesTable.discount, dueDate: subscriptionInvoicesTable.dueDate })
     .from(subscriptionInvoicesTable)
     .where(eq(subscriptionInvoicesTable.id, invoiceId))
     .limit(1);
   if (!inv) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
   const [usagePeriod] = await db.select({ id: monthlyBillingInvoicesTable.invoiceId }).from(monthlyBillingInvoicesTable)
     .where(eq(monthlyBillingInvoicesTable.invoiceId, invoiceId));
-  if ((usagePeriod || DAILY_SUBSCRIPTION_PRICE_USD === 0) && newAmount !== undefined && newAmount !== inv.amount) {
+  if ((inv.discount || usagePeriod || DAILY_SUBSCRIPTION_PRICE_USD === 0) && newAmount !== undefined && newAmount !== inv.amount) {
     res.status(409).json({ error: "لا يمكن تعديل مبلغ فاتورة الاستخدام المحسوب آليًا" }); return;
   }
-  if (inv.status === "paid" && newStatus !== "paid") { res.status(409).json({ error: "لا يمكن تغيير حالة فاتورة مدفوعة" }); return; }
-  if (inv.status === newStatus) { res.status(409).json({ error: "الفاتورة في هذه الحالة بالفعل" }); return; }
+  if (inv.status !== "pending" || newStatus === "pending") { res.status(409).json({ error: "يمكن تسوية الفواتير المعلقة فقط" }); return; }
 
   let paidAtValue: string | null = null;
   if (newStatus === "paid") {
@@ -2613,8 +2654,10 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
   const [updated] = await db
     .update(subscriptionInvoicesTable)
     .set(updates)
-    .where(eq(subscriptionInvoicesTable.id, invoiceId))
+    .where(and(pendingInvoiceUpdate(subscriptionInvoicesTable, invoiceId, newStatus, expectedAmount as number | undefined),
+      newAmount !== undefined && newAmount !== inv.amount ? isNull(subscriptionInvoicesTable.discount) : undefined))
     .returning();
+  if (!updated) { res.status(409).json({ error: "تغيّرت حالة الفاتورة أو مبلغها؛ راجع الفاتورة وحاول مجدداً", code: "INVOICE_CHANGED" }); return; }
 
   const [restaurant] = await db.select({ name: restaurantsTable.name, subscriptionStatus: restaurantsTable.subscriptionStatus }).from(restaurantsTable).where(eq(restaurantsTable.id, inv.restaurantId)).limit(1);
 
@@ -2638,7 +2681,7 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
       ? db.insert(branchMessagesTable).values({
           restaurantId: inv.restaurantId,
           subject: "تم استلام دفعة الاشتراك ✅",
-          body: `مرحباً،\n\nتم تسجيل سداد فاتورة الاشتراك لمنشأتك «${restaurant.name}» بنجاح.\n\nالمبلغ: $${updated.amount} USD\nتاريخ السداد: ${paidAtValue?.slice(0, 10) ?? new Date().toISOString().slice(0, 10)}\n\nشكراً لثقتك بنا.`,
+          body: `مرحباً،\n\nتم تسجيل سداد فاتورة الاشتراك لمنشأتك «${restaurant.name}» بنجاح.\n\nالمبلغ: ${invoiceAmount(updated).toFixed(2)} USD\nتاريخ السداد: ${paidAtValue?.slice(0, 10) ?? new Date().toISOString().slice(0, 10)}\n\nشكراً لثقتك بنا.`,
           isRead: false,
         })
       : Promise.resolve(),
@@ -2646,6 +2689,8 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
 
   res.json({
     ...updated,
+    amount: invoiceAmount(updated),
+    discount: updated.discount ?? undefined,
     restaurantName: restaurant?.name ?? null,
     dueDate: (updated.dueDate as unknown) instanceof Date ? (updated.dueDate as unknown as Date).toISOString().slice(0, 10) : updated.dueDate,
     paidAt: (updated.paidAt as unknown) instanceof Date ? (updated.paidAt as unknown as Date).toISOString() : updated.paidAt,
@@ -2704,7 +2749,7 @@ router.get("/admin/statistics/monthly", requireAdmin(["super_admin", "finance_ma
 
     db.select({
       month: sql<string>`TO_CHAR(DATE_TRUNC('month', ${subscriptionInvoicesTable.paidAt}), 'YYYY-MM')`,
-      revenue: sql<string>`COALESCE(SUM(${subscriptionInvoicesTable.amount}), 0)`,
+      revenue: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)`,
     })
     .from(subscriptionInvoicesTable)
     .where(and(eq(subscriptionInvoicesTable.status, "paid"), subInvFilter))
@@ -2713,7 +2758,7 @@ router.get("/admin/statistics/monthly", requireAdmin(["super_admin", "finance_ma
 
     db.select({
       month: sql<string>`TO_CHAR(DATE_TRUNC('month', ${adInvoicesTable.paidAt}), 'YYYY-MM')`,
-      revenue: sql<string>`COALESCE(SUM(${adInvoicesTable.amount}), 0)`,
+      revenue: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(adInvoicesTable)}), 0)`,
     })
     .from(adInvoicesTable)
     .where(and(eq(adInvoicesTable.status, "paid"), adInvFilter))
@@ -2773,7 +2818,7 @@ router.get("/admin/export/owners", requireAdmin(["super_admin"]), async (req, re
       isActive: ownerAccountsTable.isActive,
       restaurantCount: count(restaurantsTable.id),
       totalRevenuePaid: sql<string>`COALESCE((
-        SELECT SUM(${subscriptionInvoicesTable.amount})
+        SELECT SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)})
         FROM ${subscriptionInvoicesTable}
         INNER JOIN ${restaurantsTable} ON ${restaurantsTable.id} = ${subscriptionInvoicesTable.restaurantId}
         WHERE ${restaurantsTable.ownerAccountId} = ${ownerAccountsTable.id} AND ${subscriptionInvoicesTable.status} = 'paid'
@@ -2831,7 +2876,8 @@ router.get("/admin/export/invoices", requireAdmin(["super_admin", "finance_manag
       restaurantNameEn: restaurantsTable.nameEn,
       ownerName: ownerAccountsTable.name,
       ownerEmail: ownerAccountsTable.email,
-      amount: subscriptionInvoicesTable.amount,
+      amount: effectiveInvoiceAmount(subscriptionInvoicesTable),
+      discount: subscriptionInvoicesTable.discount,
       status: subscriptionInvoicesTable.status,
       dueDate: subscriptionInvoicesTable.dueDate,
       paidAt: subscriptionInvoicesTable.paidAt,
@@ -2852,7 +2898,8 @@ router.get("/admin/export/invoices", requireAdmin(["super_admin", "finance_manag
       restaurantNameEn: restaurantsTable.nameEn,
       ownerName: ownerAccountsTable.name,
       ownerEmail: ownerAccountsTable.email,
-      amount: adInvoicesTable.amount,
+      amount: effectiveInvoiceAmount(adInvoicesTable),
+      discount: adInvoicesTable.discount,
       status: adInvoicesTable.status,
       dueDate: adInvoicesTable.dueDate,
       paidAt: adInvoicesTable.paidAt,
@@ -2873,11 +2920,15 @@ router.get("/admin/export/invoices", requireAdmin(["super_admin", "finance_manag
     return bT - aT;
   });
 
-  const headers = ["type", "id", "restaurantId", "restaurantName", "ownerName", "ownerEmail", "amount", "status", "dueDate", "paidAt", "notes", "createdAt", "invoiceNumber", "currency", "restaurantNameEn"] as const;
+  const headers = ["type", "id", "restaurantId", "restaurantName", "ownerName", "ownerEmail", "amount", "status", "dueDate", "paidAt", "notes", "createdAt", "invoiceNumber", "currency", "restaurantNameEn", "subtotal", "discountMethod", "discountValue", "discountDeducted"] as const;
   sendAdminCsv(res, "invoices", adminCsv(headers, rows.map((row) => ({
     ...row,
     invoiceNumber: `SM-${row.type === "subscription" ? "SUB" : "AD"}-${String(row.id).padStart(6, "0")}`,
     currency: "USD",
+    subtotal: row.discount?.subtotal ?? row.amount,
+    discountMethod: row.discount?.method,
+    discountValue: row.discount?.value,
+    discountDeducted: row.discount?.deducted,
   })), { verbatim: ["ownerEmail"] }));
 });
 

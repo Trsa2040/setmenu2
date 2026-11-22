@@ -79,6 +79,8 @@ import type {
   GetOwnerBranchAnalyticsParams,
   GetOwnerOverview200,
   HealthStatus,
+  InvoiceDiscountResult,
+  InvoiceDiscountUpdate,
   ListAdInvoicesParams,
   ListAdminAdsParams,
   ListAdminAgreementsParams,
@@ -5851,6 +5853,126 @@ export const useCreateAdInvoice = <
   TContext
 > => {
   return useMutation(getCreateAdInvoiceMutationOptions(options));
+};
+
+/**
+ * @summary Set, replace, or remove an unpaid invoice discount (Super Admin only)
+ */
+export const getUpdateAdminInvoiceDiscountUrl = (
+  invoiceType: "ad" | "subscription",
+  invoiceId: number,
+) => {
+  return `/api/admin/invoices/${invoiceType}/${invoiceId}/discount`;
+};
+
+export const updateAdminInvoiceDiscount = async (
+  invoiceType: "ad" | "subscription",
+  invoiceId: number,
+  invoiceDiscountUpdate: InvoiceDiscountUpdate,
+  options?: RequestInit,
+): Promise<InvoiceDiscountResult> => {
+  return customFetch<InvoiceDiscountResult>(
+    getUpdateAdminInvoiceDiscountUrl(invoiceType, invoiceId),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(invoiceDiscountUpdate),
+    },
+  );
+};
+
+export const getUpdateAdminInvoiceDiscountMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdminInvoiceDiscount>>,
+    TError,
+    {
+      invoiceType: "ad" | "subscription";
+      invoiceId: number;
+      data: BodyType<InvoiceDiscountUpdate>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAdminInvoiceDiscount>>,
+  TError,
+  {
+    invoiceType: "ad" | "subscription";
+    invoiceId: number;
+    data: BodyType<InvoiceDiscountUpdate>;
+  },
+  TContext
+> => {
+  const mutationKey = ["updateAdminInvoiceDiscount"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAdminInvoiceDiscount>>,
+    {
+      invoiceType: "ad" | "subscription";
+      invoiceId: number;
+      data: BodyType<InvoiceDiscountUpdate>;
+    }
+  > = (props) => {
+    const { invoiceType, invoiceId, data } = props ?? {};
+
+    return updateAdminInvoiceDiscount(
+      invoiceType,
+      invoiceId,
+      data,
+      requestOptions,
+    );
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAdminInvoiceDiscountMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAdminInvoiceDiscount>>
+>;
+export type UpdateAdminInvoiceDiscountMutationBody =
+  BodyType<InvoiceDiscountUpdate>;
+export type UpdateAdminInvoiceDiscountMutationError = ErrorType<void>;
+
+/**
+ * @summary Set, replace, or remove an unpaid invoice discount (Super Admin only)
+ */
+export const useUpdateAdminInvoiceDiscount = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAdminInvoiceDiscount>>,
+    TError,
+    {
+      invoiceType: "ad" | "subscription";
+      invoiceId: number;
+      data: BodyType<InvoiceDiscountUpdate>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateAdminInvoiceDiscount>>,
+  TError,
+  {
+    invoiceType: "ad" | "subscription";
+    invoiceId: number;
+    data: BodyType<InvoiceDiscountUpdate>;
+  },
+  TContext
+> => {
+  return useMutation(getUpdateAdminInvoiceDiscountMutationOptions(options));
 };
 
 /**

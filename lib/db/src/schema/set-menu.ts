@@ -1,6 +1,6 @@
 import { createInsertSchema } from "drizzle-zod";
 import { sql } from "drizzle-orm";
-import { boolean, date, index, integer, numeric, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { boolean, date, index, integer, jsonb, numeric, pgTable, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 
 export const ownerAccountsTable = pgTable("set_menu_owner_accounts", {
@@ -190,11 +190,20 @@ export const adsTable = pgTable("set_menu_ads", {
   index("idx_ads_city_status").on(t.cityId, t.status),
 ]);
 
+export type StoredInvoiceDiscount = {
+  method: "fixed" | "percentage";
+  value: number;
+  subtotal: number;
+  deducted: number;
+  total: number;
+};
+
 export const adInvoicesTable = pgTable("set_menu_ad_invoices", {
   id: serial("id").primaryKey(),
   adId: integer("ad_id").notNull().references(() => adsTable.id),
   restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
   amount: integer("amount").notNull(),
+  discount: jsonb("discount").$type<StoredInvoiceDiscount>(),
   status: text("status").notNull().default("pending"),
   dueDate: date("due_date").notNull(),
   paidAt: timestamp("paid_at", { withTimezone: true }),
@@ -210,6 +219,7 @@ export const subscriptionInvoicesTable = pgTable("set_menu_subscription_invoices
   id: serial("id").primaryKey(),
   restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
   amount: integer("amount").notNull(),
+  discount: jsonb("discount").$type<StoredInvoiceDiscount>(),
   status: text("status").notNull().default("pending"),
   dueDate: date("due_date").notNull(),
   paidAt: timestamp("paid_at", { withTimezone: true }),

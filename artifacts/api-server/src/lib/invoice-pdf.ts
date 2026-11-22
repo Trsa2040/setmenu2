@@ -1,12 +1,14 @@
 import { jsPDF } from "jspdf";
 import { billingAsset } from "./billing-assets";
 import { invoiceAdText, invoiceDigits, invoiceNote } from "./invoice-language";
+import type { StoredInvoiceDiscount } from "@workspace/db";
 
 export interface InvoicePdfData {
   number: string; branchName: string; amount: number; status: string;
   issueDate: string; dueDate: string; periodStart?: string | null; periodEnd?: string | null;
   usageDays?: number | null; dailyRateUsd?: number | null; notes: string | null;
   type?: "subscription" | "ad"; branchNameEn?: string | null;
+  discount?: StoredInvoiceDiscount | null;
   ad?: { title: string; titleEn: string | null; description: string; descriptionEn: string | null };
 }
 let fontBytes: Promise<Buffer> | undefined;
@@ -79,9 +81,15 @@ export async function createInvoicePdf(data: InvoicePdfData, language: "ar" | "e
   row(ar ? "تاريخ الإصدار" : "Issue date", date(data.issueDate));
   row(ar ? "تاريخ الاستحقاق" : "Due date", date(data.dueDate));
   if (data.periodStart && data.periodEnd) row(ar ? "فترة الاستخدام" : "Usage period", `${date(data.periodStart)} — ${date(data.periodEnd)}`);
-  if (data.usageDays != null) row(ar ? "تفاصيل الاحتساب — الأيام × سعر اليوم" : "Calculation — days × daily rate", `${data.usageDays} × ${data.dailyRateUsd ?? 10} USD = ${data.amount.toFixed(2)} USD`);
+  if (data.usageDays != null && data.dailyRateUsd != null) row(ar ? "تفاصيل الاحتساب — الأيام × سعر اليوم" : "Calculation — days × daily rate", `${data.usageDays} × ${data.dailyRateUsd} USD = ${(data.discount?.subtotal ?? data.amount).toFixed(2)} USD`);
   const states: Record<string, string> = ar ? { paid: "مدفوعة", pending: "مستحقة", cancelled: "ملغاة", overdue: "متأخرة" } : { paid: "Paid", pending: "Due", cancelled: "Cancelled", overdue: "Overdue" };
   row(ar ? "حالة الفاتورة" : "Invoice status", states[data.status] ?? data.status);
+  if (data.discount) {
+    row(ar ? "الإجمالي قبل الخصم" : "Subtotal", `${data.discount.subtotal.toFixed(2)} USD`);
+    const label = data.discount.method === "fixed" ? (ar ? "خصم بمبلغ ثابت" : "Fixed discount") : (ar ? "خصم بنسبة مئوية" : "Percentage discount");
+    const percent = data.discount.method === "percentage" ? ` (${data.discount.value}%)` : "";
+    row(label, `-${data.discount.deducted.toFixed(2)} USD${percent}`);
+  }
   pdf.setDrawColor(orange);
   pdf.line(36, 842 - y - 10, 559, 842 - y - 10);
   y -= 12;

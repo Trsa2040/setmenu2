@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AdInvoiceStatus } from "./adInvoiceStatus";
+import type { InvoiceDiscount } from "./invoiceDiscount";
 
 export interface SubscriptionInvoiceWithDetails {
   id: number;
@@ -17,6 +18,7 @@ export interface SubscriptionInvoiceWithDetails {
   ownerEmail: string | null;
   ownerPhone?: string | null;
   amount: number;
+  discount?: InvoiceDiscount;
   status: AdInvoiceStatus;
   dueDate: Date;
   paidAt?: Date | null;

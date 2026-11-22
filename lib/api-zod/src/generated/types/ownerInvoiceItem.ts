@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { InvoiceDiscount } from "./invoiceDiscount";
 import type { OwnerInvoiceItemCurrency } from "./ownerInvoiceItemCurrency";
 import type { OwnerInvoiceItemType } from "./ownerInvoiceItemType";
 
@@ -15,6 +16,7 @@ export interface OwnerInvoiceItem {
   restaurantId: number;
   restaurantName: string;
   amount: number;
+  discount?: InvoiceDiscount;
   status: string;
   dueDate: string;
   paidAt?: Date | null;

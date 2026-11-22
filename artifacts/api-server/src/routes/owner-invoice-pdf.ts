@@ -5,6 +5,7 @@ import { requireOwner } from "../middlewares/requireOwner";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { businessDate } from "../lib/billing-calendar";
 import { createInvoicePdf } from "../lib/invoice-pdf";
+import { invoiceAmount } from "../lib/invoice-discounts";
 
 const router: IRouter = Router();
 router.get("/owner/invoices/:type/:invoiceId/pdf", requireOwner({ checkOwnership: false }), async (req, res) => {
@@ -26,7 +27,7 @@ router.get("/owner/invoices/:type/:invoiceId/pdf", requireOwner({ checkOwnership
   const number = `SM-${type === "subscription" ? "SUB" : "AD"}-${String(id).padStart(6, "0")}`;
   const status = invoice.status === "pending" && invoice.dueDate < businessDate() ? "overdue" : invoice.status;
   const bytes = await createInvoicePdf({
-    number, type, branchName: record.branchName, branchNameEn: record.branchNameEn, ad, amount: invoice.amount, status,
+    number, type, branchName: record.branchName, branchNameEn: record.branchNameEn, ad, amount: invoiceAmount(invoice), discount: invoice.discount, status,
     issueDate: period?.issueDate ?? businessDate(invoice.createdAt), dueDate: invoice.dueDate,
     periodStart: period?.periodStart, periodEnd: period?.periodEnd, usageDays: period?.usageDays,
     dailyRateUsd: period?.dailyRateUsd, notes: invoice.notes,

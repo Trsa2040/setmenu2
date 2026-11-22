@@ -8,6 +8,11 @@
 import type { AdInvoiceStatus } from "./adInvoiceStatus";
 
 export interface UpdateSubscriptionInvoiceRequest {
+  /**
+   * Final amount confirmed by the admin before marking paid
+   * @minimum 0
+   */
+  expectedAmount?: number;
   status: AdInvoiceStatus;
   notes?: string;
   /** Timestamp of payment. Defaults to now when status=paid and omitted. */

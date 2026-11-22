@@ -10,8 +10,9 @@ export async function logAudit(
     targetName?: string;
     details?: string;
   } = {},
+  executor: Pick<typeof db, "insert"> = db,
 ): Promise<void> {
-  await db.insert(adminAuditLogTable).values({
+  await executor.insert(adminAuditLogTable).values({
     adminId: req.session.adminAccountId ?? null,
     adminName: req.session.adminName ?? "النظام",
     adminRole: req.session.adminRole ?? "system",

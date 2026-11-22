@@ -3363,6 +3363,15 @@ export const ListAdInvoicesResponseItem = zod.object({
   ownerEmail: zod.string().nullish(),
   ownerPhone: zod.string().nullish(),
   amount: zod.number(),
+  discount: zod
+    .object({
+      method: zod.enum(["fixed", "percentage"]),
+      value: zod.number(),
+      subtotal: zod.number(),
+      deducted: zod.number(),
+      total: zod.number(),
+    })
+    .optional(),
   status: zod
     .enum(["pending", "paid", "cancelled", "overdue"])
     .describe(
@@ -3384,6 +3393,38 @@ export const CreateAdInvoiceBody = zod.object({
   amount: zod.number(),
   dueDate: zod.coerce.date(),
   notes: zod.string().optional(),
+});
+
+/**
+ * @summary Set, replace, or remove an unpaid invoice discount (Super Admin only)
+ */
+export const UpdateAdminInvoiceDiscountParams = zod.object({
+  invoiceType: zod.enum(["ad", "subscription"]),
+  invoiceId: zod.coerce.number(),
+});
+
+export const updateAdminInvoiceDiscountBodyValueMin = 0;
+
+export const UpdateAdminInvoiceDiscountBody = zod.object({
+  method: zod.enum(["fixed", "percentage", "remove"]),
+  value: zod
+    .number()
+    .min(updateAdminInvoiceDiscountBodyValueMin)
+    .optional()
+    .describe("USD or percentage"),
+});
+
+export const UpdateAdminInvoiceDiscountResponse = zod.object({
+  amount: zod.number(),
+  discount: zod
+    .object({
+      method: zod.enum(["fixed", "percentage"]),
+      value: zod.number(),
+      subtotal: zod.number(),
+      deducted: zod.number(),
+      total: zod.number(),
+    })
+    .optional(),
 });
 
 /**
@@ -3435,6 +3476,8 @@ export const UpdateAdInvoiceParams = zod.object({
   invoiceId: zod.coerce.number(),
 });
 
+export const updateAdInvoiceBodyExpectedAmountMin = 0;
+
 export const UpdateAdInvoiceBody = zod.object({
   status: zod
     .enum(["pending", "paid", "cancelled", "overdue"])
@@ -3442,6 +3485,11 @@ export const UpdateAdInvoiceBody = zod.object({
       "overdue is a virtual status (pending invoices past their due date) supported in filter queries only",
     ),
   notes: zod.string().optional(),
+  expectedAmount: zod
+    .number()
+    .min(updateAdInvoiceBodyExpectedAmountMin)
+    .optional()
+    .describe("Final amount confirmed by the admin before marking paid"),
 });
 
 export const UpdateAdInvoiceResponse = zod.object({
@@ -3455,6 +3503,15 @@ export const UpdateAdInvoiceResponse = zod.object({
   ownerEmail: zod.string().nullish(),
   ownerPhone: zod.string().nullish(),
   amount: zod.number(),
+  discount: zod
+    .object({
+      method: zod.enum(["fixed", "percentage"]),
+      value: zod.number(),
+      subtotal: zod.number(),
+      deducted: zod.number(),
+      total: zod.number(),
+    })
+    .optional(),
   status: zod
     .enum(["pending", "paid", "cancelled", "overdue"])
     .describe(
@@ -3553,6 +3610,15 @@ export const ListSubscriptionInvoicesResponseItem = zod.object({
   ownerEmail: zod.string().nullable(),
   ownerPhone: zod.string().nullish(),
   amount: zod.number(),
+  discount: zod
+    .object({
+      method: zod.enum(["fixed", "percentage"]),
+      value: zod.number(),
+      subtotal: zod.number(),
+      deducted: zod.number(),
+      total: zod.number(),
+    })
+    .optional(),
   status: zod
     .enum(["pending", "paid", "cancelled", "overdue"])
     .describe(
@@ -3595,7 +3661,14 @@ export const UpdateSubscriptionInvoiceParams = zod.object({
   invoiceId: zod.coerce.number(),
 });
 
+export const updateSubscriptionInvoiceBodyExpectedAmountMin = 0;
+
 export const UpdateSubscriptionInvoiceBody = zod.object({
+  expectedAmount: zod
+    .number()
+    .min(updateSubscriptionInvoiceBodyExpectedAmountMin)
+    .optional()
+    .describe("Final amount confirmed by the admin before marking paid"),
   status: zod
     .enum(["pending", "paid", "cancelled", "overdue"])
     .describe(
@@ -3627,6 +3700,15 @@ export const UpdateSubscriptionInvoiceResponse = zod.object({
   ownerEmail: zod.string().nullable(),
   ownerPhone: zod.string().nullish(),
   amount: zod.number(),
+  discount: zod
+    .object({
+      method: zod.enum(["fixed", "percentage"]),
+      value: zod.number(),
+      subtotal: zod.number(),
+      deducted: zod.number(),
+      total: zod.number(),
+    })
+    .optional(),
   status: zod
     .enum(["pending", "paid", "cancelled", "overdue"])
     .describe(
@@ -5790,6 +5872,15 @@ export const ListOwnerInvoicesResponseItem = zod.object({
   restaurantId: zod.number(),
   restaurantName: zod.string(),
   amount: zod.number(),
+  discount: zod
+    .object({
+      method: zod.enum(["fixed", "percentage"]),
+      value: zod.number(),
+      subtotal: zod.number(),
+      deducted: zod.number(),
+      total: zod.number(),
+    })
+    .optional(),
   status: zod.string(),
   dueDate: zod.string(),
   paidAt: zod.coerce.date().nullish(),

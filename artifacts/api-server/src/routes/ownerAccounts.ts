@@ -7,6 +7,7 @@ import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
 import { isManagedPrivateObjectPath } from "../lib/uploadValidation";
 import { latestRegistrationAgreementId, pendingOwnerRegistration } from "../lib/pendingOwnerRegistration";
+import { effectiveInvoiceAmount } from "../lib/invoice-discounts";
 
 const router = Router();
 const superAdminOnly = requireAdmin(["super_admin"]);
@@ -14,7 +15,7 @@ const superAdminOnly = requireAdmin(["super_admin"]);
 // Keep this as a Drizzle-built fragment so table names remain correct when the
 // database schema is namespaced/prefixed.
 const paidOwnerRevenue = sql<number>`COALESCE((
-  SELECT SUM(${subscriptionInvoicesTable.amount})
+  SELECT SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)})
   FROM ${subscriptionInvoicesTable}
   INNER JOIN ${restaurantsTable}
     ON ${restaurantsTable.id} = ${subscriptionInvoicesTable.restaurantId}
@@ -271,7 +272,8 @@ router.get(
           .select({
             id: subscriptionInvoicesTable.id,
             restaurantId: subscriptionInvoicesTable.restaurantId,
-            amount: subscriptionInvoicesTable.amount,
+            amount: effectiveInvoiceAmount(subscriptionInvoicesTable),
+            discount: subscriptionInvoicesTable.discount,
             status: subscriptionInvoicesTable.status,
             dueDate: subscriptionInvoicesTable.dueDate,
             paidAt: subscriptionInvoicesTable.paidAt,
@@ -284,7 +286,7 @@ router.get(
       : [];
 
     const paidRevRows = restaurantIds.length > 0
-      ? await db.select({ total: sql<string>`COALESCE(SUM(${subscriptionInvoicesTable.amount}), 0)` })
+      ? await db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)` })
           .from(subscriptionInvoicesTable)
           .where(and(inArray(subscriptionInvoicesTable.restaurantId, restaurantIds), eq(subscriptionInvoicesTable.status, "paid")))
       : [{ total: "0" }];

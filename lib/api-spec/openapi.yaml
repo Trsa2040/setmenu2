@@ -1510,6 +1510,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdInvoiceWithDetails"
+  /admin/invoices/{invoiceType}/{invoiceId}/discount:
+    patch:
+      operationId: updateAdminInvoiceDiscount
+      tags: [admin]
+      summary: Set, replace, or remove an unpaid invoice discount (Super Admin only)
+      parameters:
+        - in: path
+          name: invoiceType
+          required: true
+          schema: { type: string, enum: [ad, subscription] }
+        - $ref: "#/components/parameters/InvoiceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceDiscountUpdate"
+      responses:
+        "200":
+          description: The resulting invoice amount and discount breakdown
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceDiscountResult"
+        "400":
+          description: Invalid discount
+        "403":
+          description: Super Admin access required
+        "404":
+          description: Invoice not found
+        "409":
+          description: Invoice is no longer pending
+        "429":
+          description: Too many requests
   /admin/export/restaurants:
     get:
       operationId: exportAdminRestaurants
@@ -3889,6 +3923,27 @@ components:
           $ref: "#/components/schemas/AdStatus"
         isActive:
           type: boolean
+    InvoiceDiscount:
+      type: object
+      required: [method, value, subtotal, deducted, total]
+      properties:
+        method: { type: string, enum: [fixed, percentage] }
+        value: { type: number }
+        subtotal: { type: number }
+        deducted: { type: number }
+        total: { type: number }
+    InvoiceDiscountUpdate:
+      type: object
+      required: [method]
+      properties:
+        method: { type: string, enum: [fixed, percentage, remove] }
+        value: { type: number, minimum: 0, description: USD or percentage, with at most two decimal places; omit to remove }
+    InvoiceDiscountResult:
+      type: object
+      required: [amount]
+      properties:
+        amount: { type: number }
+        discount: { $ref: "#/components/schemas/InvoiceDiscount" }
     AdInvoiceWithDetails:
       type: object
       properties:
@@ -3915,7 +3970,8 @@ components:
           type: string
           nullable: true
         amount:
-          type: integer
+          type: number
+        discount: { $ref: "#/components/schemas/InvoiceDiscount" }
         status:
           $ref: "#/components/schemas/AdInvoiceStatus"
         dueDate:
@@ -3953,6 +4009,7 @@ components:
           $ref: "#/components/schemas/AdInvoiceStatus"
         notes:
           type: string
+        expectedAmount: { type: number, minimum: 0, description: Final amount confirmed by the admin before marking paid }
       required: [status]
     SubscriptionInvoiceWithDetails:
       type: object
@@ -3980,7 +4037,8 @@ components:
           type: string
           nullable: true
         amount:
-          type: integer
+          type: number
+        discount: { $ref: "#/components/schemas/InvoiceDiscount" }
         status:
           $ref: "#/components/schemas/AdInvoiceStatus"
         dueDate:
@@ -4023,6 +4081,7 @@ components:
     UpdateSubscriptionInvoiceRequest:
       type: object
       properties:
+        expectedAmount: { type: number, minimum: 0, description: Final amount confirmed by the admin before marking paid }
         status:
           $ref: "#/components/schemas/AdInvoiceStatus"
         notes:
@@ -5656,7 +5715,8 @@ components:
         restaurantName:
           type: string
         amount:
-          type: integer
+          type: number
+        discount: { $ref: "#/components/schemas/InvoiceDiscount" }
         status:
           type: string
         dueDate:
