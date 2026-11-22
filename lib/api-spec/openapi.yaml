@@ -1514,7 +1514,7 @@ paths:
     get:
       operationId: exportAdminRestaurants
       tags: [admin]
-      summary: Export all active restaurants as CSV (super_admin only)
+      summary: Export venues as an Excel-compatible UTF-8 CSV (super_admin only)
       parameters:
         - in: query
           name: cityId
@@ -1528,9 +1528,39 @@ paths:
           name: kind
           schema: { type: string, enum: [restaurant, cafe, both] }
           description: Filter by restaurant kind
+        - in: query
+          name: subscriptionStatus
+          schema: { $ref: "#/components/schemas/SubscriptionStatus" }
+        - in: query
+          name: search
+          schema: { type: string }
+          description: Search by venue name in either language or venue email
+        - in: query
+          name: createdFrom
+          schema: { type: string, format: date }
+        - in: query
+          name: createdTo
+          schema: { type: string, format: date }
+        - in: query
+          name: minRating
+          schema: { type: number }
+        - in: query
+          name: maxRating
+          schema: { type: number }
       responses:
         "200":
-          description: CSV file download (up to 10,000 rows)
+          description: UTF-8 CSV with BOM and separate saved language columns (up to 10,000 rows)
+          content:
+            text/csv:
+              schema: { type: string }
+  /admin/export/owners:
+    get:
+      operationId: exportAdminOwners
+      tags: [admin]
+      summary: Export owner accounts as an Excel-compatible UTF-8 CSV (super_admin only)
+      responses:
+        "200":
+          description: UTF-8 CSV with BOM (up to 10,000 rows). Restaurant count excludes archived venues; paid revenue covers subscription invoices in USD.
           content:
             text/csv:
               schema: { type: string }
@@ -1554,10 +1584,12 @@ paths:
           description: Filter invoices with dueDate up to and including this date
       responses:
         "200":
-          description: CSV file download (up to 5,000 rows per invoice type)
+          description: UTF-8 CSV with BOM, explicit USD currency and type-prefixed invoice numbers (up to 5,000 rows per invoice type)
           content:
             text/csv:
               schema: { type: string }
+        "400":
+          description: One or more due date filters are invalid
   /admin/ad-invoices/{invoiceId}:
     patch:
       operationId: updateAdInvoice

@@ -2339,6 +2339,15 @@ export type ExportAdminRestaurantsParams = {
    * Filter by restaurant kind
    */
   kind?: ExportAdminRestaurantsKind;
+  subscriptionStatus?: SubscriptionStatus;
+  /**
+   * Search by venue name in either language or venue email
+   */
+  search?: string;
+  createdFrom?: string;
+  createdTo?: string;
+  minRating?: number;
+  maxRating?: number;
 };
 
 export type ExportAdminRestaurantsKind =

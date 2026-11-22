@@ -3387,7 +3387,7 @@ export const CreateAdInvoiceBody = zod.object({
 });
 
 /**
- * @summary Export all active restaurants as CSV (super_admin only)
+ * @summary Export venues as an Excel-compatible UTF-8 CSV (super_admin only)
  */
 export const ExportAdminRestaurantsQueryParams = zod.object({
   cityId: zod.coerce.number().optional().describe("Filter by city"),
@@ -3399,6 +3399,15 @@ export const ExportAdminRestaurantsQueryParams = zod.object({
     .enum(["restaurant", "cafe", "both"])
     .optional()
     .describe("Filter by restaurant kind"),
+  subscriptionStatus: zod.enum(["active", "expired", "inactive"]).optional(),
+  search: zod.coerce
+    .string()
+    .optional()
+    .describe("Search by venue name in either language or venue email"),
+  createdFrom: zod.date().optional(),
+  createdTo: zod.date().optional(),
+  minRating: zod.coerce.number().optional(),
+  maxRating: zod.coerce.number().optional(),
 });
 
 /**

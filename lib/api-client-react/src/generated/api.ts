@@ -5854,7 +5854,7 @@ export const useCreateAdInvoice = <
 };
 
 /**
- * @summary Export all active restaurants as CSV (super_admin only)
+ * @summary Export venues as an Excel-compatible UTF-8 CSV (super_admin only)
  */
 export const getExportAdminRestaurantsUrl = (
   params?: ExportAdminRestaurantsParams,
@@ -5930,7 +5930,7 @@ export type ExportAdminRestaurantsQueryResult = NonNullable<
 export type ExportAdminRestaurantsQueryError = ErrorType<unknown>;
 
 /**
- * @summary Export all active restaurants as CSV (super_admin only)
+ * @summary Export venues as an Excel-compatible UTF-8 CSV (super_admin only)
  */
 
 export function useExportAdminRestaurants<
@@ -5948,6 +5948,81 @@ export function useExportAdminRestaurants<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getExportAdminRestaurantsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Export owner accounts as an Excel-compatible UTF-8 CSV (super_admin only)
+ */
+export const getExportAdminOwnersUrl = () => {
+  return `/api/admin/export/owners`;
+};
+
+export const exportAdminOwners = async (
+  options?: RequestInit,
+): Promise<string> => {
+  return customFetch<string>(getExportAdminOwnersUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getExportAdminOwnersQueryKey = () => {
+  return [`/api/admin/export/owners`] as const;
+};
+
+export const getExportAdminOwnersQueryOptions = <
+  TData = Awaited<ReturnType<typeof exportAdminOwners>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof exportAdminOwners>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getExportAdminOwnersQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof exportAdminOwners>>
+  > = ({ signal }) => exportAdminOwners({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof exportAdminOwners>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ExportAdminOwnersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof exportAdminOwners>>
+>;
+export type ExportAdminOwnersQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Export owner accounts as an Excel-compatible UTF-8 CSV (super_admin only)
+ */
+
+export function useExportAdminOwners<
+  TData = Awaited<ReturnType<typeof exportAdminOwners>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof exportAdminOwners>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getExportAdminOwnersQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -5995,7 +6070,7 @@ export const getExportAdminInvoicesQueryKey = (
 
 export const getExportAdminInvoicesQueryOptions = <
   TData = Awaited<ReturnType<typeof exportAdminInvoices>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params?: ExportAdminInvoicesParams,
   options?: {
@@ -6027,7 +6102,7 @@ export const getExportAdminInvoicesQueryOptions = <
 export type ExportAdminInvoicesQueryResult = NonNullable<
   Awaited<ReturnType<typeof exportAdminInvoices>>
 >;
-export type ExportAdminInvoicesQueryError = ErrorType<unknown>;
+export type ExportAdminInvoicesQueryError = ErrorType<void>;
 
 /**
  * @summary Export subscription and ad invoices as a merged CSV (super_admin / finance_manager only)
@@ -6035,7 +6110,7 @@ export type ExportAdminInvoicesQueryError = ErrorType<unknown>;
 
 export function useExportAdminInvoices<
   TData = Awaited<ReturnType<typeof exportAdminInvoices>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
 >(
   params?: ExportAdminInvoicesParams,
   options?: {

@@ -57,6 +57,7 @@ import {
   RegistrationAgreementHistoryConflictError,
 } from "../lib/registrationAgreementHistory";
 import { sendOwnerRegistrationDecisionEmail } from "../lib/ownerRegistrationDecisionEmail";
+import { adminCsv, sendAdminCsv } from "../lib/admin-csv";
 
 function lastOfCurrentMonth(): string {
   const d = new Date();
@@ -2297,7 +2298,7 @@ router.get("/admin/export/restaurants", requireAdmin(["super_admin"]), async (re
   if (filterApproval) exportConditions.push(eq(restaurantsTable.approvalStatus, filterApproval as "draft" | "pending" | "approved" | "rejected" | "hidden"));
   if (filterKind) exportConditions.push(eq(restaurantsTable.kind, filterKind));
   if (filterSubStatus) exportConditions.push(eq(restaurantsTable.subscriptionStatus, filterSubStatus as "active" | "expired" | "inactive"));
-  if (filterSearch) { const fq = `%${filterSearch.replace(/[\\%_]/g, "\\$&")}%`; exportConditions.push(sql`(${restaurantsTable.name} ilike ${fq} ESCAPE '\\' OR ${restaurantsTable.email} ilike ${fq} ESCAPE '\\')`); }
+  if (filterSearch) { const fq = `%${filterSearch.replace(/[\\%_]/g, "\\$&")}%`; exportConditions.push(sql`(${restaurantsTable.name} ilike ${fq} ESCAPE '\\' OR ${restaurantsTable.nameEn} ilike ${fq} ESCAPE '\\' OR ${restaurantsTable.email} ilike ${fq} ESCAPE '\\')`); }
   const filterCreatedFrom = typeof req.query.createdFrom === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.createdFrom) ? req.query.createdFrom : null;
   const filterCreatedTo   = typeof req.query.createdTo   === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.createdTo)   ? req.query.createdTo   : null;
   if (filterCreatedFrom) exportConditions.push(sql`DATE(${restaurantsTable.createdAt}) >= ${filterCreatedFrom}::date`);
@@ -2312,11 +2313,13 @@ router.get("/admin/export/restaurants", requireAdmin(["super_admin"]), async (re
     .select({
       id: restaurantsTable.id,
       name: restaurantsTable.name,
+      nameEn: restaurantsTable.nameEn,
       email: restaurantsTable.email,
       kind: restaurantsTable.kind,
       cityId: restaurantsTable.cityId,
       cityNameAr: citiesTable.nameAr,
       cityNameEn: citiesTable.nameEn,
+      cityEn: restaurantsTable.cityEn,
       phone: restaurantsTable.phone,
       approvalStatus: restaurantsTable.approvalStatus,
       subscriptionStatus: restaurantsTable.subscriptionStatus,
@@ -2325,6 +2328,7 @@ router.get("/admin/export/restaurants", requireAdmin(["super_admin"]), async (re
       rating: restaurantsTable.rating,
       ratingCount: restaurantsTable.ratingCount,
       cuisineType: restaurantsTable.cuisineType,
+      cuisineTypeEn: restaurantsTable.cuisineTypeEn,
       commercialRegNumber: restaurantsTable.commercialRegNumber,
       shopLicenseImageUrl: restaurantsTable.shopLicenseImageUrl,
       rejectionReason: restaurantsTable.rejectionReason,
@@ -2344,16 +2348,12 @@ router.get("/admin/export/restaurants", requireAdmin(["super_admin"]), async (re
     .orderBy(asc(restaurantsTable.id))
     .limit(10000);
 
-  const headers = ["id", "name", "email", "kind", "cityId", "cityNameAr", "cityNameEn", "phone", "approvalStatus", "subscriptionStatus", "subscriptionEndsAt", "requiresReApproval", "rating", "ratingCount", "cuisineType", "commercialRegNumber", "shopLicenseImageUrl", "rejectionReason", "adminNotes", "latitude", "longitude", "googleMapsUrl", "createdAt", "ownerName", "ownerEmail", "ownerPhone"];
-  const escape = (v: unknown) => {
-    const s = v == null ? "" : String(v instanceof Date ? v.toISOString() : v);
-    return `"${s.replace(/"/g, '""')}"`;
-  };
-  const csv = [headers.join(","), ...rows.map((r) => headers.map((h) => escape((r as Record<string, unknown>)[h])).join(","))].join("\n");
-
-  res.setHeader("Content-Type", "text/csv; charset=utf-8");
-  res.setHeader("Content-Disposition", `attachment; filename="restaurants-${new Date().toISOString().slice(0, 10)}.csv"`);
-  res.send(csv);
+  const headers = ["id", "name", "email", "kind", "cityId", "cityNameAr", "cityNameEn", "phone", "approvalStatus", "subscriptionStatus", "subscriptionEndsAt", "requiresReApproval", "rating", "ratingCount", "cuisineType", "commercialRegNumber", "shopLicenseImageUrl", "rejectionReason", "adminNotes", "latitude", "longitude", "googleMapsUrl", "createdAt", "ownerName", "ownerEmail", "ownerPhone", "nameEn", "cuisineTypeEn", "cityEn"] as const;
+  sendAdminCsv(res, "restaurants", adminCsv(headers, rows, {
+    identifiers: ["phone", "commercialRegNumber", "ownerPhone"],
+    numeric: ["rating", "latitude", "longitude"],
+    verbatim: ["email", "ownerEmail", "shopLicenseImageUrl", "googleMapsUrl"],
+  }));
 });
 
 /* ── Paginated subscription invoice list ── */
@@ -2769,9 +2769,15 @@ router.get("/admin/export/owners", requireAdmin(["super_admin"]), async (req, re
       name: ownerAccountsTable.name,
       email: ownerAccountsTable.email,
       phone: ownerAccountsTable.phone,
+      commercialRegNumber: ownerAccountsTable.commercialRegNumber,
       isActive: ownerAccountsTable.isActive,
-      restaurantCount: sql<number>`COUNT(DISTINCT ${restaurantsTable.id})`,
-      totalRevenuePaid: sql<string>`COALESCE((SELECT SUM(si.amount) FROM subscription_invoices si INNER JOIN restaurants r2 ON r2.id = si.restaurant_id WHERE r2.owner_account_id = ${ownerAccountsTable.id} AND si.status = 'paid'), 0)`,
+      restaurantCount: count(restaurantsTable.id),
+      totalRevenuePaid: sql<string>`COALESCE((
+        SELECT SUM(${subscriptionInvoicesTable.amount})
+        FROM ${subscriptionInvoicesTable}
+        INNER JOIN ${restaurantsTable} ON ${restaurantsTable.id} = ${subscriptionInvoicesTable.restaurantId}
+        WHERE ${restaurantsTable.ownerAccountId} = ${ownerAccountsTable.id} AND ${subscriptionInvoicesTable.status} = 'paid'
+      ), 0)`,
       createdAt: ownerAccountsTable.createdAt,
     })
     .from(ownerAccountsTable)
@@ -2779,12 +2785,12 @@ router.get("/admin/export/owners", requireAdmin(["super_admin"]), async (req, re
     .groupBy(ownerAccountsTable.id)
     .orderBy(desc(ownerAccountsTable.id))
     .limit(10_000);
-  const escape = (v: unknown) => { const s = v == null ? "" : String(v); return `"${s.replace(/"/g, '""')}"`; };
-  const headers = ["id", "name", "email", "phone", "isActive", "restaurantCount", "totalRevenuePaid", "createdAt"];
-  const csv = [headers.join(","), ...rows.map((r) => headers.map((h) => escape((r as Record<string, unknown>)[h])).join(","))].join("\n");
-  res.setHeader("Content-Type", "text/csv; charset=utf-8");
-  res.setHeader("Content-Disposition", `attachment; filename="owners-${new Date().toISOString().slice(0, 10)}.csv"`);
-  res.send("\uFEFF" + csv);
+  const headers = ["id", "name", "email", "phone", "isActive", "restaurantCount", "totalRevenuePaid", "createdAt", "commercialRegNumber"] as const;
+  sendAdminCsv(res, "owners", adminCsv(headers, rows, {
+    identifiers: ["phone", "commercialRegNumber"],
+    numeric: ["totalRevenuePaid"],
+    verbatim: ["email"],
+  }));
 });
 
 router.get("/admin/export/invoices", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
@@ -2794,7 +2800,8 @@ router.get("/admin/export/invoices", requireAdmin(["super_admin", "finance_manag
   const filterStatusRaw = typeof req.query.status === "string" ? req.query.status.trim() : null;
   const filterStatus = filterStatusRaw && ["pending", "paid", "cancelled"].includes(filterStatusRaw) ? filterStatusRaw as "pending" | "paid" | "cancelled" : null;
   const filterOverdue = filterStatusRaw === "overdue";
-  const isValidDateExp = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
+  const isValidDateExp = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !s.startsWith("0000")
+    && Number.isFinite(Date.parse(s)) && toDateOnly(new Date(s)) === s;
   const rawDateFromExp = typeof req.query.dateFrom === "string" ? req.query.dateFrom.trim() : "";
   const rawDateToExp   = typeof req.query.dateTo   === "string" ? req.query.dateTo.trim()   : "";
   if (rawDateFromExp && !isValidDateExp(rawDateFromExp)) { res.status(400).json({ error: "dateFrom يجب أن يكون بصيغة YYYY-MM-DD" }); return; }
@@ -2817,10 +2824,11 @@ router.get("/admin/export/invoices", requireAdmin(["super_admin", "finance_manag
 
   const [subRows, adRows] = await Promise.all([
     db.select({
-      type: sql<string>`'subscription'`,
+      type: sql<"subscription">`'subscription'`,
       id: subscriptionInvoicesTable.id,
       restaurantId: subscriptionInvoicesTable.restaurantId,
       restaurantName: restaurantsTable.name,
+      restaurantNameEn: restaurantsTable.nameEn,
       ownerName: ownerAccountsTable.name,
       ownerEmail: ownerAccountsTable.email,
       amount: subscriptionInvoicesTable.amount,
@@ -2837,10 +2845,11 @@ router.get("/admin/export/invoices", requireAdmin(["super_admin", "finance_manag
     .orderBy(desc(subscriptionInvoicesTable.createdAt))
     .limit(5000),
     db.select({
-      type: sql<string>`'ad'`,
+      type: sql<"ad">`'ad'`,
       id: adInvoicesTable.id,
       restaurantId: adInvoicesTable.restaurantId,
       restaurantName: restaurantsTable.name,
+      restaurantNameEn: restaurantsTable.nameEn,
       ownerName: ownerAccountsTable.name,
       ownerEmail: ownerAccountsTable.email,
       amount: adInvoicesTable.amount,
@@ -2864,16 +2873,12 @@ router.get("/admin/export/invoices", requireAdmin(["super_admin", "finance_manag
     return bT - aT;
   });
 
-  const headers = ["type", "id", "restaurantId", "restaurantName", "ownerName", "ownerEmail", "amount", "status", "dueDate", "paidAt", "notes", "createdAt"];
-  const escape = (v: unknown) => {
-    const s = v == null ? "" : String(v instanceof Date ? v.toISOString() : v);
-    return `"${s.replace(/"/g, '""')}"`;
-  };
-  const csv = [headers.join(","), ...rows.map((r) => headers.map((h) => escape((r as Record<string, unknown>)[h])).join(","))].join("\n");
-
-  res.setHeader("Content-Type", "text/csv; charset=utf-8");
-  res.setHeader("Content-Disposition", `attachment; filename="invoices-${new Date().toISOString().slice(0, 10)}.csv"`);
-  res.send(csv);
+  const headers = ["type", "id", "restaurantId", "restaurantName", "ownerName", "ownerEmail", "amount", "status", "dueDate", "paidAt", "notes", "createdAt", "invoiceNumber", "currency", "restaurantNameEn"] as const;
+  sendAdminCsv(res, "invoices", adminCsv(headers, rows.map((row) => ({
+    ...row,
+    invoiceNumber: `SM-${row.type === "subscription" ? "SUB" : "AD"}-${String(row.id).padStart(6, "0")}`,
+    currency: "USD",
+  })), { verbatim: ["ownerEmail"] }));
 });
 
 /* ── City management ── */

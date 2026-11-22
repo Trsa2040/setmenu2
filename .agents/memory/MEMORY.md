@@ -41,3 +41,4 @@
 - [Vendor support knowledge](vendor-support-knowledge.md) — self-learning means fresh owner-scoped retrieval, not training; preserve free subscriptions and private-document boundaries.
 - [Visitor preferences placement](visitor-preferences-placement.md) — language and currency selectors belong on the visitor homepage only, not individual venue pages.
 - [Owner profile review](owner-profile-review-policy.md) — stage core account edits for Super Admin review; protect approved identity and ad invoice history.
+- [Admin CSV spreadsheet compatibility](admin-csv-spreadsheet-compatibility.md) — keep download bytes intact, and distinguish numbers from identifiers and formula-like text.
