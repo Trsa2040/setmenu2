@@ -5,11 +5,13 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { InvoiceDiscount } from "./invoiceDiscount";
 
 export interface AdminOwnerAccountDetailInvoice {
   id: number;
   restaurantId: number;
   amount: number;
+  discount?: InvoiceDiscount;
   status: string;
   dueDate: string;
   paidAt?: string | null;

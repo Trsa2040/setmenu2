@@ -5595,7 +5595,7 @@ components:
           default: 0
           description: Subscriptions that expired (status=expired, endDate this month) during the current calendar month
         pendingSubscriptionRevenue:
-          type: integer
+          type: number
           default: 0
           description: Sum of all pending (unpaid) subscription invoice amounts in USD
         todayEvents:
@@ -6132,6 +6132,7 @@ components:
           type: integer
         amount:
           type: number
+        discount: { $ref: "#/components/schemas/InvoiceDiscount" }
         status:
           type: string
         dueDate:

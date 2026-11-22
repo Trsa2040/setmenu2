@@ -3862,6 +3862,15 @@ export const GetAdminOwnerAccountResponse = zod
           id: zod.number(),
           restaurantId: zod.number(),
           amount: zod.number(),
+          discount: zod
+            .object({
+              method: zod.enum(["fixed", "percentage"]),
+              value: zod.number(),
+              subtotal: zod.number(),
+              deducted: zod.number(),
+              total: zod.number(),
+            })
+            .optional(),
           status: zod.string(),
           dueDate: zod.string(),
           paidAt: zod.string().nullish(),

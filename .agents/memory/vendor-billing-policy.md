@@ -3,11 +3,11 @@ name: Vendor usage billing
 description: Subscriptions are free; automatic mode and historical invoice preservation.
 ---
 
-Subscriptions are free, with no daily or monthly fees and no new subscription invoices. Automatic subscription continues until stopped; custom-day subscriptions are a separate explicit duration choice, not a paid package.
+The user confirmed the replacement policy: standard activation is $10 USD per day of actual use, billed on the first of the next month. Only Super Admin may explicitly grant free activation. Automatic subscriptions continue until stopped; custom-day subscriptions are a separate duration choice.
 
-**Why:** After learning that the old policy charged USD 10/day, the user explicitly said “انا اريده بدون رسوم اريده مجاني”. This overrides the earlier paid usage-billing request.
+**Why:** The user replaced the previous always-free policy with standard usage billing and a controlled free exception. Existing subscribers must not be charged retroactively.
 
-**How to apply:** Enforce free subscriptions in the server, not just displayed prices. Never generate new subscription invoices from activation, registration, approval, maintenance, or manual invoice endpoints. Suppress charges from older sessions even if their saved rates were nonzero. Preserve already-issued invoice amounts and history. Advertising fees are a separate product and were not included in this request.
+**How to apply:** Enforce mode and rate on the server. Preserve the zero-rate terms of already-active sessions and already-issued invoices. Do not assume new paid billing is live until its implementation has shipped. Advertising fees are separate.
 
 The default vendor subscription selector must literally display “تلقائي” / “Automatic”, not a numeric spinner with an assumed 30 or 1. Custom-day inputs and all billing numbers use Western digits 0–9 in both languages.
 

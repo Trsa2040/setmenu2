@@ -34,7 +34,7 @@
 - [Currency semantics](admin-currency-semantics.md) — vendor menu/package prices retain selected currency; legacy prices and billing stay USD; switching display must not rewrite stored values.
 - [Country-city hierarchy](country-city-hierarchy.md) — every city belongs to a country; legacy cities were assigned to Saudi Arabia when the relationship was introduced.
 - [Owner deletion policy](owner-deletion-policy.md) — confirmed archiving is separate from email-gated review; never require approving an unverified registration to delete it.
-- [Vendor billing policy](vendor-billing-policy.md) — subscriptions are free with no new subscription invoices; automatic mode remains explicit and historical invoices are preserved.
+- [Vendor billing policy](vendor-billing-policy.md) — confirmed $10/day standard activation, explicit Super Admin free activation, no retroactive charges for existing sessions.
 - [Advertisement expiration](advertisement-expiration.md) — end days are inclusive in Riyadh; derive expiry on every read and require new dates plus review to renew.
 - [Arabic invoice PDFs](arabic-invoice-pdf.md) — verify shaping visually; do not force RTL after jsPDF Arabic processing.
 - [Central admin priorities](admin-dashboard-priorities.md) — operational review comes before finance; preserve secondary capabilities and use Western digits/Gregorian dates.
@@ -42,3 +42,4 @@
 - [Visitor preferences placement](visitor-preferences-placement.md) — language and currency selectors belong on the visitor homepage only, not individual venue pages.
 - [Owner profile review](owner-profile-review-policy.md) — stage core account edits for Super Admin review; protect approved identity and ad invoice history.
 - [Admin CSV spreadsheet compatibility](admin-csv-spreadsheet-compatibility.md) — keep download bytes intact, and distinguish numbers from identifiers and formula-like text.
+- [Invoice discount accounting](invoice-discount-accounting.md) — retain original subtotals, use final totals in every financial read, and confirm the current total at settlement.

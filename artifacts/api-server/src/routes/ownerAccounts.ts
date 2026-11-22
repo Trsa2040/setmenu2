@@ -301,6 +301,7 @@ router.get(
       })),
       invoices: invoices.map((inv) => ({
         ...inv,
+        discount: inv.discount ?? undefined,
         dueDate: (inv.dueDate as unknown) instanceof Date ? (inv.dueDate as unknown as Date).toISOString() : inv.dueDate,
         paidAt: inv.paidAt && (inv.paidAt as unknown) instanceof Date ? (inv.paidAt as unknown as Date).toISOString() : inv.paidAt,
         createdAt: (inv.createdAt as unknown) instanceof Date ? (inv.createdAt as unknown as Date).toISOString() : inv.createdAt,

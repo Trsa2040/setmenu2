@@ -38,6 +38,7 @@ import adsRouter from "../routes/ads";
 import invoicePdfRouter from "../routes/owner-invoice-pdf";
 import { invoiceAdText, invoiceNote } from "../lib/invoice-language";
 import { addDays, businessDate } from "../lib/billing-calendar";
+import { ensureInvoiceDiscountSchema } from "../lib/invoice-discounts";
 
 let server: Server;
 let base: string;
@@ -78,6 +79,7 @@ beforeAll(async () => {
   await state.connection.query(`INSERT INTO set_menu_ad_invoices(id,ad_id,restaurant_id,amount,status,due_date)
     VALUES (201,101,10,10,'paid','2026-12-01'),(202,101,10,5,'pending','2026-12-01')`);
   state.database = drizzle(state.connection);
+  await ensureInvoiceDiscountSchema();
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {

@@ -2037,6 +2037,7 @@ export interface AdminOwnerAccountDetailInvoice {
   id: number;
   restaurantId: number;
   amount: number;
+  discount?: InvoiceDiscount;
   status: string;
   dueDate: string;
   paidAt?: string | null;

@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/lib/i18n";
 import { vendorDate } from "@/lib/vendor-format";
 import { branchName, localized, noTranslate, type LocalizableBranch } from "@/lib/branch-locale";
+import { invoiceTotalLines } from "@/components/invoice-discount";
 import {
   pick, parseDays, sanitizeDaysInput, normalizeDigits, usd, invoiceStatus, STATUS_META, periodDays, fetchInvoicePdf, OWNER_INVOICE_PAGE_SIZE, type Lang,
 } from "@/lib/billing-format";
@@ -197,10 +198,11 @@ export function InvoicesCenter({ branches: allBranches, branchId, type }: { bran
   const branches = branchId ? allBranches.filter((b) => b.id === branchId) : allBranches;
   const [offset, setOffset] = useState(0);
   const [prefsBranch, setPrefsBranch] = useState<number>(branchId ?? branches[0]?.id ?? 0);
-  const [preview, setPreview] = useState<OwnerInvoiceItem | null>(null);
+  const [previewKey, setPreviewKey] = useState<string | null>(null);
   const params: ListOwnerInvoicesParams = { type, limit: OWNER_INVOICE_PAGE_SIZE, offset, branchId };
   const q = useListOwnerInvoices(params, { query: { queryKey: getListOwnerInvoicesQueryKey(params), ...FRESH } });
   const rows = q.data ?? [];
+  const preview = rows.find((invoice) => `${invoice.type}-${invoice.id}` === previewKey);
   const hasNext = rows.length === OWNER_INVOICE_PAGE_SIZE;
   const adsOnly = type === "ad";
 
@@ -249,7 +251,7 @@ export function InvoicesCenter({ branches: allBranches, branchId, type }: { bran
           </div>
         ) : (
           <div className="space-y-2">
-            {rows.map((inv) => <InvoiceRow key={`${inv.type}-${inv.id}`} inv={inv} onPreview={() => setPreview(inv)} />)}
+            {rows.map((inv) => <InvoiceRow key={`${inv.type}-${inv.id}`} inv={inv} onPreview={() => setPreviewKey(`${inv.type}-${inv.id}`)} />)}
           </div>
         )}
         {(offset > 0 || hasNext) && (
@@ -264,7 +266,7 @@ export function InvoicesCenter({ branches: allBranches, branchId, type }: { bran
           </div>
         )}
       </div>
-      {preview && <InvoicePreviewDialog inv={preview} onClose={() => setPreview(null)} />}
+      {preview && <InvoicePreviewDialog inv={preview} onClose={() => setPreviewKey(null)} />}
     </div>
   );
 }
@@ -355,7 +357,7 @@ function InvoicePreviewDialog({ inv, onClose }: { inv: OwnerInvoiceItem; onClose
       })
       .catch(() => alive && setState("error"));
     return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [inv.type, inv.id, lang, attempt]);
+  }, [inv.type, inv.id, inv.amount, inv.discount, lang, attempt]);
 
   const fileName = `${inv.invoiceNumber || `invoice-${inv.type}-${inv.id}`}.pdf`;
   const download = () => {
@@ -437,7 +439,8 @@ function ClassicInvoiceSheet({ inv }: { inv: OwnerInvoiceItem }) {
   const adDescription = isSub ? "" : invoiceAdCopy(inv.adDescription, inv.adDescriptionEn, lang);
   const note = lang === "en" ? inv.notesEn : inv.notesAr;
   const qty = isSub && days != null ? days : 1;
-  const unit = isSub && inv.dailyRateUsd != null ? inv.dailyRateUsd : inv.amount;
+  const subtotal = inv.discount?.subtotal ?? inv.amount;
+  const unit = isSub && inv.dailyRateUsd != null ? inv.dailyRateUsd : subtotal;
   const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
     <div className="flex justify-between gap-4 py-1"><span className="text-[#6b5d4f]">{k}</span><span className="font-bold text-end" dir="ltr" data-no-translate>{v}</span></div>
   );
@@ -491,16 +494,17 @@ function ClassicInvoiceSheet({ inv }: { inv: OwnerInvoiceItem }) {
               </td>
               <td className="py-3 text-center tabular-nums" dir="ltr">{qty}</td>
               <td className="py-3 text-end tabular-nums" dir="ltr">{usd(unit)}</td>
-              <td className="py-3 text-end tabular-nums font-bold" dir="ltr">{usd(inv.amount)}</td>
+              <td className="py-3 text-end tabular-nums font-bold" dir="ltr">{usd(subtotal)}</td>
             </tr>
           </tbody>
         </table>
         <div className="flex justify-end mt-4">
           <div className="w-full sm:w-64 text-sm">
-            <div className="flex justify-between border-t-2 border-[#2b2118] pt-2 text-base font-black">
-              <span>{pick(lang, "الإجمالي", "Total")}</span>
-              <span dir="ltr" className="tabular-nums" data-no-translate>{usd(inv.amount)}</span>
-            </div>
+            {invoiceTotalLines(inv.amount, inv.discount, lang).map(({ label, value }, i, lines) => (
+              <div key={label} className={cn("flex justify-between gap-3 py-1", i === lines.length - 1 && "border-t-2 border-[#2b2118] pt-2 text-base font-black")}>
+                <span>{label}</span><span dir="ltr" className="tabular-nums" data-no-translate>{value}</span>
+              </div>
+            ))}
           </div>
         </div>
         <footer className="mt-10 pt-4 border-t border-[#d9cbb5] flex items-center justify-between gap-3 text-xs text-[#6b5d4f]">

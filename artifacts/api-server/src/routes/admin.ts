@@ -2678,12 +2678,10 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
       details: `تغيير حالة فاتورة الاشتراك من "${inv.status}" إلى "${newStatus}"${newStatus === "paid" && restaurant?.subscriptionStatus !== "active" ? " — تم تفعيل الاشتراك" : ""}`,
     }),
     newStatus === "paid" && restaurant?.name
-      ? db.insert(branchMessagesTable).values({
-          restaurantId: inv.restaurantId,
-          subject: "تم استلام دفعة الاشتراك ✅",
-          body: `مرحباً،\n\nتم تسجيل سداد فاتورة الاشتراك لمنشأتك «${restaurant.name}» بنجاح.\n\nالمبلغ: ${invoiceAmount(updated).toFixed(2)} USD\nتاريخ السداد: ${paidAtValue?.slice(0, 10) ?? new Date().toISOString().slice(0, 10)}\n\nشكراً لثقتك بنا.`,
-          isRead: false,
-        })
+      ? db.execute(sql`INSERT INTO ${branchMessagesTable} (restaurant_id, subject, body, is_read)
+          VALUES (${inv.restaurantId}, ${"تمت تسوية فاتورة الاشتراك"},
+            ${`تم تسجيل تسوية فاتورة الاشتراك لمنشأتك «${restaurant.name}». المبلغ: ${invoiceAmount(updated).toFixed(2)} USD.`}, false)`)
+          .catch(err => req.log.error({ err, invoiceId }, "Could not send subscription invoice settlement notice"))
       : Promise.resolve(),
   ]);
 

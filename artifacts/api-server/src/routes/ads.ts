@@ -674,14 +674,13 @@ router.patch("/admin/ad-invoices/:invoiceId", requireAdmin(["super_admin", "ads_
 
   // Notify the restaurant owner when an ad invoice status changes
   if (body.data.status === "paid" || body.data.status === "cancelled") {
-    await db.insert(branchMessagesTable).values({
-      restaurantId: row.restaurantId,
-      subject: body.data.status === "paid" ? "✅ تم سداد فاتورة إعلانك" : "⚠️ تم إلغاء فاتورة إعلانك",
-      body: body.data.status === "paid"
-        ? `تم تأكيد تسوية فاتورة الإعلان «${joined?.adTitle ?? ""}» الخاصة بمنشأتك بمبلغ ${invoiceAmount(row).toFixed(2)} USD.`
-        : `تم إلغاء فاتورة الإعلان «${joined?.adTitle ?? ""}» الخاصة بمنشأتك من قِبل الإدارة.`,
-      isRead: false,
-    });
+    const subject = body.data.status === "paid" ? "تمت تسوية فاتورة إعلانك" : "تم إلغاء فاتورة إعلانك";
+    const message = body.data.status === "paid"
+      ? `تم تأكيد تسوية فاتورة الإعلان «${joined?.adTitle ?? ""}» الخاصة بمنشأتك بمبلغ ${invoiceAmount(row).toFixed(2)} USD.`
+      : `تم إلغاء فاتورة الإعلان «${joined?.adTitle ?? ""}» الخاصة بمنشأتك من قِبل الإدارة.`;
+    await db.execute(sql`INSERT INTO ${branchMessagesTable} (restaurant_id, subject, body, is_read)
+      VALUES (${row.restaurantId}, ${subject}, ${message}, false)`)
+      .catch(err => req.log.error({ err, invoiceId: row.id }, "Could not send ad invoice settlement notice"));
   }
 
   const statusLabelAdInv = body.data.status === "paid" ? "سداد فاتورة إعلان" : "إلغاء فاتورة إعلان";
@@ -957,12 +956,10 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
         .where(eq(restaurantsTable.id, existing.restaurantId));
     }
     // Notify the owner
-    await db.insert(branchMessagesTable).values({
-      restaurantId: existing.restaurantId,
-      subject: "✅ تم تفعيل اشتراكك",
-      body: `تهانينا! تم تفعيل اشتراك منشأتك بعد سداد الفاتورة، وهو ساري حتى تاريخ ${endsAtStr}.`,
-      isRead: false,
-    });
+    const message = `تم تسجيل تسوية الفاتورة، واشتراك منشأتك ساري حتى تاريخ ${endsAtStr}.`;
+    await db.execute(sql`INSERT INTO ${branchMessagesTable} (restaurant_id, subject, body, is_read)
+      VALUES (${existing.restaurantId}, ${"تم تسجيل تسوية فاتورة اشتراكك"}, ${message}, false)`)
+      .catch(err => req.log.error({ err, invoiceId: params.data.invoiceId }, "Could not send subscription settlement notice"));
   }
 
   // When cancelled: expire the subscription
@@ -970,12 +967,9 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
     await db.update(restaurantsTable)
       .set({ subscriptionStatus: "expired" })
       .where(eq(restaurantsTable.id, existing.restaurantId));
-    await db.insert(branchMessagesTable).values({
-      restaurantId: existing.restaurantId,
-      subject: "⚠️ تم إلغاء فاتورة اشتراكك",
-      body: `تم إلغاء فاتورة الاشتراك الخاصة بمنشأتك من قِبل الإدارة. يرجى التواصل معنا لمزيد من التفاصيل.`,
-      isRead: false,
-    });
+    await db.execute(sql`INSERT INTO ${branchMessagesTable} (restaurant_id, subject, body, is_read)
+      VALUES (${existing.restaurantId}, ${"تم إلغاء فاتورة اشتراكك"}, ${"تم إلغاء فاتورة الاشتراك الخاصة بمنشأتك من قِبل الإدارة."}, false)`)
+      .catch(err => req.log.error({ err, invoiceId: params.data.invoiceId }, "Could not send subscription cancellation notice"));
   }
 
   const [row] = await db
@@ -1003,7 +997,7 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
     targetType: "invoice",
     targetId: params.data.invoiceId,
     targetName: row?.restaurantName ?? `#${params.data.invoiceId}`,
-    details: `${statusLabelSubInv} — ${row?.amount ?? "?"} ريال`,
+    details: `${statusLabelSubInv} — ${row?.amount.toFixed(2) ?? "?"} USD`,
   });
 
   res.json(UpdateSubscriptionInvoiceResponse.parse({
