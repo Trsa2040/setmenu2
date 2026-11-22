@@ -250,6 +250,8 @@ export const AdInvoiceStatus = {
 } as const;
 
 export interface OwnerAdItem {
+  /** @nullable */
+  restaurantNameEn?: string | null;
   /** @maxLength 100 */
   titleEn?: string | null;
   /** @maxLength 300 */
@@ -1598,6 +1600,16 @@ export interface OwnerInvoiceItem {
   adId?: number | null;
   /** Ad title (only set for ad invoice type) */
   adTitle?: string | null;
+  /** @nullable */
+  adTitleEn?: string | null;
+  /** @nullable */
+  adDescription?: string | null;
+  /** @nullable */
+  adDescriptionEn?: string | null;
+  /** @nullable */
+  notesAr?: string | null;
+  /** @nullable */
+  notesEn?: string | null;
   invoiceNumber?: string;
   issueDate?: string;
   /** @nullable */

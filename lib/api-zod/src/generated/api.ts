@@ -2948,6 +2948,7 @@ export const listOwnerAdsResponseTitleEnMax = 100;
 export const listOwnerAdsResponseDescriptionEnMax = 300;
 
 export const ListOwnerAdsResponseItem = zod.object({
+  restaurantNameEn: zod.string().nullish(),
   titleEn: zod.string().max(listOwnerAdsResponseTitleEnMax).nullish(),
   descriptionEn: zod
     .string()
@@ -3077,6 +3078,7 @@ export const updateOwnerAdResponseTitleEnMax = 100;
 export const updateOwnerAdResponseDescriptionEnMax = 300;
 
 export const UpdateOwnerAdResponse = zod.object({
+  restaurantNameEn: zod.string().nullish(),
   titleEn: zod.string().max(updateOwnerAdResponseTitleEnMax).nullish(),
   descriptionEn: zod
     .string()
@@ -5789,6 +5791,11 @@ export const ListOwnerInvoicesResponseItem = zod.object({
     .string()
     .nullish()
     .describe("Ad title (only set for ad invoice type)"),
+  adTitleEn: zod.string().nullish(),
+  adDescription: zod.string().nullish(),
+  adDescriptionEn: zod.string().nullish(),
+  notesAr: zod.string().nullish(),
+  notesEn: zod.string().nullish(),
   invoiceNumber: zod.string().optional(),
   issueDate: zod.coerce.date().optional(),
   periodStart: zod.coerce.date().nullish(),

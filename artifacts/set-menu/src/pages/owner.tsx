@@ -90,7 +90,7 @@ import { cn } from "@/lib/utils";
 import { DocumentUploadButton } from "@/components/document-upload";
 import { RegulatoryDocPreview } from "@/components/regulatory-doc-preview";
 import { BilingualRow, CuisineEnPicker, CuisinePicker, FormSection, MAPS_RE, PHONE_RE, inputCls } from "@/components/branch-fields";
-import { apiErrorMessage, branchName, emptyToNull, noTranslate, type LocalizableBranch } from "@/lib/branch-locale";
+import { apiErrorMessage, branchName, emptyToNull, localized, noTranslate, type LocalizableBranch } from "@/lib/branch-locale";
 import { vendorDate, subscriptionDaysLeft, remainingDaysLabel } from "@/lib/vendor-format";
 import { syncSubscriptionCache, type SubscriptionSnapshot } from "@/lib/subscription-cache";
 import { useLanguage } from "@/lib/i18n";
@@ -990,6 +990,9 @@ function MainAccountDashboard({
                   const canDelete = status !== "active";
                   const canEdit = expired || status === "paused" || status === "pending";
                   const isEditingThis = editingAdId === ad.id;
+                  const title = normalizeDigits(localized(ad.title, ad.titleEn, language));
+                  const description = normalizeDigits(localized(ad.description, ad.descriptionEn, language));
+                  const venue = normalizeDigits(localized(ad.restaurantName, ad.restaurantNameEn, language));
                   return (
                     <div key={ad.id} data-testid={`card-owner-ad-${ad.id}`} className="rounded-2xl border bg-card p-4 space-y-2">
                       <div className="flex items-start justify-between gap-2">
@@ -998,9 +1001,9 @@ function MainAccountDashboard({
                             <span data-testid={`status-owner-ad-${ad.id}`} className={cn("text-[10px] font-black px-2 py-0.5 rounded-full", meta.cls)}>
                               {meta.label}
                             </span>
-                            <span className="text-xs text-muted-foreground truncate">{ad.restaurantName}</span>
+                            <bdi {...noTranslate} className="text-xs text-muted-foreground truncate">{venue}</bdi>
                           </div>
-                          <p className="font-bold text-sm truncate">{ad.title}</p>
+                          <p className="font-bold text-sm truncate"><bdi {...noTranslate}>{title}</bdi></p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <span dir="ltr" data-no-translate className="text-[10px] text-muted-foreground whitespace-nowrap tabular-nums">
@@ -1067,7 +1070,7 @@ function MainAccountDashboard({
                         </div>
                       ) : (
                         <>
-                          {ad.description && <p className="text-xs text-muted-foreground line-clamp-2">{ad.description}</p>}
+                          {description && <p className="text-xs text-muted-foreground line-clamp-2"><bdi {...noTranslate}>{description}</bdi></p>}
                           <p className="pt-1 text-start text-[11px] text-muted-foreground">
                             <bdi dir="ltr" data-no-translate data-testid={`dates-owner-ad-${ad.id}`} className="whitespace-nowrap tabular-nums">
                               {adDay(ad.startDate)} → {adDay(ad.endDate)}

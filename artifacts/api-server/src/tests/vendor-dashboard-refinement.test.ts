@@ -35,6 +35,8 @@ vi.mock("../lib/ipRateLimiter", () => ({ allowRequest: () => true, ipKey: () => 
 import ownerRouter from "../routes/owner";
 import reviewRouter from "../routes/owner-profile-reviews";
 import adsRouter from "../routes/ads";
+import invoicePdfRouter from "../routes/owner-invoice-pdf";
+import { invoiceAdText, invoiceNote } from "../lib/invoice-language";
 import { addDays, businessDate } from "../lib/billing-calendar";
 
 let server: Server;
@@ -82,7 +84,7 @@ beforeAll(async () => {
     Object.assign(req, { session: { ownerAccountId: 1, adminAccountId: 7 }, log: { warn: vi.fn(), error: vi.fn() } });
     next();
   });
-  app.use("/api", ownerRouter, reviewRouter, adsRouter);
+  app.use("/api", ownerRouter, reviewRouter, adsRouter, invoicePdfRouter);
   app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     res.status(500).json({ testError: err.message });
   });
@@ -97,6 +99,42 @@ const patch = (path: string, body: object, admin = false) => fetch(`${base}${pat
 });
 
 describe("Vendor dashboard persistence and review", () => {
+  it("returns authored English names and ad copy to the owner, including with invoice data", async () => {
+    const db = state.connection!;
+    await db.query("UPDATE set_menu_restaurants SET name_en='Test Venue' WHERE id=10");
+    await db.query("UPDATE set_menu_ads SET title_en='Breakfast offer', description='فطور لشخصين', description_en='Breakfast for two' WHERE id=101");
+    await db.query("UPDATE set_menu_ad_invoices SET notes='فاتورة إعلان: Original Ad' WHERE id=201");
+    try {
+      const ads = await (await fetch(`${base}/owner/ads`)).json() as { id: number }[];
+      expect(ads.find(({ id }) => id === 101)).toMatchObject({ restaurantNameEn: "Test Venue", titleEn: "Breakfast offer", descriptionEn: "Breakfast for two" });
+      const invoices = await (await fetch(`${base}/owner/invoices?type=ad`)).json() as { id: number }[];
+      expect(invoices.find(({ id }) => id === 201)).toMatchObject({
+        restaurantName: "First", restaurantNameEn: "Test Venue", adTitle: "Original Ad", adTitleEn: "Breakfast offer",
+        adDescription: "فطور لشخصين", adDescriptionEn: "Breakfast for two", notesAr: null, notesEn: null, amount: 10,
+      });
+      for (const language of ["ar", "en"]) {
+        const pdf = await fetch(`${base}/owner/invoices/ad/201/pdf?language=${language}`);
+        expect(pdf.status).toBe(200);
+        expect(pdf.headers.get("Content-Type")).toMatch(/application\/pdf/);
+        expect(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString()).toBe("%PDF-");
+      }
+    } finally {
+      await db.query("UPDATE set_menu_restaurants SET name_en=NULL WHERE id=10");
+      await db.query("UPDATE set_menu_ads SET title_en=NULL, description='', description_en=NULL WHERE id=101");
+      await db.query("UPDATE set_menu_ad_invoices SET notes=DEFAULT WHERE id=201");
+    }
+  });
+
+  it("localizes system notes without inventing translations of custom notes", () => {
+    expect(invoiceNote("فاتورة إعلان: عرض", "en", "عرض")).toBeNull();
+    expect(invoiceNote("فاتورة تلقائية عند الاعتماد | تاريخ الاعتماد: ٢٠٢٦-١١-٢١", "en"))
+      .toBe("Automatic invoice on approval | Approval date: 2026-11-21");
+    expect(invoiceNote("تفاصيل نهائية", "en")).toBe("The original note is available in Arabic.");
+    expect(invoiceNote("تفاصيل نهائية", "ar")).toBe("تفاصيل نهائية");
+    expect(invoiceAdText("عرض لشخصين", " ", "en")).toBe("");
+    expect(invoiceAdText("عرض لشخصين", "Breakfast for ٢", "en")).toBe("Breakfast for 2");
+  });
+
   it("expires ads at Riyadh midnight without excluding their final calendar day", () => {
     expect(businessDate(new Date("2026-11-21T20:59:59.999Z"))).toBe("2026-11-21");
     expect(businessDate(new Date("2026-11-21T21:00:00.000Z"))).toBe("2026-11-22");

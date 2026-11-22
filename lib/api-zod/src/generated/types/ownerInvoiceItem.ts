@@ -24,6 +24,16 @@ export interface OwnerInvoiceItem {
   adId?: number | null;
   /** Ad title (only set for ad invoice type) */
   adTitle?: string | null;
+  /** @nullable */
+  adTitleEn?: string | null;
+  /** @nullable */
+  adDescription?: string | null;
+  /** @nullable */
+  adDescriptionEn?: string | null;
+  /** @nullable */
+  notesAr?: string | null;
+  /** @nullable */
+  notesEn?: string | null;
   invoiceNumber?: string;
   issueDate?: Date;
   /** @nullable */

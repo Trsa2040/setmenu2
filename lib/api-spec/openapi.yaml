@@ -3647,6 +3647,7 @@ components:
     OwnerAdItem:
       type: object
       properties:
+        restaurantNameEn: { type: [string, "null"] }
         titleEn: { type: string, nullable: true, maxLength: 100 }
         descriptionEn: { type: string, nullable: true, maxLength: 300 }
         id:
@@ -5646,6 +5647,11 @@ components:
           type: string
           nullable: true
           description: Ad title (only set for ad invoice type)
+        adTitleEn: { type: [string, "null"] }
+        adDescription: { type: [string, "null"] }
+        adDescriptionEn: { type: [string, "null"] }
+        notesAr: { type: [string, "null"] }
+        notesEn: { type: [string, "null"] }
         invoiceNumber:
           type: string
         issueDate:

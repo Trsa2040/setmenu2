@@ -1,10 +1,13 @@
 import { jsPDF } from "jspdf";
 import { billingAsset } from "./billing-assets";
+import { invoiceAdText, invoiceDigits, invoiceNote } from "./invoice-language";
 
 export interface InvoicePdfData {
   number: string; branchName: string; amount: number; status: string;
   issueDate: string; dueDate: string; periodStart?: string | null; periodEnd?: string | null;
   usageDays?: number | null; dailyRateUsd?: number | null; notes: string | null;
+  type?: "subscription" | "ad"; branchNameEn?: string | null;
+  ad?: { title: string; titleEn: string | null; description: string; descriptionEn: string | null };
 }
 let fontBytes: Promise<Buffer> | undefined;
 export async function createInvoicePdf(data: InvoicePdfData, language: "ar" | "en"): Promise<Uint8Array> {
@@ -15,22 +18,59 @@ export async function createInvoicePdf(data: InvoicePdfData, language: "ar" | "e
   pdf.setFont("Amiri");
   pdf.setProperties({ title: `${data.number} — Set Menu`, author: "Set Menu" });
   const dark = "#26292e", muted = "#666b73", orange = "#ef921f";
-  const text = (value: string, y: number, size = 13, right = ar, color = dark) => {
+  const text = (value: string, y: number, size = 13, right = ar, color = dark, x = right ? 559 : 36) => {
     pdf.setFontSize(size);
     pdf.setTextColor(color);
     // jsPDF's Arabic plugin handles shaping and bidi; forcing R2L reverses it twice.
     pdf.setR2L(false);
-    pdf.text(value, right ? 559 : 36, 842 - y, { align: right ? "right" : "left", maxWidth: 523 });
+    pdf.text(value, x, 842 - y, { align: right ? "right" : "left" });
     pdf.setR2L(false);
   };
   pdf.setFillColor(orange);
   pdf.rect(0, 0, 595, 76, "F");
   text(ar ? "سيت منيو — فاتورة" : "SET MENU — INVOICE", 793, 23, ar, "#ffffff");
   text(data.number, 732, 17, false);
-  text(data.branchName.slice(0, 100), 697, 16);
+  const type = data.type ?? "subscription";
+  let y = 697;
+  const paragraph = (value: string, size: number, color = dark) => {
+    pdf.setFontSize(size);
+    for (const line of pdf.splitTextToSize(value, 523) as string[]) {
+      if (y < 55) { pdf.addPage(); y = 790; }
+      text(line, y, size, ar, color);
+      y -= size + 6;
+    }
+  };
+  const name = invoiceDigits(data.branchName.trim());
+  const nameEn = invoiceDigits(data.branchNameEn?.trim() ?? "");
+  const hasSecondName = nameEn && name && nameEn !== name;
+  const shapedWidth = (value: string) => pdf.getTextWidth(pdf.processArabic(value));
+  pdf.setFontSize(16);
+  const separator = " / ";
+  const nameRun = shapedWidth(name) + shapedWidth(separator) + shapedWidth(nameEn ?? "");
+  if (hasSecondName && nameRun <= 510) {
+    // Lay out independent Arabic and Latin runs; mixing them in a single jsPDF run can scramble their order.
+    const offset = shapedWidth(name);
+    const gap = shapedWidth(separator);
+    text(name, y, 16);
+    text(separator, y, 16, ar, dark, ar ? 559 - offset : 36 + offset);
+    text(nameEn, y, 16, ar, dark, ar ? 559 - offset - gap : 36 + offset + gap);
+    y -= 22;
+  } else {
+    paragraph(name || nameEn || "", 16);
+    if (hasSecondName) paragraph(nameEn, 16);
+  }
+  y -= 15;
+  if (type === "ad") {
+    const title = invoiceAdText(data.ad?.title, data.ad?.titleEn, language);
+    const description = invoiceAdText(data.ad?.description, data.ad?.descriptionEn, language);
+    paragraph(ar ? "فاتورة إعلان" : "Advertising invoice", 13, muted);
+    if (title) paragraph(title, 15);
+    if (description) paragraph(description, 12, muted);
+    y -= 12;
+  }
   const date = (value: string) => value.replaceAll("-", "/");
-  let y = 656;
   const row = (label: string, value: string) => {
+    if (y < 105) { pdf.addPage(); y = 790; }
     text(label, y, 13, ar, muted);
     // Numeric values have their own left-to-right run, never locale digit shaping.
     text(value, y - 23, 15, ar);
@@ -40,12 +80,16 @@ export async function createInvoicePdf(data: InvoicePdfData, language: "ar" | "e
   row(ar ? "تاريخ الاستحقاق" : "Due date", date(data.dueDate));
   if (data.periodStart && data.periodEnd) row(ar ? "فترة الاستخدام" : "Usage period", `${date(data.periodStart)} — ${date(data.periodEnd)}`);
   if (data.usageDays != null) row(ar ? "تفاصيل الاحتساب — الأيام × سعر اليوم" : "Calculation — days × daily rate", `${data.usageDays} × ${data.dailyRateUsd ?? 10} USD = ${data.amount.toFixed(2)} USD`);
-  const states: Record<string, string> = ar ? { paid: "مدفوعة", pending: "غير مدفوعة", cancelled: "ملغاة", overdue: "متأخرة" } : { paid: "Paid", pending: "Unpaid", cancelled: "Cancelled", overdue: "Overdue" };
+  const states: Record<string, string> = ar ? { paid: "مدفوعة", pending: "مستحقة", cancelled: "ملغاة", overdue: "متأخرة" } : { paid: "Paid", pending: "Due", cancelled: "Cancelled", overdue: "Overdue" };
   row(ar ? "حالة الفاتورة" : "Invoice status", states[data.status] ?? data.status);
   pdf.setDrawColor(orange);
   pdf.line(36, 842 - y - 10, 559, 842 - y - 10);
   y -= 12;
   row(ar ? "الإجمالي بالدولار الأمريكي" : "Total USD", `${data.amount.toFixed(2)} USD`);
-  text(ar ? "الفوترة عن الاستخدام الفعلي للشهر السابق للفواتير الدورية." : "Recurring invoices cover actual usage in the previous calendar month.", 54, 10, ar, muted);
+  const note = invoiceNote(data.notes, language, data.ad?.title);
+  if (note) paragraph(note, 11, muted);
+  if (type === "subscription" && data.periodStart && data.periodEnd) {
+    paragraph(ar ? "الفوترة عن الاستخدام الفعلي للشهر السابق للفواتير الدورية." : "Recurring invoices cover actual usage in the previous calendar month.", 10, muted);
+  }
   return new Uint8Array(pdf.output("arraybuffer"));
 }

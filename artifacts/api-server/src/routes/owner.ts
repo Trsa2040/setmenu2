@@ -33,6 +33,7 @@ import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
 import { BillingError, updateUsageSubscription } from "../lib/usage-billing";
 import { businessDate } from "../lib/billing-calendar";
 import { ownerAdStatusAt, ownerAdStatusSql, withOwnerAdStatus } from "../lib/ad-schedule";
+import { invoiceNote } from "../lib/invoice-language";
 import { REQUIRED_BRANCH_TEXT_FIELDS, validateBranchSetup } from "../lib/branchSetup";
 
 const router: IRouter = Router();
@@ -2115,6 +2116,7 @@ router.get("/owner/ads", ownerSessionOnly, async (req, res): Promise<void> => {
         id: adsTable.id,
         restaurantId: adsTable.restaurantId,
         restaurantName: restaurantsTable.name,
+        restaurantNameEn: restaurantsTable.nameEn,
         title: adsTable.title,
         titleEn: adsTable.titleEn,
         description: adsTable.description,
@@ -2404,7 +2406,14 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
       : statusFilter ? eq(adInvoicesTable.status, statusFilter) : undefined);
   const [subInvoices, adInvs] = await Promise.all([
     fetchSub ? db.select().from(subscriptionInvoicesTable).where(subWhere).orderBy(desc(subscriptionInvoicesTable.createdAt), desc(subscriptionInvoicesTable.id)).limit(perTypeCap) : Promise.resolve([]),
-    fetchAd  ? db.select({ id: adInvoicesTable.id, adId: adInvoicesTable.adId, restaurantId: adInvoicesTable.restaurantId, amount: adInvoicesTable.amount, status: adInvoicesTable.status, dueDate: adInvoicesTable.dueDate, paidAt: adInvoicesTable.paidAt, notes: adInvoicesTable.notes, createdAt: adInvoicesTable.createdAt, adTitle: adsTable.title }).from(adInvoicesTable).innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId)).where(adWhere).orderBy(desc(adInvoicesTable.createdAt), desc(adInvoicesTable.id)).limit(perTypeCap) : Promise.resolve([] as { id: number; adId: number; restaurantId: number; amount: number; status: string; dueDate: unknown; paidAt: unknown; notes: string | null; createdAt: Date; adTitle: string }[]),
+    fetchAd ? db.select({
+      id: adInvoicesTable.id, adId: adInvoicesTable.adId, restaurantId: adInvoicesTable.restaurantId,
+      amount: adInvoicesTable.amount, status: adInvoicesTable.status, dueDate: adInvoicesTable.dueDate,
+      paidAt: adInvoicesTable.paidAt, notes: adInvoicesTable.notes, createdAt: adInvoicesTable.createdAt,
+      adTitle: adsTable.title, adTitleEn: adsTable.titleEn,
+      adDescription: adsTable.description, adDescriptionEn: adsTable.descriptionEn,
+    }).from(adInvoicesTable).innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId)).where(adWhere)
+      .orderBy(desc(adInvoicesTable.createdAt), desc(adInvoicesTable.id)).limit(perTypeCap) : Promise.resolve([]),
   ]);
 
   const todayStr = businessDate();
@@ -2423,6 +2432,8 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
       dueDate: i.dueDate,
       paidAt: i.paidAt ?? null,
       notes: i.notes,
+      notesAr: invoiceNote(i.notes, "ar"),
+      notesEn: invoiceNote(i.notes, "en"),
       createdAt: i.createdAt,
       adId: null,
       adTitle: null,
@@ -2445,9 +2456,14 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
       dueDate: i.dueDate,
       paidAt: i.paidAt ?? null,
       notes: i.notes,
+      notesAr: invoiceNote(i.notes, "ar", i.adTitle),
+      notesEn: invoiceNote(i.notes, "en", i.adTitle),
       createdAt: i.createdAt,
       adId: i.adId ?? null,
-      adTitle: "adTitle" in i ? (i.adTitle as string | null) : null,
+      adTitle: i.adTitle,
+      adTitleEn: i.adTitleEn,
+      adDescription: i.adDescription,
+      adDescriptionEn: i.adDescriptionEn,
       invoiceNumber: `SM-AD-${String(i.id).padStart(6, "0")}`,
       issueDate: businessDate(i.createdAt),
       periodStart: null, periodEnd: null, usageDays: null, dailyRateUsd: null, currency: "USD",

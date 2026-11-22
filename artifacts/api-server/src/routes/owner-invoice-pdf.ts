@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, eq } from "drizzle-orm";
-import { adInvoicesTable, db, monthlyBillingInvoicesTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
+import { adInvoicesTable, adsTable, db, monthlyBillingInvoicesTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import { requireOwner } from "../middlewares/requireOwner";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { businessDate } from "../lib/billing-calendar";
@@ -13,16 +13,20 @@ router.get("/owner/invoices/:type/:invoiceId/pdf", requireOwner({ checkOwnership
   const type = req.params.type;
   if (!Number.isSafeInteger(id) || id < 1 || (type !== "subscription" && type !== "ad")) { res.status(400).json({ error: "الفاتورة غير صحيحة" }); return; }
   const table = type === "subscription" ? subscriptionInvoicesTable : adInvoicesTable;
-  const [record] = await db.select({ invoice: table, branchName: restaurantsTable.name })
+  const [record] = await db.select({ invoice: table, branchName: restaurantsTable.name, branchNameEn: restaurantsTable.nameEn })
     .from(table).innerJoin(restaurantsTable, eq(restaurantsTable.id, table.restaurantId))
     .where(and(eq(table.id, id), eq(restaurantsTable.ownerAccountId, req.session.ownerAccountId ?? 0)));
   if (!record) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
   const [period] = type === "subscription" ? await db.select().from(monthlyBillingInvoicesTable).where(eq(monthlyBillingInvoicesTable.invoiceId, id)) : [];
   const invoice = record.invoice;
+  const [ad] = type === "ad" && "adId" in invoice
+    ? await db.select({ title: adsTable.title, titleEn: adsTable.titleEn, description: adsTable.description, descriptionEn: adsTable.descriptionEn })
+      .from(adsTable).where(and(eq(adsTable.id, invoice.adId), eq(adsTable.restaurantId, invoice.restaurantId)))
+    : [];
   const number = `SM-${type === "subscription" ? "SUB" : "AD"}-${String(id).padStart(6, "0")}`;
   const status = invoice.status === "pending" && invoice.dueDate < businessDate() ? "overdue" : invoice.status;
   const bytes = await createInvoicePdf({
-    number, branchName: record.branchName, amount: invoice.amount, status,
+    number, type, branchName: record.branchName, branchNameEn: record.branchNameEn, ad, amount: invoice.amount, status,
     issueDate: period?.issueDate ?? businessDate(invoice.createdAt), dueDate: invoice.dueDate,
     periodStart: period?.periodStart, periodEnd: period?.periodEnd, usageDays: period?.usageDays,
     dailyRateUsd: period?.dailyRateUsd, notes: invoice.notes,
