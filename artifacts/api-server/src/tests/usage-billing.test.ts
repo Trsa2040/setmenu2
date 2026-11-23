@@ -3,13 +3,18 @@ import express from "express";
 import type { Server } from "node:http";
 import { writeFile } from "node:fs/promises";
 import { and, eq } from "drizzle-orm";
-import { billingSessionsTable, citiesTable, db, monthlyBillingInvoicesTable, ownerAccountsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
+import { adminAccountsTable, adminAuditLogTable, billingSessionsTable, branchMessagesTable, citiesTable, db, monthlyBillingInvoicesTable, ownerAccountsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import { addDays, businessDate, monthEnd, nextMonth, usageForPeriod } from "../lib/billing-calendar";
-import { branchBilling, ensureBillingSchema, settleUsageBilling, updateUsageSubscription } from "../lib/usage-billing";
+import { branchBilling, changeUsageSubscription, ensureBillingSchema, settleUsageBilling, updateUsageSubscription } from "../lib/usage-billing";
 import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
 import ownerBillingRouter from "../routes/owner-billing";
 import ownerInvoicePdfRouter from "../routes/owner-invoice-pdf";
+import adminRouter from "../routes/admin";
+import adsRouter from "../routes/ads";
+import ownerRouter from "../routes/owner";
 import { createInvoicePdf } from "../lib/invoice-pdf";
+import { ensureInvoiceDiscountSchema } from "../lib/invoice-discounts";
+import { logger } from "../lib/logger";
 
 vi.mock("../lib/subscriptionRequirements", () => ({ subscriptionRequirementsError: vi.fn(async () => null) }));
 vi.mock("../lib/ipRateLimiter", () => ({ allowRequest: () => true, ipKey: (scope: string) => scope }));
@@ -26,34 +31,48 @@ describe("Billing calendar and daily usage", () => {
       { startsOn: "2026-10-10", stoppedOn: "2026-10-12", plannedEndsOn: null, dailyRateUsd: 10 },
       { startsOn: "2026-10-12", stoppedOn: null, plannedEndsOn: "2026-10-15", dailyRateUsd: 10 },
     ], "2026-10-01", "2026-10-31");
-    expect(result).toEqual({ days: 6, amount: 60 });
+    expect(result).toEqual({ days: 6, billableDays: 6, amount: 60 });
   });
   it("splits custom sessions across months and clips to actual stop", () => {
     const sessions = [{ startsOn: "2024-02-28", stoppedOn: "2024-03-02", plannedEndsOn: "2024-03-10", dailyRateUsd: 10 }];
-    expect(usageForPeriod(sessions, "2024-02-01", "2024-02-29")).toEqual({ days: 2, amount: 20 });
-    expect(usageForPeriod(sessions, "2024-03-01", "2024-03-31")).toEqual({ days: 2, amount: 20 });
+    expect(usageForPeriod(sessions, "2024-02-01", "2024-02-29")).toEqual({ days: 2, billableDays: 2, amount: 20 });
+    expect(usageForPeriod(sessions, "2024-03-01", "2024-03-31")).toEqual({ days: 2, billableDays: 2, amount: 20 });
   });
 });
 
 describe("Persisted arrears billing and authorization", () => {
   let ownerId: number, branchId: number, cityId: number;
+  const admins = new Map<string, number>();
   let server: Server, base: string;
   beforeAll(async () => {
     await ensureBillingSchema();
+    await ensureInvoiceDiscountSchema();
     const [city] = await db.select({ id: citiesTable.id }).from(citiesTable).limit(1);
     cityId = city.id;
     const [owner] = await db.insert(ownerAccountsTable).values({
       name: "Billing integration fixture", email: `billing-unit-${crypto.randomUUID()}@example.test`, passwordHash: "not-a-login",
     }).returning();
     ownerId = owner.id;
+    for (const role of ["super_admin", "finance_manager", "support_agent"]) {
+      const [admin] = await db.insert(adminAccountsTable).values({
+        name: `Billing test ${role}`, email: `test-billing-${crypto.randomUUID()}@example.test`, passwordHash: "not-a-login", role,
+      }).returning();
+      admins.set(role, admin.id);
+    }
     const app = express();
     app.use(express.json());
     app.use((req, _res, next) => {
-      req.session = { ownerAccountId: req.headers["x-foreign-owner"] ? 2147483000 : ownerId } as typeof req.session;
+      const adminRole = typeof req.headers["x-billing-test-role"] === "string" ? req.headers["x-billing-test-role"] : "";
+      req.session = (adminRole ? { adminAccountId: admins.get(adminRole), adminRole }
+        : { ownerAccountId: req.headers["x-foreign-owner"] ? 2147483000 : ownerId }) as typeof req.session;
+      req.log = logger;
       next();
     });
     app.use("/api", ownerBillingRouter);
     app.use("/api", ownerInvoicePdfRouter);
+    app.use("/api", ownerRouter);
+    app.use("/api", adsRouter);
+    app.use("/api", adminRouter);
     server = app.listen(0, "127.0.0.1");
     await new Promise<void>(resolve => server.once("listening", resolve));
     const address = server.address();
@@ -69,12 +88,43 @@ describe("Persisted arrears billing and authorization", () => {
     branchId = branch.id;
   });
   afterEach(async () => {
+    await db.delete(branchMessagesTable).where(eq(branchMessagesTable.restaurantId, branchId));
     await db.delete(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId));
     await db.delete(restaurantsTable).where(eq(restaurantsTable.id, branchId));
   });
   afterAll(async () => {
     await new Promise<void>(resolve => server.close(() => resolve()));
+    for (const adminId of admins.values()) {
+      await db.delete(adminAuditLogTable).where(eq(adminAuditLogTable.adminId, adminId));
+      await db.delete(adminAccountsTable).where(eq(adminAccountsTable.id, adminId));
+    }
     await db.delete(ownerAccountsTable).where(eq(ownerAccountsTable.id, ownerId));
+  });
+  const mutate = (path: string, body: object, role?: string, method = "PATCH") => fetch(`${base}${path}`, {
+    method, headers: { "Content-Type": "application/json", ...(role ? { "x-billing-test-role": role } : {}) }, body: JSON.stringify(body),
+  });
+  it("enforces real endpoint permissions, defaults to standard and keeps invoices separate from activation", async () => {
+    const path = `/admin/restaurants/${branchId}/subscription`;
+    expect((await mutate(path, { subscriptionStatus: "active", pricingKind: "free" }, "finance_manager")).status).toBe(403);
+    expect((await mutate(path, { subscriptionStatus: "active" }, "support_agent")).status).toBe(403);
+    expect((await mutate(path, { subscriptionStatus: "active" }, "finance_manager")).status).toBe(200);
+    expect((await branchBilling(branchId)).currentPricingKind).toBe("standard");
+    expect((await mutate(path, { subscriptionStatus: "active", pricingKind: "free" }, "super_admin")).status).toBe(200);
+    expect((await branchBilling(branchId)).currentPricingKind).toBe("free");
+    expect((await mutate("/admin/subscription-invoices", {}, "super_admin", "POST")).status).toBe(409);
+    const [legacy] = await db.insert(subscriptionInvoicesTable).values({ restaurantId: branchId, amount: 30, status: "pending", dueDate: "2024-01-01" }).returning();
+    const [before] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, branchId));
+    expect((await mutate(`/admin/subscription-invoices/${legacy.id}`, { status: "paid", expectedAmount: 30 }, "finance_manager")).status).toBe(200);
+    expect((await branchBilling(branchId)).currentPricingKind).toBe("free");
+    const [after] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, branchId));
+    expect(after.subscriptionEndsAt).toBe(before.subscriptionEndsAt);
+  });
+  it("requires an owner's rate confirmation and rejects attempts to select free billing", async () => {
+    const path = `/owner/branches/${branchId}/subscription`;
+    expect((await mutate(path, { action: "extend", pricingKind: "free", acceptedDailyRateUsd: 10 })).status).toBe(403);
+    expect((await mutate(path, { action: "extend" })).status).toBe(409);
+    expect((await mutate(path, { action: "extend", acceptedDailyRateUsd: 10 })).status).toBe(200);
+    expect((await branchBilling(branchId)).currentPricingKind).toBe("standard");
   });
   it("defaults to automatic; activation creates a usage session, not an upfront invoice", async () => {
     expect((await branchBilling(branchId)).mode).toBe("monthly_auto");
@@ -82,9 +132,9 @@ describe("Persisted arrears billing and authorization", () => {
     expect(await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId))).toHaveLength(0);
     const billing = await branchBilling(branchId);
     expect(billing.activeSession).toMatchObject({ mode: "monthly_auto", endsOn: null, daysUsed: 1 });
-    expect(billing).toMatchObject({ dailyRateUsd: 0, currentMonthAmount: 0, nextInvoiceOn: null });
+    expect(billing).toMatchObject({ dailyRateUsd: 10, currentMonthAmount: 10, currentPricingKind: "standard", nextInvoiceOn: nextMonth(businessDate()) });
     const [session] = await db.select().from(billingSessionsTable).where(eq(billingSessionsTable.branchId, branchId));
-    expect(session.dailyRateUsd).toBe(0);
+    expect(session).toMatchObject({ dailyRateUsd: 10, pricingKind: "standard" });
   });
   it("serializes concurrent activation requests so only one session is created", async () => {
     const results = await Promise.allSettled([
@@ -116,7 +166,55 @@ describe("Persisted arrears billing and authorization", () => {
     expect(invoices).toHaveLength(0);
     const periods = await db.select().from(monthlyBillingInvoicesTable).where(eq(monthlyBillingInvoicesTable.branchId, branchId));
     expect(periods).toHaveLength(0);
-    expect(await branchBilling(branchId, "2024-02-01")).toMatchObject({ dailyRateUsd: 0, currentMonthAmount: 0, nextInvoiceOn: null });
+    expect(await branchBilling(branchId, "2024-02-01")).toMatchObject({ dailyRateUsd: 10, currentMonthAmount: 0, nextInvoiceOn: null });
+  });
+  it("restricts free activation to Super Admin and never bills explicitly free use", async () => {
+    const change = { branchId, action: "extend", today: "2024-01-30", pricing: "free" } as const;
+    await expect(changeUsageSubscription({ ...change, actor: { ownerId } })).rejects.toMatchObject({ status: 403 });
+    await expect(changeUsageSubscription({ ...change, actor: { adminRole: "finance_manager", explicitPricingChoice: true } })).rejects.toMatchObject({ status: 403 });
+    await changeUsageSubscription({ ...change, actor: { adminRole: "super_admin", explicitPricingChoice: true } });
+    expect(await branchBilling(branchId, "2024-01-31")).toMatchObject({ currentPricingKind: "free", currentMonthBillableDays: 0, currentMonthAmount: 0, nextInvoiceOn: null });
+    await settleUsageBilling("2024-03-01", [branchId]);
+    expect(await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId))).toHaveLength(0);
+  });
+  it("charges only the paid days across both plan switches, with no double charges or upfront invoice", async () => {
+    const actor = { adminRole: "super_admin", explicitPricingChoice: true };
+    await changeUsageSubscription({ branchId, actor, action: "extend", today: "2024-01-28", pricing: "free" });
+    await changeUsageSubscription({ branchId, actor, action: "extend", today: "2024-01-30" });
+    await changeUsageSubscription({ branchId, actor, action: "extend", today: "2024-02-01", pricing: "free" });
+    await settleUsageBilling("2024-01-31", [branchId]);
+    expect(await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId))).toHaveLength(0);
+    await Promise.all([settleUsageBilling("2024-03-01", [branchId]), settleUsageBilling("2024-03-01", [branchId])]);
+    const invoices = await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId)).orderBy(subscriptionInvoicesTable.dueDate);
+    expect(invoices.map(invoice => [invoice.dueDate, invoice.amount])).toEqual([["2024-02-01", 10], ["2024-03-01", 10]]);
+    const periods = await db.select().from(monthlyBillingInvoicesTable).where(eq(monthlyBillingInvoicesTable.branchId, branchId)).orderBy(monthlyBillingInvoicesTable.periodStart);
+    expect(periods).toMatchObject([
+      { periodStart: "2024-01-01", periodEnd: "2024-01-31", usageDays: 1, issueDate: "2024-02-01", dailyRateUsd: 10 },
+      { periodStart: "2024-02-01", periodEnd: "2024-02-29", usageDays: 1, issueDate: "2024-03-01", dailyRateUsd: 10 },
+    ]);
+  });
+  it("does not charge the switch day for an active legacy branch without a usage session", async () => {
+    await db.update(restaurantsTable).set({ subscriptionStatus: "active", subscriptionEndsAt: "2024-01-31" }).where(eq(restaurantsTable.id, branchId));
+    expect(await branchBilling(branchId, "2024-01-29")).toMatchObject({ currentPricingKind: "legacy", currentMonthAmount: 0 });
+    await changeUsageSubscription({ branchId, actor: { adminRole: "super_admin", explicitPricingChoice: true }, action: "extend", today: "2024-01-30" });
+    expect(await branchBilling(branchId, "2024-01-30")).toMatchObject({ currentPricingKind: "standard", currentMonthAmount: 0 });
+    expect(await branchBilling(branchId, "2024-01-31")).toMatchObject({ currentPricingKind: "standard", currentMonthAmount: 10 });
+  });
+  it("invoices stored standard rates and retains cancelled usage records so they cannot be reissued", async () => {
+    await db.insert(billingSessionsTable).values({
+      branchId, pricingKind: "standard", mode: "custom_days", startsOn: "2024-02-28", plannedEndsOn: "2024-02-29",
+      stoppedOn: "2024-02-29", dailyRateUsd: 15,
+    });
+    await settleUsageBilling("2024-03-01", [branchId]);
+    const [invoice] = await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId));
+    expect(invoice).toMatchObject({ amount: 30, dueDate: "2024-03-01" });
+    expect((await mutate(`/admin/subscription-invoices/${invoice.id}`, { status: "cancelled" }, "super_admin")).status).toBe(200);
+    expect((await fetch(`${base}/admin/subscription-invoices/${invoice.id}`, {
+      method: "DELETE", headers: { "x-billing-test-role": "super_admin" },
+    })).status).toBe(409);
+    await settleUsageBilling("2024-03-01", [branchId]);
+    const rows = await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId));
+    expect(rows).toMatchObject([{ id: invoice.id, status: "cancelled", amount: 30 }]);
   });
   it("carries automatic usage across a month boundary without expiring it", async () => {
     await db.update(restaurantsTable).set({ subscriptionStatus: "active", subscriptionEndsAt: "2024-01-31" }).where(eq(restaurantsTable.id, branchId));

@@ -91,7 +91,7 @@ import { DocumentUploadButton } from "@/components/document-upload";
 import { RegulatoryDocPreview } from "@/components/regulatory-doc-preview";
 import { BilingualRow, CuisineEnPicker, CuisinePicker, FormSection, MAPS_RE, PHONE_RE, inputCls } from "@/components/branch-fields";
 import { apiErrorMessage, branchName, emptyToNull, localized, noTranslate, type LocalizableBranch } from "@/lib/branch-locale";
-import { vendorDate, subscriptionDaysLeft, remainingDaysLabel } from "@/lib/vendor-format";
+import { vendorBillingDate, vendorDate, subscriptionDaysLeft, remainingDaysLabel } from "@/lib/vendor-format";
 import { syncSubscriptionCache, type SubscriptionSnapshot } from "@/lib/subscription-cache";
 import { useLanguage } from "@/lib/i18n";
 import { InvoicesCenter, DaysInput } from "@/components/vendor-billing";
@@ -1463,7 +1463,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   const [subscriptionClock, setSubscriptionClock] = useState(() => new Date());
   const [confirmPending, setConfirmPending] = useState(false);
   const [activationResult, setActivationResult] = useState<{ startsAt: string; endsAt: string | null; days: number | null } | null>(null);
-  const subscriptionDailyRate = branchBilling?.dailyRateUsd ?? 0;
+  const subscriptionDailyRate = branchBilling?.dailyRateUsd;
   useEffect(() => {
     setConfirmPending(false);
     setActivationResult(null);
@@ -1472,7 +1472,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
     const refreshSubscriptionClock = () => {
       const now = new Date();
       setSubscriptionClock(previous =>
-        previous.toDateString() === now.toDateString() ? previous : now
+        vendorBillingDate(previous) === vendorBillingDate(now) ? previous : now
       );
     };
     const interval = window.setInterval(refreshSubscriptionClock, 60_000);
@@ -1752,7 +1752,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               {isPendingApproval ? "معلقة" : isActive ? "نشط" : "غير مشترك"}
             </div>
           </div>
-          {isActive && !isPendingApproval && sessionIsAuto && (
+          {isActive && !isPendingApproval && sessionIsAuto && branchBilling?.currentPricingKind === "standard" && (
             <div className="text-xs text-muted-foreground border-r border-border pr-4 mr-1" data-testid="text-session-auto">
               <span className="block">{language === "en" ? "Billing" : "الفوترة"}</span>
               <span className="font-bold text-foreground">{language === "en" ? "Monthly, actual usage" : "شهرية حسب الاستخدام"}</span>
@@ -1804,7 +1804,11 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                 testId="input-subscription-days"
               />
             )}
-            {branchBilling?.dailyRateUsd === 0 && <span className="text-xs font-black text-emerald-700" data-testid="free-subscription">{language === "en" ? "Free" : "مجاني"}</span>}
+            {isReallyActive && branchBilling?.currentPricingKind && <span className="text-xs font-black text-emerald-700" data-no-translate data-testid={branchBilling.currentPricingKind === "standard" ? "standard-subscription" : "free-subscription"}>
+              {branchBilling.currentPricingKind === "standard" ? (language === "en" ? "Standard" : "عادي")
+                : branchBilling.currentPricingKind === "free" ? (language === "en" ? "Free" : "مجاني")
+                : (language === "en" ? "Legacy — no new fees" : "اشتراك سابق دون رسوم جديدة")}
+            </span>}
             <button
               onClick={() => {
                 if (nextBillingMode === "custom_days" && subscriptionDays === null) {
@@ -1853,7 +1857,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
       )}
 
       {confirmPending && !activationResult && (nextBillingMode === "monthly_auto" || subscriptionDays !== null) && (
-        <div className="rounded-2xl border-2 border-amber-200 bg-amber-50 p-5 flex items-start gap-4 animate-in fade-in slide-in-from-bottom-2 duration-300" dir="rtl">
+        <div className="rounded-2xl border-2 border-amber-200 bg-amber-50 p-5 flex items-start gap-4 animate-in fade-in slide-in-from-bottom-2 duration-300" dir={direction}>
           <div className="w-11 h-11 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
             <Bell className="h-5 w-5 text-amber-600" />
           </div>
@@ -1868,17 +1872,15 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               </p>
               <p>
                 <span className="font-bold">{language === "en" ? "Subscription fees: " : "رسوم الاشتراك: "}</span>
-                {subscriptionDailyRate === 0 ? (language === "en" ? "Free — no daily or monthly fees" : "مجاني — بدون رسوم يومية أو شهرية") : <span dir="ltr" data-no-translate>${subscriptionDailyRate} USD</span>}
+                <bdi dir="ltr" data-no-translate>${subscriptionDailyRate ?? "—"} USD</bdi>{" "}{language === "en" ? "per day of use" : "لكل يوم استخدام"}
               </p>
               <p>
                 <span className="font-bold">{language === "en" ? "Next invoice: " : "الفاتورة القادمة: "}</span>
-                {subscriptionDailyRate === 0 ? (language === "en" ? "None" : "لا توجد") : <span dir="ltr" data-no-translate>{branchBilling?.nextInvoiceOn ? vendorDate(branchBilling.nextInvoiceOn) : "—"}</span>}
+                {language === "en" ? "1st of the following month" : "اليوم الأول من الشهر التالي"}
               </p>
             </div>
             <p className="mt-3 text-xs text-amber-700 bg-amber-100 rounded-lg px-3 py-2 leading-relaxed">
-              {subscriptionDailyRate === 0
-                ? (language === "en" ? "Your subscription is completely free. No fees or new subscription invoices." : "اشتراكك مجاني بالكامل. لا توجد أي رسوم ولا تصدر فواتير اشتراك جديدة.")
-                : language === "en"
+              {language === "en"
                 ? "Nothing is charged now and no invoice is issued at activation. On the 1st of each month you receive an invoice for the actual days used in the previous month."
                 : "لا يُحصّل أي مبلغ الآن ولا تصدر فاتورة عند التفعيل. في أول كل شهر تصدر فاتورة عن الأيام الفعلية المستخدمة في الشهر السابق."}
             </p>
@@ -1889,14 +1891,14 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                     ? { action: "extend" as const, billingMode: "custom_days" as const, days: subscriptionDays }
                     : { action: "extend" as const, billingMode: "monthly_auto" as const };
                   updateOwnSubscription.mutate(
-                    { branchId: restaurantId, data },
+                    { branchId: restaurantId, data: { ...data, acceptedDailyRateUsd: subscriptionDailyRate } },
                     {
                       onSuccess: async (updated, variables) => {
                         await commitSubscriptionResult(updated);
                         if (currentBranchId.current === updated.id) {
                           setConfirmPending(false);
                           setActivationResult({
-                            startsAt: new Date().toISOString(),
+                            startsAt: vendorBillingDate(),
                             endsAt: variables.data.billingMode === "custom_days" ? updated.subscriptionEndsAt : null,
                             days: variables.data.billingMode === "custom_days" ? (variables.data.days ?? null) : null,
                           });
@@ -1907,7 +1909,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                     }
                   );
                 }}
-                disabled={updateOwnSubscription.isPending}
+                disabled={updateOwnSubscription.isPending || subscriptionDailyRate === undefined}
                 className="h-9 px-4 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white rounded-xl text-xs font-black transition-colors flex items-center gap-1.5"
                 data-testid="button-confirm-activation"
               >
@@ -1929,16 +1931,14 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
 
       {/* ── Step 2: Request sent successfully ── */}
       {activationResult && (
-        <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-5 flex items-start gap-4 animate-in fade-in slide-in-from-bottom-2 duration-300" dir="rtl">
+        <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-5 flex items-start gap-4 animate-in fade-in slide-in-from-bottom-2 duration-300" dir={direction}>
           <div className="w-11 h-11 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
             <CheckCircle2 className="h-5 w-5 text-emerald-600" />
           </div>
           <div className="flex-1 min-w-0">
             <p className="font-black text-emerald-800 text-base">{language === "en" ? "Subscription activated" : "تم تفعيل الاشتراك"}</p>
             <p className="text-xs text-emerald-700 mt-1 leading-relaxed">
-              {subscriptionDailyRate === 0
-                ? (language === "en" ? "Your branch is live now. Your subscription is free, with no fees or new subscription invoices." : "فرعك ظاهر الآن. اشتراكك مجاني دون أي رسوم أو فواتير اشتراك جديدة.")
-                : language === "en"
+              {language === "en"
                   ? "Your branch is live now. Usage is invoiced on the 1st of next month for actual days used."
                   : "فرعك ظاهر الآن. تصدر الفاتورة في أول الشهر القادم عن الأيام الفعلية المستخدمة."}
             </p>

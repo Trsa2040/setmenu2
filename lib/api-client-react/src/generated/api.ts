@@ -151,6 +151,7 @@ import type {
   UpdateRestaurantAdminNotes200,
   UpdateRestaurantAdminNotesBody,
   UpdateRestaurantProfileRequest,
+  UpdateRestaurantSubscription200,
   UpdateSubscriptionInvoiceRequest,
   UpdateSubscriptionRequest,
   UploadValidatedImage201,
@@ -6640,7 +6641,7 @@ export function useListSubscriptionInvoices<
 }
 
 /**
- * @summary Create a subscription invoice for a restaurant
+ * @summary Legacy endpoint; new subscription invoices are generated from usage only
  */
 export const getCreateSubscriptionInvoiceUrl = () => {
   return `/api/admin/subscription-invoices`;
@@ -6662,7 +6663,7 @@ export const createSubscriptionInvoice = async (
 };
 
 export const getCreateSubscriptionInvoiceMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -6704,13 +6705,13 @@ export type CreateSubscriptionInvoiceMutationResult = NonNullable<
 >;
 export type CreateSubscriptionInvoiceMutationBody =
   BodyType<CreateSubscriptionInvoiceRequest>;
-export type CreateSubscriptionInvoiceMutationError = ErrorType<unknown>;
+export type CreateSubscriptionInvoiceMutationError = ErrorType<void>;
 
 /**
- * @summary Create a subscription invoice for a restaurant
+ * @summary Legacy endpoint; new subscription invoices are generated from usage only
  */
 export const useCreateSubscriptionInvoice = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -11524,7 +11525,99 @@ export const useUpdateRestaurantAdminNotes = <
 };
 
 /**
- * @summary Update restaurant subscription
+ * @summary Read a branch's current subscription and usage billing
+ */
+export const getGetAdminBranchBillingUrl = (restaurantId: number) => {
+  return `/api/admin/restaurants/${restaurantId}/billing`;
+};
+
+export const getAdminBranchBilling = async (
+  restaurantId: number,
+  options?: RequestInit,
+): Promise<BranchBilling> => {
+  return customFetch<BranchBilling>(getGetAdminBranchBillingUrl(restaurantId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAdminBranchBillingQueryKey = (restaurantId: number) => {
+  return [`/api/admin/restaurants/${restaurantId}/billing`] as const;
+};
+
+export const getGetAdminBranchBillingQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAdminBranchBilling>>,
+  TError = ErrorType<unknown>,
+>(
+  restaurantId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminBranchBilling>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetAdminBranchBillingQueryKey(restaurantId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getAdminBranchBilling>>
+  > = ({ signal }) =>
+    getAdminBranchBilling(restaurantId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!restaurantId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAdminBranchBilling>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAdminBranchBillingQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAdminBranchBilling>>
+>;
+export type GetAdminBranchBillingQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Read a branch's current subscription and usage billing
+ */
+
+export function useGetAdminBranchBilling<
+  TData = Awaited<ReturnType<typeof getAdminBranchBilling>>,
+  TError = ErrorType<unknown>,
+>(
+  restaurantId: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getAdminBranchBilling>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAdminBranchBillingQueryOptions(
+    restaurantId,
+    options,
+  );
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Activate standard usage billing, explicitly grant free access (Super Admin only), or end service
  */
 export const getUpdateRestaurantSubscriptionUrl = (restaurantId: number) => {
   return `/api/admin/restaurants/${restaurantId}/subscription`;
@@ -11534,8 +11627,8 @@ export const updateRestaurantSubscription = async (
   restaurantId: number,
   updateSubscriptionRequest: UpdateSubscriptionRequest,
   options?: RequestInit,
-): Promise<RestaurantDetail> => {
-  return customFetch<RestaurantDetail>(
+): Promise<UpdateRestaurantSubscription200> => {
+  return customFetch<UpdateRestaurantSubscription200>(
     getUpdateRestaurantSubscriptionUrl(restaurantId),
     {
       ...options,
@@ -11592,7 +11685,7 @@ export type UpdateRestaurantSubscriptionMutationBody =
 export type UpdateRestaurantSubscriptionMutationError = ErrorType<unknown>;
 
 /**
- * @summary Update restaurant subscription
+ * @summary Activate standard usage billing, explicitly grant free access (Super Admin only), or end service
  */
 export const useUpdateRestaurantSubscription = <
   TError = ErrorType<unknown>,

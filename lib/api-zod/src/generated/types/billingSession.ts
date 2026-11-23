@@ -14,4 +14,5 @@ export interface BillingSession {
   /** @nullable */
   endsOn: Date | null;
   daysUsed: number;
+  dailyRateUsd: number;
 }

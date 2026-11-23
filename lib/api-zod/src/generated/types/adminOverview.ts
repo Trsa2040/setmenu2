@@ -65,7 +65,7 @@ export interface AdminOverview {
   pendingSubscriptionRevenue?: number;
   /** Sum of all analytics event types recorded today across all restaurants */
   todayEvents: number;
-  /** Current monthly subscription price in USD */
+  /** Daily rate in USD for new standard subscriptions */
   subscriptionPriceUsd: number;
   signupTrend: AdminOverviewSignupTrendItem[];
   /** Active/approved restaurant count grouped by city, sorted descending */

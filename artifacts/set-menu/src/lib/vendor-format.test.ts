@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { remainingDaysLabel, subscriptionDaysLeft, vendorDate } from "./vendor-format";
+import { remainingDaysLabel, subscriptionDaysLeft, vendorBillingDate, vendorDate } from "./vendor-format";
 
 describe("Dashboard dates, digits and remaining days", () => {
   it("renders Gregorian dates in YYYY/MM/DD with Western digits", () => {
@@ -9,9 +9,10 @@ describe("Dashboard dates, digits and remaining days", () => {
     expect(vendorDate("invalid")).toBe("—");
   });
   it("keeps the expiry day valid through midnight without off-by-one rounding", () => {
-    expect(subscriptionDaysLeft("2026-10-31", new Date(2026, 9, 31, 23, 59))).toBe(0);
-    expect(subscriptionDaysLeft("2026-10-31", new Date(2026, 10, 1, 0, 1))).toBe(-1);
-    expect(subscriptionDaysLeft("2026-10-31", new Date(2026, 9, 22, 12))).toBe(9);
+    expect(subscriptionDaysLeft("2026-10-31", new Date("2026-10-31T20:59:00Z"))).toBe(0);
+    expect(subscriptionDaysLeft("2026-10-31", new Date("2026-10-31T21:00:00Z"))).toBe(-1);
+    expect(vendorBillingDate(new Date("2026-10-31T21:00:00Z"))).toBe("2026-11-01");
+    expect(subscriptionDaysLeft("2026-10-31", new Date("2026-10-22T12:00:00Z"))).toBe(9);
   });
   it("uses singular/plural English and Western digits in Arabic", () => {
     expect(remainingDaysLabel(1, "en")).toBe("1 Day Remaining");

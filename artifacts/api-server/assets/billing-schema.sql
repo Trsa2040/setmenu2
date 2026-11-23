@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS set_menu_billing_sessions (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_billing_sessions_branch ON set_menu_billing_sessions(branch_id);
+ALTER TABLE set_menu_billing_sessions ADD COLUMN IF NOT EXISTS pricing_kind text
+  CHECK (pricing_kind IN ('standard', 'free'));
 CREATE TABLE IF NOT EXISTS set_menu_monthly_billing_invoices (
   invoice_id integer PRIMARY KEY REFERENCES set_menu_subscription_invoices(id) ON DELETE CASCADE,
   branch_id integer NOT NULL REFERENCES set_menu_restaurants(id) ON DELETE CASCADE,

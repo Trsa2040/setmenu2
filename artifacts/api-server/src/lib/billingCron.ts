@@ -3,21 +3,13 @@ import { eq, and, isNull, lt, sql } from "drizzle-orm";
 import { db, restaurantsTable, branchMessagesTable } from "@workspace/db";
 import { logger } from "./logger";
 import { settleUsageBilling } from "./usage-billing";
-import { DAILY_RATE_USD } from "./billing-calendar";
+import { businessDate, DAILY_RATE_USD, nextMonth } from "./billing-calendar";
 
 /** Authoritative subscription price per calendar day in USD. */
 export const DAILY_SUBSCRIPTION_PRICE_USD = DAILY_RATE_USD;
 
 export function firstOfNextMonth(): string {
-  // Use Riyadh local date (UTC+3) so invoice dueDate matches the business calendar
-  const now = new Date();
-  const riyadhNow = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Riyadh" }));
-  riyadhNow.setDate(1);
-  riyadhNow.setMonth(riyadhNow.getMonth() + 1);
-  const y = riyadhNow.getFullYear();
-  const m = String(riyadhNow.getMonth() + 1).padStart(2, "0");
-  const d = String(riyadhNow.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return nextMonth(businessDate());
 }
 
 export async function expireOverdueSubscriptions(): Promise<void> {
@@ -28,7 +20,7 @@ export async function expireOverdueSubscriptions(): Promise<void> {
     .where(and(
       eq(restaurantsTable.subscriptionStatus, "active"),
       isNull(restaurantsTable.deletedAt),
-      sql`${restaurantsTable.subscriptionEndsAt}::date < CURRENT_DATE`,
+      lt(restaurantsTable.subscriptionEndsAt, businessDate()),
     ))
     .returning({ id: restaurantsTable.id, name: restaurantsTable.name, subscriptionEndsAt: restaurantsTable.subscriptionEndsAt });
 
@@ -38,12 +30,9 @@ export async function expireOverdueSubscriptions(): Promise<void> {
 
   // Notify each affected restaurant via in-app inbox
   for (const r of expired) {
-    await db.insert(branchMessagesTable).values({
-      restaurantId: r.id,
-      subject: "انتهى اشتراكك",
-      body: `مرحباً،\n\nانتهى اشتراكك في منصة سيت منيو بتاريخ ${r.subscriptionEndsAt}.\n\nلإعادة تفعيل اشتراكك وإظهار منشأتك للزوار، يرجى التواصل مع الإدارة.\n\nشكراً — فريق سيت منيو`,
-      isRead: false,
-    });
+    await db.execute(sql`INSERT INTO ${branchMessagesTable} (restaurant_id, subject, body, is_read)
+      VALUES (${r.id}, 'انتهى اشتراكك', ${`انتهى اشتراكك بتاريخ ${r.subscriptionEndsAt}. يمكنك مراجعة السعر وإعادة التفعيل من لوحة المنشأة.`}, false)`)
+      .catch(err => logger.error({ err, restaurantId: r.id }, "Could not send subscription expiry notice"));
   }
 }
 

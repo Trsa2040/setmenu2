@@ -48,7 +48,7 @@ beforeEach(() => {
   state.allowed = true;
   state.knowledge.mockReset().mockResolvedValue({
     refreshedAt: "2026-10-25T12:00:00.000Z", branches: [{ id: 9 }], menuItems: [],
-    rules: { subscriptionsFree: true },
+    rules: { standardDailyRateUsd: 10, monthlyInvoiceDay: 1 },
   });
   state.complete.mockReset().mockResolvedValue({ choices: [{ message: { content: "Free ٠ ريال ۱۲" } }] });
 });
@@ -88,8 +88,8 @@ describe("owner assistant boundaries", () => {
     expect(state.knowledge).toHaveBeenNthCalledWith(1, 7, 9);
     expect(state.knowledge).toHaveBeenNthCalledWith(2, 7, 9);
     const prompt = state.complete.mock.calls[0][0].messages;
-    expect(prompt[0].content).toContain("FREE");
-    expect(prompt[1].content).toContain('"subscriptionsFree":true');
+    expect(prompt[0].content).toContain("free use, and legacy subscriptions");
+    expect(prompt[1].content).toContain('"standardDailyRateUsd":10');
   });
   it("returns a safe retryable error for provider outages without leaking provider details", async () => {
     state.complete.mockRejectedValue(new Error("private provider payload"));

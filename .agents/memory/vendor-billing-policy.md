@@ -1,13 +1,13 @@
 ---
 name: Vendor usage billing
-description: Subscriptions are free; automatic mode and historical invoice preservation.
+description: Standard daily usage billing, free exceptions, and historical invoice preservation.
 ---
 
 The user confirmed the replacement policy: standard activation is $10 USD per day of actual use, billed on the first of the next month. Only Super Admin may explicitly grant free activation. Automatic subscriptions continue until stopped; custom-day subscriptions are a separate duration choice.
 
 **Why:** The user replaced the previous always-free policy with standard usage billing and a controlled free exception. Existing subscribers must not be charged retroactively.
 
-**How to apply:** Enforce mode and rate on the server. Preserve the zero-rate terms of already-active sessions and already-issued invoices. Do not assume new paid billing is live until its implementation has shipped. Advertising fees are separate.
+**How to apply:** Enforce mode and rate on the server. Unmarked legacy sessions are not billable even if a historic daily-rate field is nonzero. The first session to serve a Riyadh calendar day determines its charge, so switching or restarting cannot double-bill or convert a free day into a paid one. Invoice settlement does not change access; retain the issued period record on cancellation. Advertising fees are separate.
 
 The default vendor subscription selector must literally display “تلقائي” / “Automatic”, not a numeric spinner with an assumed 30 or 1. Custom-day inputs and all billing numbers use Western digits 0–9 in both languages.
 

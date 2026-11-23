@@ -1,14 +1,15 @@
 import { useState, type ElementType, type ReactNode } from "react";
 import {
   MoreVertical, Eye, Archive, CheckCircle, XCircle, EyeOff, PauseCircle, Send,
-  ShieldCheck, Ban, RefreshCw, Receipt, ChevronDown, X, BarChart3,
+  ShieldCheck, Ban, Receipt, ChevronDown, X, BarChart3,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
-  DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
+  DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
+import { pick, usd } from "@/lib/billing-format";
 
 /* ── KPI card ─────────────────────────────────────────────── */
 export function AdminKpiCard({
@@ -122,6 +123,8 @@ export type VenueRowActionsProps = {
   canArchive: boolean;
   canManageApproval: boolean;
   canManageSubscription: boolean;
+  subscriptionTier?: "standard" | "free" | "legacy" | null;
+  dailyRateUsd: number;
   onOpenDetails: () => void;
   onOpenInvoices?: () => void;
   onArchive: () => void;
@@ -129,15 +132,15 @@ export type VenueRowActionsProps = {
   onReject: () => void;
   onSetStatus: (status: "approved" | "hidden" | "pending") => void;
   onActivate: () => void;
+  onActivateFree?: () => void;
   onEnd: () => void;
-  onExtend: (months: number) => void;
 };
 
 export function VenueRowActions(p: VenueRowActionsProps) {
   const { language, t } = useLanguage();
   return (
     <div onClick={(e) => e.stopPropagation()}>
-      <DropdownMenu dir="rtl">
+      <DropdownMenu dir={language === "ar" ? "rtl" : "ltr"}>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
@@ -178,28 +181,23 @@ export function VenueRowActions(p: VenueRowActionsProps) {
           {p.canManageSubscription && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-[11px] text-muted-foreground">الاشتراك (مجاني)</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-[11px] text-muted-foreground" data-no-translate>{pick(language, "الاشتراك", "Subscription")}</DropdownMenuLabel>
               <DropdownMenuItem
-                disabled={!p.isApproved}
-                onSelect={() => { if (window.confirm(language === "en" ? `Activate the free subscription for "${p.venueName}" until the end of this month?` : `تفعيل اشتراك "${p.venueName}" حتى نهاية الشهر الحالي؟`)) p.onActivate(); }}
+                disabled={!p.isApproved || p.subscriptionTier === "standard"}
+                data-testid="row-activate-standard" data-no-translate onSelect={p.onActivate}
               >
-                <ShieldCheck /> تفعيل حتى نهاية الشهر
+                <ShieldCheck /> {pick(language, `تفعيل عادي — ${usd(p.dailyRateUsd)} يوميًا`, `Activate standard — ${usd(p.dailyRateUsd)}/day`)}
               </DropdownMenuItem>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger disabled={!p.isApproved}><RefreshCw /> تمديد الاشتراك</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="rounded-xl">
-                  {[1, 2, 3, 6, 12, 24].map((m) => (
-                    <DropdownMenuItem key={m} onSelect={() => p.onExtend(m)}>{m} {language === "en" ? (m === 1 ? "month" : "months") : "شهر"}</DropdownMenuItem>
-                  ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
+              {p.onActivateFree && <DropdownMenuItem disabled={!p.isApproved || p.subscriptionTier === "free"} data-testid="row-activate-free" data-no-translate onSelect={p.onActivateFree}>
+                <ShieldCheck /> {pick(language, "التفعيل المجاني", "Free activation")}
+              </DropdownMenuItem>}
               <DropdownMenuItem
-                onSelect={() => { if (window.confirm(language === "en" ? `End the subscription for "${p.venueName}" now?` : `إنهاء اشتراك "${p.venueName}" الآن؟`)) p.onEnd(); }}
+                disabled={!p.subscriptionTier} onSelect={p.onEnd} data-no-translate
                 className="text-red-600 focus:text-red-700"
               >
-                <Ban /> إنهاء الاشتراك
+                <Ban /> {pick(language, "إيقاف الاشتراك", "Stop subscription")}
               </DropdownMenuItem>
-              {!p.isApproved && <p className="px-2 py-1 text-[10px] text-amber-700">التفعيل والتمديد متاحان بعد النشر فقط</p>}
+              {!p.isApproved && <p className="px-2 py-1 text-[10px] text-amber-700" data-no-translate>{pick(language, "التفعيل متاح بعد اعتماد الفرع.", "Activation requires branch approval.")}</p>}
             </>
           )}
 

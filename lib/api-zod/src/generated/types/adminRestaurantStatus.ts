@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AdminRestaurantStatusSubscriptionPricingKind } from "./adminRestaurantStatusSubscriptionPricingKind";
 import type { AnalyticsSummary } from "./analyticsSummary";
 import type { ApprovalStatus } from "./approvalStatus";
 import type { SubscriptionStatus } from "./subscriptionStatus";
@@ -46,4 +47,6 @@ export interface AdminRestaurantStatus {
   ratingCount?: number | null;
   updatedAt?: Date | null;
   unreadMessageCount: number;
+  subscriptionPricingKind?: AdminRestaurantStatusSubscriptionPricingKind;
+  subscriptionAutomatic?: boolean;
 }

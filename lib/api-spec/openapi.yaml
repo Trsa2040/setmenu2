@@ -1752,7 +1752,7 @@ paths:
     post:
       operationId: createSubscriptionInvoice
       tags: [admin]
-      summary: Create a subscription invoice for a restaurant
+      summary: Legacy endpoint; new subscription invoices are generated from usage only
       requestBody:
         required: true
         content:
@@ -1766,6 +1766,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SubscriptionInvoiceWithDetails"
+        "409":
+          description: Subscription invoices are generated automatically
   /admin/subscription-invoices/{invoiceId}:
     patch:
       operationId: updateSubscriptionInvoice
@@ -2133,7 +2135,6 @@ paths:
                 googleMapsUrl: { type: string }
                 logoUrl: { type: string }
                 summary: { type: string }
-                subscriptionEndsAt: { type: string, format: date }
                 kind: { $ref: "#/components/schemas/RestaurantKind" }
                 cuisineType: { type: string, nullable: true }
                 email: { type: string, format: email, nullable: true }
@@ -2145,7 +2146,7 @@ paths:
                 adminNotes: { type: string, nullable: true }
                 approvalStatus: { $ref: "#/components/schemas/ApprovalStatus" }
                 subscriptionStatus: { $ref: "#/components/schemas/SubscriptionStatus" }
-              required: [cityId, name, phone, googleMapsUrl, logoUrl, summary, subscriptionEndsAt]
+              required: [cityId, name, phone, googleMapsUrl, logoUrl, summary]
       responses:
         "201":
           description: Created
@@ -3123,11 +3124,24 @@ paths:
                     type: string
                     nullable: true
                 required: [ok]
+  /admin/restaurants/{restaurantId}/billing:
+    get:
+      operationId: getAdminBranchBilling
+      tags: [admin]
+      summary: Read a branch's current subscription and usage billing
+      parameters:
+        - $ref: "#/components/parameters/RestaurantId"
+      responses:
+        "200":
+          description: Current branch usage and billing
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BranchBilling" }
   /admin/restaurants/{restaurantId}/subscription:
     patch:
       operationId: updateRestaurantSubscription
       tags: [admin]
-      summary: Update restaurant subscription
+      summary: Activate standard usage billing, explicitly grant free access (Super Admin only), or end service
       parameters:
         - $ref: "#/components/parameters/RestaurantId"
       requestBody:
@@ -3138,11 +3152,18 @@ paths:
               $ref: "#/components/schemas/UpdateSubscriptionRequest"
       responses:
         "200":
-          description: Updated restaurant
+          description: Persisted subscription status and activation dates
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/RestaurantDetail"
+                type: object
+                properties:
+                  id: { type: integer }
+                  pricingKind: { type: string, enum: [standard, free] }
+                  subscriptionStatus: { $ref: "#/components/schemas/SubscriptionStatus" }
+                  subscriptionStartsOn: { type: string, format: date }
+                  subscriptionEndsAt: { type: string, format: date }
+                required: [id, subscriptionStatus, subscriptionEndsAt]
   /admin/auth/login:
     post:
       operationId: adminLogin
@@ -4039,6 +4060,11 @@ components:
         amount:
           type: number
         discount: { $ref: "#/components/schemas/InvoiceDiscount" }
+        issueDate: { type: string, format: date }
+        periodStart: { type: string, format: date }
+        periodEnd: { type: string, format: date }
+        usageDays: { type: integer }
+        dailyRateUsd: { type: number }
         status:
           $ref: "#/components/schemas/AdInvoiceStatus"
         dueDate:
@@ -4458,23 +4484,27 @@ components:
         startsOn: { type: string, format: date }
         endsOn: { type: [string, "null"], format: date }
         daysUsed: { type: integer }
-      required: [id, mode, startsOn, endsOn, daysUsed]
+        dailyRateUsd: { type: integer }
+      required: [id, mode, startsOn, endsOn, daysUsed, dailyRateUsd]
     BranchBilling:
       type: object
       properties:
         branchId: { type: integer }
         mode: { type: string, enum: [monthly_auto, custom_days] }
         customDays: { type: [integer, "null"] }
-        dailyRateUsd: { type: integer }
+        dailyRateUsd: { type: integer, description: Rate for a new standard activation. }
         currency: { type: string, enum: [USD] }
-        nextInvoiceOn: { type: [string, "null"], format: date, description: Null when subscriptions are free and no invoice is scheduled. }
+        nextInvoiceOn: { type: [string, "null"], format: date, description: Estimated issue day for the current billing period when chargeable usage is recorded or expected. }
+        currentPricingKind: { type: string, enum: [standard, free, legacy], nullable: true }
+        currentEndsOn: { type: [string, "null"], format: date }
         currentMonthDays: { type: integer }
+        currentMonthBillableDays: { type: integer }
         currentMonthAmount: { type: integer }
         activeSession:
           nullable: true
           allOf:
             - $ref: "#/components/schemas/BillingSession"
-      required: [branchId, mode, customDays, dailyRateUsd, currency, nextInvoiceOn, currentMonthDays, currentMonthAmount, activeSession]
+      required: [branchId, mode, customDays, dailyRateUsd, currency, nextInvoiceOn, currentPricingKind, currentEndsOn, currentMonthDays, currentMonthBillableDays, currentMonthAmount, activeSession]
     UpdateOwnBranchSubscriptionRequest:
       type: object
       properties:
@@ -4488,6 +4518,9 @@ components:
         billingMode:
           type: string
           enum: [monthly_auto, custom_days]
+        acceptedDailyRateUsd:
+          type: integer
+          description: The displayed standard rate, confirmed by the owner. Required for activation.
       required: [action]
     OwnerAdUpdate:
       type: object
@@ -5180,12 +5213,11 @@ components:
         subscriptionEndsAt:
           type: string
           format: date-time
-        subscriptionMonths:
-          type: integer
-          minimum: 1
-          maximum: 24
-          description: When provided, extends the subscription by this many months from today (or from the current subscription end if active and in the future). Takes precedence over subscriptionEndsAt; subscriptionStatus and subscriptionEndsAt may be omitted.
-      required: []
+        pricingKind:
+          type: string
+          enum: [standard, free]
+          description: Defaults to standard on new activation. Setting free requires Super Admin. Changing an active branch's billing requires an explicit pricing choice.
+      required: [subscriptionStatus]
     AdminRestaurantStatus:
       type: object
       properties:
@@ -5287,6 +5319,8 @@ components:
           nullable: true
         unreadMessageCount:
           type: integer
+        subscriptionPricingKind: { type: string, enum: [standard, free, legacy], nullable: true }
+        subscriptionAutomatic: { type: boolean }
       required: [id, name, cityNameAr, kind, approvalStatus, subscriptionStatus, subscriptionEndsAt, analytics, requiresReApproval, unreadMessageCount]
     AdminRestaurantFull:
       type: object
@@ -5333,6 +5367,7 @@ components:
           nullable: true
         subscriptionStatus:
           type: string
+        subscriptionAutomatic: { type: boolean }
         subscriptionEndsAt:
           type: string
           format: date-time
@@ -5604,8 +5639,8 @@ components:
           description: Sum of all analytics event types recorded today across all restaurants
         subscriptionPriceUsd:
           type: number
-          default: 500
-          description: Current monthly subscription price in USD
+          default: 10
+          description: Daily rate in USD for new standard subscriptions
         signupTrend:
           type: array
           items:

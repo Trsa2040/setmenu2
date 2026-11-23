@@ -7,6 +7,7 @@
  */
 import type { BillingSession } from "./billingSession";
 import type { BranchBillingCurrency } from "./branchBillingCurrency";
+import type { BranchBillingCurrentPricingKind } from "./branchBillingCurrentPricingKind";
 import type { BranchBillingMode } from "./branchBillingMode";
 
 export interface BranchBilling {
@@ -14,14 +15,19 @@ export interface BranchBilling {
   mode: BranchBillingMode;
   /** @nullable */
   customDays: number | null;
+  /** Rate for a new standard activation. */
   dailyRateUsd: number;
   currency: BranchBillingCurrency;
   /**
-   * Null when subscriptions are free and no invoice is scheduled.
+   * Estimated issue day for the current billing period when chargeable usage is recorded or expected.
    * @nullable
    */
   nextInvoiceOn: Date | null;
+  currentPricingKind: BranchBillingCurrentPricingKind;
+  /** @nullable */
+  currentEndsOn: Date | null;
   currentMonthDays: number;
+  currentMonthBillableDays: number;
   currentMonthAmount: number;
   activeSession: BillingSession | null;
 }

@@ -17,10 +17,8 @@ import {
   restaurantAnalyticsDailyTable,
   restaurantImagesTable,
   restaurantsTable,
-  subscriptionInvoicesTable,
   visitorRestaurantRatingsTable,
 } from "@workspace/db";
-import { DAILY_SUBSCRIPTION_PRICE_USD, firstOfNextMonth } from "../lib/billingCron";
 import {
   CreateMealPackageBody,
   CreateRestaurantBody,
@@ -531,17 +529,6 @@ router.post("/restaurants", async (req, res): Promise<void> => {
         isActive: false,
       }))
     );
-
-    if (DAILY_SUBSCRIPTION_PRICE_USD > 0) {
-      const dueDate = firstOfNextMonth();
-      await tx.insert(subscriptionInvoicesTable).values({
-        restaurantId: restaurant.id,
-        amount: DAILY_SUBSCRIPTION_PRICE_USD * 30,
-        dueDate,
-        notes: `فاتورة تسجيل أولية — ${restaurant.name}`,
-        status: "pending",
-      });
-    }
 
       return restaurant;
     });

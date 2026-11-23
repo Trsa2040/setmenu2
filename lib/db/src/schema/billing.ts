@@ -16,6 +16,8 @@ export const billingSessionsTable = pgTable("set_menu_billing_sessions", {
   startsOn: date("starts_on").notNull(),
   plannedEndsOn: date("planned_ends_on"),
   stoppedOn: date("stopped_on"),
+  // NULL denotes sessions created before usage billing was enabled. Never bill them.
+  pricingKind: text("pricing_kind").$type<"standard" | "free">(),
   dailyRateUsd: integer("daily_rate_usd").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, t => [index("idx_billing_sessions_branch").on(t.branchId)]);

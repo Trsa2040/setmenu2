@@ -24,7 +24,6 @@ import {
   useListSubscriptionInvoices,
   useGetAdminMonthlyStatistics,
   useGetAdminAnalytics,
-  useCreateSubscriptionInvoice,
   useUpdateSubscriptionInvoice,
   useDeleteSubscriptionInvoice,
   useListCities,
@@ -41,6 +40,8 @@ import {
   useAdminUpdateRestaurantProfile,
   useListAdminOwnerAccounts,
   getGetAdminOverviewQueryKey,
+  getGetAdminBranchBillingQueryKey,
+  getGetOwnerBranchBillingQueryKey,
   getGetAdminRestaurantFullQueryKey,
   getListAdminRestaurantsQueryKey,
   getListAdminAdsQueryKey,
@@ -129,6 +130,7 @@ import { ImageUploadButton } from "@/components/image-upload";
 import { InvoiceDiscountEditor, invoiceTotalLines, type DiscountTarget } from "@/components/invoice-discount";
 import { pick, usd, type Lang } from "@/lib/billing-format";
 import { useLanguage } from "@/lib/i18n";
+import { AdminBranchBilling } from "@/components/admin-branch-billing";
 
 function normalizeArabicSearch(value: string): string {
   return value
@@ -201,9 +203,17 @@ function RestaurantInvoicesTab({ restaurantId, restaurantName, adminRole }: { re
 const MEAL_ICONS: Record<string, typeof Sun> = { breakfast: Sun, lunch: UtensilsCrossed, dinner: Moon, evening: Coffee, coffee: Coffee };
 const MEAL_LABELS: Record<string, string> = { breakfast: "فطور", lunch: "غداء", dinner: "عشاء", evening: "قهوة مساء", coffee: "قهوة" };
 
-type SubInvoice = { id: number; restaurantId: number; restaurantName: string | null; amount: number; discount?: InvoiceDiscount; status: string; dueDate: string; paidAt?: string | null; notes?: string | null; createdAt: string };
+type InvoiceUsage = { issueDate?: string; periodStart?: string; periodEnd?: string; usageDays?: number; dailyRateUsd?: number };
 
-type InvoicePDFData = {
+function usageLine(invoice: InvoiceUsage, lang: Lang) {
+  if (!invoice.periodStart || !invoice.periodEnd || invoice.usageDays === undefined) return undefined;
+  return pick(lang, `استخدام الاشتراك: ${invoice.usageDays} يوم × ${usd(invoice.dailyRateUsd ?? null)} (${invoice.periodStart} – ${invoice.periodEnd})`,
+    `Subscription usage: ${invoice.usageDays} ${invoice.usageDays === 1 ? "day" : "days"} × ${usd(invoice.dailyRateUsd ?? null)} (${invoice.periodStart} – ${invoice.periodEnd})`);
+}
+
+type SubInvoice = InvoiceUsage & { id: number; restaurantId: number; restaurantName: string | null; amount: number; discount?: InvoiceDiscount; status: string; dueDate: string; paidAt?: string | null; notes?: string | null; createdAt: string };
+
+type InvoicePDFData = InvoiceUsage & {
   id: number;
   restaurantId: number;
   restaurantName: string;
@@ -231,10 +241,10 @@ function buildInvoiceHTML(invoice: InvoicePDFData, lang: Lang): string {
     invoice.status === "paid" ? "#d1fae5" : invoice.status === "cancelled" ? "#f1f5f9" : "#fef3c7";
   const statusClr =
     invoice.status === "paid" ? "#059669" : invoice.status === "cancelled" ? "#6b7280" : "#d97706";
-  const desc = escape(invoice.notes || (invoice.type === "AD" ? tr("فاتورة إعلان", "Advertising invoice") : tr("اشتراك في منصة سيت منيو", "Set Menu subscription")));
+  const desc = escape(usageLine(invoice, lang) || invoice.notes || (invoice.type === "AD" ? tr("فاتورة إعلان", "Advertising invoice") : tr("اشتراك في منصة سيت منيو", "Set Menu subscription")));
   const amountStr = usd(invoice.discount?.subtotal ?? invoice.amount);
   const dates = [
-    { label: tr("تاريخ الإصدار", "Issue date"), val: fmt(invoice.createdAt) },
+    { label: tr("تاريخ الإصدار", "Issue date"), val: fmt(invoice.issueDate ?? invoice.createdAt) },
     { label: tr("تاريخ الاستحقاق", "Due date"), val: fmt(invoice.dueDate) },
     { label: tr("تاريخ الدفع", "Paid on"), val: invoice.paidAt ? fmt(invoice.paidAt) : "—" },
   ];
@@ -335,6 +345,8 @@ function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: 
                   dueDate: invoice.dueDate,
                   paidAt: invoice.paidAt,
                   notes: invoice.notes,
+                  issueDate: invoice.issueDate, periodStart: invoice.periodStart, periodEnd: invoice.periodEnd,
+                  usageDays: invoice.usageDays, dailyRateUsd: invoice.dailyRateUsd,
                   createdAt: invoice.createdAt,
                   type: "SUB",
                 })}
@@ -370,7 +382,7 @@ function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: 
             {/* dates */}
             <div className="grid grid-cols-3 gap-3">
               {[
-                { label: "تاريخ الإصدار", val: fmt(invoice.createdAt) },
+                { label: "تاريخ الإصدار", val: fmt(invoice.issueDate ?? invoice.createdAt) },
                 { label: "تاريخ الاستحقاق", val: fmt(invoice.dueDate) },
                 { label: "تاريخ الدفع", val: invoice.paidAt ? fmt(invoice.paidAt) : "—" },
               ].map(({ label, val }) => (
@@ -400,7 +412,7 @@ function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: 
               </thead>
               <tbody>
                 <tr className="border-b">
-                  <td className="py-4 leading-relaxed text-sm max-w-xs">{invoice.notes || "اشتراك في منصة سيت منيو"}</td>
+                  <td className="py-4 leading-relaxed text-sm max-w-xs">{usageLine(invoice, language) || invoice.notes || pick(language, "اشتراك في منصة سيت منيو", "Set Menu subscription")}</td>
                   <td className="py-4 text-left font-black whitespace-nowrap" dir="ltr" data-no-translate>{usd(invoice.discount?.subtotal ?? invoice.amount)}</td>
                 </tr>
               </tbody>
@@ -637,48 +649,6 @@ const SUB_LABELS: Record<string, { label: string; color: string }> = {
   active:  { label: "نشط",   color: "bg-emerald-100 text-emerald-700" },
   expired: { label: "غير مشترك", color: "bg-red-100 text-red-600" },
 };
-
-function SubscriptionActivationControl({ onActivate, onEnd, onExtend, isApproved }: { onActivate: () => void; onEnd: () => void; onExtend?: (months: number) => void; isApproved: boolean }) {
-  const [extMonths, setExtMonths] = React.useState(1);
-  return (
-    <div className="space-y-2">
-      {!isApproved && (
-        <p className="text-xs text-amber-600 font-bold bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-          لا يمكن تفعيل الاشتراك إلا بعد نشر المنشأة
-        </p>
-      )}
-      <div className="flex gap-2">
-        <button
-          onClick={onActivate}
-          disabled={!isApproved}
-          className="flex-1 h-10 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-600"
-        >
-          ✅ تفعيل (حتى نهاية الشهر)
-        </button>
-        <button
-          onClick={onEnd}
-          className="flex-1 h-10 bg-red-500 hover:bg-red-600 text-white rounded-xl text-xs font-black transition-colors"
-        >
-          ❌ إنهاء الاشتراك
-        </button>
-      </div>
-      {onExtend && (
-        <div className="flex items-center gap-2">
-          <select value={extMonths} onChange={(e) => setExtMonths(Number(e.target.value))} className="flex-1 h-9 px-2 rounded-xl border text-xs bg-background" dir="rtl">
-            {[1,2,3,6,12,24].map((m) => <option key={m} value={m}>{m} شهر</option>)}
-          </select>
-          <button
-            onClick={() => onExtend(extMonths)}
-            disabled={!isApproved}
-            className="flex-1 h-9 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            🔄 تمديد
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
 
 function InfoRow({ icon: Icon, label, value, href, copyable }: { icon: React.ElementType; label: string; value?: string | null; href?: string; copyable?: boolean }) {
   const { toast } = useToast();
@@ -980,6 +950,7 @@ function AdminRestaurantDetailPanel({
   onClose,
   onApprovalChange,
   onSubscriptionChange,
+  subscriptionBusy,
   adminRole,
   onViewOwnerRestaurants,
   onGoToOwner,
@@ -987,11 +958,13 @@ function AdminRestaurantDetailPanel({
   restaurantId: number;
   onClose: () => void;
   onApprovalChange: (id: number, status: string, reason?: string) => void;
-  onSubscriptionChange: (id: number, status: "active" | "expired") => void;
+  onSubscriptionChange: (id: number, status: "active" | "expired", pricing?: "standard" | "free", endsOn?: string) => void;
+  subscriptionBusy: boolean;
   adminRole?: string;
   onViewOwnerRestaurants?: (ownerName: string) => void;
   onGoToOwner?: (ownerId: number) => void;
 }) {
+  const { language: detailLanguage } = useLanguage();
   const { data: r, isLoading } = useGetAdminRestaurantFull(restaurantId, {
     query: { enabled: !!restaurantId, queryKey: ["admin-full", restaurantId] },
   });
@@ -1004,13 +977,12 @@ function AdminRestaurantDetailPanel({
   const [ownerSearchQuery, setOwnerSearchQuery] = useState("");
   const [showOwnerSearch, setShowOwnerSearch] = useState(false);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
-  const [editProfileForm, setEditProfileForm] = useState({ name: "", email: "", phone: "", commercialRegImageUrl: "", shopLicenseImageUrl: "", latitude: "", longitude: "", googleMapsUrl: "", commercialRegName: "", commercialRegNumber: "", cityId: "", kind: "restaurant", subscriptionEndsAt: "" });
+  const [editProfileForm, setEditProfileForm] = useState({ name: "", email: "", phone: "", commercialRegImageUrl: "", shopLicenseImageUrl: "", latitude: "", longitude: "", googleMapsUrl: "", commercialRegName: "", commercialRegNumber: "", cityId: "", kind: "restaurant" });
   // Reset edit state when switching restaurants
   useEffect(() => { setEditProfileOpen(false); }, [restaurantId]);
   const updateNotes = useUpdateRestaurantAdminNotes();
   const clearReapproval = useClearRestaurantReapproval();
   const updateProfile = useAdminUpdateRestaurantProfile();
-  const updateSub = useUpdateRestaurantSubscription();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const ownerSearchParams = ownerSearchQuery.trim().length >= 2 ? { search: ownerSearchQuery.trim(), limit: 8 } : {};
@@ -1059,12 +1031,11 @@ function AdminRestaurantDetailPanel({
                   #{r.id}
                 </button>
                 <span>{kindLabel} · {r.cityNameAr}</span>
-                {r.subscriptionEndsAt && (
-                  <span className={cn("font-bold", (() => {
-                    const days = Math.ceil((new Date(r.subscriptionEndsAt).getTime() - Date.now()) / 86_400_000);
-                    return days < 0 ? "text-red-600" : days <= 7 ? "text-amber-600" : "text-muted-foreground";
-                  })())}>
-                    · ينتهي {new Date(r.subscriptionEndsAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}
+                {r.subscriptionStatus === "active" && (
+                  <span className="font-bold" data-no-translate>
+                    · {r.subscriptionAutomatic ? pick(detailLanguage, "حتى الإيقاف", "Until stopped") : (
+                      <>{pick(detailLanguage, "ينتهي في", "Ends on")} <bdi dir="ltr">{r.subscriptionEndsAt.slice(0, 10)}</bdi></>
+                    )}
                   </span>
                 )}
               </p>
@@ -1173,7 +1144,7 @@ function AdminRestaurantDetailPanel({
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="font-black text-sm flex items-center gap-2"><Building2 className="h-4 w-4 text-primary" /> البيانات الأساسية</h3>
                   {isSuperAdmin && !editProfileOpen && (
-                    <button onClick={() => { setEditProfileOpen(true); setEditProfileForm({ name: r.name ?? "", email: r.email ?? "", phone: r.phone ?? "", commercialRegImageUrl: r.commercialRegImageUrl ?? "", shopLicenseImageUrl: r.shopLicenseImageUrl ?? "", latitude: r.latitude != null ? String(r.latitude) : "", longitude: r.longitude != null ? String(r.longitude) : "", googleMapsUrl: r.googleMapsUrl ?? "", commercialRegName: r.commercialRegName ?? "", commercialRegNumber: r.commercialRegNumber ?? "", cityId: r.cityId != null ? String(r.cityId) : "", kind: r.kind ?? "restaurant", subscriptionEndsAt: r.subscriptionEndsAt ? new Date(r.subscriptionEndsAt).toISOString().slice(0, 10) : "" }); }} className="h-7 px-2.5 rounded-lg bg-primary/10 text-primary text-[10px] font-black hover:bg-primary/20 transition-colors flex items-center gap-1">
+                    <button onClick={() => { setEditProfileOpen(true); setEditProfileForm({ name: r.name ?? "", email: r.email ?? "", phone: r.phone ?? "", commercialRegImageUrl: r.commercialRegImageUrl ?? "", shopLicenseImageUrl: r.shopLicenseImageUrl ?? "", latitude: r.latitude != null ? String(r.latitude) : "", longitude: r.longitude != null ? String(r.longitude) : "", googleMapsUrl: r.googleMapsUrl ?? "", commercialRegName: r.commercialRegName ?? "", commercialRegNumber: r.commercialRegNumber ?? "", cityId: r.cityId != null ? String(r.cityId) : "", kind: r.kind ?? "restaurant" }); }} className="h-7 px-2.5 rounded-lg bg-primary/10 text-primary text-[10px] font-black hover:bg-primary/20 transition-colors flex items-center gap-1">
                       <Edit className="h-3 w-3" /> تعديل
                     </button>
                   )}
@@ -1240,16 +1211,12 @@ function AdminRestaurantDetailPanel({
                         <input type="text" inputMode="decimal" lang="en" step="any" value={editProfileForm.longitude} onChange={(e) => setEditProfileForm(f => ({ ...f, longitude: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="ltr" placeholder="46.6753..." />
                       </div>
                     </div>
-                    <div>
-                      <label className="text-[10px] font-bold text-muted-foreground">تاريخ انتهاء الاشتراك</label>
-                      <input type="date" value={editProfileForm.subscriptionEndsAt} onChange={(e) => setEditProfileForm(f => ({ ...f, subscriptionEndsAt: e.target.value }))} className="w-full h-9 px-3 rounded-xl border text-sm bg-background focus:ring-2 focus:ring-primary outline-none mt-0.5" dir="ltr" />
-                    </div>
                     <div className="flex gap-2 pt-1">
                       <button
                         disabled={updateProfile.isPending || !editProfileForm.name.trim()}
                         onClick={() => {
                           updateProfile.mutate(
-                            { restaurantId: r.id, data: { name: editProfileForm.name.trim(), email: editProfileForm.email.trim() || undefined, phone: editProfileForm.phone.trim() || undefined, commercialRegImageUrl: editProfileForm.commercialRegImageUrl.trim() || null, shopLicenseImageUrl: editProfileForm.shopLicenseImageUrl.trim() || null, latitude: editProfileForm.latitude.trim() ? parseFloat(editProfileForm.latitude) : undefined, longitude: editProfileForm.longitude.trim() ? parseFloat(editProfileForm.longitude) : undefined, googleMapsUrl: editProfileForm.googleMapsUrl.trim() || null, commercialRegName: editProfileForm.commercialRegName.trim() || undefined, commercialRegNumber: editProfileForm.commercialRegNumber.trim() || undefined, cityId: editProfileForm.cityId.trim() ? parseInt(editProfileForm.cityId, 10) : undefined, kind: editProfileForm.kind as "restaurant" | "cafe", ...(editProfileForm.subscriptionEndsAt.trim() ? { subscriptionEndsAt: editProfileForm.subscriptionEndsAt.trim() } : {}) } },
+                            { restaurantId: r.id, data: { name: editProfileForm.name.trim(), email: editProfileForm.email.trim() || undefined, phone: editProfileForm.phone.trim() || undefined, commercialRegImageUrl: editProfileForm.commercialRegImageUrl.trim() || null, shopLicenseImageUrl: editProfileForm.shopLicenseImageUrl.trim() || null, latitude: editProfileForm.latitude.trim() ? parseFloat(editProfileForm.latitude) : undefined, longitude: editProfileForm.longitude.trim() ? parseFloat(editProfileForm.longitude) : undefined, googleMapsUrl: editProfileForm.googleMapsUrl.trim() || null, commercialRegName: editProfileForm.commercialRegName.trim() || undefined, commercialRegNumber: editProfileForm.commercialRegNumber.trim() || undefined, cityId: editProfileForm.cityId.trim() ? parseInt(editProfileForm.cityId, 10) : undefined, kind: editProfileForm.kind as "restaurant" | "cafe" } },
                             {
                               onSuccess: () => {
                                 toast({ title: "✓ تم تحديث البيانات" });
@@ -1289,7 +1256,8 @@ function AdminRestaurantDetailPanel({
                 <InfoRow icon={Star}      label="التقييم"               value={`${parseFloat(r.rating).toFixed(1)} ⭐ (${r.ratingCount} تقييم)`} />
                 {isSuperAdmin && <RatingResetButton restaurantId={r.id} restaurantName={r.name} />}
                 <InfoRow icon={Calendar}  label="تاريخ التسجيل"         value={new Date(r.createdAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" })} />
-                <InfoRow icon={Calendar}  label="انتهاء الاشتراك"       value={new Date(r.subscriptionEndsAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" })} />
+                {r.subscriptionStatus === "active" && <InfoRow icon={Calendar} label={pick(detailLanguage, "انتهاء الاشتراك", "Subscription end")}
+                  value={r.subscriptionAutomatic ? pick(detailLanguage, "حتى الإيقاف", "Until stopped") : r.subscriptionEndsAt.slice(0, 10)} />}
                 <InfoRow icon={ShieldCheck} label="حالة الاشتراك" value={r.subscriptionStatus === "active" ? "نشط ✅" : r.subscriptionStatus === "expired" ? "منتهي ❌" : "غير نشط"} />
               </div>
 
@@ -1562,42 +1530,9 @@ function AdminRestaurantDetailPanel({
               </div>
               )}
 
-              {/* Subscription control */}
-              {canManageSub && (
-              <div className="bg-muted/30 rounded-2xl p-4">
-                <h3 className="font-black text-sm mb-4 flex items-center gap-2"><Calendar className="h-4 w-4 text-primary" /> الاشتراك</h3>
-                <div className="flex items-center justify-between bg-white rounded-xl p-3 border mb-3">
-                  <div>
-                    <p className="text-xs text-muted-foreground">الحالة</p>
-                    {(() => {
-                      if (r.approvalStatus === "pending") return <span className="inline-block text-xs font-black px-1.5 py-0.5 rounded-full border bg-amber-100 text-amber-700 border-amber-200">معلق</span>;
-                      const endsAt = r.subscriptionEndsAt ? new Date(r.subscriptionEndsAt) : null;
-                      const daysLeft = endsAt ? Math.ceil((endsAt.getTime() - Date.now()) / 86400000) : null;
-                      const isExpiring = daysLeft !== null && daysLeft >= 0 && daysLeft <= 7 && r.subscriptionStatus === "active";
-                      const badge =
-                        r.subscriptionStatus === "active" && !isExpiring
-                          ? { label: "نشط", cls: "bg-emerald-100 text-emerald-700 border-emerald-200" }
-                          : isExpiring
-                          ? { label: `${daysLeft} يوم`, cls: "bg-amber-100 text-amber-700 border-amber-200" }
-                          : r.subscriptionStatus === "expired"
-                          ? { label: "منتهي", cls: "bg-red-100 text-red-700 border-red-200" }
-                          : { label: "غير نشط", cls: "bg-zinc-100 text-zinc-500 border-zinc-200" };
-                      return <span className={cn("inline-block text-xs font-black px-1.5 py-0.5 rounded-full border", badge.cls)}>{badge.label}</span>;
-                    })()}
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">الانتهاء</p>
-                    <p className="text-sm font-black">{new Date(r.subscriptionEndsAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}</p>
-                  </div>
-                </div>
-                <SubscriptionActivationControl
-                  onActivate={() => onSubscriptionChange(r.id, "active")}
-                  onEnd={() => onSubscriptionChange(r.id, "expired")}
-                  onExtend={(m) => { updateSub.mutate({ restaurantId: r.id, data: { subscriptionMonths: m } }, { onSuccess: () => { toast({ title: `✓ تم تمديد الاشتراك ${m} شهر` }); queryClient.invalidateQueries({ queryKey: getGetAdminRestaurantFullQueryKey(r.id) }); queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); }, onError: () => toast({ title: "خطأ", variant: "destructive" }) }); }}
-                  isApproved={r.approvalStatus === "approved"}
-                />
-              </div>
-              )}
+              {canManageSub && <AdminBranchBilling key={r.id} branchId={r.id} approved={r.approvalStatus === "approved"}
+                canGrantFree={adminRole === "super_admin"} busy={subscriptionBusy}
+                onChange={(status, pricing, endsOn) => onSubscriptionChange(r.id, status, pricing, endsOn)} />}
 
               {/* Ads list */}
               {r.ads && r.ads.length > 0 && (
@@ -1754,7 +1689,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const createInvoice = useCreateAdInvoice();
   const deleteAdInvoiceMutation = useDeleteAdInvoice();
   const updateSubscriptionInvoice = useUpdateSubscriptionInvoice();
-  const createSubscriptionInvoice = useCreateSubscriptionInvoice();
   const deleteSubscriptionInvoiceMutation = useDeleteSubscriptionInvoice();
   const { data: archivedRestaurants, isLoading: archivedLoading } = useGetArchivedRestaurants();
   const { data: adminMessages = [], refetch: refetchAdminMessages } = useListAdminMessages();
@@ -1836,7 +1770,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [createRestaurantForm, setCreateRestaurantForm] = useState({
     name: "", cityId: "", kind: "restaurant" as "restaurant" | "cafe",
     phone: "", googleMapsUrl: "", logoUrl: "", summary: "",
-    cuisineType: "", email: "", subscriptionEndsAt: "",
+    cuisineType: "", email: "",
     approvalStatus: "approved" as "approved" | "pending" | "draft" | "rejected" | "hidden",
   });
   const adminCreateRestaurant = useAdminCreateRestaurant();
@@ -1847,7 +1781,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [rejectReason, setRejectReason] = useState("");
   const [previewAd, setPreviewAd] = useState<NonNullable<typeof allAds>[number] | null>(null);
   const [permanentDeleteName, setPermanentDeleteName] = useState("");
-  const [showSubscriptionInvoiceForm, setShowSubscriptionInvoiceForm] = useState(false);
   const [printInvoice, setPrintInvoice] = useState<SubInvoice | null>(null);
   const [defaultAdPrice, setDefaultAdPrice] = useState<string>(() => localStorage.getItem("adDefaultPrice") ?? "");
   const [defaultAdPriceInput, setDefaultAdPriceInput] = useState<string>(() => localStorage.getItem("adDefaultPrice") ?? "");
@@ -1945,13 +1878,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     ];
     return msgs.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }, [selectedConvId, adminMessages, adminInbox]);
-  const [subscriptionInvoiceForm, setSubscriptionInvoiceForm] = useState({
-    restaurantId: "",
-    amount: "",
-    dueDate: "",
-    notes: "",
-  });
-
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListAdminAdsQueryKey() });
@@ -2033,28 +1959,27 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     );
   };
 
-  const handleExtendSubscription = (id: number, months: number) => {
-    updateSub.mutate(
-      { restaurantId: id, data: { subscriptionMonths: months } },
-      {
-        onSuccess: () => { queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); toast({ title: `✓ تم تمديد الاشتراك ${months} شهر` }); },
-        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر تمديد الاشتراك" }),
-      }
-    );
-  };
-
-  const handleSubscription = (id: number, status: "active" | "expired") => {
-    const now = new Date();
-    const end = status === "active"
-      ? new Date(now.getFullYear(), now.getMonth() + 1, 0)
-      : now;
-    updateSub.mutate(
-      { restaurantId: id, data: { subscriptionStatus: status, subscriptionEndsAt: end.toISOString() } },
-      {
-        onSuccess: () => { queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); toast({ title: "تم التحديث" }); },
-        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر تحديث حالة الاشتراك" }),
-      }
-    );
+  const handleSubscription = (id: number, status: "active" | "expired", pricing?: "standard" | "free", endsOn?: string) => {
+    if (updateSub.isPending || (pricing === "free" && me.role !== "super_admin")) return;
+    const message = status === "expired"
+      ? pick(invoiceLanguage, "إيقاف الاشتراك الآن؟ تبقى رسوم الأيام المستخدمة مستحقة.", "Stop this subscription now? Charges for days already used will still be due.")
+      : pricing === "free"
+        ? pick(invoiceLanguage, "هل تؤكد التفعيل المجاني؟ أي رسوم من استخدام سابق تبقى مستحقة.", "Confirm free activation? Previously accrued charges will still be due.")
+        : pick(invoiceLanguage, `تأكيد التفعيل العادي بسعر ${usd(overview?.subscriptionPriceUsd ?? 10)} لكل يوم استخدام؟ تُصدر الفاتورة في أول الشهر التالي.`, `Confirm standard activation at ${usd(overview?.subscriptionPriceUsd ?? 10)} per day of use? The invoice is issued on the 1st of the following month.`);
+    if (!window.confirm(message)) return;
+    updateSub.mutate({ restaurantId: id, data: {
+      subscriptionStatus: status, ...(pricing ? { pricingKind: pricing } : {}),
+      ...(endsOn ? { subscriptionEndsAt: `${endsOn}T00:00:00Z` } : {}),
+    } }, {
+      onSuccess: () => {
+        invalidateAll();
+        void queryClient.invalidateQueries({ queryKey: ["admin-full", id] });
+        void queryClient.invalidateQueries({ queryKey: getGetAdminBranchBillingQueryKey(id) });
+        void queryClient.invalidateQueries({ queryKey: getGetOwnerBranchBillingQueryKey(id) });
+        toast({ title: status === "expired" ? pick(invoiceLanguage, "تم إيقاف الاشتراك", "Subscription stopped") : pick(invoiceLanguage, "تم تفعيل الاشتراك", "Subscription activated") });
+      },
+      onError: (error) => toast({ variant: "destructive", title: pick(invoiceLanguage, "تعذّر تحديث الاشتراك", "Could not update subscription"), description: error.message }),
+    });
   };
 
   const handleCreateAd = () => {
@@ -2282,45 +2207,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     );
   };
 
-  const handleCreateSubscriptionInvoice = () => {
-    const restaurantId = Number(subscriptionInvoiceForm.restaurantId);
-    const amount = Number(subscriptionInvoiceForm.amount);
-    const dueTs = subscriptionInvoiceForm.dueDate ? new Date(subscriptionInvoiceForm.dueDate).getTime() : NaN;
-
-    if (!restaurantId || !subscriptionInvoiceForm.dueDate) {
-      toast({ title: "الرجاء تعبئة جميع الحقول المطلوبة", variant: "destructive" });
-      return;
-    }
-    if (!Number.isFinite(amount) || amount <= 0) {
-      toast({ variant: "destructive", title: "مبلغ غير صالح", description: "يجب أن يكون المبلغ رقماً موجباً" });
-      return;
-    }
-    if (!Number.isFinite(dueTs)) {
-      toast({ variant: "destructive", title: "تاريخ غير صالح", description: "يرجى إدخال تاريخ استحقاق صحيح" });
-      return;
-    }
-    createSubscriptionInvoice.mutate(
-      {
-        data: {
-          restaurantId,
-          amount,
-          dueDate: new Date(subscriptionInvoiceForm.dueDate).toISOString(),
-          notes: subscriptionInvoiceForm.notes,
-        },
-      },
-      {
-        onSuccess: () => {
-          invalidateAll();
-          toast({ title: "تم إصدار فاتورة الاشتراك", description: `المبلغ: $${Number(amount).toLocaleString("en-US")}` });
-          setShowSubscriptionInvoiceForm(false);
-          setSubscriptionInvoiceForm({ restaurantId: "", amount: "", dueDate: "", notes: "" });
-        },
-        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إصدار الفاتورة، يرجى المحاولة مرة أخرى" }),
-      }
-    );
-  };
-
-  const canAccessRestaurants = ["super_admin", "verifier", "support_agent"].includes(me.role);
+  const canAccessRestaurants = ["super_admin", "verifier", "support_agent", "finance_manager"].includes(me.role);
   const canManageApproval = ["super_admin", "verifier"].includes(me.role);
   const canAccessSubscriptions = ["super_admin", "finance_manager"].includes(me.role);
   const canAccessAds = ["super_admin", "ads_specialist"].includes(me.role);
@@ -2754,7 +2641,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           {canSeeCoreKpis && (
             <div className="grid grid-cols-1 min-[402px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
               <AdminKpiCard testId="kpi-total-venues" label="إجمالي المنشآت" value={fmtN(overview.totalRestaurants)} hint="مطاعم وكفيهات" icon={Store} tone="bg-primary/10 text-primary" onOpen={canUseKpiAction("restaurants") ? () => openKpiAction("restaurants") : undefined} />
-              <AdminKpiCard testId="kpi-active-subscriptions" label="الاشتراكات النشطة" value={fmtN(overview.activeSubscriptions)} hint="الاشتراك مجاني" icon={ShieldCheck} tone="bg-emerald-100 text-emerald-700" onOpen={canUseKpiAction("active-subscriptions") ? () => openKpiAction("active-subscriptions") : undefined} />
+              <AdminKpiCard testId="kpi-active-subscriptions" label="الاشتراكات النشطة" value={fmtN(overview.activeSubscriptions)} icon={ShieldCheck} tone="bg-emerald-100 text-emerald-700" onOpen={canUseKpiAction("active-subscriptions") ? () => openKpiAction("active-subscriptions") : undefined} />
               <AdminKpiCard testId="kpi-pending-joining" label="طلبات انضمام جديدة" value={overviewIsError ? "—" : fmtN(pendingOwnerApprovals ?? 0)} hint="حسابات ملاك بانتظار الموافقة" icon={Bell} tone="bg-amber-100 text-amber-700" onOpen={canAccessStaff ? openPendingOwners : undefined} />
               <AdminKpiCard testId="kpi-active-ads" label="الإعلانات النشطة" value={fmtN(overview.totalActiveAds)} icon={Megaphone} tone="bg-rose-100 text-rose-600" onOpen={canUseKpiAction("ads-active") ? () => openKpiAction("ads-active") : undefined} />
               <AdminKpiCard testId="kpi-total-visits" label="إجمالي الزيارات" value={fmtN(totalVisits)} icon={Eye} tone="bg-violet-100 text-violet-600" onOpen={canUseKpiAction("interactions") ? () => openKpiAction("interactions") : undefined} />
@@ -2762,22 +2649,21 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           )}
 
       {/* ── Pending Subscription Requests Banner ── */}
-      {pendingSubRequests.length > 0 && (
+      {canAccessSubscriptions && pendingSubRequests.length > 0 && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 space-y-3">
           <div className="flex items-center gap-2">
             <Bell className="h-4 w-4 text-amber-600 shrink-0" />
-            <span className="font-black text-amber-800 text-sm">طلبات اشتراك معلقة ({pendingSubRequests.length})</span>
+            <span className="font-black text-amber-800 text-sm">{pick(invoiceLanguage, "فواتير اشتراك غير مسددة", "Unpaid subscription invoices")} ({pendingSubRequests.length})</span>
           </div>
           <div className="space-y-2">
             {pendingSubRequests.map((req) => {
-              const daysMatch = req.notes?.match(/(\d+)\s*يوم/);
-              const days = daysMatch ? Number(daysMatch[1]) : 30;
+
               const amount = req.amount;
               return (
                 <div key={req.id} className="flex items-center justify-between gap-3 bg-white rounded-xl px-4 py-2.5 border border-amber-100">
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="font-black text-sm text-foreground shrink-0">{req.restaurantName}</span>
-                    <span className="text-xs text-amber-700 truncate">{req.notes || `${days} يوم`}</span>
+                    <span className="text-xs text-amber-700 truncate">{usageLine(req, invoiceLanguage) || req.notes || "—"}</span>
                     <span className="text-xs text-muted-foreground shrink-0">${amount}</span>
                   </div>
                   <div className="flex gap-2 shrink-0">
@@ -2786,7 +2672,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       disabled={updateSubscriptionInvoice.isPending}
                       className="h-7 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-black flex items-center gap-1 transition-colors disabled:opacity-50"
                     >
-                      <CheckCircle className="h-3 w-3" /> موافقة وتفعيل
+                      <CheckCircle className="h-3 w-3" /> {pick(invoiceLanguage, "تسجيل السداد", "Record payment")}
                     </button>
                     <button
                       onClick={() => handleSubscriptionInvoiceStatus(req.id, "cancelled")}
@@ -2852,7 +2738,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           { label: "إجمالي الإيرادات", value: (overview as unknown as Record<string, number>).totalRevenue ?? 0, icon: DollarSign, action: "subscription-invoices", color: "bg-teal-100 text-teal-600", numColor: "text-teal-600", format: "currency" },
           { label: "نقرات التفاعل", value: overview.totalCallClicks + overview.totalLocationClicks + (overview.totalShareClicks ?? 0), icon: Activity, action: "interactions", color: "bg-blue-100 text-blue-600", numColor: "text-blue-600", format: "number" },
           { label: "تفاعلات اليوم", value: (overview as { todayEvents?: number }).todayEvents ?? 0, icon: TrendingUp, action: "interactions", color: "bg-cyan-100 text-cyan-600", numColor: "text-cyan-600", format: "number" },
-          { label: "الاشتراك الشهري", value: overview.subscriptionPriceUsd ?? 0, icon: DollarSign, action: "subscription-invoices", color: "bg-indigo-100 text-indigo-600", numColor: "text-indigo-600", format: (overview.subscriptionPriceUsd ?? 0) === 0 ? "free" : "currency" },
+          { label: pick(invoiceLanguage, "السعر اليومي للاشتراك العادي", "Standard daily rate"), value: overview.subscriptionPriceUsd ?? 0, icon: DollarSign, action: "subscription-invoices", color: "bg-indigo-100 text-indigo-600", numColor: "text-indigo-600", format: "currency" },
           { label: "طلبات اعتماد فروع معلقة", value: overview.pendingApprovals, icon: Calendar, action: "pending-approvals", color: "bg-amber-100 text-amber-600", numColor: "text-amber-600", format: "number" },
           { label: "تحتاج مراجعة", value: overview.pendingReApprovals ?? 0, icon: AlertTriangle, action: "needs-review", color: "bg-orange-100 text-orange-600", numColor: "text-orange-600", format: "number" },
           { label: "إجمالي الكفيهات", value: (overview.restaurants ?? []).filter((r) => r.kind === "cafe").length, icon: Store, action: "cafes", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "number" },
@@ -2866,12 +2752,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           { label: "فواتير اشتراك متأخرة", value: (overview as { overdueSubscriptionInvoicesCount?: number }).overdueSubscriptionInvoicesCount ?? 0, icon: AlertTriangle, action: "subscription-invoices-overdue", color: "bg-red-100 text-red-600", numColor: "text-red-700", format: "number" },
           { label: "فواتير إعلانات معلقة", value: (overview as { pendingAdInvoices?: number }).pendingAdInvoices ?? 0, icon: Megaphone, action: "ad-invoices-pending", color: "bg-rose-50 text-rose-700", numColor: "text-rose-700", format: "number" },
           { label: "فواتير إعلانات متأخرة", value: (overview as { overdueAdInvoicesCount?: number }).overdueAdInvoicesCount ?? 0, icon: AlertTriangle, action: "ad-invoices-overdue", color: "bg-red-50 text-red-700", numColor: "text-red-700", format: "number" },
-          { label: "الإيرادات الشهرية المتوقعة", value: Math.round(overview.activeSubscriptions * (overview.subscriptionPriceUsd ?? 0)), icon: DollarSign, action: "subscription-invoices", color: "bg-teal-50 text-teal-700", numColor: "text-teal-700", format: "currency" },
           { label: "اشتراكات مُلغاة هذا الشهر", value: (overview as { churnedThisMonth?: number }).churnedThisMonth ?? 0, icon: TrendingUp, action: "expired-this-month", color: "bg-orange-100 text-orange-700", numColor: "text-orange-700", format: "number" },
           { label: "إيرادات اشتراك معلقة", value: (overview as { pendingSubscriptionRevenue?: number }).pendingSubscriptionRevenue ?? 0, icon: DollarSign, action: "subscription-invoices-pending", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "currency" },
         ] as const).map((kpi) => {
           const Icon = kpi.icon;
-          const displayValue = kpi.format === "free" ? "مجاني" : kpi.format === "currency"
+          const displayValue = kpi.format === "currency"
             ? `$${Number(kpi.value).toLocaleString("en-US")}`
             : kpi.format === "percent"
             ? `${Number(kpi.value).toLocaleString("en-US")}%`
@@ -3161,7 +3046,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       {me.role === "super_admin" && (
                         <button
                           data-testid="button-create-venue"
-                          onClick={() => { setShowCreateRestaurant(true); setCreateRestaurantForm({ name: "", cityId: "", kind: tab === "restaurants" ? "restaurant" : "cafe", phone: "", googleMapsUrl: "", logoUrl: "", summary: "", cuisineType: "", email: "", subscriptionEndsAt: "", approvalStatus: "approved" }); }}
+                          onClick={() => { setShowCreateRestaurant(true); setCreateRestaurantForm({ name: "", cityId: "", kind: tab === "restaurants" ? "restaurant" : "cafe", phone: "", googleMapsUrl: "", logoUrl: "", summary: "", cuisineType: "", email: "", approvalStatus: "approved" }); }}
                           className="h-10 px-4 bg-primary text-primary-foreground rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 hover:bg-primary/90 transition-colors shrink-0"
                         >
                           <Plus className="h-4 w-4" /> إضافة منشأة
@@ -3450,7 +3335,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           {(() => {
                             const endsAt = restaurant.subscriptionEndsAt ? new Date(restaurant.subscriptionEndsAt) : null;
                             const daysLeft = endsAt ? Math.ceil((endsAt.getTime() - Date.now()) / 86400000) : null;
-                            const isExpiring = daysLeft !== null && daysLeft >= 0 && daysLeft <= 7 && restaurant.subscriptionStatus === "active";
+                            const isExpiring = !restaurant.subscriptionAutomatic && daysLeft !== null && daysLeft >= 0 && daysLeft <= 7 && restaurant.subscriptionStatus === "active";
                             const badge =
                               restaurant.subscriptionStatus === "active" && !isExpiring
                                 ? { label: "نشط", cls: "bg-emerald-100 text-emerald-700 border-emerald-200" }
@@ -3466,7 +3351,13 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                                   onClick={() => { setTab("subscription-invoices"); setSubInvoiceRestaurantId(String(restaurant.id)); setSubInvoiceSearch(""); }}
                                   title="عرض فواتير الاشتراك"
                                 >{badge.label}</button>
-                                {endsAt && <span className="block text-[10px] text-muted-foreground">{endsAt.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}</span>}
+                                {restaurant.subscriptionPricingKind && <span className="block text-[10px] font-bold" data-no-translate>{
+                                  restaurant.subscriptionPricingKind === "standard" ? pick(invoiceLanguage, "عادي", "Standard")
+                                  : restaurant.subscriptionPricingKind === "free" ? pick(invoiceLanguage, "مجاني", "Free")
+                                  : pick(invoiceLanguage, "اشتراك سابق", "Legacy")
+                                }</span>}
+                                {restaurant.subscriptionAutomatic ? <span className="block text-[10px] text-muted-foreground" data-no-translate>{pick(invoiceLanguage, "حتى الإيقاف", "Until stopped")}</span>
+                                  : endsAt && <span className="block text-[10px] text-muted-foreground" data-no-translate dir="ltr">{endsAt.toISOString().slice(0, 10)}</span>}
                               </div>
                             );
                           })()}
@@ -3500,15 +3391,17 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             canArchive={canAccessStaff}
                             canManageApproval={canManageApproval}
                             canManageSubscription={canAccessSubscriptions}
+                            subscriptionTier={restaurant.subscriptionPricingKind}
+                            dailyRateUsd={overview.subscriptionPriceUsd ?? 10}
                             onOpenDetails={() => setAdminDetailId(restaurant.id)}
                             onOpenInvoices={canAccessSubscriptions ? () => { setTab("subscription-invoices"); setSubInvoiceRestaurantId(String(restaurant.id)); setSubInvoiceSearch(""); } : undefined}
                             onArchive={() => handleDeleteRestaurant(restaurant.id, restaurant.name)}
                             onApprove={() => handleApproval(restaurant.id, "approved")}
                             onReject={() => { setRejectReason(""); setRejectDialog({ restaurantId: restaurant.id, restaurantName: restaurant.name }); }}
                             onSetStatus={(st) => handleApproval(restaurant.id, st)}
-                            onActivate={() => handleSubscription(restaurant.id, "active")}
+                            onActivate={() => handleSubscription(restaurant.id, "active", "standard")}
+                            onActivateFree={me.role === "super_admin" ? () => handleSubscription(restaurant.id, "active", "free") : undefined}
                             onEnd={() => handleSubscription(restaurant.id, "expired")}
-                            onExtend={(m) => handleExtendSubscription(restaurant.id, m)}
                           />
                         </TableCell>
                       </TableRow>
@@ -3522,20 +3415,18 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           </TableCell>
                         </TableRow>
                       )}
-                      {pendingSubRestaurantIds.has(restaurant.id) && (() => {
+                      {canAccessSubscriptions && pendingSubRestaurantIds.has(restaurant.id) && (() => {
                         const req = pendingSubRequests.find((inv) => inv.restaurantId === restaurant.id);
                         if (!req) return null;
-                        // Extract days from notes e.g. "تفعيل ذاتي — 16 يوم"
-                        const daysMatch = req.notes?.match(/(\d+)\s*يوم/);
-                        const days = daysMatch ? Number(daysMatch[1]) : 30;
+
                         return (
                           <TableRow key={`${restaurant.id}-sub-request`} className="bg-amber-50/80 border-amber-200">
                             <TableCell colSpan={7} className="py-2 px-6">
                               <div className="flex items-center gap-2 text-xs">
                                 <Bell className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                                <span className="text-amber-800 font-black">طلب اشتراك معلق</span>
+                                <span className="text-amber-800 font-black">{pick(invoiceLanguage, "فاتورة اشتراك غير مسددة", "Unpaid subscription invoice")}</span>
                                 <span className="text-amber-700">—</span>
-                                <span className="text-amber-700">{req.notes || `${days} يوم`}</span>
+                                <span className="text-amber-700">{usageLine(req, invoiceLanguage) || req.notes || "—"}</span>
                               </div>
                             </TableCell>
                             <TableCell colSpan={2} className="py-2 px-4">
@@ -3545,7 +3436,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                                   disabled={updateSubscriptionInvoice.isPending}
                                   className="h-7 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-black flex items-center gap-1 transition-colors whitespace-nowrap disabled:opacity-60"
                                 >
-                                  <CheckCircle className="h-3 w-3" /> موافقة وتفعيل
+                                  <CheckCircle className="h-3 w-3" /> {pick(invoiceLanguage, "تسجيل السداد", "Record payment")}
                                 </button>
                                 <button
                                   onClick={() => updateSubscriptionInvoice.mutate({ invoiceId: req.id, data: { status: "cancelled" } }, { onSuccess: () => invalidateAll() })}
@@ -4122,16 +4013,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               <Badge variant="outline" className="rounded-full text-xs mr-2">{(subscriptionInvoices ?? []).length}</Badge>
             </CardTitle>
             <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center bg-emerald-50 border border-emerald-200 rounded-xl px-3 h-9 text-xs font-bold text-emerald-700">
-                الاشتراكات مجانية — بدون رسوم يومية أو شهرية
+              <div className="flex items-center bg-emerald-50 border border-emerald-200 rounded-xl px-3 min-h-9 text-xs font-bold text-emerald-700" data-no-translate>
+                {pick(invoiceLanguage, "تصدر فواتير الاستخدام الفعلي في أول الشهر التالي", "Actual usage is invoiced on the 1st of the following month")}
               </div>
-              <button
-                disabled={(overview?.subscriptionPriceUsd ?? 0) === 0}
-                onClick={() => setShowSubscriptionInvoiceForm((v) => !v)}
-                className="h-10 px-4 rounded-xl bg-primary text-primary-foreground font-black text-sm hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                {showSubscriptionInvoiceForm ? "إلغاء" : "+ إصدار فاتورة اشتراك"}
-              </button>
             </div>
             </div>
             {/* Filter row */}
@@ -4184,102 +4068,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               )}
             </div>
           </CardHeader>
-
-          {subInvoiceFilter === "all" && !subInvoiceSearch.trim() && !subInvoiceRestaurantId && (() => {
-            if ((overview?.subscriptionPriceUsd ?? 0) === 0) return null;
-            const invoicedRestaurantIds = new Set((subscriptionInvoices ?? []).map((invoice) => invoice.restaurantId));
-            const activeWithoutInvoice = overview.restaurants.filter(
-              (restaurant) => restaurant.subscriptionStatus === "active" && !invoicedRestaurantIds.has(restaurant.id),
-            );
-            if (subscriptionInvoicesLoading || activeWithoutInvoice.length === 0) return null;
-            return (
-              <div className="border-b border-amber-200 bg-amber-50/70 px-6 py-4">
-                <div className="flex items-start gap-3">
-                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-black text-amber-900">اشتراكات نشطة بلا سجل فاتورة</p>
-                    <p className="mt-1 text-xs leading-5 text-amber-800">
-                      حالة الاشتراك محفوظة، لكن سجل الفاتورة غير موجود. افتح المنشأة وفعّل الاشتراك مجددًا لاستكمال السجل المالي.
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {activeWithoutInvoice.map((restaurant) => (
-                        <button
-                          key={restaurant.id}
-                          type="button"
-                          onClick={() => { setAdminDetailId(restaurant.id); setTab("restaurants"); }}
-                          className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-black text-amber-900 hover:bg-amber-100"
-                        >
-                          {restaurant.name} — عرض الملف
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
-
-          {showSubscriptionInvoiceForm && (overview?.subscriptionPriceUsd ?? 0) > 0 && (
-            <div className="p-6 border-b bg-muted/10 grid grid-cols-1 md:grid-cols-4 gap-3">
-              <div className="md:col-span-1">
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">المنشأة</label>
-                <Select
-                  value={subscriptionInvoiceForm.restaurantId}
-                  onValueChange={(v) => setSubscriptionInvoiceForm((f) => ({ ...f, restaurantId: v, amount: f.amount || String(overview?.subscriptionPriceUsd ?? 500) }))}
-                >
-                  <SelectTrigger className="rounded-xl h-10">
-                    <SelectValue placeholder="اختر المنشأة" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(overview?.restaurants ?? []).map((r) => (
-                      <SelectItem key={r.id} value={String(r.id)}>{r.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">المبلغ (USD)</label>
-                <input
-                  type="text" inputMode="decimal" lang="en"
-                  min="1"
-                  max="1000000"
-                  value={subscriptionInvoiceForm.amount}
-                  onChange={(e) => setSubscriptionInvoiceForm((f) => ({ ...f, amount: e.target.value }))}
-                  className="w-full h-10 px-3 rounded-xl border bg-white text-sm"
-                  placeholder={String(overview?.subscriptionPriceUsd ?? 500)}
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">تاريخ الاستحقاق</label>
-                <input
-                  type="date"
-                  value={subscriptionInvoiceForm.dueDate}
-                  onChange={(e) => setSubscriptionInvoiceForm((f) => ({ ...f, dueDate: e.target.value }))}
-                  className="w-full h-10 px-3 rounded-xl border bg-white text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-muted-foreground mb-1 block">ملاحظات</label>
-                <input
-                  type="text"
-                  value={subscriptionInvoiceForm.notes}
-                  onChange={(e) => setSubscriptionInvoiceForm((f) => ({ ...f, notes: e.target.value }))}
-                  className="w-full h-10 px-3 rounded-xl border bg-white text-sm"
-                  placeholder="اختياري"
-                  maxLength={500}
-                />
-              </div>
-              <div className="md:col-span-4 flex justify-end">
-                <button
-                  onClick={handleCreateSubscriptionInvoice}
-                  disabled={createSubscriptionInvoice.isPending}
-                  className="h-10 px-6 rounded-xl bg-primary text-primary-foreground font-black text-sm hover:opacity-90 disabled:opacity-50 transition-opacity"
-                >
-                  إصدار الفاتورة
-                </button>
-              </div>
-            </div>
-          )}
 
           <div className="overflow-x-auto">
             {subscriptionInvoicesLoading ? (
@@ -4374,6 +4162,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                               dueDate: inv.dueDate,
                               paidAt: inv.paidAt ?? null,
                               notes: inv.notes ?? null,
+                              issueDate: inv.issueDate, periodStart: inv.periodStart, periodEnd: inv.periodEnd,
+                              usageDays: inv.usageDays, dailyRateUsd: inv.dailyRateUsd,
                               createdAt: inv.createdAt,
                               type: "SUB",
                               discount: inv.discount,
@@ -4395,12 +4185,12 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             <Printer className="h-3 w-3" />
                             طباعة
                           </button>
-                          <button
+                          {!inv.issueDate && inv.status !== "paid" && <button
                             onClick={() => { setConfirmDeleteInvoiceId(inv.id); setConfirmDeleteInvoiceType("sub"); }}
                             className="h-8 px-3 text-xs bg-red-50 text-red-600 rounded-xl font-bold border border-red-100 hover:bg-red-100 transition-colors whitespace-nowrap flex items-center gap-1"
                           >
                             <Trash2 className="h-3 w-3" /> حذف
-                          </button>
+                          </button>}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -4802,7 +4592,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           restaurantId={adminDetailId}
           onClose={() => setAdminDetailId(null)}
           onApprovalChange={(id, status, reason) => handleApproval(id, status, reason)}
-          onSubscriptionChange={(id, status) => handleSubscription(id, status)}
+          onSubscriptionChange={handleSubscription}
+          subscriptionBusy={updateSub.isPending}
           adminRole={me.role}
           onViewOwnerRestaurants={(ownerName) => { setAdminDetailId(null); setRestaurantSearch(ownerName); setTab("restaurants"); }}
           onGoToOwner={(ownerId) => { setAdminDetailId(null); setTab("owners"); }}
@@ -5359,7 +5150,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 { key: "email", label: "البريد الإلكتروني", placeholder: "info@example.com", type: "email" },
                 { key: "logoUrl", label: "رابط الشعار *", placeholder: "https://...", type: "url" },
                 { key: "googleMapsUrl", label: "رابط خرائط جوجل *", placeholder: "https://maps.google.com/...", type: "url" },
-                { key: "subscriptionEndsAt", label: "انتهاء الاشتراك *", placeholder: "YYYY-MM-DD", type: "date" },
               ].map(({ key, label, placeholder, type }) => (
                 <div key={key}>
                   <label className="text-xs font-bold text-muted-foreground mb-1 block">{label}</label>
@@ -5390,12 +5180,12 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               <button
                 onClick={() => {
                   const f = createRestaurantForm;
-                  if (!f.name.trim() || !f.cityId || !f.phone.trim() || !f.logoUrl.trim() || !f.googleMapsUrl.trim() || !f.summary.trim() || !f.subscriptionEndsAt) {
+                  if (!f.name.trim() || !f.cityId || !f.phone.trim() || !f.logoUrl.trim() || !f.googleMapsUrl.trim() || !f.summary.trim()) {
                     toast({ title: "يرجى تعبئة جميع الحقول المطلوبة (*)", variant: "destructive" }); return;
                   }
                   if (!f.logoUrl.startsWith("https://")) { toast({ title: "رابط الشعار يجب أن يبدأ بـ https://", variant: "destructive" }); return; }
                   if (!f.googleMapsUrl.startsWith("https://")) { toast({ title: "رابط الخريطة يجب أن يبدأ بـ https://", variant: "destructive" }); return; }
-                  adminCreateRestaurant.mutate({ data: { cityId: Number(f.cityId), name: f.name.trim(), phone: f.phone.trim(), logoUrl: f.logoUrl.trim(), googleMapsUrl: f.googleMapsUrl.trim(), summary: f.summary.trim(), subscriptionEndsAt: f.subscriptionEndsAt, kind: f.kind, approvalStatus: f.approvalStatus, ...(f.cuisineType ? { cuisineType: f.cuisineType } : {}), ...(f.email ? { email: f.email.trim() } : {}) } }, {
+                  adminCreateRestaurant.mutate({ data: { cityId: Number(f.cityId), name: f.name.trim(), phone: f.phone.trim(), logoUrl: f.logoUrl.trim(), googleMapsUrl: f.googleMapsUrl.trim(), summary: f.summary.trim(), kind: f.kind, approvalStatus: f.approvalStatus, ...(f.cuisineType ? { cuisineType: f.cuisineType } : {}), ...(f.email ? { email: f.email.trim() } : {}) } }, {
                     onSuccess: () => { toast({ title: "✅ تمت إضافة المنشأة بنجاح" }); setShowCreateRestaurant(false); queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() }); queryClient.invalidateQueries({ queryKey: getListAdminRestaurantsQueryKey() }); },
                     onError: (err: Error) => { const isDup = err.message.includes("409") || err.message.toLowerCase().includes("duplicate") || err.message.toLowerCase().includes("email"); toast({ title: isDup ? "البريد الإلكتروني مسجل مسبقاً" : "خطأ في الإضافة", description: isDup ? "يوجد حساب آخر بنفس البريد الإلكتروني، جرّب بريداً آخر" : err.message, variant: "destructive" }); },
                   });

@@ -6,14 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { SubscriptionStatus } from "./subscriptionStatus";
+import type { UpdateSubscriptionRequestPricingKind } from "./updateSubscriptionRequestPricingKind";
 
 export interface UpdateSubscriptionRequest {
-  subscriptionStatus?: SubscriptionStatus;
+  subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt?: Date;
-  /**
-   * When provided, extends the subscription by this many months from today (or from the current subscription end if active and in the future). Takes precedence over subscriptionEndsAt; subscriptionStatus and subscriptionEndsAt may be omitted.
-   * @minimum 1
-   * @maximum 24
-   */
-  subscriptionMonths?: number;
+  /** Defaults to standard on new activation. Setting free requires Super Admin. Changing an active branch's billing requires an explicit pricing choice. */
+  pricingKind?: UpdateSubscriptionRequestPricingKind;
 }

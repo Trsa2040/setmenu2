@@ -483,6 +483,11 @@ export interface SubscriptionInvoiceWithDetails {
   ownerPhone?: string | null;
   amount: number;
   discount?: InvoiceDiscount;
+  issueDate?: string;
+  periodStart?: string;
+  periodEnd?: string;
+  usageDays?: number;
+  dailyRateUsd?: number;
   status: AdInvoiceStatus;
   dueDate: string;
   paidAt?: string | null;
@@ -762,6 +767,7 @@ export interface BillingSession {
   /** @nullable */
   endsOn: string | null;
   daysUsed: number;
+  dailyRateUsd: number;
 }
 
 export type BranchBillingMode =
@@ -779,19 +785,34 @@ export const BranchBillingCurrency = {
   USD: "USD",
 } as const;
 
+export type BranchBillingCurrentPricingKind =
+  | (typeof BranchBillingCurrentPricingKind)[keyof typeof BranchBillingCurrentPricingKind]
+  | null;
+
+export const BranchBillingCurrentPricingKind = {
+  standard: "standard",
+  free: "free",
+  legacy: "legacy",
+} as const;
+
 export interface BranchBilling {
   branchId: number;
   mode: BranchBillingMode;
   /** @nullable */
   customDays: number | null;
+  /** Rate for a new standard activation. */
   dailyRateUsd: number;
   currency: BranchBillingCurrency;
   /**
-   * Null when subscriptions are free and no invoice is scheduled.
+   * Estimated issue day for the current billing period when chargeable usage is recorded or expected.
    * @nullable
    */
   nextInvoiceOn: string | null;
+  currentPricingKind: BranchBillingCurrentPricingKind;
+  /** @nullable */
+  currentEndsOn: string | null;
   currentMonthDays: number;
+  currentMonthBillableDays: number;
   currentMonthAmount: number;
   activeSession: BillingSession | null;
 }
@@ -820,6 +841,8 @@ export interface UpdateOwnBranchSubscriptionRequest {
    */
   days?: number;
   billingMode?: UpdateOwnBranchSubscriptionRequestBillingMode;
+  /** The displayed standard rate, confirmed by the owner. Required for activation. */
+  acceptedDailyRateUsd?: number;
 }
 
 export interface OwnerAdUpdate {
@@ -1357,16 +1380,33 @@ export interface UpdateApprovalRequest {
   adminNotes?: string | null;
 }
 
+/**
+ * Defaults to standard on new activation. Setting free requires Super Admin. Changing an active branch's billing requires an explicit pricing choice.
+ */
+export type UpdateSubscriptionRequestPricingKind =
+  (typeof UpdateSubscriptionRequestPricingKind)[keyof typeof UpdateSubscriptionRequestPricingKind];
+
+export const UpdateSubscriptionRequestPricingKind = {
+  standard: "standard",
+  free: "free",
+} as const;
+
 export interface UpdateSubscriptionRequest {
-  subscriptionStatus?: SubscriptionStatus;
+  subscriptionStatus: SubscriptionStatus;
   subscriptionEndsAt?: string;
-  /**
-   * When provided, extends the subscription by this many months from today (or from the current subscription end if active and in the future). Takes precedence over subscriptionEndsAt; subscriptionStatus and subscriptionEndsAt may be omitted.
-   * @minimum 1
-   * @maximum 24
-   */
-  subscriptionMonths?: number;
+  /** Defaults to standard on new activation. Setting free requires Super Admin. Changing an active branch's billing requires an explicit pricing choice. */
+  pricingKind?: UpdateSubscriptionRequestPricingKind;
 }
+
+export type AdminRestaurantStatusSubscriptionPricingKind =
+  | (typeof AdminRestaurantStatusSubscriptionPricingKind)[keyof typeof AdminRestaurantStatusSubscriptionPricingKind]
+  | null;
+
+export const AdminRestaurantStatusSubscriptionPricingKind = {
+  standard: "standard",
+  free: "free",
+  legacy: "legacy",
+} as const;
 
 export interface AdminRestaurantStatus {
   id: number;
@@ -1405,6 +1445,8 @@ export interface AdminRestaurantStatus {
   ratingCount?: number | null;
   updatedAt?: string | null;
   unreadMessageCount: number;
+  subscriptionPricingKind?: AdminRestaurantStatusSubscriptionPricingKind;
+  subscriptionAutomatic?: boolean;
 }
 
 export type AdminRestaurantFullDailyAnalyticsItem = {
@@ -1451,6 +1493,7 @@ export interface AdminRestaurantFull {
   approvalStatus: string;
   rejectionReason?: string | null;
   subscriptionStatus: string;
+  subscriptionAutomatic?: boolean;
   subscriptionEndsAt: string;
   commercialRegImageUrl?: string | null;
   commercialRegNumber?: string | null;
@@ -1586,7 +1629,7 @@ export interface AdminOverview {
   pendingSubscriptionRevenue?: number;
   /** Sum of all analytics event types recorded today across all restaurants */
   todayEvents: number;
-  /** Current monthly subscription price in USD */
+  /** Daily rate in USD for new standard subscriptions */
   subscriptionPriceUsd: number;
   signupTrend: AdminOverviewSignupTrendItem[];
   /** Active/approved restaurant count grouped by city, sorted descending */
@@ -2679,7 +2722,6 @@ export type AdminCreateRestaurantBody = {
   googleMapsUrl: string;
   logoUrl: string;
   summary: string;
-  subscriptionEndsAt: string;
   kind?: RestaurantKind;
   cuisineType?: string | null;
   email?: string | null;
@@ -2983,6 +3025,22 @@ export type UpdateRestaurantAdminNotes200 = {
   ok: boolean;
   adminNotes?: string | null;
   rejectionReason?: string | null;
+};
+
+export type UpdateRestaurantSubscription200PricingKind =
+  (typeof UpdateRestaurantSubscription200PricingKind)[keyof typeof UpdateRestaurantSubscription200PricingKind];
+
+export const UpdateRestaurantSubscription200PricingKind = {
+  standard: "standard",
+  free: "free",
+} as const;
+
+export type UpdateRestaurantSubscription200 = {
+  id: number;
+  pricingKind?: UpdateRestaurantSubscription200PricingKind;
+  subscriptionStatus: SubscriptionStatus;
+  subscriptionStartsOn?: string;
+  subscriptionEndsAt: string;
 };
 
 export type ListAdminAgreementsParams = {

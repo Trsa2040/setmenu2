@@ -13,7 +13,6 @@ import {
   UpdateOwnerProfileBody,
   UpdateOwnerAdBody,
 } from "@workspace/api-zod";
-import { DAILY_SUBSCRIPTION_PRICE_USD, firstOfNextMonth } from "../lib/billingCron";
 import { requireOwner } from "../middlewares/requireOwner";
 import { isLocked, recordFailure, reset } from "../lib/loginRateLimiter";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
@@ -30,8 +29,8 @@ import { parseBranchTranslations } from "../lib/branchTranslations";
 import { latestProfileReview, formatProfileReview, type ProfileReviewRow } from "../lib/ownerProfileReviews";
 import { validateRegulatoryDocument } from "../lib/regulatoryDocuments";
 import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
-import { BillingError, updateUsageSubscription } from "../lib/usage-billing";
-import { businessDate } from "../lib/billing-calendar";
+import { BillingError, closeBillingSessions, updateUsageSubscription } from "../lib/usage-billing";
+import { businessDate, DAILY_RATE_USD } from "../lib/billing-calendar";
 import { ownerAdStatusAt, ownerAdStatusSql, withOwnerAdStatus } from "../lib/ad-schedule";
 import { invoiceNote } from "../lib/invoice-language";
 import { effectiveInvoiceAmount, invoiceAmount } from "../lib/invoice-discounts";
@@ -1353,16 +1352,28 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
     }
   }
 
-  const updated = await db.transaction(async (tx) => {
-    const [saved] = await tx.update(restaurantsTable).set({ ...updates, updatedAt: new Date() })
+  const { updated, endedForReview } = await db.transaction(async (tx) => {
+    let [saved] = await tx.update(restaurantsTable).set({ ...updates, updatedAt: new Date() })
       .where(eq(restaurantsTable.id, branchId)).returning();
+    let endedForReview = false;
+    if (updates.approvalStatus === "pending" && saved.subscriptionStatus === "active") {
+      const [standard] = await tx.select({ id: billingSessionsTable.id }).from(billingSessionsTable)
+        .where(and(eq(billingSessionsTable.branchId, branchId), eq(billingSessionsTable.pricingKind, "standard"), isNull(billingSessionsTable.stoppedOn)));
+      if (standard) {
+        const today = businessDate();
+        await closeBillingSessions(tx, branchId, today);
+        [saved] = await tx.update(restaurantsTable).set({ subscriptionStatus: "expired", subscriptionEndsAt: today })
+          .where(eq(restaurantsTable.id, branchId)).returning();
+        endedForReview = true;
+      }
+    }
     if (Array.isArray(incomingImages)) {
       await tx.delete(restaurantImagesTable).where(and(eq(restaurantImagesTable.restaurantId, branchId), eq(restaurantImagesTable.imageType, "venue")));
       await tx.insert(restaurantImagesTable).values(incomingImages.map((url, index) => ({
         restaurantId: branchId, imageType: "venue", url: url as string, alt: saved.name, sortOrder: index,
       })));
     }
-    return saved;
+    return { updated: saved, endedForReview };
   });
 
   req.session.stagedCommercialRegisterObjectPaths = (req.session.stagedCommercialRegisterObjectPaths ?? [])
@@ -1385,9 +1396,10 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
   const messageSubject = requiresReApproval && updates.approvalStatus === "pending"
     ? "🔄 تم إعادة طلب اعتماد الفرع"
     : "✅ تم تحديث بيانات الفرع";
-  const messageBody = requiresReApproval && updates.approvalStatus === "pending"
+  const messageBody = (requiresReApproval && updates.approvalStatus === "pending"
     ? `تم حفظ تعديلاتك على منشأتك «${branch.name}».\n\nنظراً لتغيير الاسم أو المدينة، أُعيدت المنشأة إلى قائمة المراجعة. سيظهر فرعك للزوار بعد موافقة الإدارة، وقد يستغرق ذلك بضعة أيام.`
-    : `تم حفظ التعديلات على بيانات منشأتك «${branch.name}» بنجاح.`;
+    : `تم حفظ التعديلات على بيانات منشأتك «${branch.name}» بنجاح.`) +
+      (endedForReview ? "\n\nأُوقف الاشتراك العادي لمنع تراكم الرسوم أثناء المراجعة. يمكنك إعادة تفعيله بعد الاعتماد." : "");
 
   const notificationTasks: Promise<unknown>[] = [
     logAudit(req, "update_branch_profile", {
@@ -1639,8 +1651,8 @@ router.post("/owner/branches/:branchId/request-approval", ownerSessionOnly, asyn
 router.patch("/owner/branches/:branchId/subscription", ownerSessionOnly, async (req, res): Promise<void> => {
   const subPatchRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   if (!allowRequest(ipKey("owner_branch_sub_patch", subPatchRlIp), 15, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
-  const branchId = parseInt(String(req.params.branchId), 10);
-  if (isNaN(branchId)) {
+  const branchId = Number(req.params.branchId);
+  if (!Number.isSafeInteger(branchId) || branchId < 1) {
     res.status(400).json({ error: "معرّف الفرع غير صالح" });
     return;
   }
@@ -1649,95 +1661,27 @@ router.patch("/owner/branches/:branchId/subscription", ownerSessionOnly, async (
     res.status(400).json({ error: body.error.message });
     return;
   }
-
-  const [branch] = await db
-    .select()
-    .from(restaurantsTable)
-    .where(and(eq(restaurantsTable.id, branchId), isNull(restaurantsTable.deletedAt)))
-    .limit(1);
-  if (!branch) {
-    res.status(404).json({ error: "الفرع غير موجود" });
-    return;
+  if (!req.session.ownerAccountId) { res.status(403).json({ error: "Owner session required" }); return; }
+  if (["pricingKind", "free", "dailyRateUsd"].some(key => Object.hasOwn(req.body, key))) {
+    res.status(403).json({ error: "التفعيل المجاني متاح للإدارة العليا فقط / Free activation requires Super Admin" }); return;
   }
-  if (branch.ownerAccountId !== req.session.ownerAccountId) {
-    res.status(403).json({ error: "لا تملك صلاحية إدارة هذا الفرع" });
-    return;
+  if (body.data.action === "extend" && body.data.acceptedDailyRateUsd !== DAILY_RATE_USD) {
+    res.status(409).json({ error: "راجع سعر التفعيل الحالي وأعد التأكيد / Confirm the current standard rate before activation", code: "RATE_CONFIRMATION_REQUIRED" }); return;
   }
-
-  const todayStr = new Date().toISOString().slice(0, 10);
-
-  const [usageSession] = await db.select({ id: billingSessionsTable.id }).from(billingSessionsTable)
-    .where(eq(billingSessionsTable.branchId, branchId)).limit(1);
-  if (body.data.action === "extend" || usageSession) {
-    try {
-      const updated = await updateUsageSubscription(branchId, req.session.ownerAccountId!, body.data.action, body.data.billingMode, body.data.days);
-      await logAudit(req, body.data.action === "extend" ? "owner_subscription_extend_request" : "owner_subscription_stop", {
-        targetType: "restaurant", targetId: branchId, targetName: updated.name,
-        details: `${DAILY_SUBSCRIPTION_PRICE_USD === 0 ? "اشتراك مجاني" : "فوترة شهرية لاحقة حسب الاستخدام الفعلي"} — ${body.data.action}`,
-      });
-      res.json({
-        id: updated.id, name: updated.name, kind: updated.kind, cityId: updated.cityId,
-        approvalStatus: updated.approvalStatus, subscriptionStatus: updated.subscriptionStatus, subscriptionEndsAt: updated.subscriptionEndsAt,
-      });
-    } catch (error) {
-      if (error instanceof BillingError) { res.status(error.status).json({ error: error.message }); return; }
-      throw error;
-    }
-    return;
-  }
-
-  // Legacy prepaid subscriptions retain their original early-stop reconciliation.
-  if (body.data.action === "stop") {
-    await db.transaction(async (tx) => {
-      const [currentInvoice] = await tx.select()
-        .from(subscriptionInvoicesTable)
-        .where(and(
-          eq(subscriptionInvoicesTable.restaurantId, branchId),
-          sql`${subscriptionInvoicesTable.notes} LIKE '%اشتراك يومي بالدولار%'`,
-        ))
-        .orderBy(desc(subscriptionInvoicesTable.createdAt))
-        .limit(1);
-      if (currentInvoice && DAILY_SUBSCRIPTION_PRICE_USD > 0) {
-        const startMatch = currentInvoice.notes.match(/يبدأ:\s*(\d{4}-\d{2}-\d{2})/);
-        const start = startMatch?.[1] ?? currentInvoice.createdAt.toISOString().slice(0, 10);
-        const elapsed = Math.floor((Date.parse(`${todayStr}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000) + 1;
-        const purchasedMatch = currentInvoice.notes.match(/الأيام:\s*(\d+)/);
-        const purchasedDays = Number(purchasedMatch?.[1] ?? elapsed);
-        const usedDays = Math.max(1, Math.min(elapsed, purchasedDays));
-        await tx.update(subscriptionInvoicesTable)
-          .set({
-            amount: usedDays * DAILY_SUBSCRIPTION_PRICE_USD,
-            notes: `${currentInvoice.notes} | إيقاف مبكر: ${todayStr} | الأيام المستخدمة: ${usedDays}`,
-          })
-          .where(eq(subscriptionInvoicesTable.id, currentInvoice.id));
-      }
-      await tx.update(restaurantsTable)
-        .set({ subscriptionStatus: "expired", subscriptionEndsAt: todayStr, updatedAt: new Date() })
-        .where(eq(restaurantsTable.id, branchId));
+  try {
+    const updated = await updateUsageSubscription(branchId, req.session.ownerAccountId, body.data.action, body.data.billingMode, body.data.days,
+      (tx, branch, details) => logAudit(req, body.data.action === "extend" ? "owner_subscription_extend_request" : "owner_subscription_stop", {
+        targetType: "restaurant", targetId: branchId, targetName: branch.name, details,
+      }, tx));
+    res.json({
+      id: updated.id, name: updated.name, kind: updated.kind, cityId: updated.cityId,
+      approvalStatus: updated.approvalStatus, subscriptionStatus: updated.subscriptionStatus,
+      subscriptionEndsAt: updated.subscriptionEndsAt,
     });
-    await logAudit(req, "owner_subscription_stop", {
-      targetType: "restaurant",
-      targetId: branchId,
-      targetName: branch.name,
-      details: `إيقاف الاشتراك بطلب المالك`,
-    });
+  } catch (error) {
+    if (error instanceof BillingError) { res.status(error.status).json({ error: error.message }); return; }
+    throw error;
   }
-
-  const [updated] = await db
-    .select()
-    .from(restaurantsTable)
-    .where(eq(restaurantsTable.id, branchId))
-    .limit(1);
-
-  res.json({
-    id: updated.id,
-    name: updated.name,
-    kind: updated.kind,
-    cityId: updated.cityId,
-    approvalStatus: updated.approvalStatus,
-    subscriptionStatus: updated.subscriptionStatus,
-    subscriptionEndsAt: updated.subscriptionEndsAt,
-  });
 });
 
 router.get("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res): Promise<void> => {

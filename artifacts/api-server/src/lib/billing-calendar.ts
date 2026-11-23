@@ -1,5 +1,6 @@
-// Subscriptions are free. Historical invoice amounts remain unchanged.
-export const DAILY_RATE_USD = 0;
+// Only new standard sessions snapshot this rate. Historical sessions and
+// invoices must never be repriced from this constant.
+export const DAILY_RATE_USD = 10;
 export type UsageSession = {
   startsOn: string;
   plannedEndsOn: string | null;
@@ -28,15 +29,16 @@ export function monthEnd(date: string): string { return addDays(nextMonth(date),
 export function sessionEnd(session: UsageSession, until: string): string {
   return [until, session.plannedEndsOn, session.stoppedOn].filter((v): v is string => !!v).sort()[0];
 }
-/** A calendar day is charged once, including stop day, even after same-day restart. */
+/** Sessions must be in activation order. The first session to use a day sets its rate. */
 export function usageForPeriod(sessions: UsageSession[], from: string, until: string) {
   const days = new Map<string, number>();
   for (const session of sessions) {
     const start = session.startsOn > from ? session.startsOn : from;
     const end = sessionEnd(session, until);
     for (let day = start; day <= end; day = addDays(day, 1)) {
-      days.set(day, Math.max(days.get(day) ?? 0, session.dailyRateUsd));
+      if (!days.has(day)) days.set(day, session.dailyRateUsd);
     }
   }
-  return { days: days.size, amount: [...days.values()].reduce((sum, rate) => sum + rate, 0) };
+  const rates = [...days.values()].filter((rate) => rate > 0);
+  return { days: days.size, billableDays: rates.length, amount: rates.reduce((sum, rate) => sum + rate, 0) };
 }

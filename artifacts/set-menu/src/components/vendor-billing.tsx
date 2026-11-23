@@ -115,10 +115,11 @@ export function BillingPreferencesPanel({ branchId, compact }: { branchId: numbe
   }
 
   const session = billing.activeSession;
-  const isFree = billing.dailyRateUsd === 0;
+  const kind = billing.currentPricingKind;
+  const isFree = kind === "free" || kind === "legacy";
   const options = [
     { value: "monthly_auto" as const, icon: InfinityIcon, title: pick(lang, "تلقائي شهري", "Monthly automatic"),
-      desc: isFree ? pick(lang, "اشتراك مجاني يستمر تلقائياً حتى توقفه، دون أي رسوم.", "Free subscription that runs automatically until you stop it. No fees.") : pick(lang, "يبقى الاشتراك فعالاً حتى توقفه، وتصدر فاتورة في أول كل شهر بالأيام الفعلية فقط.", "Runs until you stop it. Invoiced on the 1st of each month for actual days used.") },
+      desc: pick(lang, "يبقى الاشتراك فعالاً حتى توقفه، وتصدر فاتورة في أول كل شهر بالأيام الفعلية فقط.", "Runs until you stop it. Invoiced on the 1st of each month for actual days used.") },
     { value: "custom_days" as const, icon: CalendarRange, title: pick(lang, "عدد أيام محدد", "Chosen number of days"),
       desc: pick(lang, "يتوقف الاشتراك تلقائياً بعد عدد الأيام الذي تحدده (1-365).", "Stops automatically after the days you choose (1-365).") },
   ];
@@ -126,19 +127,20 @@ export function BillingPreferencesPanel({ branchId, compact }: { branchId: numbe
   return (
     <section className={cn("rounded-[1.5rem] border bg-card overflow-hidden", compact && "rounded-2xl")} data-testid={`billing-prefs-${branchId}`}>
       <div className="grid sm:grid-cols-3 border-b bg-[linear-gradient(120deg,hsl(var(--primary)/0.08),transparent)]">
-        <Stat label={pick(lang, "استخدام هذا الشهر", "Used this month")} value={<span dir="ltr" data-no-translate>{billing.currentMonthDays} {pick(lang, "يوم", billing.currentMonthDays === 1 ? "day" : "days")}</span>} />
-        <Stat label={pick(lang, "رسوم الاشتراك", "Subscription fees")} value={isFree ? pick(lang, "مجاني", "Free") : <span dir="ltr" data-no-translate>{usd(billing.currentMonthAmount)}</span>} hint={isFree ? pick(lang, "بدون رسوم يومية أو شهرية", "No daily or monthly fees") : <span dir="ltr" data-no-translate>{usd(billing.dailyRateUsd)} / {pick(lang, "يوم", "day")}</span>} />
-        <Stat label={pick(lang, "الفاتورة القادمة", "Next invoice")} value={isFree ? pick(lang, "لا توجد", "None") : <span dir="ltr" data-no-translate>{billing.nextInvoiceOn ? vendorDate(billing.nextInvoiceOn) : "—"}</span>} />
+        <Stat label={pick(lang, "أيام الاستخدام المحتسبة هذا الشهر", "Billable days this month")} value={<span dir="ltr" data-no-translate>{billing.currentMonthBillableDays}</span>} />
+        <Stat label={pick(lang, "الرسوم المتراكمة هذا الشهر", "Charges this month to date")} value={<span dir="ltr" data-no-translate>{usd(billing.currentMonthAmount)}</span>} />
+        <Stat label={pick(lang, "الفاتورة القادمة", "Next invoice")} value={billing.nextInvoiceOn ? <span dir="ltr" data-no-translate>{vendorDate(billing.nextInvoiceOn)}</span> : pick(lang, "لا توجد", "None scheduled")} />
       </div>
       <div className="p-5 space-y-4">
-        {session && (
+        {kind && (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-800 leading-relaxed" data-testid="text-active-session">
-            <span className="font-black">{pick(lang, "الجلسة الحالية: ", "Current session: ")}</span>
-            {session.mode === "monthly_auto" ? pick(lang, "تلقائي", "Automatic") : pick(lang, "أيام محددة", "Chosen days")}
-            {" · "}{pick(lang, "منذ ", "since ")}<span dir="ltr" data-no-translate>{vendorDate(session.startsOn)}</span>
-            {session.mode === "custom_days" && session.endsOn && <> {" · "}{pick(lang, "حتى ", "until ")}<span dir="ltr" data-no-translate>{vendorDate(session.endsOn)}</span></>}
-            {" · "}<span dir="ltr" data-no-translate>{session.daysUsed}</span> {pick(lang, "يوم مستخدم", "days used")}
-            <p className="mt-1 text-emerald-700/80">{pick(lang, "تحتفظ الجلسة الجارية بنمطها حتى الإيقاف؛ أي تغيير هنا يطبق عند التفعيل القادم.", "The running session keeps its mode until stopped; changes here apply on the next activation.")}</p>
+            <span className="font-black">{kind === "legacy" ? pick(lang, "اشتراك سابق دون رسوم جديدة", "Legacy subscription — no new charges")
+              : isFree ? pick(lang, "اشتراك مجاني", "Free subscription") : pick(lang, "اشتراك عادي", "Standard subscription")}</span>
+            {!isFree && session && <>{" · "}<bdi dir="ltr" data-no-translate>{usd(session.dailyRateUsd)}</bdi> {pick(lang, "لكل يوم استخدام", "per day of use")}</>}
+            {session && <>{" · "}{pick(lang, "منذ ", "since ")}<bdi dir="ltr" data-no-translate>{vendorDate(session.startsOn)}</bdi></>}
+            {" · "}{billing.currentEndsOn ? <>{pick(lang, "حتى ", "until ")}<bdi dir="ltr" data-no-translate>{vendorDate(billing.currentEndsOn)}</bdi></>
+              : pick(lang, "حتى الإيقاف", "Until stopped")}
+            <p className="mt-1 text-emerald-700/80">{pick(lang, "التفضيلات أدناه للتفعيل القادم ولا تغيّر اشتراكك الحالي.", "The preferences below apply to the next activation and do not change your current subscription.")}</p>
           </div>
         )}
         <div className="grid sm:grid-cols-2 gap-3" role="radiogroup">
@@ -163,8 +165,8 @@ export function BillingPreferencesPanel({ branchId, compact }: { branchId: numbe
         </div>
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <p className="text-[11px] text-muted-foreground max-w-md leading-relaxed">
-            {isFree ? pick(lang, "الاشتراك مجاني بالكامل. لا تُحتسب أي رسوم ولا تصدر فواتير اشتراك جديدة. الفواتير السابقة محفوظة دون تغيير.", "Subscriptions are completely free. No fees accrue and no new subscription invoices are issued. Historical invoices remain unchanged.") : pick(lang, "لا تصدر فاتورة عند التفعيل. تصدر الفواتير في أول كل شهر ميلادي عن أيام الشهر السابق الفعلية. الفواتير السابقة لا تتغير.",
-              "No invoice is issued at activation. Invoices are issued on the 1st of each Gregorian month for the prior month's actual days. Past invoices never change.")}
+            {pick(lang, "سعر التفعيل العادي القادم: ", "Next standard activation: ")}<bdi dir="ltr" data-no-translate>{usd(billing.dailyRateUsd)}</bdi>{" "}
+            {pick(lang, "لكل يوم استخدام. لا تصدر فاتورة عند التفعيل؛ تُصدر في أول الشهر التالي.", "per day of use. No invoice is issued at activation; usage is invoiced on the 1st of the following month.")}
           </p>
           <button onClick={() => void save()} disabled={!canSave} data-testid="button-save-billing-prefs"
             className="h-10 px-4 rounded-xl bg-primary text-primary-foreground text-xs font-black disabled:opacity-40 flex items-center gap-1.5">
@@ -245,7 +247,7 @@ export function InvoicesCenter({ branches: allBranches, branchId, type }: { bran
               : adsOnly ? pick(lang, "لا توجد فواتير إعلانات بعد", "No advertising invoices yet") : pick(lang, "لا توجد فواتير بعد", "No invoices yet")}</p>
             {offset === 0 && !adsOnly && (
               <p className="text-xs text-muted-foreground/70 max-w-xs mx-auto leading-relaxed">
-                {pick(lang, "الاشتراك مجاني، ولا تصدر فواتير اشتراك جديدة. تظهر فواتير الاشتراك السابقة هنا إن وُجدت.", "Subscriptions are free; no new subscription invoices are issued. Historical subscription invoices appear here if available.")}
+                {pick(lang, "تظهر هنا فواتير الاشتراك العادي عن أيام الاستخدام الفعلي في أول الشهر التالي.", "Standard invoices for actual days of use appear here on the 1st of the following month.")}
               </p>
             )}
           </div>

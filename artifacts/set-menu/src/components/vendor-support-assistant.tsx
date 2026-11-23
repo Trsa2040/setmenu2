@@ -26,7 +26,7 @@ const L = {
     thinking: "يقرأ بيانات حسابك...",
     retry: "إعادة المحاولة",
     error: "تعذّر الحصول على رد.",
-    disclosure: "يقرأ المساعد بيانات حسابك الحالية مع كل سؤال، وقد يخطئ. تحقق من المعلومات المهمة. الاشتراكات حاليًا مجانية ولا توجد فاتورة اشتراك شهرية.",
+    disclosure: "يقرأ المساعد بيانات حسابك الحالية مع كل سؤال، وقد يخطئ. تحقّق من حالة الاشتراك والفواتير في لوحة المنشأة.",
     empty: "كيف يمكنني مساعدتك اليوم؟",
     context: (b: number, m: number, d: string) => `السياق: ${b} منشأة، ${m} صنف — محدّث ${d}`,
     chips: [
@@ -51,7 +51,7 @@ const L = {
     thinking: "Reading your account data...",
     retry: "Retry",
     error: "Could not get a reply.",
-    disclosure: "The assistant reads your current account data with each question and may make mistakes. Verify important details. Subscriptions are currently free; there is no monthly subscription invoice.",
+    disclosure: "The assistant reads your current account data with each question and may make mistakes. Verify subscription status and invoices in the venue dashboard.",
     empty: "How can I help you today?",
     context: (b: number, m: number, d: string) => `Context: ${b} venue(s), ${m} item(s) — updated ${d}`,
     chips: [

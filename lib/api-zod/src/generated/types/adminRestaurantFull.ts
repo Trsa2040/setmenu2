@@ -33,6 +33,7 @@ export interface AdminRestaurantFull {
   approvalStatus: string;
   rejectionReason?: string | null;
   subscriptionStatus: string;
+  subscriptionAutomatic?: boolean;
   subscriptionEndsAt: Date;
   commercialRegImageUrl?: string | null;
   commercialRegNumber?: string | null;

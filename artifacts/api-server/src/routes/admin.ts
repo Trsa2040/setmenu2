@@ -15,16 +15,18 @@ import {
   mealPackagesTable,
   menuItemsTable,
   ownerAccountsTable,
+  monthlyBillingInvoicesTable,
   ownerToAdminMessagesTable,
   restaurantAnalyticsTable,
   restaurantAnalyticsDailyTable,
   restaurantImagesTable,
   restaurantsTable,
-  monthlyBillingInvoicesTable,
   billingSessionsTable,
   subscriptionInvoicesTable,
 } from "@workspace/db";
-import { DAILY_SUBSCRIPTION_PRICE_USD, firstOfNextMonth } from "../lib/billingCron";
+import { DAILY_SUBSCRIPTION_PRICE_USD } from "../lib/billingCron";
+import { businessDate } from "../lib/billing-calendar";
+import { BillingError, billingPricingSql, branchBilling, changeUsageSubscription, closeBillingSessions, subscriptionAutomaticSql } from "../lib/usage-billing";
 import { isLocked, recordFailure } from "../lib/loginRateLimiter";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import {
@@ -60,11 +62,6 @@ import { sendOwnerRegistrationDecisionEmail } from "../lib/ownerRegistrationDeci
 import { adminCsv, sendAdminCsv } from "../lib/admin-csv";
 import { calculateInvoiceDiscount, effectiveInvoiceAmount, invoiceAmount, pendingInvoiceUpdate } from "../lib/invoice-discounts";
 import { UpdateAdminInvoiceDiscountBody, UpdateAdminInvoiceDiscountParams } from "@workspace/api-zod";
-
-function lastOfCurrentMonth(): string {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().slice(0, 10);
-}
 
 const AGREEMENT_STATUSES = ["draft", "pending_signature", "active", "expired", "cancelled"] as const;
 
@@ -205,6 +202,8 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
         approvalStatus: restaurantsTable.approvalStatus,
         subscriptionStatus: restaurantsTable.subscriptionStatus,
         subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
+        subscriptionPricingKind: billingPricingSql(),
+        subscriptionAutomatic: subscriptionAutomaticSql,
         visitClicks: restaurantAnalyticsTable.visitClicks,
         callClicks: restaurantAnalyticsTable.callClicks,
         locationClicks: restaurantAnalyticsTable.locationClicks,
@@ -282,6 +281,8 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
     approvalStatus: row.approvalStatus,
     subscriptionStatus: row.subscriptionStatus,
     subscriptionEndsAt: row.subscriptionEndsAt,
+    subscriptionPricingKind: row.subscriptionPricingKind,
+    subscriptionAutomatic: row.subscriptionAutomatic,
     analytics: {
       visitClicks: row.visitClicks ?? 0,
       callClicks: row.callClicks ?? 0,
@@ -365,7 +366,7 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
       .where(isNull(restaurantsTable.deletedAt)),
   ]);
 
-  const todayDateStr = new Date().toISOString().slice(0, 10);
+  const todayDateStr = businessDate();
   const endOfMonthStr = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().slice(0, 10);
 
   const startOfMonthStr = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
@@ -665,6 +666,8 @@ router.get("/admin/restaurants", requireAdmin(), async (req, res): Promise<void>
         approvalStatus: restaurantsTable.approvalStatus,
         subscriptionStatus: restaurantsTable.subscriptionStatus,
         subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
+        subscriptionPricingKind: billingPricingSql(),
+        subscriptionAutomatic: subscriptionAutomaticSql,
         requiresReApproval: restaurantsTable.requiresReApproval,
         visitClicks: restaurantAnalyticsTable.visitClicks,
         callClicks: restaurantAnalyticsTable.callClicks,
@@ -721,6 +724,8 @@ router.get("/admin/restaurants", requireAdmin(), async (req, res): Promise<void>
     approvalStatus: row.approvalStatus,
     subscriptionStatus: row.subscriptionStatus,
     subscriptionEndsAt: row.subscriptionEndsAt ? String(row.subscriptionEndsAt) : null,
+    subscriptionPricingKind: row.subscriptionPricingKind,
+    subscriptionAutomatic: row.subscriptionAutomatic,
     requiresReApproval: row.requiresReApproval ?? false,
     analytics: {
       visitClicks: row.visitClicks ?? 0,
@@ -756,7 +761,7 @@ router.post("/admin/restaurants", requireAdmin(["super_admin"]), async (req, res
   if (!allowRequest(ipKey("admin_post_restaurant", adminPostRestRlIp), 20, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const {
     cityId: rawCityId, name: rawName, phone: rawPhone, googleMapsUrl: rawMaps,
-    logoUrl: rawLogo, summary: rawSummary, subscriptionEndsAt: rawSubEnds,
+    logoUrl: rawLogo, summary: rawSummary,
     kind: rawKind, cuisineType: rawCuisineType,
     email: rawEmail, ownerAccountId: rawOwnerId,
     commercialRegImageUrl: rawCrImg, commercialRegNumber: rawCrNum, commercialRegName: rawCrName,
@@ -777,10 +782,7 @@ router.post("/admin/restaurants", requireAdmin(["super_admin"]), async (req, res
   if (!logoUrl || !isAllowedImageUrl(logoUrl) || logoUrl.length > 1000) { res.status(400).json({ error: "logoUrl مطلوب ويجب أن يكون رابط صورة صالحاً ولا يتجاوز 1000 حرف" }); return; }
   const summary = typeof rawSummary === "string" ? rawSummary.trim() : "";
   if (!summary) { res.status(400).json({ error: "summary مطلوب" }); return; }
-  const subEndsAt = typeof rawSubEnds === "string" ? rawSubEnds.trim() : "";
-  if (!subEndsAt || !/^\d{4}-\d{2}-\d{2}$/.test(subEndsAt) || isNaN(Date.parse(subEndsAt))) {
-    res.status(400).json({ error: "subscriptionEndsAt مطلوب بصيغة YYYY-MM-DD" }); return;
-  }
+  const subEndsAt = businessDate();
 
   // Optional validated fields
   const validKinds = ["restaurant", "cafe"] as const;
@@ -804,7 +806,8 @@ router.post("/admin/restaurants", requireAdmin(["super_admin"]), async (req, res
   const validApprovals = ["draft", "pending", "approved", "rejected", "hidden"] as const;
   const approvalStatus = typeof rawApproval === "string" && validApprovals.includes(rawApproval as typeof validApprovals[number]) ? rawApproval as typeof validApprovals[number] : "approved";
   const validSubStatuses = ["active", "inactive"] as const;
-  const subscriptionStatus = typeof rawSubStatus === "string" && validSubStatuses.includes(rawSubStatus as typeof validSubStatuses[number]) ? rawSubStatus as typeof validSubStatuses[number] : "active";
+  if (rawSubStatus === "active") { res.status(400).json({ error: "احفظ المنشأة ثم اختر نوع تفعيل الاشتراك من قائمة الإجراءات." }); return; }
+  const subscriptionStatus = "expired";
 
   // Validate city exists
   const [city] = await db.select({ id: citiesTable.id }).from(citiesTable).where(eq(citiesTable.id, cityId)).limit(1);
@@ -922,6 +925,7 @@ router.get("/admin/restaurants/:restaurantId/full", requireAdmin(), async (req, 
       adminNotes: restaurantsTable.adminNotes,
       subscriptionStatus: restaurantsTable.subscriptionStatus,
       subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
+      subscriptionAutomatic: subscriptionAutomaticSql,
       commercialRegImageUrl: restaurantsTable.commercialRegImageUrl,
       commercialRegNumber: restaurantsTable.commercialRegNumber,
       commercialRegName: restaurantsTable.commercialRegName,
@@ -1191,9 +1195,11 @@ router.delete("/admin/restaurants/:restaurantId", requireAdmin(["super_admin"]),
   }
 
   await Promise.all([
-    db.update(restaurantsTable)
-      .set({ deletedAt: new Date(), subscriptionStatus: "inactive" })
-      .where(eq(restaurantsTable.id, params.data.restaurantId)),
+    db.transaction(async tx => {
+      await tx.update(restaurantsTable).set({ deletedAt: new Date(), subscriptionStatus: "inactive" })
+        .where(eq(restaurantsTable.id, params.data.restaurantId));
+      await closeBillingSessions(tx, params.data.restaurantId);
+    }),
     db.update(subscriptionInvoicesTable)
       .set({ status: "cancelled" })
       .where(and(eq(subscriptionInvoicesTable.restaurantId, params.data.restaurantId), eq(subscriptionInvoicesTable.status, "pending"))),
@@ -1381,18 +1387,17 @@ router.patch("/admin/restaurants/:restaurantId/approval", requireAdmin(["super_a
     const attachmentsError = await subscriptionRequirementsError(beforeUpdate);
     if (attachmentsError) { res.status(400).json({ error: attachmentsError }); return; }
   }
-  await db.update(restaurantsTable).set({
+  await db.transaction(async tx => {
+  const [locked] = await tx.update(restaurantsTable).set({
     approvalStatus: body.data.approvalStatus,
     rejectionReason: body.data.approvalStatus === "rejected" ? (body.data.rejectionReason ?? null) : null,
     ...(approvalAdminNotes !== undefined ? { adminNotes: approvalAdminNotes } : {}),
     requiresReApproval: false, // always clear the flag when admin takes any approval action
     updatedAt: new Date(),
-    ...(isApproving && !alreadyActive
-      ? { subscriptionStatus: "active" as const, subscriptionEndsAt: lastOfCurrentMonth() }
-      : !isApproving
-        ? { subscriptionStatus: "expired" as const }
-        : {}),
-  }).where(eq(restaurantsTable.id, restaurantId));
+    ...(!isApproving ? { subscriptionStatus: "expired" as const } : {}),
+  }).where(and(eq(restaurantsTable.id, restaurantId), isNull(restaurantsTable.deletedAt))).returning({ id: restaurantsTable.id });
+  if (locked && !isApproving) await closeBillingSessions(tx, restaurantId);
+  });
 
   const statusLabels: Record<string, string> = {
     approved: "قبول واعتماد",
@@ -1407,17 +1412,10 @@ router.patch("/admin/restaurants/:restaurantId/approval", requireAdmin(["super_a
   detailParts.push("requiresReApproval → false");
   const details = detailParts.filter(Boolean).join(" — ");
   // Notify the restaurant owner via an in-app branch message
-  // For re-approval of already-active branches, fetch current subscription dates
-  const effectiveStartsAt = new Date().toISOString().slice(0, 10);
-  const effectiveEndsAt = alreadyActive
-    ? (beforeUpdate as { subscriptionEndsAt?: string | Date }).subscriptionEndsAt
-      ? String((beforeUpdate as { subscriptionEndsAt?: string | Date }).subscriptionEndsAt).slice(0, 10)
-      : lastOfCurrentMonth()
-    : lastOfCurrentMonth();
   const notifyBody = isApproving
     ? alreadyActive
-      ? `مرحباً،\n\nتم تحديث بيانات منشأتك «${beforeUpdate.name}» والموافقة عليها مجدداً في منصة سيت منيو.\n\nاشتراكك ساري حتى: ${effectiveEndsAt}\n\nشكراً لثقتك بنا.`
-      : `مرحباً،\n\nيسعدنا إخبارك بأن منشأتك «${beforeUpdate.name}» قد تمت الموافقة عليها واعتمادها في منصة سيت منيو.\n\nتاريخ بداية الاشتراك: ${effectiveStartsAt}\nتاريخ انتهاء الاشتراك: ${effectiveEndsAt}\n\nيمكنك الآن الاستفادة من جميع خدمات المنصة.\n\nشكراً لثقتك بنا.`
+      ? `تم اعتماد منشأتك «${beforeUpdate.name}» مجدداً. لم تتغير شروط اشتراكك.`
+      : `تم اعتماد منشأتك «${beforeUpdate.name}». يمكنك تفعيل الاشتراك من لوحة المنشأة بعد مراجعة السعر.`
     : `مرحباً،\n\nنأسف لإخبارك بأن منشأتك «${beforeUpdate.name}» لم تستوفِ متطلبات الاعتماد حالياً.${body.data.rejectionReason ? `\n\nسبب الرفض: ${body.data.rejectionReason}` : ""}\n\nيرجى التواصل معنا لمزيد من التفاصيل.`;
   const notifySubject = isApproving ? "تمت الموافقة على منشأتك ✅" : "تحديث حالة منشأتك ❌";
   await Promise.all([
@@ -1433,58 +1431,14 @@ router.patch("/admin/restaurants/:restaurantId/approval", requireAdmin(["super_a
       VALUES (${restaurantId}, ${notifySubject}, ${notifyBody}, false)`),
   ]);
 
-  // Cancel any pending invoices (subscription + ad) when rejecting/hiding/suspending
-  // Also expire the subscription status so the branch is no longer shown as active
+  // A review decision never changes invoices already issued for usage.
   if (!isApproving) {
-    await Promise.all([
-      db.update(subscriptionInvoicesTable)
-        .set({ status: "cancelled" })
-        .where(and(
-          eq(subscriptionInvoicesTable.restaurantId, restaurantId),
-          eq(subscriptionInvoicesTable.status, "pending"),
-        )),
-      db.update(adInvoicesTable)
+    await db.update(adInvoicesTable)
         .set({ status: "cancelled" })
         .where(and(
           eq(adInvoicesTable.restaurantId, restaurantId),
           eq(adInvoicesTable.status, "pending"),
-        )),
-      db.update(restaurantsTable)
-        .set({ subscriptionStatus: "inactive" })
-        .where(and(
-          eq(restaurantsTable.id, restaurantId),
-          eq(restaurantsTable.subscriptionStatus, "active"),
-        )),
-    ]);
-  }
-
-  // Auto-create a pending subscription invoice when approving,
-  // unless one already exists as pending for the current billing period.
-  if (isApproving && DAILY_SUBSCRIPTION_PRICE_USD > 0) {
-    const dueDate = firstOfNextMonth();
-    const existing = await db
-      .select({ id: subscriptionInvoicesTable.id })
-      .from(subscriptionInvoicesTable)
-      .where(
-        and(
-          eq(subscriptionInvoicesTable.restaurantId, restaurantId),
-          eq(subscriptionInvoicesTable.dueDate, dueDate),
-        )
-      )
-      .limit(1);
-
-    if (existing.length === 0) {
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const monthlyRateUSD = parseFloat(process.env.SUBSCRIPTION_MONTHLY_RATE_USD ?? process.env.SUBSCRIPTION_MONTHLY_RATE_SAR ?? "0");
-      const invoiceAmount = Number.isFinite(monthlyRateUSD) && monthlyRateUSD > 0 ? monthlyRateUSD : 0;
-      await db.insert(subscriptionInvoicesTable).values({
-        restaurantId,
-        amount: invoiceAmount,
-        dueDate,
-        status: "pending",
-        notes: `فاتورة تلقائية عند الاعتماد | تاريخ الاعتماد: ${todayStr}`,
-      });
-    }
+        ));
   }
 
   const detail = await getRestaurantForAdmin(restaurantId);
@@ -1684,19 +1638,7 @@ router.patch("/admin/restaurants/:restaurantId/profile", requireAdmin(["super_ad
     updates.longitude = String(lon);
   }
 
-  // subscriptionEndsAt — super_admin can extend/shorten subscription end date
-  if (typeof b.subscriptionEndsAt === "string") {
-    const dateStr = b.subscriptionEndsAt.trim();
-    if (dateStr === "") {
-      // ignore empty string — no change
-    } else {
-      const parsed = new Date(dateStr);
-      if (isNaN(parsed.getTime())) { res.status(400).json({ error: "subscriptionEndsAt تاريخ غير صالح" }); return; }
-      const year = parsed.getFullYear();
-      if (year < 2020 || year > 2100) { res.status(400).json({ error: "subscriptionEndsAt خارج النطاق المقبول" }); return; }
-      updates.subscriptionEndsAt = parsed;
-    }
-  }
+  if (b.subscriptionEndsAt !== undefined) { res.status(400).json({ error: "حدّد انتهاء الاشتراك ضمن إعدادات التفعيل / Manage subscription dates from subscription controls." }); return; }
 
   if (Object.keys(updates).length === 0) {
     res.status(400).json({ error: "لم يتم توفير أي حقول للتحديث" }); return;
@@ -1760,6 +1702,16 @@ router.patch("/admin/restaurants/:restaurantId/notes", requireAdmin(["super_admi
   res.json({ ok: true, adminNotes: updated?.adminNotes ?? null, rejectionReason: updated?.rejectionReason ?? null });
 });
 
+router.get("/admin/restaurants/:restaurantId/billing", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
+  const id = Number(req.params.restaurantId);
+  if (!Number.isSafeInteger(id) || id < 1) { res.status(400).json({ error: "Invalid branch ID" }); return; }
+  const [branch] = await db.select({ id: restaurantsTable.id }).from(restaurantsTable)
+    .where(and(eq(restaurantsTable.id, id), isNull(restaurantsTable.deletedAt)));
+  if (!branch) { res.status(404).json({ error: "Branch not found" }); return; }
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json(await branchBilling(id));
+});
+
 router.patch("/admin/restaurants/:restaurantId/subscription", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
   const subRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   if (!allowRequest(ipKey("admin_subscription", subRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
@@ -1769,185 +1721,42 @@ router.patch("/admin/restaurants/:restaurantId/subscription", requireAdmin(["sup
     res.status(400).json({ error: params.success ? body.error?.message ?? "Invalid body" : params.error.message });
     return;
   }
-
-  // subscriptionMonths: if provided, compute end date from today (or current end date if active+future)
-  const rawMonths = (req.body as Record<string, unknown>).subscriptionMonths;
-  const subscriptionMonths = rawMonths !== undefined && rawMonths !== null ? parseInt(String(rawMonths), 10) : null;
-  if (subscriptionMonths !== null && (!Number.isInteger(subscriptionMonths) || subscriptionMonths < 1 || subscriptionMonths > 24)) {
-    res.status(400).json({ error: "subscriptionMonths يجب أن يكون بين 1 و 24" }); return;
+  const { subscriptionStatus, subscriptionEndsAt, pricingKind } = body.data;
+  const restaurantId = params.data.restaurantId;
+  if (!Number.isSafeInteger(restaurantId) || restaurantId < 1 || !["active", "expired", "inactive"].includes(subscriptionStatus)
+    || (subscriptionStatus !== "active" && pricingKind !== undefined)
+    || Object.hasOwn(req.body, "subscriptionMonths")) {
+    res.status(400).json({ error: "طلب تفعيل الاشتراك غير صالح / Invalid activation request" }); return;
   }
-
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const requestedEndsAt = body.data.subscriptionEndsAt;
-  const requestedStatus = body.data.subscriptionStatus;
-
-  // Must provide either subscriptionMonths or (subscriptionStatus + subscriptionEndsAt)
-  if (subscriptionMonths === null && (requestedStatus === undefined || requestedEndsAt === undefined)) {
-    res.status(400).json({ error: "يجب توفير (subscriptionStatus + subscriptionEndsAt) أو subscriptionMonths" }); return;
+  try {
+    const today = businessDate();
+    const branch = await changeUsageSubscription({
+      branchId: restaurantId, today,
+      actor: { adminRole: req.session.adminRole ?? "", explicitPricingChoice: pricingKind !== undefined },
+      action: subscriptionStatus === "active" ? "extend" : "stop",
+      pricing: pricingKind,
+      requestedMode: subscriptionEndsAt ? "custom_days" : "monthly_auto",
+      requestedEndsOn: subscriptionEndsAt?.toISOString().slice(0, 10),
+      audit: (tx, updated, details) => logAudit(req,
+        subscriptionStatus !== "active" ? "subscription_deactivate" : pricingKind === "free" ? "subscription_activate_free" : "subscription_activate",
+        { targetType: "restaurant", targetId: restaurantId, targetName: updated.name, details }, tx),
+    });
+    const subject = subscriptionStatus !== "active" ? "تم إيقاف اشتراكك" : pricingKind === "free" ? "تم تفعيل اشتراكك المجاني" : "تم تفعيل اشتراكك العادي";
+    const message = subscriptionStatus !== "active"
+      ? `تم إيقاف اشتراك «${branch.name}» بتاريخ ${businessDate()}. أي مبالغ مستحقة من الاستخدام السابق تبقى محفوظة.`
+      : pricingKind === "free" ? `تم تفعيل الاشتراك المجاني لمنشأة «${branch.name}». لا تُفرض رسوم على أيام هذا الاشتراك.`
+        : `تم تفعيل اشتراك «${branch.name}» بسعر ${DAILY_SUBSCRIPTION_PRICE_USD} USD لكل يوم استخدام. تصدر الفاتورة في أول الشهر التالي.`;
+    await db.execute(sql`INSERT INTO ${branchMessagesTable} (restaurant_id, subject, body, is_read)
+      VALUES (${restaurantId}, ${subject}, ${message}, false)`)
+      .catch(error => req.log.error({ err: error, restaurantId }, "Could not send subscription change notice"));
+    res.json(UpdateRestaurantSubscriptionResponse.parse({
+      id: branch.id, subscriptionStatus: branch.subscriptionStatus, subscriptionEndsAt: branch.subscriptionEndsAt,
+      ...(subscriptionStatus === "active" ? { pricingKind: pricingKind ?? "standard", subscriptionStartsOn: today } : {}),
+    }));
+  } catch (error) {
+    if (error instanceof BillingError) { res.status(error.status).json({ error: error.message }); return; }
+    throw error;
   }
-
-  const endsAtStr = requestedEndsAt ? requestedEndsAt.toISOString().slice(0, 10) : todayStr;
-
-  // When activating with explicit date (no months), the end date must be strictly in the future
-  if (requestedStatus === "active" && requestedEndsAt && endsAtStr <= todayStr && subscriptionMonths === null) {
-    res.status(400).json({ error: "تاريخ انتهاء الاشتراك يجب أن يكون في المستقبل عند التفعيل" });
-    return;
-  }
-
-  const [subRestaurant] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, params.data.restaurantId)).limit(1);
-  if (!subRestaurant) {
-    res.status(404).json({ error: "المنشأة غير موجودة" });
-    return;
-  }
-
-  // Derive effective status: prefer request value; for month-only requests default to "active"
-  const effectiveStatus = requestedStatus ?? "active";
-  const [usageBillingSession] = await db.select({ id: billingSessionsTable.id }).from(billingSessionsTable)
-    .where(eq(billingSessionsTable.branchId, params.data.restaurantId)).limit(1);
-  if (effectiveStatus === "active" && usageBillingSession) {
-    res.status(409).json({ error: "هذا الفرع يستخدم الفوترة حسب الاستخدام. يُدار التفعيل ونمط الفوترة من إعدادات فوترة الفرع، وليس بتمديد اشتراك مدفوع مقدمًا." }); return;
-  }
-  if (effectiveStatus === "active") {
-    const attachmentsError = await subscriptionRequirementsError(subRestaurant);
-    if (attachmentsError) { res.status(400).json({ error: attachmentsError }); return; }
-  }
-
-  // Prevent activating subscription for unapproved restaurants
-  if (effectiveStatus === "active" && subRestaurant.approvalStatus !== "approved") {
-    res.status(409).json({ error: "لا يمكن تفعيل الاشتراك قبل الموافقة على المنشأة" });
-    return;
-  }
-
-  const prevEndsAtRaw = subRestaurant.subscriptionEndsAt as unknown;
-  const prevEndsAt = prevEndsAtRaw instanceof Date
-    ? prevEndsAtRaw.toISOString().slice(0, 10)
-    : typeof prevEndsAtRaw === "string" ? prevEndsAtRaw.slice(0, 10) : "—";
-
-  // Compute effective end date, considering subscriptionMonths extension
-  let effectiveEndsAt = endsAtStr;
-  if (subscriptionMonths !== null) {
-    // Base: use the later of today and current subscription end (if active and in future)
-    const existingEndsAt = prevEndsAtRaw instanceof Date
-      ? prevEndsAtRaw.toISOString().slice(0, 10)
-      : typeof prevEndsAtRaw === "string" ? prevEndsAtRaw.slice(0, 10) : null;
-    const baseDate = (subRestaurant.subscriptionStatus === "active" && existingEndsAt && existingEndsAt > todayStr)
-      ? existingEndsAt
-      : todayStr;
-    // Use day-clamped month addition to avoid rollover (e.g. Jan 31 + 1 month = Feb 28, not Mar 3)
-    const [by, bm, bd] = baseDate.split("-").map(Number);
-    const targetYear = by + Math.floor((bm - 1 + subscriptionMonths) / 12);
-    const targetMonth = ((bm - 1 + subscriptionMonths) % 12) + 1;
-    const maxDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
-    const clampedDay = Math.min(bd, maxDay);
-    effectiveEndsAt = `${targetYear}-${String(targetMonth).padStart(2, "0")}-${String(clampedDay).padStart(2, "0")}`;
-  } else if (effectiveStatus === "active" && subRestaurant.subscriptionStatus === "active") {
-    // When activating from an already-active state, extend from the later of existing end date vs. requested date
-    const existingEndsAt = prevEndsAtRaw instanceof Date
-      ? prevEndsAtRaw.toISOString().slice(0, 10)
-      : typeof prevEndsAtRaw === "string" ? prevEndsAtRaw.slice(0, 10) : null;
-    if (existingEndsAt && existingEndsAt > endsAtStr) {
-      effectiveEndsAt = existingEndsAt; // keep the later date
-    }
-  }
-  await db
-    .update(restaurantsTable)
-    .set({ subscriptionStatus: effectiveStatus, subscriptionEndsAt: effectiveEndsAt, updatedAt: new Date() })
-    .where(eq(restaurantsTable.id, params.data.restaurantId));
-
-  const actionLabel = effectiveStatus === "active" ? "تفعيل إداري" : "إيقاف إداري";
-  const notifySubject = effectiveStatus === "active"
-    ? "✅ تم تفعيل اشتراكك"
-    : "⚠️ تم إيقاف اشتراكك";
-  const notifyBody = effectiveStatus === "active"
-    ? `تهانينا! تم تفعيل اشتراك منشأتك "${subRestaurant.name}" حتى تاريخ ${effectiveEndsAt}.`
-    : `تم إيقاف اشتراك منشأتك "${subRestaurant.name}" بواسطة الإدارة بتاريخ ${todayStr}.`;
-
-  // When deactivating, cancel any outstanding pending invoices for this restaurant
-  if (effectiveStatus !== "active") {
-    await db.update(subscriptionInvoicesTable)
-      .set({ status: "cancelled" })
-      .where(and(
-        eq(subscriptionInvoicesTable.restaurantId, params.data.restaurantId),
-        eq(subscriptionInvoicesTable.status, "pending"),
-        sql`NOT EXISTS (SELECT 1 FROM set_menu_monthly_billing_invoices mb WHERE mb.invoice_id = ${subscriptionInvoicesTable.id})`,
-      ));
-  }
-
-  // Record admin subscription change in invoice audit trail
-  // For month extensions: create one paid invoice per month; for activate/deactivate: one audit invoice
-  const newInvoiceStatus = effectiveStatus === "active" ? "paid" : "cancelled";
-  const invoicesToCreate: Array<{ amount: number; dueDate: string; notes: string; status: "paid" | "cancelled" | "pending" }> = [];
-
-  if (subscriptionMonths && subscriptionMonths > 0 && effectiveStatus === "active") {
-    // One invoice per extended month for clear billing transparency
-    const baseDate = effectiveEndsAt; // end of new subscription
-    for (let m = subscriptionMonths; m >= 1; m--) {
-      // dueDate: 1st of the month that is (subscriptionMonths - m) months after today
-      const d = new Date();
-      d.setDate(1);
-      d.setMonth(d.getMonth() + (subscriptionMonths - m + 1));
-      const invoiceDueDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-      const monthLabel = d.toLocaleDateString("ar-SA", { year: "numeric", month: "long" });
-      invoicesToCreate.push({
-        amount: DAILY_SUBSCRIPTION_PRICE_USD * 30,
-        dueDate: invoiceDueDate,
-        notes: `${actionLabel} (شهر ${subscriptionMonths - m + 1}/${subscriptionMonths}) — ${monthLabel} | ينتهي: ${baseDate}`,
-        status: "paid",
-      });
-    }
-  } else {
-    // Single audit invoice for status changes
-    const [existingTodayAudit] = await db
-      .select({ id: subscriptionInvoicesTable.id })
-      .from(subscriptionInvoicesTable)
-      .where(and(
-        eq(subscriptionInvoicesTable.restaurantId, params.data.restaurantId),
-        eq(subscriptionInvoicesTable.status, newInvoiceStatus),
-        sql`DATE(${subscriptionInvoicesTable.createdAt}) = CURRENT_DATE`,
-        sql`${subscriptionInvoicesTable.notes} LIKE ${"%" + actionLabel + "%"}`,
-      ))
-      .limit(1);
-    if (!existingTodayAudit) {
-      invoicesToCreate.push({
-        amount: DAILY_SUBSCRIPTION_PRICE_USD * Math.max(1, Math.ceil((Date.parse(`${effectiveEndsAt}T00:00:00Z`) - Date.parse(`${todayStr}T00:00:00Z`)) / 86_400_000) + 1),
-        dueDate: firstOfNextMonth(),
-        notes: `${actionLabel} | تاريخ التعديل: ${todayStr} | ينتهي: ${effectiveEndsAt}`,
-        status: newInvoiceStatus,
-      });
-    }
-  }
-
-  if (DAILY_SUBSCRIPTION_PRICE_USD > 0 && invoicesToCreate.length > 0 && !usageBillingSession) {
-    await db.insert(subscriptionInvoicesTable).values(
-      invoicesToCreate.map((inv) => ({ restaurantId: params.data.restaurantId, ...inv }))
-    );
-  }
-
-  // Audit and owner notification are secondary effects. They must run only
-  // after the subscription and invoice are saved, and must not turn a
-  // successful financial update into a false failure response.
-  const secondaryResults = await Promise.allSettled([
-    logAudit(req, effectiveStatus === "active" ? "subscription_activate" : "subscription_deactivate", {
-      targetType: "restaurant",
-      targetId: params.data.restaurantId,
-      targetName: subRestaurant?.name,
-      details: `${actionLabel} — من: ${prevEndsAt} → إلى: ${effectiveEndsAt}`,
-    }),
-    // Production message tables may predate the optional updated_at column.
-    // Insert only columns shared by the current and legacy schemas.
-    db.execute(sql`
-      INSERT INTO set_menu_branch_messages (restaurant_id, subject, body, is_read)
-      VALUES (${params.data.restaurantId}, ${notifySubject}, ${notifyBody}, false)
-    `),
-  ]);
-  secondaryResults.forEach((result, index) => {
-    if (result.status === "rejected") {
-      console.error(index === 0 ? "Subscription audit log failed" : "Subscription owner notification failed", result.reason);
-    }
-  });
-
-  const detail = await getRestaurantForAdmin(params.data.restaurantId);
-  res.json(UpdateRestaurantSubscriptionResponse.parse(detail));
 });
 
 /* ── Messages (owner → admin inbox) ── */
@@ -2394,309 +2203,6 @@ router.get("/admin/export/restaurants", requireAdmin(["super_admin"]), async (re
 });
 
 /* ── Paginated subscription invoice list ── */
-router.get("/admin/subscription-invoices", requireAdmin(), async (req, res): Promise<void> => {
-  const subInvRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
-  if (!allowRequest(ipKey("admin_sub_invoices_list", subInvRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
-  const rawLimit  = parseInt(String(req.query.limit  ?? "50"),  10);
-  const rawOffset = parseInt(String(req.query.offset ?? "0"),   10);
-  const limit  = Number.isFinite(rawLimit)  && rawLimit  > 0 ? Math.min(rawLimit, 500) : 50;
-  const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
-  const statusFilter = typeof req.query.status === "string" ? req.query.status : null;
-  const rawRestaurantId = req.query.restaurantId ? String(req.query.restaurantId).trim() : null;
-  const restaurantIdFilter = rawRestaurantId ? (/^\d+$/.test(rawRestaurantId) ? parseInt(rawRestaurantId, 10) : -1) : null;
-  if (restaurantIdFilter !== null && (restaurantIdFilter <= 0 || !Number.isFinite(restaurantIdFilter))) {
-    res.status(400).json({ error: "restaurantId يجب أن يكون رقماً صحيحاً موجباً" }); return;
-  }
-  const searchRaw = typeof req.query.search === "string" ? req.query.search.trim() : "";
-  const escapedSearch = searchRaw ? searchRaw.replace(/[%_\\]/g, "\\$&") : "";
-  const isValidDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
-  const rawDateFrom = typeof req.query.dateFrom === "string" ? req.query.dateFrom.trim() : "";
-  const rawDateTo   = typeof req.query.dateTo   === "string" ? req.query.dateTo.trim()   : "";
-  if (rawDateFrom && !isValidDate(rawDateFrom)) { res.status(400).json({ error: "dateFrom يجب أن يكون بصيغة YYYY-MM-DD" }); return; }
-  if (rawDateTo   && !isValidDate(rawDateTo))   { res.status(400).json({ error: "dateTo يجب أن يكون بصيغة YYYY-MM-DD" });   return; }
-  const filterDateFrom = rawDateFrom || null;
-  const filterDateTo   = rawDateTo   || null;
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const conditions: any[] = [];
-  if (statusFilter) {
-    if (["pending", "paid", "cancelled"].includes(statusFilter)) {
-      conditions.push(eq(subscriptionInvoicesTable.status, statusFilter));
-    } else if (statusFilter === "overdue") {
-      // Overdue = pending AND dueDate < today
-      const overdueToday = new Date().toISOString().slice(0, 10);
-      conditions.push(and(
-        eq(subscriptionInvoicesTable.status, "pending"),
-        sql`${subscriptionInvoicesTable.dueDate} < ${overdueToday}::date`,
-      ));
-    } else {
-      // Unknown status value — reject explicitly
-      res.status(400).json({ error: `قيمة status غير صالحة. القيم المتاحة: pending, paid, cancelled, overdue` }); return;
-    }
-  }
-  if (restaurantIdFilter !== null && !isNaN(restaurantIdFilter)) {
-    conditions.push(eq(subscriptionInvoicesTable.restaurantId, restaurantIdFilter));
-  }
-  if (filterDateFrom) conditions.push(sql`${subscriptionInvoicesTable.dueDate} >= ${filterDateFrom}`);
-  if (filterDateTo)   conditions.push(sql`${subscriptionInvoicesTable.dueDate} <= ${filterDateTo}`);
-  // Dedicated ownerName / ownerEmail filters
-  const filterOwnerNameInv = typeof req.query.ownerName === "string" && req.query.ownerName.trim() ? req.query.ownerName.trim() : null;
-  const filterOwnerEmailInv = typeof req.query.ownerEmail === "string" && req.query.ownerEmail.trim() ? req.query.ownerEmail.trim() : null;
-  if (filterOwnerNameInv) {
-    const q = "%" + filterOwnerNameInv.replace(/[%_\\]/g, "\\$&") + "%";
-    conditions.push(sql`${ownerAccountsTable.name} ILIKE ${q} ESCAPE '\\'`);
-  }
-  if (filterOwnerEmailInv) {
-    const q = "%" + filterOwnerEmailInv.replace(/[%_\\]/g, "\\$&") + "%";
-    conditions.push(sql`${ownerAccountsTable.email} ILIKE ${q} ESCAPE '\\'`);
-  }
-  // Search by restaurant name/phone, owner name/email/phone, or invoice notes
-  const searchCondition = escapedSearch
-    ? sql`(${restaurantsTable.name} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${restaurantsTable.phone} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${subscriptionInvoicesTable.notes} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${ownerAccountsTable.name} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${ownerAccountsTable.email} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${ownerAccountsTable.phone} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\')`
-    : undefined;
-  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
-  const rowsWhere = [...conditions, ...(searchCondition ? [searchCondition] : [])];
-  const rowsWhereClause = rowsWhere.length > 0 ? and(...rowsWhere) : undefined;
-
-  const validSubInvSorts: Record<string, SQL> = {
-    createdAt: desc(subscriptionInvoicesTable.createdAt),
-    dueDate: desc(subscriptionInvoicesTable.dueDate),
-    amount: desc(effectiveInvoiceAmount(subscriptionInvoicesTable)),
-  };
-  const rawSort = typeof req.query.sort === "string" ? req.query.sort.trim() : "createdAt";
-  if (rawSort && !validSubInvSorts[rawSort]) {
-    res.status(400).json({ error: `sort غير صالح. القيم المتاحة: ${Object.keys(validSubInvSorts).join(", ")}` }); return;
-  }
-  const subInvOrderBy = validSubInvSorts[rawSort] ?? validSubInvSorts.createdAt;
-
-  const [rows, [{ total }]] = await Promise.all([
-    db.select({
-      id: subscriptionInvoicesTable.id,
-      restaurantId: subscriptionInvoicesTable.restaurantId,
-      restaurantName: restaurantsTable.name,
-      restaurantPhone: restaurantsTable.phone,
-      cityNameAr: citiesTable.nameAr,
-      ownerName: ownerAccountsTable.name,
-      ownerEmail: ownerAccountsTable.email,
-      ownerPhone: ownerAccountsTable.phone,
-      amount: effectiveInvoiceAmount(subscriptionInvoicesTable),
-      discount: subscriptionInvoicesTable.discount,
-      status: subscriptionInvoicesTable.status,
-      dueDate: subscriptionInvoicesTable.dueDate,
-      paidAt: subscriptionInvoicesTable.paidAt,
-      notes: subscriptionInvoicesTable.notes,
-      createdAt: subscriptionInvoicesTable.createdAt,
-      subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
-    })
-    .from(subscriptionInvoicesTable)
-    .leftJoin(restaurantsTable, eq(restaurantsTable.id, subscriptionInvoicesTable.restaurantId))
-    .leftJoin(citiesTable, eq(citiesTable.id, restaurantsTable.cityId))
-    .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
-    .where(rowsWhereClause)
-    .orderBy(subInvOrderBy)
-    .limit(limit)
-    .offset(offset),
-    db.select({ total: count() }).from(subscriptionInvoicesTable)
-      .leftJoin(restaurantsTable, eq(restaurantsTable.id, subscriptionInvoicesTable.restaurantId))
-      .leftJoin(citiesTable, eq(citiesTable.id, restaurantsTable.cityId))
-      .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
-      .where(rowsWhereClause),
-  ]);
-
-  res.setHeader("X-Total-Count", String(total));
-  res.json(rows.map((r) => ({
-    ...r,
-    discount: r.discount ?? undefined,
-    restaurantName: r.restaurantName ?? null,
-    restaurantPhone: r.restaurantPhone ?? null,
-    cityNameAr: r.cityNameAr ?? null,
-    ownerName: r.ownerName ?? null,
-    ownerEmail: r.ownerEmail ?? null,
-    ownerPhone: r.ownerPhone ?? null,
-    dueDate: (r.dueDate as unknown) instanceof Date ? (r.dueDate as unknown as Date).toISOString().slice(0, 10) : r.dueDate,
-    paidAt: (r.paidAt as unknown) instanceof Date ? (r.paidAt as unknown as Date).toISOString() : r.paidAt,
-    createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt,
-    subscriptionEndsAt: (r.subscriptionEndsAt as unknown) instanceof Date ? (r.subscriptionEndsAt as unknown as Date).toISOString() : (r.subscriptionEndsAt ?? null),
-  })));
-});
-
-/* ── Manually create a subscription invoice ── */
-router.post("/admin/subscription-invoices", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
-  if (DAILY_SUBSCRIPTION_PRICE_USD === 0) {
-    res.status(409).json({ error: "الاشتراكات مجانية؛ لا يمكن إصدار فاتورة اشتراك جديدة." }); return;
-  }
-  const subInvPostRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
-  if (!allowRequest(ipKey("admin_sub_invoice_post", subInvPostRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
-  const { restaurantId, amount, dueDate, notes } = req.body as Record<string, unknown>;
-  const rId = typeof restaurantId === "number" ? restaurantId : parseInt(String(restaurantId), 10);
-  if (!Number.isFinite(rId) || rId <= 0) { res.status(400).json({ error: "restaurantId يجب أن يكون رقماً صحيحاً موجباً" }); return; }
-  const amt = typeof amount === "number" ? amount : parseInt(String(amount), 10);
-  if (!Number.isFinite(amt) || amt <= 0) { res.status(400).json({ error: "المبلغ يجب أن يكون رقماً موجباً" }); return; }
-  const dueDateStr = typeof dueDate === "string" ? dueDate.trim() : "";
-  if (!dueDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dueDateStr) || isNaN(Date.parse(dueDateStr))) {
-    res.status(400).json({ error: "dueDate يجب أن يكون بصيغة YYYY-MM-DD" }); return;
-  }
-  const todaySubInv = new Date(); todaySubInv.setHours(0, 0, 0, 0);
-  if (new Date(dueDateStr) < todaySubInv) {
-    res.status(400).json({ error: "تاريخ الاستحقاق يجب أن يكون اليوم أو في المستقبل" }); return;
-  }
-  const notesStr = typeof notes === "string" ? notes.trim().slice(0, 500) : undefined;
-  // Allow admin to create a paid invoice directly (sets paidAt to now)
-  const rawStatus = typeof (req.body as Record<string, unknown>).status === "string" ? (req.body as Record<string, unknown>).status as string : null;
-  const invoiceStatus = rawStatus === "paid" ? "paid" : rawStatus === "cancelled" ? "cancelled" : "pending";
-  const paidAtValue = invoiceStatus === "paid" ? new Date() : null;
-
-  const [restaurant] = await db
-    .select({ id: restaurantsTable.id, name: restaurantsTable.name })
-    .from(restaurantsTable)
-    .where(and(eq(restaurantsTable.id, rId), isNull(restaurantsTable.deletedAt)))
-    .limit(1);
-  if (!restaurant) { res.status(404).json({ error: "المطعم غير موجود" }); return; }
-  // Guard: reject if an open (pending) invoice already exists for this restaurant
-  if (invoiceStatus === "pending") {
-    const [existingPending] = await db
-      .select({ id: subscriptionInvoicesTable.id })
-      .from(subscriptionInvoicesTable)
-      .where(and(eq(subscriptionInvoicesTable.restaurantId, rId), eq(subscriptionInvoicesTable.status, "pending")))
-      .limit(1);
-    if (existingPending) {
-      res.status(409).json({ error: "يوجد بالفعل فاتورة اشتراك مفتوحة لهذه المنشأة. يرجى سداد أو إلغاء الفاتورة الحالية أولاً." });
-      return;
-    }
-  }
-  const [created] = await db
-    .insert(subscriptionInvoicesTable)
-    .values({ restaurantId: rId, amount: amt, dueDate: dueDateStr, notes: notesStr, status: invoiceStatus, ...(paidAtValue ? { paidAt: paidAtValue } : {}) })
-    .returning();
-  await Promise.all([
-    logAudit(req, "create_subscription_invoice", { targetType: "invoice", targetId: created.id, targetName: restaurant.name, details: `إنشاء فاتورة اشتراك يدوياً — $${amt} USD — تاريخ الاستحقاق ${dueDateStr}` }),
-    invoiceStatus === "pending"
-      ? db.insert(branchMessagesTable).values({
-          restaurantId: rId,
-          subject: "فاتورة اشتراك جديدة 📄",
-          body: `مرحباً،\n\nتم إصدار فاتورة اشتراك جديدة لمنشأتك «${restaurant.name}».\n\nالمبلغ: $${amt} USD\nتاريخ الاستحقاق: ${dueDateStr}\n\nيرجى سداد المبلغ في الموعد المحدد. شكراً لثقتك بنا.`,
-          isRead: false,
-        })
-      : Promise.resolve(),
-  ]);
-  res.status(201).json({
-    id: created.id,
-    restaurantId: created.restaurantId,
-    restaurantName: restaurant.name,
-    ownerName: null,
-    ownerEmail: null,
-    amount: created.amount,
-    status: created.status,
-    dueDate: created.dueDate,
-    paidAt: created.paidAt instanceof Date ? created.paidAt.toISOString() : (created.paidAt ?? null),
-    notes: created.notes ?? null, // eslint-disable-line @typescript-eslint/no-unnecessary-condition
-    createdAt: created.createdAt instanceof Date ? created.createdAt.toISOString() : created.createdAt,
-  });
-});
-
-/* ── Update subscription invoice status (paid / cancelled) ── */
-router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
-  const subInvPatchRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
-  if (!allowRequest(ipKey("admin_sub_invoice_patch", subInvPatchRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
-  const invoiceId = parseInt(String(req.params.invoiceId), 10);
-  if (isNaN(invoiceId) || invoiceId <= 0) { res.status(400).json({ error: "معرّف الفاتورة غير صالح" }); return; }
-
-  const { status: newStatus, paidAt: rawPaidAt, notes: rawNotes, amount: rawAmountField, expectedAmount } = req.body as Record<string, unknown>;
-  if (expectedAmount !== undefined && (typeof expectedAmount !== "number" || !Number.isFinite(expectedAmount) || expectedAmount < 0)) {
-    res.status(400).json({ error: "Invalid expected amount" }); return;
-  }
-  const validStatusValues = ["paid", "cancelled", "pending"];
-  if (typeof newStatus !== "string" || !validStatusValues.includes(newStatus)) {
-    res.status(400).json({ error: `status يجب أن يكون أحد: ${validStatusValues.join(", ")}` }); return;
-  }
-
-  // Optional amount update
-  const newAmount = typeof rawAmountField === "number" ? rawAmountField : (typeof rawAmountField === "string" ? parseInt(rawAmountField, 10) : undefined);
-  if (newAmount !== undefined && (!Number.isFinite(newAmount) || newAmount <= 0)) {
-    res.status(400).json({ error: "المبلغ يجب أن يكون رقماً موجباً" }); return;
-  }
-
-  const [inv] = await db
-    .select({ id: subscriptionInvoicesTable.id, status: subscriptionInvoicesTable.status, restaurantId: subscriptionInvoicesTable.restaurantId, amount: subscriptionInvoicesTable.amount, discount: subscriptionInvoicesTable.discount, dueDate: subscriptionInvoicesTable.dueDate })
-    .from(subscriptionInvoicesTable)
-    .where(eq(subscriptionInvoicesTable.id, invoiceId))
-    .limit(1);
-  if (!inv) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
-  const [usagePeriod] = await db.select({ id: monthlyBillingInvoicesTable.invoiceId }).from(monthlyBillingInvoicesTable)
-    .where(eq(monthlyBillingInvoicesTable.invoiceId, invoiceId));
-  if ((inv.discount || usagePeriod || DAILY_SUBSCRIPTION_PRICE_USD === 0) && newAmount !== undefined && newAmount !== inv.amount) {
-    res.status(409).json({ error: "لا يمكن تعديل مبلغ فاتورة الاستخدام المحسوب آليًا" }); return;
-  }
-  if (inv.status !== "pending" || newStatus === "pending") { res.status(409).json({ error: "يمكن تسوية الفواتير المعلقة فقط" }); return; }
-
-  let paidAtValue: string | null = null;
-  if (newStatus === "paid") {
-    const [branch] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, inv.restaurantId)).limit(1);
-    if (!branch) { res.status(404).json({ error: "الفرع غير موجود" }); return; }
-    const attachmentsError = usagePeriod ? null : await subscriptionRequirementsError(branch);
-    if (attachmentsError) { res.status(400).json({ error: attachmentsError }); return; }
-    if (typeof rawPaidAt === "string" && rawPaidAt.trim()) {
-      const parsedPaidAt = new Date(rawPaidAt.trim());
-      if (isNaN(parsedPaidAt.getTime())) {
-        res.status(400).json({ error: "paidAt يجب أن يكون تاريخاً صالحاً" }); return;
-      }
-      paidAtValue = parsedPaidAt.toISOString();
-    } else {
-      paidAtValue = new Date().toISOString();
-    }
-  }
-  const notesValue = typeof rawNotes === "string" ? rawNotes.trim() || null : undefined;
-
-  const updates: Record<string, unknown> = { status: newStatus, paidAt: paidAtValue };
-  if (notesValue !== undefined) updates.notes = notesValue;
-  if (newAmount !== undefined) updates.amount = newAmount;
-
-  const [updated] = await db
-    .update(subscriptionInvoicesTable)
-    .set(updates)
-    .where(and(pendingInvoiceUpdate(subscriptionInvoicesTable, invoiceId, newStatus, expectedAmount as number | undefined),
-      newAmount !== undefined && newAmount !== inv.amount ? isNull(subscriptionInvoicesTable.discount) : undefined))
-    .returning();
-  if (!updated) { res.status(409).json({ error: "تغيّرت حالة الفاتورة أو مبلغها؛ راجع الفاتورة وحاول مجدداً", code: "INVOICE_CHANGED" }); return; }
-
-  const [restaurant] = await db.select({ name: restaurantsTable.name, subscriptionStatus: restaurantsTable.subscriptionStatus }).from(restaurantsTable).where(eq(restaurantsTable.id, inv.restaurantId)).limit(1);
-
-  // When marking paid, reactivate an expired/inactive restaurant subscription
-  if (newStatus === "paid" && !usagePeriod && restaurant && restaurant.subscriptionStatus !== "active") {
-    await db.update(restaurantsTable).set({
-      subscriptionStatus: "active",
-      subscriptionEndsAt: lastOfCurrentMonth(),
-      updatedAt: new Date(),
-    }).where(eq(restaurantsTable.id, inv.restaurantId));
-  }
-
-  await Promise.all([
-    logAudit(req, "update_subscription_invoice_status", {
-      targetType: "invoice",
-      targetId: invoiceId,
-      targetName: restaurant?.name ?? String(inv.restaurantId),
-      details: `تغيير حالة فاتورة الاشتراك من "${inv.status}" إلى "${newStatus}"${newStatus === "paid" && restaurant?.subscriptionStatus !== "active" ? " — تم تفعيل الاشتراك" : ""}`,
-    }),
-    newStatus === "paid" && restaurant?.name
-      ? db.execute(sql`INSERT INTO ${branchMessagesTable} (restaurant_id, subject, body, is_read)
-          VALUES (${inv.restaurantId}, ${"تمت تسوية فاتورة الاشتراك"},
-            ${`تم تسجيل تسوية فاتورة الاشتراك لمنشأتك «${restaurant.name}». المبلغ: ${invoiceAmount(updated).toFixed(2)} USD.`}, false)`)
-          .catch(err => req.log.error({ err, invoiceId }, "Could not send subscription invoice settlement notice"))
-      : Promise.resolve(),
-  ]);
-
-  res.json({
-    ...updated,
-    amount: invoiceAmount(updated),
-    discount: updated.discount ?? undefined,
-    restaurantName: restaurant?.name ?? null,
-    dueDate: (updated.dueDate as unknown) instanceof Date ? (updated.dueDate as unknown as Date).toISOString().slice(0, 10) : updated.dueDate,
-    paidAt: (updated.paidAt as unknown) instanceof Date ? (updated.paidAt as unknown as Date).toISOString() : updated.paidAt,
-    createdAt: updated.createdAt instanceof Date ? updated.createdAt.toISOString() : updated.createdAt,
-  });
-});
-
-/* ── Cancel / delete a subscription invoice ── */
 router.delete("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
   const subInvDelRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   if (!allowRequest(ipKey("admin_sub_invoice_delete", subInvDelRlIp), 15, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
@@ -2709,6 +2215,9 @@ router.delete("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_ad
     .limit(1);
   if (!inv) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
   if (inv.status === "paid") { res.status(409).json({ error: "لا يمكن حذف فاتورة مدفوعة" }); return; }
+  const [usage] = await db.select({ id: monthlyBillingInvoicesTable.invoiceId }).from(monthlyBillingInvoicesTable)
+    .where(eq(monthlyBillingInvoicesTable.invoiceId, invoiceId));
+  if (usage) { res.status(409).json({ error: "يمكن إلغاء فاتورة الاستخدام، لكن لا يمكن حذف سجلّها / Cancel the usage invoice instead of deleting its record." }); return; }
   const [restaurant] = await db.select({ name: restaurantsTable.name }).from(restaurantsTable).where(eq(restaurantsTable.id, inv.restaurantId)).limit(1);
   await db.delete(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.id, invoiceId));
   await logAudit(req, "delete_subscription_invoice", { targetType: "invoice", targetId: invoiceId, targetName: restaurant?.name ?? String(inv.restaurantId), details: `حذف فاتورة اشتراك (${inv.status})` });
@@ -3411,37 +2920,15 @@ router.patch("/admin/agreements/:agreementId", requireAdmin(["super_admin"]), as
       .update(restaurantsTable)
       .set({
         approvalStatus: decisionStatus,
-        subscriptionStatus: decisionStatus === "approved" ? "active" : "expired",
-        subscriptionEndsAt: lastOfCurrentMonth(),
+        ...(decisionStatus === "rejected" ? { subscriptionStatus: "expired" } : {}),
         rejectionReason: decisionStatus === "rejected" ? "لم تتم الموافقة على طلب التسجيل" : null,
         updatedAt: new Date(),
       })
       .where(inArray(restaurantsTable.id, restaurantIds));
-
-    if (decisionStatus === "approved" && DAILY_SUBSCRIPTION_PRICE_USD > 0) {
-      const dueDate = firstOfNextMonth();
-      const monthlyRateUSD = parseFloat(process.env.SUBSCRIPTION_MONTHLY_RATE_USD ?? process.env.SUBSCRIPTION_MONTHLY_RATE_SAR ?? "0");
-      const invoiceAmount = Number.isFinite(monthlyRateUSD) && monthlyRateUSD > 0 ? monthlyRateUSD : 0;
-      for (const restaurantId of restaurantIds) {
-        const [existingInvoice] = await tx
-          .select({ id: subscriptionInvoicesTable.id })
-          .from(subscriptionInvoicesTable)
-          .where(and(
-            eq(subscriptionInvoicesTable.restaurantId, restaurantId),
-            eq(subscriptionInvoicesTable.dueDate, dueDate),
-          ))
-          .limit(1);
-        if (!existingInvoice) {
-          await tx.insert(subscriptionInvoicesTable).values({
-            restaurantId,
-            amount: invoiceAmount,
-            dueDate,
-            status: "pending",
-            notes: `فاتورة تلقائية عند اعتماد طلب التسجيل | تاريخ الاعتماد: ${new Date().toISOString().slice(0, 10)}`,
-          });
-        }
-      }
+    if (decisionStatus === "rejected") {
+      for (const restaurantId of restaurantIds) await closeBillingSessions(tx, restaurantId);
     }
+
   });
   const updated = await getAgreementForAdmin(agreementId);
   const secondaryTasks: Promise<unknown>[] = [

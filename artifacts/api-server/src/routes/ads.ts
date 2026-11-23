@@ -1,9 +1,8 @@
-import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
 import { Router, type IRouter } from "express";
 import { and, asc, count, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { adInvoicesTable, adsTable, branchMessagesTable, citiesTable, db, monthlyBillingInvoicesTable, ownerAccountsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
-import { DAILY_SUBSCRIPTION_PRICE_USD, firstOfNextMonth } from "../lib/billingCron";
+import { firstOfNextMonth } from "../lib/billingCron";
 import { businessDate } from "../lib/billing-calendar";
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
@@ -12,7 +11,6 @@ import { effectiveInvoiceAmount, invoiceAmount, pendingInvoiceUpdate } from "../
 import {
   CreateAdBody,
   CreateAdInvoiceBody,
-  CreateSubscriptionInvoiceBody,
   DeleteAdParams,
   DeleteAdResponse,
   ListAdInvoicesResponse,
@@ -726,7 +724,9 @@ router.get("/admin/subscription-invoices", requireAdmin(["super_admin", "finance
 
   const subConditions = [];
   if (filterRestaurantId !== null) subConditions.push(eq(subscriptionInvoicesTable.restaurantId, filterRestaurantId));
-  if (filterStatus) subConditions.push(eq(subscriptionInvoicesTable.status, filterStatus as "pending" | "paid" | "cancelled"));
+  if (filterStatus === "overdue") {
+    subConditions.push(eq(subscriptionInvoicesTable.status, "pending"), sql`${subscriptionInvoicesTable.dueDate} < ${businessDate()}::date`);
+  } else if (filterStatus) subConditions.push(eq(subscriptionInvoicesTable.status, filterStatus as "pending" | "paid" | "cancelled"));
   if (escapedSearch) subConditions.push(sql`(${restaurantsTable.name} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${subscriptionInvoicesTable.notes} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\')`);
   if (subFromDateValid) subConditions.push(sql`${subscriptionInvoicesTable.dueDate} >= ${subFromDateValid}`);
   if (subToDateValid)   subConditions.push(sql`${subscriptionInvoicesTable.dueDate} <= ${subToDateValid}`);
@@ -739,6 +739,7 @@ router.get("/admin/subscription-invoices", requireAdmin(["super_admin", "finance
         restaurantId: subscriptionInvoicesTable.restaurantId,
         amount: effectiveInvoiceAmount(subscriptionInvoicesTable),
         discount: subscriptionInvoicesTable.discount,
+        period: monthlyBillingInvoicesTable,
         status: subscriptionInvoicesTable.status,
         dueDate: subscriptionInvoicesTable.dueDate,
         paidAt: subscriptionInvoicesTable.paidAt,
@@ -751,6 +752,7 @@ router.get("/admin/subscription-invoices", requireAdmin(["super_admin", "finance
       .from(subscriptionInvoicesTable)
       .innerJoin(restaurantsTable, eq(restaurantsTable.id, subscriptionInvoicesTable.restaurantId))
       .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
+      .leftJoin(monthlyBillingInvoicesTable, eq(monthlyBillingInvoicesTable.invoiceId, subscriptionInvoicesTable.id))
       .where(subWhere)
       .orderBy(desc(subscriptionInvoicesTable.createdAt))
       .limit(subLimit)
@@ -765,6 +767,8 @@ router.get("/admin/subscription-invoices", requireAdmin(["super_admin", "finance
   res.setHeader("X-Total-Count", String(subTotal));
   res.json(ListSubscriptionInvoicesResponse.parse(rows.map((r) => ({
     ...r,
+    ...(r.period ?? {}),
+    id: r.id,
     discount: r.discount ?? undefined,
     ownerName: r.ownerName ?? null,
     ownerEmail: r.ownerEmail ?? null,
@@ -774,104 +778,7 @@ router.get("/admin/subscription-invoices", requireAdmin(["super_admin", "finance
 });
 
 router.post("/admin/subscription-invoices", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
-  if (DAILY_SUBSCRIPTION_PRICE_USD === 0) {
-    res.status(409).json({ error: "الاشتراكات مجانية؛ لا يمكن إصدار فاتورة اشتراك جديدة." }); return;
-  }
-  const adsSubInvPostRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
-  if (!allowRequest(ipKey("ads_sub_inv_post", adsSubInvPostRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
-  const body = CreateSubscriptionInvoiceBody.safeParse(req.body);
-  if (!body.success) {
-    res.status(400).json({ error: body.error.message });
-    return;
-  }
-  if (!Number.isFinite(body.data.amount) || body.data.amount <= 0 || body.data.amount > 1000000) {
-    res.status(400).json({ error: "المبلغ يجب أن يكون أكبر من صفر ولا يتجاوز مليون ريال" }); return;
-  }
-  if (body.data.notes && body.data.notes.length > 500) {
-    res.status(400).json({ error: "الملاحظات لا تتجاوز 500 حرف" }); return;
-  }
-  // dueDate must not be in the past
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const dueDateStr = body.data.dueDate instanceof Date
-    ? body.data.dueDate.toISOString().slice(0, 10)
-    : String(body.data.dueDate);
-  if (dueDateStr < todayStr) {
-    res.status(400).json({ error: "تاريخ الاستحقاق يجب أن يكون اليوم أو في المستقبل" }); return;
-  }
-
-  // Verify restaurant exists, is approved, and not deleted
-  const [restaurant] = await db
-    .select({ id: restaurantsTable.id, approvalStatus: restaurantsTable.approvalStatus, subscriptionStatus: restaurantsTable.subscriptionStatus })
-    .from(restaurantsTable)
-    .where(and(eq(restaurantsTable.id, body.data.restaurantId), isNull(restaurantsTable.deletedAt)))
-    .limit(1);
-  if (!restaurant) {
-    res.status(404).json({ error: "المطعم غير موجود" }); return;
-  }
-  if (restaurant.approvalStatus !== "approved") {
-    res.status(400).json({ error: "لا يمكن إنشاء فاتورة لمطعم لم يُعتمد بعد" }); return;
-  }
-  if (restaurant.subscriptionStatus === "inactive") {
-    res.status(400).json({ error: "لا يمكن إنشاء فاتورة لمنشأة غير نشطة" }); return;
-  }
-
-  // Prevent duplicate pending invoices for the same restaurant
-  const [existingPending] = await db
-    .select({ id: subscriptionInvoicesTable.id })
-    .from(subscriptionInvoicesTable)
-    .where(and(
-      eq(subscriptionInvoicesTable.restaurantId, body.data.restaurantId),
-      eq(subscriptionInvoicesTable.status, "pending"),
-    ))
-    .limit(1);
-  if (existingPending) {
-    res.status(409).json({ error: "يوجد فاتورة اشتراك معلقة بالفعل لهذا المطعم" }); return;
-  }
-
-  const [invoice] = await db
-    .insert(subscriptionInvoicesTable)
-    .values({
-      restaurantId: body.data.restaurantId,
-      amount: body.data.amount,
-      dueDate: body.data.dueDate.toISOString(),
-      notes: body.data.notes ?? "",
-      status: "pending",
-    })
-    .returning();
-
-  const [row] = await db
-    .select({
-      id: subscriptionInvoicesTable.id,
-      restaurantId: subscriptionInvoicesTable.restaurantId,
-      amount: subscriptionInvoicesTable.amount,
-      status: subscriptionInvoicesTable.status,
-      dueDate: subscriptionInvoicesTable.dueDate,
-      paidAt: subscriptionInvoicesTable.paidAt,
-      notes: subscriptionInvoicesTable.notes,
-      createdAt: subscriptionInvoicesTable.createdAt,
-      restaurantName: restaurantsTable.name,
-      ownerName: ownerAccountsTable.name,
-      ownerEmail: ownerAccountsTable.email,
-    })
-    .from(subscriptionInvoicesTable)
-    .innerJoin(restaurantsTable, eq(restaurantsTable.id, subscriptionInvoicesTable.restaurantId))
-    .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
-    .where(eq(subscriptionInvoicesTable.id, invoice.id));
-
-  await logAudit(req, "create_subscription_invoice", {
-    targetType: "invoice",
-    targetId: invoice.id,
-    targetName: row?.restaurantName ?? `منشأة #${body.data.restaurantId}`,
-    details: `إصدار فاتورة اشتراك — ${invoice.amount} ريال`,
-  });
-
-  res.status(201).json(UpdateSubscriptionInvoiceResponse.parse({
-    ...row,
-    ownerName: row?.ownerName ?? null,
-    ownerEmail: row?.ownerEmail ?? null,
-    createdAt: row?.createdAt instanceof Date ? row.createdAt.toISOString() : row?.createdAt,
-    paidAt: row?.paidAt instanceof Date ? row.paidAt.toISOString() : row?.paidAt,
-  }));
+  res.status(409).json({ error: "Subscription invoices are generated from completed monthly usage." });
 });
 
 router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
@@ -896,80 +803,22 @@ router.patch("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_adm
   if (existing.status !== "pending" || (body.data.status !== "paid" && body.data.status !== "cancelled")) {
     res.status(409).json({ error: "يمكن تسوية الفواتير المعلقة فقط", code: "INVOICE_CHANGED" }); return;
   }
-  const [period] = await db.select({ id: monthlyBillingInvoicesTable.invoiceId }).from(monthlyBillingInvoicesTable)
-    .where(eq(monthlyBillingInvoicesTable.invoiceId, params.data.invoiceId));
-  if ((existing.discount || period || DAILY_SUBSCRIPTION_PRICE_USD === 0) && body.data.amount !== undefined && body.data.amount !== existing.amount) {
-    res.status(409).json({ error: "الاشتراكات مجانية؛ تُحفظ مبالغ الفواتير السابقة دون تعديل." }); return;
+  if (body.data.amount !== undefined && body.data.amount !== existing.amount) {
+    res.status(409).json({ error: "لا يمكن تعديل المبلغ الأصلي للفاتورة / The original invoice subtotal cannot be changed." }); return;
   }
 
   if (body.data.notes !== undefined && body.data.notes.length > 500) {
     res.status(400).json({ error: "الملاحظات لا تتجاوز 500 حرف" }); return;
   }
-  if (body.data.amount !== undefined && (body.data.amount <= 0 || !Number.isFinite(body.data.amount))) {
-    res.status(400).json({ error: "مبلغ الفاتورة يجب أن يكون رقماً موجباً" }); return;
-  }
-
   const updates: Record<string, unknown> = { status: body.data.status };
   if (body.data.notes !== undefined) updates.notes = body.data.notes;
-  if (body.data.amount !== undefined) updates.amount = body.data.amount;
   if (body.data.status === "paid") updates.paidAt = new Date();
 
-  if (body.data.status === "paid" && !period) {
-    const [branch] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, existing.restaurantId)).limit(1);
-    if (!branch) { res.status(404).json({ error: "الفرع غير موجود" }); return; }
-    const attachmentsError = await subscriptionRequirementsError(branch);
-    if (attachmentsError) { res.status(400).json({ error: attachmentsError }); return; }
-  }
   const [settled] = await db.update(subscriptionInvoicesTable).set(updates)
-    .where(and(pendingInvoiceUpdate(subscriptionInvoicesTable, params.data.invoiceId, body.data.status, body.data.expectedAmount),
-      body.data.amount !== undefined && body.data.amount !== existing.amount ? isNull(subscriptionInvoicesTable.discount) : undefined))
+    .where(pendingInvoiceUpdate(subscriptionInvoicesTable, params.data.invoiceId, body.data.status, body.data.expectedAmount))
     .returning({ id: subscriptionInvoicesTable.id });
   if (!settled) {
     res.status(409).json({ error: "تغيّرت حالة الفاتورة أو مبلغها؛ راجع الفاتورة وحاول مجدداً", code: "INVOICE_CHANGED" }); return;
-  }
-
-  // When marked as paid: activate the restaurant subscription (only for approved restaurants)
-  if (body.data.status === "paid" && !period) {
-    // Extract the number of days from notes (e.g. "تفعيل ذاتي — 9 يوم")
-    const notesStr = (body.data.notes ?? existing.notes) ?? "";
-    const daysMatch = notesStr.match(/(\d+)\s*يوم/);
-    const days = daysMatch ? Number(daysMatch[1]) : 30;
-    // Extend from the current end date if it's still in the future; otherwise extend from today
-    const [currentSub] = await db
-      .select({ subscriptionEndsAt: restaurantsTable.subscriptionEndsAt, approvalStatus: restaurantsTable.approvalStatus })
-      .from(restaurantsTable)
-      .where(eq(restaurantsTable.id, existing.restaurantId))
-      .limit(1);
-    const today = new Date();
-    const todayStr = today.toISOString().slice(0, 10);
-    const currentEndsAt = currentSub?.subscriptionEndsAt;
-    const baseDate = currentEndsAt && String(currentEndsAt).slice(0, 10) > todayStr
-      ? new Date(String(currentEndsAt).slice(0, 10))
-      : today;
-    const endsAt = new Date(baseDate);
-    endsAt.setDate(endsAt.getDate() + days);
-    const endsAtStr = endsAt.toISOString().slice(0, 10);
-    // Only activate subscription for approved restaurants
-    if (currentSub?.approvalStatus === "approved") {
-      await db.update(restaurantsTable)
-        .set({ subscriptionStatus: "active", subscriptionEndsAt: endsAtStr })
-        .where(eq(restaurantsTable.id, existing.restaurantId));
-    }
-    // Notify the owner
-    const message = `تم تسجيل تسوية الفاتورة، واشتراك منشأتك ساري حتى تاريخ ${endsAtStr}.`;
-    await db.execute(sql`INSERT INTO ${branchMessagesTable} (restaurant_id, subject, body, is_read)
-      VALUES (${existing.restaurantId}, ${"تم تسجيل تسوية فاتورة اشتراكك"}, ${message}, false)`)
-      .catch(err => req.log.error({ err, invoiceId: params.data.invoiceId }, "Could not send subscription settlement notice"));
-  }
-
-  // When cancelled: expire the subscription
-  if (body.data.status === "cancelled" && !period) {
-    await db.update(restaurantsTable)
-      .set({ subscriptionStatus: "expired" })
-      .where(eq(restaurantsTable.id, existing.restaurantId));
-    await db.execute(sql`INSERT INTO ${branchMessagesTable} (restaurant_id, subject, body, is_read)
-      VALUES (${existing.restaurantId}, ${"تم إلغاء فاتورة اشتراكك"}, ${"تم إلغاء فاتورة الاشتراك الخاصة بمنشأتك من قِبل الإدارة."}, false)`)
-      .catch(err => req.log.error({ err, invoiceId: params.data.invoiceId }, "Could not send subscription cancellation notice"));
   }
 
   const [row] = await db
@@ -1026,26 +875,6 @@ router.delete("/admin/ad-invoices/:invoiceId", requireAdmin(["super_admin", "ads
     targetId: params.data.invoiceId,
     targetName: `فاتورة إعلان #${params.data.invoiceId}`,
     details: "حذف فاتورة إعلان",
-  });
-  res.json({ ok: true });
-});
-
-router.delete("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
-  const adsSubInvDelRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
-  if (!allowRequest(ipKey("ads_sub_inv_delete", adsSubInvDelRlIp), 15, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
-  const params = UpdateSubscriptionInvoiceParams.safeParse(req.params);
-  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
-
-  const [existing] = await db.select({ id: subscriptionInvoicesTable.id })
-    .from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.id, params.data.invoiceId)).limit(1);
-  if (!existing) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
-
-  await db.delete(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.id, params.data.invoiceId));
-  await logAudit(req, "delete_subscription_invoice", {
-    targetType: "invoice",
-    targetId: params.data.invoiceId,
-    targetName: `فاتورة اشتراك #${params.data.invoiceId}`,
-    details: "حذف فاتورة اشتراك",
   });
   res.json({ ok: true });
 });

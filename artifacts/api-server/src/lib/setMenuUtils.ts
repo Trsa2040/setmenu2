@@ -65,8 +65,8 @@ export async function getRestaurantForAdmin(id: number) {
     packages,
     venueGallery: images.filter((item) => item.imageType === "venue").map(({ imageType, restaurantId, ...image }) => image),
     menuGallery: images.filter((item) => item.imageType === "menu").map(({ imageType, restaurantId, ...image }) => image),
-    menuItems: menuItems.map(({ restaurantId, ...item }) => item),
-    analytics: analyticsRows[0] ?? { callClicks: 0, locationClicks: 0, shareClicks: 0 },
+    menuItems,
+    analytics: analyticsRows[0] ?? { visitClicks: 0, callClicks: 0, locationClicks: 0, shareClicks: 0 },
     owner: ownerRows[0] ?? null,
     recentNotifications: [],
   };

@@ -2789,13 +2789,18 @@ export const GetOwnerBranchBillingResponse = zod.object({
   branchId: zod.number(),
   mode: zod.enum(["monthly_auto", "custom_days"]),
   customDays: zod.number().nullable(),
-  dailyRateUsd: zod.number(),
+  dailyRateUsd: zod.number().describe("Rate for a new standard activation."),
   currency: zod.enum(["USD"]),
   nextInvoiceOn: zod.coerce
     .date()
     .nullable()
-    .describe("Null when subscriptions are free and no invoice is scheduled."),
+    .describe(
+      "Estimated issue day for the current billing period when chargeable usage is recorded or expected.",
+    ),
+  currentPricingKind: zod.enum(["standard", "free", "legacy"]).nullable(),
+  currentEndsOn: zod.coerce.date().nullable(),
   currentMonthDays: zod.number(),
+  currentMonthBillableDays: zod.number(),
   currentMonthAmount: zod.number(),
   activeSession: zod
     .object({
@@ -2804,6 +2809,7 @@ export const GetOwnerBranchBillingResponse = zod.object({
       startsOn: zod.coerce.date(),
       endsOn: zod.coerce.date().nullable(),
       daysUsed: zod.number(),
+      dailyRateUsd: zod.number(),
     })
     .nullable(),
 });
@@ -2827,13 +2833,18 @@ export const UpdateOwnerBranchBillingResponse = zod.object({
   branchId: zod.number(),
   mode: zod.enum(["monthly_auto", "custom_days"]),
   customDays: zod.number().nullable(),
-  dailyRateUsd: zod.number(),
+  dailyRateUsd: zod.number().describe("Rate for a new standard activation."),
   currency: zod.enum(["USD"]),
   nextInvoiceOn: zod.coerce
     .date()
     .nullable()
-    .describe("Null when subscriptions are free and no invoice is scheduled."),
+    .describe(
+      "Estimated issue day for the current billing period when chargeable usage is recorded or expected.",
+    ),
+  currentPricingKind: zod.enum(["standard", "free", "legacy"]).nullable(),
+  currentEndsOn: zod.coerce.date().nullable(),
   currentMonthDays: zod.number(),
+  currentMonthBillableDays: zod.number(),
   currentMonthAmount: zod.number(),
   activeSession: zod
     .object({
@@ -2842,6 +2853,7 @@ export const UpdateOwnerBranchBillingResponse = zod.object({
       startsOn: zod.coerce.date(),
       endsOn: zod.coerce.date().nullable(),
       daysUsed: zod.number(),
+      dailyRateUsd: zod.number(),
     })
     .nullable(),
 });
@@ -2863,6 +2875,12 @@ export const UpdateOwnBranchSubscriptionBody = zod.object({
     .max(updateOwnBranchSubscriptionBodyDaysMax)
     .optional(),
   billingMode: zod.enum(["monthly_auto", "custom_days"]).optional(),
+  acceptedDailyRateUsd: zod
+    .number()
+    .optional()
+    .describe(
+      "The displayed standard rate, confirmed by the owner. Required for activation.",
+    ),
 });
 
 export const updateOwnBranchSubscriptionResponseCityEnMax = 100;
@@ -3619,6 +3637,11 @@ export const ListSubscriptionInvoicesResponseItem = zod.object({
       total: zod.number(),
     })
     .optional(),
+  issueDate: zod.coerce.date().optional(),
+  periodStart: zod.coerce.date().optional(),
+  periodEnd: zod.coerce.date().optional(),
+  usageDays: zod.number().optional(),
+  dailyRateUsd: zod.number().optional(),
   status: zod
     .enum(["pending", "paid", "cancelled", "overdue"])
     .describe(
@@ -3635,7 +3658,7 @@ export const ListSubscriptionInvoicesResponse = zod.array(
 );
 
 /**
- * @summary Create a subscription invoice for a restaurant
+ * @summary Legacy endpoint; new subscription invoices are generated from usage only
  */
 
 export const CreateSubscriptionInvoiceBody = zod.object({
@@ -3709,6 +3732,11 @@ export const UpdateSubscriptionInvoiceResponse = zod.object({
       total: zod.number(),
     })
     .optional(),
+  issueDate: zod.coerce.date().optional(),
+  periodStart: zod.coerce.date().optional(),
+  periodEnd: zod.coerce.date().optional(),
+  usageDays: zod.number().optional(),
+  dailyRateUsd: zod.number().optional(),
   status: zod
     .enum(["pending", "paid", "cancelled", "overdue"])
     .describe(
@@ -4044,7 +4072,7 @@ export const getAdminOverviewResponseExpiring7DaysCountDefault = 0;
 export const getAdminOverviewResponseChurnedThisMonthDefault = 0;
 export const getAdminOverviewResponsePendingSubscriptionRevenueDefault = 0;
 export const getAdminOverviewResponseTodayEventsDefault = 0;
-export const getAdminOverviewResponseSubscriptionPriceUsdDefault = 500;
+export const getAdminOverviewResponseSubscriptionPriceUsdDefault = 10;
 export const getAdminOverviewResponseSignupTrendItemOwnersDefault = 0;
 export const getAdminOverviewResponseRestaurantsItemRequiresReApprovalDefault = false;
 
@@ -4177,7 +4205,7 @@ export const GetAdminOverviewResponse = zod.object({
   subscriptionPriceUsd: zod
     .number()
     .default(getAdminOverviewResponseSubscriptionPriceUsdDefault)
-    .describe("Current monthly subscription price in USD"),
+    .describe("Daily rate in USD for new standard subscriptions"),
   signupTrend: zod.array(
     zod.object({
       day: zod.string(),
@@ -4271,6 +4299,10 @@ export const GetAdminOverviewResponse = zod.object({
       ratingCount: zod.number().nullish().describe("Total number of ratings"),
       updatedAt: zod.coerce.date().nullish(),
       unreadMessageCount: zod.number(),
+      subscriptionPricingKind: zod
+        .enum(["standard", "free", "legacy"])
+        .nullish(),
+      subscriptionAutomatic: zod.boolean().optional(),
     }),
   ),
 });
@@ -4409,6 +4441,8 @@ export const ListAdminRestaurantsResponseItem = zod.object({
   ratingCount: zod.number().nullish().describe("Total number of ratings"),
   updatedAt: zod.coerce.date().nullish(),
   unreadMessageCount: zod.number(),
+  subscriptionPricingKind: zod.enum(["standard", "free", "legacy"]).nullish(),
+  subscriptionAutomatic: zod.boolean().optional(),
 });
 export const ListAdminRestaurantsResponse = zod.array(
   ListAdminRestaurantsResponseItem,
@@ -4426,7 +4460,6 @@ export const AdminCreateRestaurantBody = zod.object({
   googleMapsUrl: zod.string(),
   logoUrl: zod.string(),
   summary: zod.string(),
-  subscriptionEndsAt: zod.coerce.date(),
   kind: zod.enum(["restaurant", "cafe"]).optional(),
   cuisineType: zod.string().nullish(),
   email: zod.string().email().nullish(),
@@ -4586,6 +4619,7 @@ export const AdminUpdateRestaurantProfileResponse = zod.object({
   approvalStatus: zod.string(),
   rejectionReason: zod.string().nullish(),
   subscriptionStatus: zod.string(),
+  subscriptionAutomatic: zod.boolean().optional(),
   subscriptionEndsAt: zod.coerce.date(),
   commercialRegImageUrl: zod.string().nullish(),
   commercialRegNumber: zod.string().nullish(),
@@ -4908,6 +4942,7 @@ export const GetAdminRestaurantFullResponse = zod.object({
   approvalStatus: zod.string(),
   rejectionReason: zod.string().nullish(),
   subscriptionStatus: zod.string(),
+  subscriptionAutomatic: zod.boolean().optional(),
   subscriptionEndsAt: zod.coerce.date(),
   commercialRegImageUrl: zod.string().nullish(),
   commercialRegNumber: zod.string().nullish(),
@@ -6071,263 +6106,66 @@ export const UpdateRestaurantAdminNotesResponse = zod.object({
 });
 
 /**
- * @summary Update restaurant subscription
+ * @summary Read a branch's current subscription and usage billing
+ */
+export const GetAdminBranchBillingParams = zod.object({
+  restaurantId: zod.coerce.number(),
+});
+
+export const GetAdminBranchBillingResponse = zod.object({
+  branchId: zod.number(),
+  mode: zod.enum(["monthly_auto", "custom_days"]),
+  customDays: zod.number().nullable(),
+  dailyRateUsd: zod.number().describe("Rate for a new standard activation."),
+  currency: zod.enum(["USD"]),
+  nextInvoiceOn: zod.coerce
+    .date()
+    .nullable()
+    .describe(
+      "Estimated issue day for the current billing period when chargeable usage is recorded or expected.",
+    ),
+  currentPricingKind: zod.enum(["standard", "free", "legacy"]).nullable(),
+  currentEndsOn: zod.coerce.date().nullable(),
+  currentMonthDays: zod.number(),
+  currentMonthBillableDays: zod.number(),
+  currentMonthAmount: zod.number(),
+  activeSession: zod
+    .object({
+      id: zod.number(),
+      mode: zod.enum(["monthly_auto", "custom_days"]),
+      startsOn: zod.coerce.date(),
+      endsOn: zod.coerce.date().nullable(),
+      daysUsed: zod.number(),
+      dailyRateUsd: zod.number(),
+    })
+    .nullable(),
+});
+
+/**
+ * @summary Activate standard usage billing, explicitly grant free access (Super Admin only), or end service
  */
 export const UpdateRestaurantSubscriptionParams = zod.object({
   restaurantId: zod.coerce.number(),
 });
 
-export const updateRestaurantSubscriptionBodySubscriptionMonthsMax = 24;
-
 export const UpdateRestaurantSubscriptionBody = zod.object({
-  subscriptionStatus: zod.enum(["active", "expired", "inactive"]).optional(),
+  subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
   subscriptionEndsAt: zod.coerce.date().optional(),
-  subscriptionMonths: zod
-    .number()
-    .min(1)
-    .max(updateRestaurantSubscriptionBodySubscriptionMonthsMax)
+  pricingKind: zod
+    .enum(["standard", "free"])
     .optional()
     .describe(
-      "When provided, extends the subscription by this many months from today (or from the current subscription end if active and in the future). Takes precedence over subscriptionEndsAt; subscriptionStatus and subscriptionEndsAt may be omitted.",
+      "Defaults to standard on new activation. Setting free requires Super Admin. Changing an active branch's billing requires an explicit pricing choice.",
     ),
 });
 
-export const updateRestaurantSubscriptionResponseOnePackagesItemCurrencyCodeRegExp =
-  new RegExp("^[A-Z]{3}$");
-export const updateRestaurantSubscriptionResponseOnePackagesItemTitleEnMax = 100;
-
-export const updateRestaurantSubscriptionResponseOnePackagesItemShortDescriptionEnMax = 300;
-
-export const updateRestaurantSubscriptionResponseOnePackagesItemIngredientsMax = 1000;
-
-export const updateRestaurantSubscriptionResponseOnePackagesItemIngredientsEnMax = 1000;
-
-export const updateRestaurantSubscriptionResponseTwoCityEnMax = 100;
-
-export const updateRestaurantSubscriptionResponseTwoMenuItemsItemCurrencyCodeRegExp =
-  new RegExp("^[A-Z]{3}$");
-export const updateRestaurantSubscriptionResponseTwoMenuItemsItemNameEnMax = 100;
-
-export const updateRestaurantSubscriptionResponseTwoMenuItemsItemDescriptionMax = 500;
-
-export const updateRestaurantSubscriptionResponseTwoMenuItemsItemDescriptionEnMax = 500;
-
-export const updateRestaurantSubscriptionResponseTwoMenuItemsItemIngredientsMax = 1000;
-
-export const updateRestaurantSubscriptionResponseTwoMenuItemsItemIngredientsEnMax = 1000;
-
-export const updateRestaurantSubscriptionResponseTwoAdsItemTitleEnMax = 100;
-
-export const updateRestaurantSubscriptionResponseTwoAdsItemDescriptionEnMax = 300;
-
-export const UpdateRestaurantSubscriptionResponse = zod
-  .object({
-    nameEn: zod.string().nullish(),
-    summaryEn: zod.string().nullish(),
-    cuisineTypeEn: zod.string().nullish(),
-    id: zod.number(),
-    cityId: zod.number(),
-    cityNameAr: zod.string(),
-    cityNameEn: zod.string().optional(),
-    kind: zod.enum(["restaurant", "cafe"]),
-    name: zod.string(),
-    logoUrl: zod.string(),
-    summary: zod.string(),
-    phone: zod.string(),
-    googleMapsUrl: zod.string(),
-    latitude: zod.string().nullish(),
-    longitude: zod.string().nullish(),
-    rating: zod.string(),
-    ratingCount: zod.number(),
-    cuisineType: zod.string().nullish(),
-    coverImageUrl: zod
-      .string()
-      .nullish()
-      .describe(
-        "URL of the first venue image (populated in list view only; null in detail view)",
-      ),
-    packages: zod.array(
-      zod.object({
-        currencyCode: zod
-          .string()
-          .regex(
-            updateRestaurantSubscriptionResponseOnePackagesItemCurrencyCodeRegExp,
-          )
-          .optional()
-          .describe("Currency of the stored price; legacy records use USD"),
-        titleEn: zod
-          .string()
-          .max(updateRestaurantSubscriptionResponseOnePackagesItemTitleEnMax)
-          .nullish(),
-        shortDescriptionEn: zod
-          .string()
-          .max(
-            updateRestaurantSubscriptionResponseOnePackagesItemShortDescriptionEnMax,
-          )
-          .nullish(),
-        ingredients: zod
-          .string()
-          .max(
-            updateRestaurantSubscriptionResponseOnePackagesItemIngredientsMax,
-          )
-          .nullish(),
-        ingredientsEn: zod
-          .string()
-          .max(
-            updateRestaurantSubscriptionResponseOnePackagesItemIngredientsEnMax,
-          )
-          .nullish(),
-        id: zod.number(),
-        restaurantId: zod.number(),
-        mealType: zod.enum([
-          "breakfast",
-          "lunch",
-          "dinner",
-          "offer",
-          "coffee",
-          "evening",
-        ]),
-        title: zod.string(),
-        imageUrl: zod.string(),
-        price: zod.number(),
-        shortDescription: zod.string(),
-        isActive: zod.boolean(),
-      }),
-    ),
-    createdAt: zod.coerce.date().optional(),
-  })
-  .and(
-    zod.object({
-      agreementFileUrl: zod.string().nullish(),
-      cityEn: zod
-        .string()
-        .max(updateRestaurantSubscriptionResponseTwoCityEnMax)
-        .nullish(),
-      email: zod
-        .string()
-        .nullish()
-        .describe(
-          "Branch contact email displayed to visitors; not the owner account login.",
-        ),
-      venueGallery: zod.array(
-        zod.object({
-          id: zod.number(),
-          url: zod.string(),
-          alt: zod.string(),
-          sortOrder: zod.number(),
-        }),
-      ),
-      menuGallery: zod.array(
-        zod.object({
-          id: zod.number(),
-          url: zod.string(),
-          alt: zod.string(),
-          sortOrder: zod.number(),
-        }),
-      ),
-      menuItems: zod.array(
-        zod.object({
-          currencyCode: zod
-            .string()
-            .regex(
-              updateRestaurantSubscriptionResponseTwoMenuItemsItemCurrencyCodeRegExp,
-            )
-            .optional(),
-          nameEn: zod
-            .string()
-            .max(updateRestaurantSubscriptionResponseTwoMenuItemsItemNameEnMax)
-            .nullish(),
-          description: zod
-            .string()
-            .max(
-              updateRestaurantSubscriptionResponseTwoMenuItemsItemDescriptionMax,
-            )
-            .nullish(),
-          descriptionEn: zod
-            .string()
-            .max(
-              updateRestaurantSubscriptionResponseTwoMenuItemsItemDescriptionEnMax,
-            )
-            .nullish(),
-          ingredients: zod
-            .string()
-            .max(
-              updateRestaurantSubscriptionResponseTwoMenuItemsItemIngredientsMax,
-            )
-            .nullish(),
-          ingredientsEn: zod
-            .string()
-            .max(
-              updateRestaurantSubscriptionResponseTwoMenuItemsItemIngredientsEnMax,
-            )
-            .nullish(),
-          id: zod.number(),
-          restaurantId: zod.number(),
-          category: zod.string(),
-          name: zod.string(),
-          price: zod.number(),
-          sortOrder: zod.number(),
-        }),
-      ),
-      analytics: zod
-        .object({
-          visitClicks: zod.number(),
-          callClicks: zod.number(),
-          locationClicks: zod.number(),
-          shareClicks: zod.number(),
-        })
-        .optional(),
-      ads: zod
-        .array(
-          zod.object({
-            titleEn: zod
-              .string()
-              .max(updateRestaurantSubscriptionResponseTwoAdsItemTitleEnMax)
-              .nullish(),
-            descriptionEn: zod
-              .string()
-              .max(
-                updateRestaurantSubscriptionResponseTwoAdsItemDescriptionEnMax,
-              )
-              .nullish(),
-            id: zod.number(),
-            restaurantId: zod.number(),
-            cityId: zod.number(),
-            kind: zod.enum(["restaurant", "cafe"]),
-            imageUrl: zod.string(),
-            title: zod.string(),
-            description: zod.string(),
-            startDate: zod.coerce.date(),
-            endDate: zod.coerce.date(),
-            price: zod.number().optional(),
-            status: zod.enum(["active", "paused", "ended", "pending"]),
-            isActive: zod.boolean(),
-          }),
-        )
-        .optional()
-        .describe(
-          "Currently active ads for this restaurant (detail view only)",
-        ),
-      rejectionReason: zod.string().nullish(),
-      commercialRegImageUrl: zod.string().nullish(),
-      shopLicenseImageUrl: zod.string().nullish(),
-      commercialRegNumber: zod.string().nullish(),
-      commercialRegName: zod.string().nullish(),
-      requiresReApproval: zod.boolean(),
-      approvalStatus: zod
-        .enum(["draft", "pending", "approved", "hidden", "rejected"])
-        .optional()
-        .describe("Only present for authenticated owners\/admins"),
-      subscriptionStatus: zod
-        .enum(["active", "expired", "inactive"])
-        .optional()
-        .describe("Only present for authenticated owners\/admins"),
-      subscriptionEndsAt: zod.coerce
-        .date()
-        .nullish()
-        .describe("Only present for authenticated owners\/admins"),
-    }),
-  );
+export const UpdateRestaurantSubscriptionResponse = zod.object({
+  id: zod.number(),
+  pricingKind: zod.enum(["standard", "free"]).optional(),
+  subscriptionStatus: zod.enum(["active", "expired", "inactive"]),
+  subscriptionStartsOn: zod.coerce.date().optional(),
+  subscriptionEndsAt: zod.coerce.date(),
+});
 
 /**
  * @summary Login as admin staff member

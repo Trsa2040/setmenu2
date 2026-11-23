@@ -17,7 +17,6 @@ export type AdminCreateRestaurantBody = {
   googleMapsUrl: string;
   logoUrl: string;
   summary: string;
-  subscriptionEndsAt: Date;
   kind?: RestaurantKind;
   cuisineType?: string | null;
   email?: string | null;
