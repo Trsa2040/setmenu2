@@ -21,7 +21,7 @@ const DEFAULT_COUNTRIES = [
   { isoCode: "OM", nameAr: "عُمان", nameEn: "Oman", currencyCode: "OMR", currencySymbol: "ر.ع", flagEmoji: "🇴🇲", fallbackRateFromUsd: "0.3845" },
   { isoCode: "EG", nameAr: "مصر", nameEn: "Egypt", currencyCode: "EGP", currencySymbol: "ج.م", flagEmoji: "🇪🇬", fallbackRateFromUsd: "50.6" },
   { isoCode: "JO", nameAr: "الأردن", nameEn: "Jordan", currencyCode: "JOD", currencySymbol: "د.أ", flagEmoji: "🇯🇴", fallbackRateFromUsd: "0.709" },
-  { isoCode: "US", nameAr: "الولايات المتحدة", nameEn: "United States", currencyCode: "USD", currencySymbol: "$", flagEmoji: "🇺🇸", fallbackRateFromUsd: "1" },
+  { isoCode: "US", nameAr: "الولايات المتحدة", nameEn: "United States", currencyCode: "USD", currencySymbol: "USD", flagEmoji: "🇺🇸", fallbackRateFromUsd: "1" },
   { isoCode: "GB", nameAr: "المملكة المتحدة", nameEn: "United Kingdom", currencyCode: "GBP", currencySymbol: "£", flagEmoji: "🇬🇧", fallbackRateFromUsd: "0.79" },
   { isoCode: "TR", nameAr: "تركيا", nameEn: "Türkiye", currencyCode: "TRY", currencySymbol: "₺", flagEmoji: "🇹🇷", fallbackRateFromUsd: "41.2" },
 ] as const;
@@ -200,7 +200,7 @@ router.get("/visitor/currency-options", async (req, res): Promise<void> => {
       nameAr: country.nameAr,
       nameEn: country.nameEn,
       currencyCode: country.currencyCode,
-      currencySymbol: country.currencySymbol,
+      currencySymbol: country.currencyCode,
       flagEmoji: country.flagEmoji,
       rateFromUsd: rates[country.currencyCode] ?? Number(country.fallbackRateFromUsd),
     })),

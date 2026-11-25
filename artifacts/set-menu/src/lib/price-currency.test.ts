@@ -38,5 +38,11 @@ describe("Native-currency owner prices", () => {
     expect(price).not.toContain("375");
     expect(price).not.toMatch(/[٠-٩۰-۹]/);
     expect(formatCurrencyPrice(100, 1 / 3.75, "USD", language)).toContain("26.67");
+    for (const code of ["SAR", "USD", "CAD", "AUD"]) {
+      const formatted = formatCurrencyPrice(100, 1, code, language);
+      expect(formatted).toContain(code);
+      expect(formatted).not.toContain("$");
+      expect(formatted).not.toMatch(/[٠-٩۰-۹]/);
+    }
   });
 });

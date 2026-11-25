@@ -5,8 +5,10 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AdminOwnerAccountSummaryRevenueByCurrencyItem } from "./adminOwnerAccountSummaryRevenueByCurrencyItem";
 
 export interface AdminOwnerAccountSummary {
+  revenueByCurrency?: AdminOwnerAccountSummaryRevenueByCurrencyItem[];
   pendingRegistrationApproval?: boolean;
   registrationAgreementId?: number | null;
   id: number;

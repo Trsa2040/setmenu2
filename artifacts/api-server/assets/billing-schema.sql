@@ -1,3 +1,11 @@
+-- Tag implicit historical dollar records without changing amounts. New records
+-- snapshot the configured currency in their handlers; SAR is the DB default.
+ALTER TABLE set_menu_ads ADD COLUMN IF NOT EXISTS currency text NOT NULL DEFAULT 'USD';
+ALTER TABLE set_menu_ads ALTER COLUMN currency SET DEFAULT 'SAR';
+ALTER TABLE set_menu_ad_invoices ADD COLUMN IF NOT EXISTS currency text NOT NULL DEFAULT 'USD';
+ALTER TABLE set_menu_ad_invoices ALTER COLUMN currency SET DEFAULT 'SAR';
+ALTER TABLE set_menu_agreements ADD COLUMN IF NOT EXISTS currency text NOT NULL DEFAULT 'USD';
+ALTER TABLE set_menu_agreements ALTER COLUMN currency SET DEFAULT 'SAR';
 -- Null preserves legacy publication and billing semantics; never backfill charges.
 ALTER TABLE set_menu_restaurants ADD COLUMN IF NOT EXISTS start_date date;
 CREATE TABLE IF NOT EXISTS set_menu_branch_billing_preferences (

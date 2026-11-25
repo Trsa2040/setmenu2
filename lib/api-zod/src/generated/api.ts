@@ -754,6 +754,7 @@ export const GetRestaurantResponse = zod
       ads: zod
         .array(
           zod.object({
+            currency: zod.string().optional(),
             titleEn: zod
               .string()
               .max(getRestaurantResponseTwoAdsItemTitleEnMax)
@@ -1044,6 +1045,7 @@ export const UpdateRestaurantProfileResponse = zod
       ads: zod
         .array(
           zod.object({
+            currency: zod.string().optional(),
             titleEn: zod
               .string()
               .max(updateRestaurantProfileResponseTwoAdsItemTitleEnMax)
@@ -1295,6 +1297,7 @@ export const ReplaceRestaurantGalleryResponse = zod
       ads: zod
         .array(
           zod.object({
+            currency: zod.string().optional(),
             titleEn: zod
               .string()
               .max(replaceRestaurantGalleryResponseTwoAdsItemTitleEnMax)
@@ -1536,6 +1539,7 @@ export const ReplaceMenuGalleryResponse = zod
       ads: zod
         .array(
           zod.object({
+            currency: zod.string().optional(),
             titleEn: zod
               .string()
               .max(replaceMenuGalleryResponseTwoAdsItemTitleEnMax)
@@ -1892,6 +1896,7 @@ export const ReplaceMenuItemsResponse = zod
       ads: zod
         .array(
           zod.object({
+            currency: zod.string().optional(),
             titleEn: zod
               .string()
               .max(replaceMenuItemsResponseTwoAdsItemTitleEnMax)
@@ -3137,6 +3142,7 @@ export const listOwnerBranchAdsResponseTitleEnMax = 100;
 export const listOwnerBranchAdsResponseDescriptionEnMax = 300;
 
 export const ListOwnerBranchAdsResponseItem = zod.object({
+  currency: zod.string().optional(),
   titleEn: zod.string().max(listOwnerBranchAdsResponseTitleEnMax).nullish(),
   descriptionEn: zod
     .string()
@@ -3275,6 +3281,7 @@ export const listAdsResponseTitleEnMax = 100;
 export const listAdsResponseDescriptionEnMax = 300;
 
 export const ListAdsResponseItem = zod.object({
+  currency: zod.string().optional(),
   titleEn: zod.string().max(listAdsResponseTitleEnMax).nullish(),
   descriptionEn: zod.string().max(listAdsResponseDescriptionEnMax).nullish(),
   id: zod.number(),
@@ -3343,6 +3350,7 @@ export const listAdminAdsResponseOneDescriptionEnMax = 300;
 
 export const ListAdminAdsResponseItem = zod
   .object({
+    currency: zod.string().optional(),
     titleEn: zod.string().max(listAdminAdsResponseOneTitleEnMax).nullish(),
     descriptionEn: zod
       .string()
@@ -3430,6 +3438,7 @@ export const updateAdResponseTitleEnMax = 100;
 export const updateAdResponseDescriptionEnMax = 300;
 
 export const UpdateAdResponse = zod.object({
+  currency: zod.string().optional(),
   titleEn: zod.string().max(updateAdResponseTitleEnMax).nullish(),
   descriptionEn: zod.string().max(updateAdResponseDescriptionEnMax).nullish(),
   id: zod.number(),
@@ -3493,6 +3502,7 @@ export const ListAdInvoicesQueryParams = zod.object({
 });
 
 export const ListAdInvoicesResponseItem = zod.object({
+  currency: zod.string().optional(),
   id: zod.number(),
   adId: zod.number(),
   restaurantId: zod.number(),
@@ -3527,7 +3537,32 @@ export const ListAdInvoicesResponse = zod.array(ListAdInvoicesResponseItem);
 /**
  * @summary Create an ad invoice
  */
+export const createAdInvoiceBodyCurrencyRegExp = new RegExp("^[A-Z]{3}$");
+export const createAdInvoiceBodyDiscountValueMin = 0;
+
 export const CreateAdInvoiceBody = zod.object({
+  currency: zod
+    .string()
+    .regex(createAdInvoiceBodyCurrencyRegExp)
+    .optional()
+    .describe(
+      "Currency of the new invoice quote; defaults to the configured platform currency.",
+    ),
+  approveAd: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Atomically approve the advertisement and issue its paid invoice.",
+    ),
+  discount: zod
+    .object({
+      method: zod.enum(["fixed", "percentage"]),
+      value: zod.number().min(createAdInvoiceBodyDiscountValueMin),
+    })
+    .optional()
+    .describe(
+      "Super Admin only. Applied to the original amount before invoice issuance.",
+    ),
   adId: zod.number(),
   restaurantId: zod.number(),
   amount: zod.number(),
@@ -3633,6 +3668,7 @@ export const UpdateAdInvoiceBody = zod.object({
 });
 
 export const UpdateAdInvoiceResponse = zod.object({
+  currency: zod.string().optional(),
   id: zod.number(),
   adId: zod.number(),
   restaurantId: zod.number(),
@@ -3958,6 +3994,14 @@ export const ListAdminOwnerAccountsQueryParams = zod.object({
 export const listAdminOwnerAccountsResponseTotalRevenuePaidDefault = 0;
 
 export const ListAdminOwnerAccountsResponseItem = zod.object({
+  revenueByCurrency: zod
+    .array(
+      zod.object({
+        currency: zod.string(),
+        amount: zod.number(),
+      }),
+    )
+    .optional(),
   pendingRegistrationApproval: zod.boolean().optional(),
   registrationAgreementId: zod.number().nullish(),
   id: zod.number(),
@@ -3990,6 +4034,14 @@ export const getAdminOwnerAccountResponseOneTotalRevenuePaidDefault = 0;
 
 export const GetAdminOwnerAccountResponse = zod
   .object({
+    revenueByCurrency: zod
+      .array(
+        zod.object({
+          currency: zod.string(),
+          amount: zod.number(),
+        }),
+      )
+      .optional(),
     pendingRegistrationApproval: zod.boolean().optional(),
     registrationAgreementId: zod.number().nullish(),
     id: zod.number(),
@@ -4024,6 +4076,7 @@ export const GetAdminOwnerAccountResponse = zod
       ),
       invoices: zod.array(
         zod.object({
+          currency: zod.string().optional(),
           id: zod.number(),
           restaurantId: zod.number(),
           amount: zod.number(),
@@ -4067,6 +4120,14 @@ export const UpdateOwnerAccountBody = zod.object({
 export const updateOwnerAccountResponseTotalRevenuePaidDefault = 0;
 
 export const UpdateOwnerAccountResponse = zod.object({
+  revenueByCurrency: zod
+    .array(
+      zod.object({
+        currency: zod.string(),
+        amount: zod.number(),
+      }),
+    )
+    .optional(),
   pendingRegistrationApproval: zod.boolean().optional(),
   registrationAgreementId: zod.number().nullish(),
   id: zod.number(),
@@ -4106,6 +4167,14 @@ export const ToggleOwnerStatusParams = zod.object({
 export const toggleOwnerStatusResponseTotalRevenuePaidDefault = 0;
 
 export const ToggleOwnerStatusResponse = zod.object({
+  revenueByCurrency: zod
+    .array(
+      zod.object({
+        currency: zod.string(),
+        amount: zod.number(),
+      }),
+    )
+    .optional(),
   pendingRegistrationApproval: zod.boolean().optional(),
   registrationAgreementId: zod.number().nullish(),
   id: zod.number(),
@@ -4216,6 +4285,14 @@ export const getAdminOverviewResponseRestaurantsItemStartDateRegExp =
 export const getAdminOverviewResponseRestaurantsItemRequiresReApprovalDefault = false;
 
 export const GetAdminOverviewResponse = zod.object({
+  revenueByCurrency: zod
+    .array(
+      zod.object({
+        currency: zod.string(),
+        amount: zod.number(),
+      }),
+    )
+    .optional(),
   pendingOwnerApprovals: zod
     .number()
     .optional()
@@ -4937,6 +5014,7 @@ export const AdminUpdateRestaurantProfileResponse = zod.object({
   ads: zod
     .array(
       zod.object({
+        currency: zod.string().optional(),
         titleEn: zod
           .string()
           .max(adminUpdateRestaurantProfileResponseAdsItemTitleEnMax)
@@ -5269,6 +5347,7 @@ export const GetAdminRestaurantFullResponse = zod.object({
   ads: zod
     .array(
       zod.object({
+        currency: zod.string().optional(),
         titleEn: zod
           .string()
           .max(getAdminRestaurantFullResponseAdsItemTitleEnMax)
@@ -5725,6 +5804,7 @@ export const UpdateRestaurantApprovalResponse = zod
       ads: zod
         .array(
           zod.object({
+            currency: zod.string().optional(),
             titleEn: zod
               .string()
               .max(updateRestaurantApprovalResponseTwoAdsItemTitleEnMax)
@@ -6622,6 +6702,7 @@ export const ListAdminAgreementsQueryParams = zod.object({
 });
 
 export const ListAdminAgreementsResponseItem = zod.object({
+  currency: zod.string().optional(),
   id: zod.number(),
   ownerAccountId: zod.number().nullish(),
   ownerName: zod.string().nullish(),
@@ -6937,6 +7018,7 @@ export const UpdateAdminAgreementBody = zod.object({
 });
 
 export const UpdateAdminAgreementResponse = zod.object({
+  currency: zod.string().optional(),
   id: zod.number(),
   ownerAccountId: zod.number().nullish(),
   ownerName: zod.string().nullish(),

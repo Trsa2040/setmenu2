@@ -24,7 +24,7 @@ export function invoiceTotalLines(amount: number, discount: InvoiceDiscount | un
 }
 
 export function InvoiceDiscountEditor({ invoice, lang, onClose, onSaved }: {
-  invoice: DiscountTarget; lang: Lang; onClose: () => void; onSaved: () => void;
+  invoice: DiscountTarget; lang: Lang; onClose: () => void; onSaved: (saved: { amount: number; discount?: InvoiceDiscount }) => void;
 }) {
   const [method, setMethod] = useState<"fixed" | "percentage">(invoice.discount?.method ?? "fixed");
   const [value, setValue] = useState(invoice.discount ? String(invoice.discount.value) : "");
@@ -41,8 +41,8 @@ export function InvoiceDiscountEditor({ invoice, lang, onClose, onSaved }: {
     if (!remove && (!valid || valueMinor === null)) return;
     setError("");
     try {
-      await mutation.mutateAsync({ invoiceType: invoice.type, invoiceId: invoice.id, data: remove ? { method: "remove" } : { method, value: valueMinor! / 100 } });
-      onSaved();
+      const saved = await mutation.mutateAsync({ invoiceType: invoice.type, invoiceId: invoice.id, data: remove ? { method: "remove" } : { method, value: valueMinor! / 100 } });
+      onSaved(saved);
     } catch (error) {
       const status = (error as { status?: number }).status;
       setError(status === 409

@@ -28,7 +28,7 @@ export function formatCurrencyPrice(usd: number, rate: number, code: string, lan
   return new Intl.NumberFormat(language === "ar" ? "ar-SA-u-nu-latn" : "en-US", {
     style: "currency",
     currency: code,
-    currencyDisplay: "symbol",
+    currencyDisplay: "code",
     minimumFractionDigits: 0,
     maximumFractionDigits: currencyPrecision(code),
   }).format(usd * rate);

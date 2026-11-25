@@ -16,7 +16,8 @@ type Props = Omit<ComponentProps<typeof Input>, "value" | "onChange" | "type"> &
 export function CurrencyPriceInput({ value, currencyCode, onValueChange, className, ...props }: Props) {
   const { country, displayPrice } = useCurrency();
   const { language } = useLanguage();
-  const { currencyCode: code, currencySymbol: symbol, rateFromUsd: rate } = country;
+  const { currencyCode: code, rateFromUsd: rate } = country;
+  const symbol = code;
   const [draft, setDraft] = useState<{ value: string; code: string; text: string } | null>(null);
   const text = draft?.value === value && draft.code === code && currencyCode === code
     ? draft.text

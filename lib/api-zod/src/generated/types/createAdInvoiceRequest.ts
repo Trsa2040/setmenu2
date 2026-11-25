@@ -5,8 +5,18 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CreateAdInvoiceRequestDiscount } from "./createAdInvoiceRequestDiscount";
 
 export interface CreateAdInvoiceRequest {
+  /**
+   * Currency of the new invoice quote; defaults to the configured platform currency.
+   * @pattern ^[A-Z]{3}$
+   */
+  currency?: string;
+  /** Atomically approve the advertisement and issue its paid invoice. */
+  approveAd?: boolean;
+  /** Super Admin only. Applied to the original amount before invoice issuance. */
+  discount?: CreateAdInvoiceRequestDiscount;
   adId: number;
   restaurantId: number;
   amount: number;

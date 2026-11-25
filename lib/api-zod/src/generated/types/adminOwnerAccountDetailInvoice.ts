@@ -8,6 +8,7 @@
 import type { InvoiceDiscount } from "./invoiceDiscount";
 
 export interface AdminOwnerAccountDetailInvoice {
+  currency?: string;
   id: number;
   restaurantId: number;
   amount: number;

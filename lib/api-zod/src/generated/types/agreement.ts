@@ -8,6 +8,7 @@
 import type { AgreementStatus } from "./agreementStatus";
 
 export interface Agreement {
+  currency?: string;
   id: number;
   ownerAccountId?: number | null;
   ownerName?: string | null;

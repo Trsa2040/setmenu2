@@ -9,6 +9,7 @@ import type { AdInvoiceStatus } from "./adInvoiceStatus";
 import type { InvoiceDiscount } from "./invoiceDiscount";
 
 export interface AdInvoiceWithDetails {
+  currency?: string;
   id: number;
   adId: number;
   restaurantId: number;

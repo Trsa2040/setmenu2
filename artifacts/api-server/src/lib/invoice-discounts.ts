@@ -12,6 +12,22 @@ export function invoiceAmount(row: { amount: number; discount: StoredInvoiceDisc
   return row.discount?.total ?? row.amount;
 }
 
+/** Report paid receipts without adding amounts from different currencies. */
+export async function paidInvoiceCurrencyTotals(branchId?: number) {
+  const rows = await db.execute<{ currency: string; amount: string }>(sql`
+    SELECT currency, SUM(amount)::text AS amount FROM (
+      SELECT ${subscriptionInvoicesTable.currency} AS currency, ${effectiveInvoiceAmount(subscriptionInvoicesTable)} AS amount
+      FROM ${subscriptionInvoicesTable} WHERE ${subscriptionInvoicesTable.status} = 'paid'
+      ${branchId === undefined ? sql`` : sql`AND ${subscriptionInvoicesTable.restaurantId} = ${branchId}`}
+      UNION ALL
+      SELECT ${adInvoicesTable.currency} AS currency, ${effectiveInvoiceAmount(adInvoicesTable)} AS amount
+      FROM ${adInvoicesTable} WHERE ${adInvoicesTable.status} = 'paid'
+      ${branchId === undefined ? sql`` : sql`AND ${adInvoicesTable.restaurantId} = ${branchId}`}
+    ) receipts GROUP BY currency ORDER BY currency
+  `);
+  return rows.rows.map(row => ({ currency: row.currency, amount: Number(row.amount) }));
+}
+
 // The WHERE clause is rechecked after PostgreSQL acquires the row lock. A
 // payment confirmation cannot succeed against a newer amount or closed invoice.
 export function pendingInvoiceUpdate(table: InvoiceTable, id: number, status: string, expectedAmount?: number) {

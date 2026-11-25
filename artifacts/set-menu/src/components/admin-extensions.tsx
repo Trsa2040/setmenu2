@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { moneyTotals, usd } from "@/lib/billing-format";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,7 +11,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ShieldCheck, Lock, UserPlus, FileText, CheckCircle, XCircle, Trash2, Edit, KeyRound, X, Users, Store, Eye, RefreshCw, Ban, MessageSquare, Send, Pencil, Save, MapPin, Plus, DollarSign, Download, Globe2 } from "lucide-react";
+import { ShieldCheck, Lock, UserPlus, FileText, CheckCircle, XCircle, Trash2, Edit, KeyRound, X, Users, Store, Eye, RefreshCw, Ban, MessageSquare, Send, Pencil, Save, MapPin, Plus, Banknote, Download, Globe2 } from "lucide-react";
 import { ACTION_LABELS, ROLE_LABELS, apiErrorMsg, syncApiErrorMsg, checkPasswordStrength } from "./admin-constants";
 import { cn } from "@/lib/utils";
 import { adminDate, adminDateTime } from "@/lib/admin-format";
@@ -1062,7 +1063,7 @@ function OwnerDetailDialog({
                 { label: "رقم السجل التجاري", value: owner.commercialRegNumber ?? "—" },
                 { label: "الرقم الضريبي", value: owner.vatNumber ?? "—" },
                 { label: "تاريخ التسجيل", value: adminDate(owner.createdAt) },
-                { label: "إجمالي الإيرادات المدفوعة", value: (owner as { totalRevenuePaid?: number }).totalRevenuePaid != null ? `$${Number((owner as { totalRevenuePaid?: number }).totalRevenuePaid).toLocaleString("en-US")}` : "—" },
+                { label: "إجمالي الإيرادات المدفوعة", value: moneyTotals(owner.revenueByCurrency ?? []) },
               ].map((item) => (
                 <div key={item.label} className="rounded-xl bg-muted/40 p-3">
                   <div className="text-xs text-muted-foreground mb-0.5">{item.label}</div>
@@ -1120,7 +1121,7 @@ function OwnerDetailDialog({
             {owner.invoices && owner.invoices.length > 0 && (
               <div>
                 <h4 className="font-black text-sm mb-2 flex items-center gap-2">
-                  <DollarSign className="h-4 w-4 text-primary" /> فواتير الاشتراك ({owner.invoices.length})
+                  <Banknote className="h-4 w-4 text-primary" /> فواتير الاشتراك ({owner.invoices.length})
                 </h4>
                 <div className="space-y-2">
                   {owner.invoices.slice(0, 10).map((inv) => {
@@ -1133,7 +1134,7 @@ function OwnerDetailDialog({
                           <p className="text-xs text-muted-foreground">استحقاق: {adminDate(inv.dueDate)}</p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-black text-sm">${inv.amount}</span>
+                          <span className="font-black text-sm" dir="ltr" data-no-translate>{usd(inv.amount, inv.currency)}</span>
                           <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${statusColors[inv.status] ?? ""}`}>{statusLabel[inv.status] ?? inv.status}</span>
                         </div>
                       </div>
@@ -1477,7 +1478,7 @@ export function OwnerAccountsTab({
                   </TableCell>
                   <TableCell className="text-sm whitespace-nowrap font-bold text-teal-700">
                     {(owner as { totalRevenuePaid?: number }).totalRevenuePaid != null
-                      ? `$${Number((owner as { totalRevenuePaid?: number }).totalRevenuePaid).toLocaleString("en-US")}`
+                      ? moneyTotals(owner.revenueByCurrency ?? [])
                       : "—"}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground whitespace-nowrap">

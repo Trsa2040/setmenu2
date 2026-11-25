@@ -118,7 +118,7 @@ export function CurrencySwitcher({ compact = false, className }: { compact?: boo
                 {language === "ar" ? item.nameAr : item.nameEn}
               </span>
               <span className="block text-xs text-muted-foreground" dir="ltr">
-                {item.currencyCode} · {item.currencySymbol}
+                {item.currencyCode}
               </span>
             </span>
             {item.isoCode === country.isoCode && <Check className="h-4 w-4 text-primary" />}

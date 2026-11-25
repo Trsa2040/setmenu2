@@ -5,10 +5,12 @@ import { adInvoicesTable, adsTable, branchMessagesTable, citiesTable, db, monthl
 import { firstOfNextMonth } from "../lib/billingCron";
 import { businessDate } from "../lib/billing-calendar";
 import { publicationStartedSql } from "../lib/venue-publication";
+import { subscriptionPlan } from "../lib/usage-billing";
+import { validatePriceCurrency } from "../lib/priceCurrency";
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
 import { isAllowedImageUrl } from "../lib/uploadValidation";
-import { effectiveInvoiceAmount, invoiceAmount, pendingInvoiceUpdate } from "../lib/invoice-discounts";
+import { calculateInvoiceDiscount, effectiveInvoiceAmount, invoiceAmount, pendingInvoiceUpdate } from "../lib/invoice-discounts";
 import {
   CreateAdBody,
   CreateAdInvoiceBody,
@@ -139,6 +141,7 @@ router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {
         startDate: adsTable.startDate,
         endDate: adsTable.endDate,
         price: adsTable.price,
+        currency: adsTable.currency,
         status: adsTable.status,
         isActive: adsTable.isActive,
         restaurantName: restaurantsTable.name,
@@ -247,6 +250,7 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
       startDate: body.data.startDate.toISOString(),
       endDate: body.data.endDate.toISOString(),
       price: body.data.price,
+      currency: (await subscriptionPlan()).currency,
       status: "active",
       // Compute isActive from dates: only active today (not future-dated)
       isActive: body.data.startDate.toISOString().slice(0, 10) <= today && body.data.endDate.toISOString().slice(0, 10) >= today,
@@ -474,6 +478,7 @@ router.get("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"])
         adId: adInvoicesTable.adId,
         restaurantId: adInvoicesTable.restaurantId,
         amount: effectiveInvoiceAmount(adInvoicesTable),
+        currency: adInvoicesTable.currency,
         discount: adInvoicesTable.discount,
         status: adInvoicesTable.status,
         dueDate: adInvoicesTable.dueDate,
@@ -532,6 +537,16 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
   if (body.data.notes && body.data.notes.length > 500) {
     res.status(400).json({ error: "الملاحظات لا تتجاوز 500 حرف" }); return;
   }
+  if (body.data.discount !== undefined && req.session.adminRole !== "super_admin") {
+    res.status(403).json({ error: "الخصم متاح للإدارة العليا فقط" }); return;
+  }
+  const discount = body.data.discount ? calculateInvoiceDiscount(body.data.amount, body.data.discount) : null;
+  const currency = body.data.currency ?? (await subscriptionPlan()).currency;
+  const currencyError = await validatePriceCurrency(currency);
+  if (currencyError) { res.status(400).json({ error: currencyError }); return; }
+  if (body.data.discount && !discount) {
+    res.status(400).json({ error: "قيمة الخصم غير صالحة أو تتجاوز المبلغ الأصلي" }); return;
+  }
 
   // Verify restaurant exists, is approved, and not deleted
   const [adRestaurant] = await db
@@ -577,32 +592,55 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
 
   // Allow admin to create an already-paid ad invoice (e.g. retroactive billing)
   const rawAdInvStatus = typeof (req.body as Record<string, unknown>).status === "string" ? (req.body as Record<string, unknown>).status as string : null;
-  const adInvStatus = rawAdInvStatus === "paid" ? "paid" : rawAdInvStatus === "cancelled" ? "cancelled" : "pending";
+  const adInvStatus = body.data.approveAd || rawAdInvStatus === "paid" ? "paid" : rawAdInvStatus === "cancelled" ? "cancelled" : "pending";
   const adInvPaidAt = adInvStatus === "paid" ? new Date() : null;
 
-  const [invoice] = await db
+  const result = await db.transaction(async tx => {
+    // Serialize issuance per venue, and lock the ad before approving it.
+    const [venue] = await tx.select({ name: restaurantsTable.name, approvalStatus: restaurantsTable.approvalStatus, deletedAt: restaurantsTable.deletedAt })
+      .from(restaurantsTable).where(eq(restaurantsTable.id, body.data.restaurantId)).for("update");
+    if (!venue || venue.deletedAt || venue.approvalStatus !== "approved") return { error: "المنشأة غير معتمدة", status: 409 as const };
+    const [currentAd] = await tx.select().from(adsTable).where(eq(adsTable.id, body.data.adId)).for("update");
+    if (!currentAd || currentAd.restaurantId !== body.data.restaurantId) return { error: "الإعلان غير موجود لهذه المنشأة", status: 404 as const };
+    const today = businessDate();
+    if (body.data.approveAd && (currentAd.status === "active" || currentAd.status === "ended" || currentAd.startDate > today || currentAd.endDate < today || currentAd.endDate < currentAd.startDate)) {
+      return { error: "لا يمكن اعتماد إعلان نشط بالفعل أو خارج فترة صلاحيته", status: 409 as const };
+    }
+    const [duplicate] = await tx.select({ id: adInvoicesTable.id }).from(adInvoicesTable).where(and(
+      eq(adInvoicesTable.restaurantId, body.data.restaurantId), eq(adInvoicesTable.status, "pending"),
+      sql`DATE(${adInvoicesTable.dueDate}) = ${nextDueDateStr}`,
+    )).limit(1);
+    if (duplicate) return { error: "توجد فاتورة إعلان معلقة لهذه الفترة", status: 409 as const };
+    const [invoice] = await tx
     .insert(adInvoicesTable)
     .values({
       adId: body.data.adId,
       restaurantId: body.data.restaurantId,
       amount: body.data.amount,
+      currency,
+      discount,
       dueDate: firstOfNextMonth(),
       notes: body.data.notes ?? "",
       status: adInvStatus,
       ...(adInvPaidAt ? { paidAt: adInvPaidAt } : {}),
     })
     .returning();
-
-  // Notify owner of new pending ad invoice
-  if (adInvStatus === "pending") {
-    const [adRestaurant] = await db.select({ name: restaurantsTable.name }).from(restaurantsTable).where(eq(restaurantsTable.id, body.data.restaurantId)).limit(1);
-    await db.insert(branchMessagesTable).values({
-      restaurantId: body.data.restaurantId,
-      subject: "فاتورة إعلان جديدة 📄",
-      body: `مرحباً،\n\nتم إصدار فاتورة إعلان جديدة لمنشأتك «${adRestaurant?.name ?? ""}».\n\nالمبلغ: ${body.data.amount} ر.س\nتاريخ الاستحقاق: ${firstOfNextMonth()}\n\nيرجى سداد المبلغ في الموعد المحدد. شكراً لثقتك بنا.`,
-      isRead: false,
-    });
-  }
+    if (body.data.approveAd) {
+      await tx.update(adsTable).set({ status: "active", isActive: true }).where(eq(adsTable.id, currentAd.id));
+      await logAudit(req, "update_ad", { targetType: "ad", targetId: currentAd.id, targetName: currentAd.title, details: "اعتماد الإعلان وإصدار فاتورته في عملية واحدة" }, tx);
+    }
+    const amount = invoiceAmount(invoice);
+    const subject = adInvStatus === "paid" ? "تمت تسوية فاتورة إعلانك" : adInvStatus === "cancelled" ? "تم إلغاء فاتورة إعلانك" : "فاتورة إعلان جديدة";
+    const message = `فاتورة إعلان «${currentAd.title}» لمنشأتك «${venue.name}».\nالمبلغ النهائي: ${amount.toFixed(2)} ${invoice.currency}\nتاريخ الاستحقاق: ${firstOfNextMonth()}`;
+    // Explicit shared columns also support legacy message tables.
+    await tx.execute(sql`INSERT INTO set_menu_branch_messages (restaurant_id, subject, body, is_read)
+      VALUES (${body.data.restaurantId}, ${subject}, ${message}, false)`);
+    await logAudit(req, "create_ad_invoice", { targetType: "invoice", targetId: invoice.id, targetName: currentAd.title,
+      details: JSON.stringify({ subtotal: invoice.amount, amount, discount, currency: invoice.currency, approved: !!body.data.approveAd }) }, tx);
+    return { invoice };
+  });
+  if (result.status !== undefined) { res.status(result.status).json({ error: result.error }); return; }
+  const { invoice } = result;
 
   const [row] = await db
     .select({
@@ -610,6 +648,8 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
       adId: adInvoicesTable.adId,
       restaurantId: adInvoicesTable.restaurantId,
       amount: adInvoicesTable.amount,
+      currency: adInvoicesTable.currency,
+      discount: adInvoicesTable.discount,
       status: adInvoicesTable.status,
       dueDate: adInvoicesTable.dueDate,
       paidAt: adInvoicesTable.paidAt,
@@ -623,14 +663,9 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
     .innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId))
     .where(eq(adInvoicesTable.id, invoice.id));
 
-  await logAudit(req, "create_ad_invoice", {
-    targetType: "invoice",
-    targetId: invoice.id,
-    targetName: row?.adTitle ?? `إعلان #${body.data.adId}`,
-    details: `إصدار فاتورة إعلان — ${row?.restaurantName ?? ""} — ${invoice.amount} ريال`,
-  });
-
-  res.status(201).json(UpdateAdInvoiceResponse.parse({ ...row, createdAt: row?.createdAt instanceof Date ? row.createdAt.toISOString() : row?.createdAt }));
+  res.status(201).json(UpdateAdInvoiceResponse.parse({ ...row, amount: invoiceAmount(invoice), discount: discount ?? undefined,
+    paidAt: row?.paidAt instanceof Date ? row.paidAt.toISOString() : row?.paidAt,
+    createdAt: row?.createdAt instanceof Date ? row.createdAt.toISOString() : row?.createdAt }));
 });
 
 router.patch("/admin/ad-invoices/:invoiceId", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
@@ -682,7 +717,7 @@ router.patch("/admin/ad-invoices/:invoiceId", requireAdmin(["super_admin", "ads_
   if (body.data.status === "paid" || body.data.status === "cancelled") {
     const subject = body.data.status === "paid" ? "تمت تسوية فاتورة إعلانك" : "تم إلغاء فاتورة إعلانك";
     const message = body.data.status === "paid"
-      ? `تم تأكيد تسوية فاتورة الإعلان «${joined?.adTitle ?? ""}» الخاصة بمنشأتك بمبلغ ${invoiceAmount(row).toFixed(2)} USD.`
+      ? `تم تأكيد تسوية فاتورة الإعلان «${joined?.adTitle ?? ""}» الخاصة بمنشأتك بمبلغ ${invoiceAmount(row).toFixed(2)} ${row.currency}.`
       : `تم إلغاء فاتورة الإعلان «${joined?.adTitle ?? ""}» الخاصة بمنشأتك من قِبل الإدارة.`;
     await db.execute(sql`INSERT INTO ${branchMessagesTable} (restaurant_id, subject, body, is_read)
       VALUES (${row.restaurantId}, ${subject}, ${message}, false)`)

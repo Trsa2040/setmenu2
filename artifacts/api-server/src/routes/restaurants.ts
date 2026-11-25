@@ -1,3 +1,4 @@
+import { subscriptionPlan } from "../lib/usage-billing";
 import { Router, type IRouter } from "express";
 import { and, asc, count, desc, eq, ilike, inArray, isNull, sql, gte } from "drizzle-orm";
 import bcrypt from "bcrypt";
@@ -1048,7 +1049,7 @@ router.post("/restaurants/:restaurantId/packages", ownerOnly, async (req, res): 
   if (body.data.imageUrl && body.data.imageUrl.length > 1000) { res.status(400).json({ error: "رابط صورة الباقة طويل جداً" }); return; }
   if (body.data.imageUrl && !isAllowedImageUrl(body.data.imageUrl)) { res.status(400).json({ error: "رابط صورة الباقة غير صالح" }); return; }
   const pkgPrice = body.data.price ?? 0;
-  const currencyCode = body.data.currencyCode ?? "USD";
+  const currencyCode = body.data.currencyCode ?? (await subscriptionPlan()).currency;
   const currencyError = await validatePriceCurrency(currencyCode, pkgPrice);
   if (currencyError) { res.status(400).json({ error: currencyError }); return; }
 

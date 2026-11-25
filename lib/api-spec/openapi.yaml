@@ -3820,6 +3820,7 @@ components:
     Ad:
       type: object
       properties:
+        currency: { type: string }
         titleEn: { type: string, nullable: true, maxLength: 100 }
         descriptionEn: { type: string, nullable: true, maxLength: 300 }
         id:
@@ -3972,6 +3973,7 @@ components:
     AdInvoiceWithDetails:
       type: object
       properties:
+        currency: { type: string }
         id:
           type: integer
         adId:
@@ -4015,6 +4017,17 @@ components:
     CreateAdInvoiceRequest:
       type: object
       properties:
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: Currency of the new invoice quote; defaults to the configured platform currency. }
+        approveAd:
+          type: boolean
+          description: Atomically approve the advertisement and issue its paid invoice.
+        discount:
+          type: object
+          description: Super Admin only. Applied to the original amount before invoice issuance.
+          required: [method, value]
+          properties:
+            method: { type: string, enum: [fixed, percentage] }
+            value: { type: number, minimum: 0 }
         adId:
           type: integer
         restaurantId:
@@ -5551,6 +5564,14 @@ components:
     AdminOverview:
       type: object
       properties:
+        revenueByCurrency:
+          type: array
+          items:
+            type: object
+            required: [currency, amount]
+            properties:
+              currency: { type: string }
+              amount: { type: number }
         pendingOwnerApprovals:
           type: integer
           description: Verified active owner registrations awaiting approval, including accounts with no branches
@@ -5980,6 +6001,7 @@ components:
     Agreement:
       type: object
       properties:
+        currency: { type: string }
         id: { type: integer }
         ownerAccountId: { type: integer, nullable: true }
         ownerName: { type: string, nullable: true }
@@ -6139,6 +6161,14 @@ components:
     AdminOwnerAccountSummary:
       type: object
       properties:
+        revenueByCurrency:
+          type: array
+          items:
+            type: object
+            required: [currency, amount]
+            properties:
+              currency: { type: string }
+              amount: { type: number }
         pendingRegistrationApproval:
           type: boolean
         registrationAgreementId:
@@ -6205,6 +6235,7 @@ components:
     AdminOwnerAccountDetailInvoice:
       type: object
       properties:
+        currency: { type: string }
         id:
           type: integer
         restaurantId:

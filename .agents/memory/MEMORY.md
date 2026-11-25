@@ -31,12 +31,12 @@
 - [Resend connector delivery](resend-connector-delivery.md) — an added Resend connection can still fail when its key or sender-domain authorization is invalid.
 - [Legacy message table compatibility](legacy-message-table-compatibility.md) — production message tables may lack updated_at; writes must target shared columns explicitly.
 - [Language switching stability](language-switching-stability.md) — persist the locale and reload when switching; live DOM restoration races with React and can block returning to Arabic.
-- [Currency semantics](admin-currency-semantics.md) — menu/package prices retain their selected currency; new subscriptions default to SAR, historical USD remains unchanged.
+- [Currency semantics](admin-currency-semantics.md) — new transactions use configured currency, default SAR; preserve old currencies and amounts; display currency codes without $.
 - [Country-city hierarchy](country-city-hierarchy.md) — every city belongs to a country; legacy cities were assigned to Saudi Arabia when the relationship was introduced.
 - [Owner deletion policy](owner-deletion-policy.md) — confirmed archiving is separate from email-gated review; never require approving an unverified registration to delete it.
 - [Vendor billing policy](vendor-billing-policy.md) — new standard activation is 37.50 SAR/day tax-inclusive; explicit Super Admin free activation, no retroactive repricing.
 - [Advertisement expiration](advertisement-expiration.md) — end days are inclusive in Riyadh; derive expiry on every read and require new dates plus review to renew.
-- [Arabic invoice PDFs](arabic-invoice-pdf.md) — verify shaping visually; do not force RTL after jsPDF Arabic processing.
+- [Arabic invoice PDFs](arabic-invoice-pdf.md) — verify shaping visually; avoid forced RTL; guard fixture cleanup before automated printing.
 - [Central admin priorities](admin-dashboard-priorities.md) — operational review comes before finance; preserve secondary capabilities and use Western digits/Gregorian dates.
 - [Vendor support knowledge](vendor-support-knowledge.md) — self-learning means fresh owner-scoped retrieval, not training; preserve free subscriptions and private-document boundaries.
 - [Visitor preferences placement](visitor-preferences-placement.md) — language and currency selectors belong on the visitor homepage only, not individual venue pages.

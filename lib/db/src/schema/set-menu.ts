@@ -132,7 +132,7 @@ export const mealPackagesTable = pgTable("set_menu_meal_packages", {
   titleEn: text("title_en"),
   imageUrl: text("image_url").notNull(),
   price: numeric("price", { precision: 12, scale: 3, mode: "number" }).notNull(),
-  currencyCode: text("currency_code").notNull().default("USD"),
+  currencyCode: text("currency_code").notNull().default("SAR"),
   shortDescription: text("short_description").notNull(),
   shortDescriptionEn: text("short_description_en"),
   ingredients: text("ingredients"),
@@ -153,7 +153,7 @@ export const menuItemsTable = pgTable("set_menu_menu_items", {
   ingredients: text("ingredients"),
   ingredientsEn: text("ingredients_en"),
   price: numeric("price", { precision: 12, scale: 3, mode: "number" }).notNull(),
-  currencyCode: text("currency_code").notNull().default("USD"),
+  currencyCode: text("currency_code").notNull().default("SAR"),
   sortOrder: integer("sort_order").notNull().default(0),
 }, (t) => [
   index("idx_menu_items_restaurant_id").on(t.restaurantId),
@@ -169,6 +169,7 @@ export const restaurantAnalyticsTable = pgTable("set_menu_restaurant_analytics",
 });
 
 export const adsTable = pgTable("set_menu_ads", {
+  currency: text("currency").notNull().default("SAR"),
   id: serial("id").primaryKey(),
   restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
   cityId: integer("city_id").notNull().references(() => citiesTable.id),
@@ -200,6 +201,7 @@ export type StoredInvoiceDiscount = {
 };
 
 export const adInvoicesTable = pgTable("set_menu_ad_invoices", {
+  currency: text("currency").notNull().default("SAR"),
   id: serial("id").primaryKey(),
   adId: integer("ad_id").notNull().references(() => adsTable.id),
   restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
@@ -333,6 +335,7 @@ export const registrationAgreementVersionsTable = pgTable("set_menu_registration
  * remains useful even if the linked owner or restaurant is later removed.
  */
 export const agreementsTable = pgTable("set_menu_agreements", {
+  currency: text("currency").notNull().default("SAR"),
   id: serial("id").primaryKey(),
   ownerAccountId: integer("owner_account_id").references(() => ownerAccountsTable.id, { onDelete: "set null" }),
   restaurantId: integer("restaurant_id").references(() => restaurantsTable.id, { onDelete: "set null" }),

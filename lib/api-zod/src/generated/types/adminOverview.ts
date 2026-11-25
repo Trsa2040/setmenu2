@@ -8,6 +8,7 @@
 import type { AdminOverviewRecentlyRegisteredItem } from "./adminOverviewRecentlyRegisteredItem";
 import type { AdminOverviewRestaurantsByCityItem } from "./adminOverviewRestaurantsByCityItem";
 import type { AdminOverviewRevenueBreakdown } from "./adminOverviewRevenueBreakdown";
+import type { AdminOverviewRevenueByCurrencyItem } from "./adminOverviewRevenueByCurrencyItem";
 import type { AdminOverviewRevenueThisMonthBreakdown } from "./adminOverviewRevenueThisMonthBreakdown";
 import type { AdminOverviewSignupTrendItem } from "./adminOverviewSignupTrendItem";
 import type { AdminOverviewTopRestaurantsByVisitsItem } from "./adminOverviewTopRestaurantsByVisitsItem";
@@ -15,6 +16,7 @@ import type { AdminRestaurantStatus } from "./adminRestaurantStatus";
 import type { SubscriptionCurrencyTotal } from "./subscriptionCurrencyTotal";
 
 export interface AdminOverview {
+  revenueByCurrency?: AdminOverviewRevenueByCurrencyItem[];
   /** Verified active owner registrations awaiting approval, including accounts with no branches */
   pendingOwnerApprovals?: number;
   totalRestaurants: number;

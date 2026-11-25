@@ -78,7 +78,7 @@ export const portalTranslations: ReadonlyArray<readonly [string, string]> = [
   ["بواسطة:", "By:"],
   ["إلى الأرشيف وإخفاؤها عن المستخدمين. تأكيد الأرشفة يوقف اشتراكها وإعلاناتها ويلغي الفواتير المعلقة، حتى لو كانت نشطة أو قيد المراجعة. لا يغيّر هذا حالة اعتمادها، ويمكن استعادتها من الأرشيف.", "to the archive and hide it from visitors. Confirming stops its subscription and ads and cancels pending invoices, even if active or under review. Its approval status is unchanged, and it can be restored from the archive."],
   ["التكلفة (USD)", "Cost (USD)"],
-  ["السعر الافتراضي: $", "Default price: $"],
+  ["السعر الافتراضي:", "Default price:"],
   ["رابط الشعار يجب أن يبدأ بـ https://", "The logo URL must start with https://"],
   ["رابط الخريطة يجب أن يبدأ بـ https://", "The map URL must start with https://"],
   ["دول", "Countries"],

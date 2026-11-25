@@ -21,7 +21,16 @@ const paidOwnerRevenue = sql<number>`COALESCE((
     ON ${restaurantsTable.id} = ${subscriptionInvoicesTable.restaurantId}
   WHERE ${restaurantsTable.ownerAccountId} = ${ownerAccountsTable.id}
     AND ${subscriptionInvoicesTable.status} = 'paid'
+    AND ${subscriptionInvoicesTable.currency} = 'USD'
 ), 0)`;
+const ownerRevenueCurrencies = sql<Array<{currency: string; amount: number}>>`COALESCE((
+  SELECT jsonb_agg(t) FROM (
+    SELECT ${subscriptionInvoicesTable.currency} AS currency, SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}) AS amount
+    FROM ${subscriptionInvoicesTable} INNER JOIN ${restaurantsTable} ON ${restaurantsTable.id} = ${subscriptionInvoicesTable.restaurantId}
+    WHERE ${restaurantsTable.ownerAccountId} = ${ownerAccountsTable.id} AND ${subscriptionInvoicesTable.status} = 'paid'
+    GROUP BY ${subscriptionInvoicesTable.currency}
+  ) t
+), '[]'::jsonb)`;
 
 // Safe fields — never expose passwordHash
 function formatOwner(
@@ -185,6 +194,7 @@ router.get(
           restaurantCount: count(restaurantsTable.id),
           activeSubscriptionCount: sql<number>`count(case when ${restaurantsTable.deletedAt} IS NULL and ${restaurantsTable.subscriptionStatus} = 'active' and ${restaurantsTable.subscriptionEndsAt}::date >= current_date then 1 end)`,
           totalRevenuePaid: paidOwnerRevenue,
+          revenueByCurrency: ownerRevenueCurrencies,
         })
         .from(ownerAccountsTable)
         .leftJoin(
@@ -220,6 +230,7 @@ router.get(
         restaurantCount: Number(r.restaurantCount),
         activeSubscriptionCount: Number(r.activeSubscriptionCount ?? 0),
         totalRevenuePaid: Number(r.totalRevenuePaid ?? 0),
+        revenueByCurrency: r.revenueByCurrency,
       })),
     );
   },
@@ -273,6 +284,7 @@ router.get(
             id: subscriptionInvoicesTable.id,
             restaurantId: subscriptionInvoicesTable.restaurantId,
             amount: effectiveInvoiceAmount(subscriptionInvoicesTable),
+            currency: subscriptionInvoicesTable.currency,
             discount: subscriptionInvoicesTable.discount,
             status: subscriptionInvoicesTable.status,
             dueDate: subscriptionInvoicesTable.dueDate,
@@ -286,15 +298,17 @@ router.get(
       : [];
 
     const paidRevRows = restaurantIds.length > 0
-      ? await db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)` })
+      ? await db.select({ currency: subscriptionInvoicesTable.currency, total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)` })
           .from(subscriptionInvoicesTable)
-          .where(and(inArray(subscriptionInvoicesTable.restaurantId, restaurantIds), eq(subscriptionInvoicesTable.status, "paid")))
-      : [{ total: "0" }];
+           .where(and(inArray(subscriptionInvoicesTable.restaurantId, restaurantIds), eq(subscriptionInvoicesTable.status, "paid")))
+           .groupBy(subscriptionInvoicesTable.currency)
+      : [];
 
     const activeSubCount = restaurants.filter(r => !r.deletedAt && r.subscriptionStatus === "active" && r.subscriptionEndsAt && String(r.subscriptionEndsAt).slice(0, 10) >= new Date().toISOString().slice(0, 10)).length;
     res.json({
       ...formatOwner(owner, restaurants.length, activeSubCount),
-      totalRevenuePaid: Number(paidRevRows[0]?.total ?? 0),
+      totalRevenuePaid: Number(paidRevRows.find(row => row.currency === "USD")?.total ?? 0),
+      revenueByCurrency: paidRevRows.map(row => ({ currency: row.currency, amount: Number(row.total) })),
       restaurants: restaurants.map((restaurant) => ({
         ...restaurant,
         deletedAt: restaurant.deletedAt?.toISOString() ?? null,

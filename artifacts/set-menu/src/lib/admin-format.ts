@@ -3,7 +3,10 @@ export const ADMIN_LOCALE = "ar-SA-u-ca-gregory-nu-latn";
 
 export function adminNumber(value: number | string, options?: Intl.NumberFormatOptions): string {
   const number = Number(value);
-  return Number.isFinite(number) ? new Intl.NumberFormat("en-US", options).format(number) : "—";
+  return Number.isFinite(number) ? new Intl.NumberFormat("en-US", {
+    ...options, numberingSystem: "latn",
+    ...(options?.style === "currency" ? { currencyDisplay: "code" } : {}),
+  }).format(number) : "—";
 }
 
 export function adminDate(

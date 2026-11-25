@@ -3,12 +3,12 @@ name: Admin currency semantics
 description: Currency interpretation for administration invoices, agreements, prices, and revenue.
 ---
 
-Advertising invoices, agreements, and legacy prices use USD. New subscription activations use the stored subscription plan currency, default SAR at 37.50 per day inclusive of tax; see [billing policy](vendor-billing-policy.md). Existing subscription invoices and sessions retain their stored USD amounts. Menu items and packages store the entered amount with the selected currency, not a converted USD amount.
+New transactions, including advertising invoices and financially priced agreements, snapshot the configured platform currency, default SAR. New subscription activations use that stored plan currency, default SAR at 37.50 per day inclusive of tax; see [billing policy](vendor-billing-policy.md). Existing invoices and sessions retain their original currencies and amounts. Menu items and packages store the entered amount with the selected currency, not a converted USD amount.
 
-Existing stored numeric values are treated as dollar amounts without conversion. Do not divide historical amounts by 3.75 or apply another exchange rate.
+Only legacy records whose currency was implicit are interpreted as USD. Never overwrite an explicitly stored currency or convert/reprice historical amounts. Display currency codes such as SAR and USD, not the dollar symbol, throughout financial screens and exports.
 
 Visitor prices are display conversions from each item's stored currency. GeoIP selects the initial country when no saved browser preference exists; manual selection persists and takes precedence.
 
-**Why:** The user originally chose to interpret existing values as dollars. They later explicitly corrected vendor pricing: entering 100 with SAR selected must save 100 SAR, and entering 100 with USD selected must save 100 USD.
+**Why:** The user originally chose to interpret existing values as dollars. They later explicitly corrected vendor pricing: entering 100 with SAR selected must save 100 SAR, and entering 100 with USD selected must save 100 USD. When removing the dollar symbol, they confirmed: «نعم، واحفظ عملات الفواتير القديمة»—new transactions default to SAR while old invoice currencies remain intact.
 
-**How to apply:** Preserve historical amounts verbatim as USD. Save edited/new menu and package amounts with their selected currency; never convert them to USD at save time. Currency switches alone affect display, not stored amounts. Preserve a price's currency when editing unrelated fields. Subscription records snapshot their plan currency; render invoices using their own currency and separate financial totals by currency.
+**How to apply:** Preserve historical amounts and currencies verbatim, assigning USD only when the old currency was implicit. Save edited/new menu and package amounts with their selected currency; never convert them to USD at save time. Currency switches alone affect display, not stored amounts. Preserve a price's currency when editing unrelated fields. New invoice quotes snapshot their currency; never prefill an old USD quote under a new SAR label without explicit conversion. Render invoices using their own currency and keep financial totals separate by currency.

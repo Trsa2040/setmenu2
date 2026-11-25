@@ -320,6 +320,7 @@ export interface MealPackage {
 }
 
 export interface Ad {
+  currency?: string;
   /** @maxLength 100 */
   titleEn?: string | null;
   /** @maxLength 300 */
@@ -436,6 +437,7 @@ export interface InvoiceDiscountResult {
 }
 
 export interface AdInvoiceWithDetails {
+  currency?: string;
   id: number;
   adId: number;
   restaurantId: number;
@@ -454,7 +456,33 @@ export interface AdInvoiceWithDetails {
   createdAt: string;
 }
 
+export type CreateAdInvoiceRequestDiscountMethod =
+  (typeof CreateAdInvoiceRequestDiscountMethod)[keyof typeof CreateAdInvoiceRequestDiscountMethod];
+
+export const CreateAdInvoiceRequestDiscountMethod = {
+  fixed: "fixed",
+  percentage: "percentage",
+} as const;
+
+/**
+ * Super Admin only. Applied to the original amount before invoice issuance.
+ */
+export type CreateAdInvoiceRequestDiscount = {
+  method: CreateAdInvoiceRequestDiscountMethod;
+  /** @minimum 0 */
+  value: number;
+};
+
 export interface CreateAdInvoiceRequest {
+  /**
+   * Currency of the new invoice quote; defaults to the configured platform currency.
+   * @pattern ^[A-Z]{3}$
+   */
+  currency?: string;
+  /** Atomically approve the advertisement and issue its paid invoice. */
+  approveAd?: boolean;
+  /** Super Admin only. Applied to the original amount before invoice issuance. */
+  discount?: CreateAdInvoiceRequestDiscount;
   adId: number;
   restaurantId: number;
   amount: number;
@@ -1570,6 +1598,11 @@ export interface ArchivedRestaurantItem {
   ratingCount: number;
 }
 
+export type AdminOverviewRevenueByCurrencyItem = {
+  currency: string;
+  amount: number;
+};
+
 export type AdminOverviewRevenueThisMonthBreakdown = {
   subscriptions?: number;
   ads?: number;
@@ -1609,6 +1642,7 @@ export type AdminOverviewRecentlyRegisteredItem = {
 };
 
 export interface AdminOverview {
+  revenueByCurrency?: AdminOverviewRevenueByCurrencyItem[];
   /** Verified active owner registrations awaiting approval, including accounts with no branches */
   pendingOwnerApprovals?: number;
   totalRestaurants: number;
@@ -1886,6 +1920,7 @@ export const AgreementStatus = {
 } as const;
 
 export interface Agreement {
+  currency?: string;
   id: number;
   ownerAccountId?: number | null;
   ownerName?: string | null;
@@ -2078,7 +2113,13 @@ export interface AdminAuditLogEntry {
   createdAt: string;
 }
 
+export type AdminOwnerAccountSummaryRevenueByCurrencyItem = {
+  currency: string;
+  amount: number;
+};
+
 export interface AdminOwnerAccountSummary {
+  revenueByCurrency?: AdminOwnerAccountSummaryRevenueByCurrencyItem[];
   pendingRegistrationApproval?: boolean;
   registrationAgreementId?: number | null;
   id: number;
@@ -2108,6 +2149,7 @@ export interface AdminOwnerAccountRestaurantItem {
 }
 
 export interface AdminOwnerAccountDetailInvoice {
+  currency?: string;
   id: number;
   restaurantId: number;
   amount: number;

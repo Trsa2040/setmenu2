@@ -115,7 +115,7 @@ import {
   Download,
   Search,
   TrendingUp,
-  DollarSign,
+  Banknote,
   RefreshCw,
   Receipt,
   Edit,
@@ -128,7 +128,9 @@ import { RegulatoryDocPreview } from "@/components/regulatory-doc-preview";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, LabelList } from "recharts";
 import { ImageUploadButton } from "@/components/image-upload";
 import { InvoiceDiscountEditor, invoiceTotalLines, type DiscountTarget } from "@/components/invoice-discount";
-import { pick, usd, type Lang } from "@/lib/billing-format";
+import { moneyTotals, normalizeDigits, pick, usd, type Lang } from "@/lib/billing-format";
+import { AdApprovalDiscount } from "@/components/ad-approval-discount";
+import { calculateDiscountDraft, type DiscountDraft } from "@/lib/discount-draft";
 import { AdminPublicationControl } from "@/components/admin-publication-control";
 import { vendorBillingDate, vendorDate } from "@/lib/vendor-format";
 import { useLanguage } from "@/lib/i18n";
@@ -143,7 +145,10 @@ function normalizeArabicSearch(value: string): string {
     .trim();
 }
 
-function RestaurantInvoicesTab({ restaurantId, restaurantName, adminRole }: { restaurantId: number; restaurantName: string; adminRole?: string }) {
+function RestaurantInvoicesTab({ restaurantId, restaurantName, adminRole, onDiscount }: {
+  restaurantId: number; restaurantName: string; adminRole?: string; onDiscount: (invoice: DiscountTarget) => void;
+}) {
+  const { language } = useLanguage();
   const canManageSub = ["super_admin", "finance_manager"].includes(adminRole || "");
   const { data: subInvoices, isLoading: subLoading } = useListSubscriptionInvoices({ restaurantId });
   const { data: adInvoices, isLoading: adLoading } = useListAdInvoices({ restaurantId });
@@ -159,15 +164,23 @@ function RestaurantInvoicesTab({ restaurantId, restaurantName, adminRole }: { re
             ? <p className="text-xs text-muted-foreground">لا توجد فواتير اشتراك لهذه المنشأة</p>
             : <div className="space-y-2">
                 {subInvoices.map(inv => (
-                  <div key={inv.id} className="flex items-center justify-between rounded-xl border p-3 text-xs gap-2">
+                  <div key={inv.id} className="flex flex-col items-start sm:flex-row sm:items-center justify-between rounded-xl border p-3 text-xs gap-3">
                     <div className="flex flex-col gap-0.5 min-w-0">
                       <span className="font-bold">SUB-{String(inv.id).padStart(4, "0")}</span>
                       <span className="text-muted-foreground">استحقاق: {fmt(inv.dueDate)}</span>
                       {inv.paidAt && <span className="text-muted-foreground">دفع: {fmt(inv.paidAt)}</span>}
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-black text-sm" dir="ltr" data-no-translate>{usd(inv.amount, inv.currency)}</span>
                       <span className={`px-2 py-0.5 rounded-full border font-bold ${SUB_STATUS_COLOR[inv.status] ?? ""}`}>{SUB_STATUS[inv.status] ?? inv.status}</span>
+                      {adminRole === "super_admin" && inv.status === "pending" && (
+                        <button type="button" data-no-translate data-testid={`profile-discount-subscription-${inv.id}`}
+                          onClick={() => onDiscount({ ...inv, type: "subscription" })}
+                          className="inline-flex items-center gap-1.5 min-h-9 px-3 bg-primary/10 text-primary rounded-xl font-bold border hover:bg-primary/15 transition-colors">
+                          <span aria-hidden="true">%</span>
+                          {pick(language, inv.discount ? "تعديل الخصم" : "الخصم على الفاتورة", inv.discount ? "Edit discount" : "Invoice discount")}
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -182,15 +195,23 @@ function RestaurantInvoicesTab({ restaurantId, restaurantName, adminRole }: { re
               ? <p className="text-xs text-muted-foreground">لا توجد فواتير إعلانات لهذه المنشأة</p>
               : <div className="space-y-2">
                   {adInvoices.map(inv => (
-                    <div key={inv.id} className="flex items-center justify-between rounded-xl border p-3 text-xs gap-2">
+                    <div key={inv.id} className="flex flex-col items-start sm:flex-row sm:items-center justify-between rounded-xl border p-3 text-xs gap-3">
                       <div className="flex flex-col gap-0.5 min-w-0">
                         <span className="font-bold">AD-{String(inv.id).padStart(4, "0")}</span>
                         <span className="text-muted-foreground truncate max-w-[160px]">{inv.adTitle ?? "—"}</span>
                         <span className="text-muted-foreground">استحقاق: {fmt(inv.dueDate)}</span>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-black text-sm" dir="ltr" data-no-translate>{usd(inv.amount)}</span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-black text-sm" dir="ltr" data-no-translate>{usd(inv.amount, inv.currency)}</span>
                         <span className={`px-2 py-0.5 rounded-full border font-bold ${SUB_STATUS_COLOR[inv.status] ?? ""}`}>{SUB_STATUS[inv.status] ?? inv.status}</span>
+                        {adminRole === "super_admin" && inv.status === "pending" && (
+                          <button type="button" data-no-translate data-testid={`profile-discount-ad-${inv.id}`}
+                            onClick={() => onDiscount({ ...inv, type: "ad" })}
+                            className="inline-flex items-center gap-1.5 min-h-9 px-3 bg-primary/10 text-primary rounded-xl font-bold border hover:bg-primary/15 transition-colors">
+                            <span aria-hidden="true">%</span>
+                            {pick(language, inv.discount ? "تعديل الخصم" : "الخصم على الفاتورة", inv.discount ? "Edit discount" : "Invoice discount")}
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -742,6 +763,9 @@ function AdminPackagesPanel({
   adminRole?: string;
 }) {
   const { toast } = useToast();
+  const { language } = useLanguage();
+  const { data: billingOverview } = useGetAdminOverview();
+  const newPriceCurrency = billingOverview?.subscriptionCurrency ?? "SAR";
   const qc = useQueryClient();
   const canManage = ["super_admin", "verifier"].includes(adminRole ?? "");
   const isSuperAdmin = adminRole === "super_admin";
@@ -825,7 +849,7 @@ function AdminPackagesPanel({
               </select>
             </div>
             <div>
-              <label className="text-xs font-bold text-muted-foreground">السعر <span dir="ltr" data-no-translate>(USD)</span></label>
+              <label className="text-xs font-bold text-muted-foreground">{pick(language, "السعر", "Price")} <span dir="ltr" data-no-translate>({newPriceCurrency})</span></label>
               <input className="w-full border rounded-xl px-2 py-1.5 text-sm mt-0.5" type="text" inputMode="decimal" lang="en" min={0} max={99999} value={addForm.price} onChange={e => setAddForm(f => ({ ...f, price: e.target.value }))} />
             </div>
           </div>
@@ -847,7 +871,7 @@ function AdminPackagesPanel({
           </div>
           <div className="flex gap-2 justify-end">
             <button onClick={() => setShowAdd(false)} className="text-xs font-bold text-muted-foreground border rounded-xl px-3 py-1.5">إلغاء</button>
-            <button disabled={createPkg.isPending} onClick={() => createPkg.mutate({ restaurantId, data: { mealType: addForm.mealType as MealType, title: addForm.title, imageUrl: addForm.imageUrl || undefined, price: Number(addForm.price || "0"), currencyCode: "USD", shortDescription: addForm.shortDescription, isActive: addForm.isActive } })}
+            <button disabled={createPkg.isPending} onClick={() => createPkg.mutate({ restaurantId, data: { mealType: addForm.mealType as MealType, title: addForm.title, imageUrl: addForm.imageUrl || undefined, price: Number(addForm.price || "0"), currencyCode: newPriceCurrency, shortDescription: addForm.shortDescription, isActive: addForm.isActive } })}
               className="text-xs font-bold bg-primary text-primary-foreground rounded-xl px-3 py-1.5 disabled:opacity-60">
               {createPkg.isPending ? "جاري الحفظ…" : "حفظ"}
             </button>
@@ -960,6 +984,7 @@ function AdminRestaurantDetailPanel({
   focusApproval,
   onViewOwnerRestaurants,
   onGoToOwner,
+  onInvoiceDiscount,
 }: {
   restaurantId: number;
   onClose: () => void;
@@ -971,6 +996,7 @@ function AdminRestaurantDetailPanel({
   focusApproval: boolean;
   onViewOwnerRestaurants?: (ownerName: string) => void;
   onGoToOwner?: (ownerId: number) => void;
+  onInvoiceDiscount: (invoice: DiscountTarget) => void;
 }) {
   const { language: detailLanguage } = useLanguage();
   const { data: r, isLoading } = useGetAdminRestaurantFull(restaurantId, {
@@ -1419,7 +1445,7 @@ function AdminRestaurantDetailPanel({
           )}
 
           {r && detailTab === "invoices" && (
-            <RestaurantInvoicesTab restaurantId={r.id} restaurantName={r.name} adminRole={adminRole} />
+            <RestaurantInvoicesTab restaurantId={r.id} restaurantName={r.name} adminRole={adminRole} onDiscount={onInvoiceDiscount} />
           )}
 
           {r && detailTab === "admin" && (
@@ -1454,9 +1480,9 @@ function AdminRestaurantDetailPanel({
                   {(r as { totalPaidRevenue?: number }).totalPaidRevenue != null && (
                     <div className="bg-white rounded-2xl p-3 border text-center">
                       <div className="w-9 h-9 rounded-xl flex items-center justify-center mx-auto mb-2 text-teal-700 bg-teal-50">
-                        <DollarSign className="h-4 w-4" />
+                        <Banknote className="h-4 w-4" />
                       </div>
-                      <p className="text-xl font-black text-teal-700">{Number((r as { totalPaidRevenue?: number }).totalPaidRevenue).toLocaleString("en-US")}</p>
+                      <p className="text-xl font-black text-teal-700" dir="ltr" data-no-translate>{usd(r.paidRevenueByCurrency?.find(total => total.currency === "USD")?.amount ?? r.totalPaidRevenue, "USD")}</p>
                       <p className="text-xs text-muted-foreground">إيرادات مدفوعة (USD)</p>
                     </div>
                   )}
@@ -1686,6 +1712,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   });
 
   const { data: overview, isLoading, isError: overviewIsError, refetch: refetchOverview } = useGetAdminOverview(undefined, { query: { queryKey: getGetAdminOverviewQueryKey(), refetchInterval: 15_000, refetchOnWindowFocus: true } });
+  const platformCurrency = overview?.subscriptionCurrency ?? "SAR";
   const [ownersInitialFilter, setOwnersInitialFilter] = useState<"all" | "pending">("all");
   const [ownersTabKey, setOwnersTabKey] = useState(0);
   const [reviewAgreementId, setReviewAgreementId] = useState<number | null>(null);
@@ -1774,7 +1801,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     ...(subInvoiceRestaurantId.trim() ? { restaurantId: parseInt(subInvoiceRestaurantId.trim(), 10) } : {}),
     sort: subInvoiceSort,
   });
-  const [adPayConfirm, setAdPayConfirm] = useState<{ invoiceId: number; restaurantName: string; amount: number } | null>(null);
+  const [adPayConfirm, setAdPayConfirm] = useState<{ invoiceId: number; restaurantName: string; amount: number; currency: string } | null>(null);
   const [adsListSearch, setAdsListSearch] = useState("");
   const [adsListFilter, setAdsListFilter] = useState<"all" | "active" | "paused" | "expired">("all");
   const [adsListSort, setAdsListSort] = useState<"newest" | "oldest" | "price_desc" | "price_asc">("newest");
@@ -1802,10 +1829,16 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [previewAd, setPreviewAd] = useState<NonNullable<typeof allAds>[number] | null>(null);
   const [permanentDeleteName, setPermanentDeleteName] = useState("");
   const [printInvoice, setPrintInvoice] = useState<SubInvoice | null>(null);
-  const [defaultAdPrice, setDefaultAdPrice] = useState<string>(() => localStorage.getItem("adDefaultPrice") ?? "");
-  const [defaultAdPriceInput, setDefaultAdPriceInput] = useState<string>(() => localStorage.getItem("adDefaultPrice") ?? "");
+  const [defaultAdPrice, setDefaultAdPrice] = useState("");
+  const [defaultAdPriceInput, setDefaultAdPriceInput] = useState("");
+  React.useEffect(() => {
+    const value = normalizeDigits(localStorage.getItem(`adDefaultPrice:${platformCurrency}`) ?? (platformCurrency === "USD" ? localStorage.getItem("adDefaultPrice") : null) ?? "");
+    setDefaultAdPrice(value); setDefaultAdPriceInput(value);
+  }, [platformCurrency]);
   const [invoiceDialog, setInvoiceDialog] = useState<{ adId: number; restaurantId: number; title: string; amount: string } | null>(null);
   const [previewAdAmount, setPreviewAdAmount] = useState<string>("");
+  const [previewAdDiscount, setPreviewAdDiscount] = useState<DiscountDraft>(null);
+  const previewDiscount = calculateDiscountDraft(Number(previewAdAmount), me.role === "super_admin" ? previewAdDiscount : null);
   const [showMsgForm, setShowMsgForm] = useState(false);
   const [msgForm, setMsgForm] = useState({ restaurantId: "", subject: "", body: "" });
   const [msgTab, setMsgTab] = useState<"outbox" | "inbox">("inbox");
@@ -2095,7 +2128,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const handleInvoiceStatus = (invoiceId: number, status: "paid" | "cancelled") => {
     if (status === "paid") {
       const inv = (invoices ?? []).find((i) => i.id === invoiceId);
-      setAdPayConfirm({ invoiceId, restaurantName: inv?.restaurantName ?? "المنشأة", amount: Number(inv?.amount ?? 0) });
+      setAdPayConfirm({ invoiceId, restaurantName: inv?.restaurantName ?? "المنشأة", amount: Number(inv?.amount ?? 0), currency: inv?.currency ?? "USD" });
       return;
     }
     updateInvoice.mutate(
@@ -2114,7 +2147,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {
         onSuccess: () => {
           invalidateAll();
-          toast({ title: pick(invoiceLanguage, `تمت تسوية الفاتورة — ${usd(adPayConfirm.amount)}`, `Invoice settled — ${usd(adPayConfirm.amount)}`) });
+          toast({ title: pick(invoiceLanguage, `تمت تسوية الفاتورة — ${usd(adPayConfirm.amount, adPayConfirm.currency)}`, `Invoice settled — ${usd(adPayConfirm.amount, adPayConfirm.currency)}`) });
           setAdPayConfirm(null);
         },
         onError: (error) => {
@@ -2151,40 +2184,23 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           adId,
           restaurantId,
           amount,
+          currency: platformCurrency,
           dueDate: due.toISOString(),
           notes: `فاتورة إعلان: ${title}`,
+          ...(markAsPaid ? { approveAd: true, discount: previewDiscount.discount } : {}),
         },
       },
       {
         onSuccess: (created) => {
-          if (markAsPaid && created?.id) {
-            updateInvoice.mutate(
-              { invoiceId: created.id, data: { status: "paid", expectedAmount: created.amount } },
-              {
-                onSuccess: () => {
-                  invalidateAll();
-                  setInvoiceDialog(null);
-                  toast({ title: "تم التفعيل وتسجيل الدفع" });
-                  if (created) {
-                    openInvoicePrintWindow({
-                      id: created.id,
-                      restaurantId: created.restaurantId,
-                      restaurantName: created.restaurantName,
-                      amount: created.amount,
-                      status: "paid",
-                      dueDate: created.dueDate,
-                      paidAt: new Date().toISOString(),
-                      notes: created.notes,
-                      createdAt: created.createdAt,
-                      type: "AD",
-                    });
-                  }
-                },
-              }
-            );
-          } else {
+          if (markAsPaid && created.status !== "paid") {
+            invalidateAll();
+            toast({ variant: "destructive", title: "لم يكتمل اعتماد الإعلان", description: "الفاتورة ما زالت معلقة. راجعها قبل إعادة المحاولة." });
+            return;
+          }
+          {
             invalidateAll();
             setInvoiceDialog(null);
+            if (markAsPaid) setPreviewAd(null);
             toast({ title: "تم إصدار الفاتورة" });
             if (created) {
               openInvoicePrintWindow({
@@ -2192,6 +2208,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 restaurantId: created.restaurantId,
                 restaurantName: created.restaurantName,
                 amount: created.amount,
+                discount: created.discount,
+                currency: created.currency,
                 status: created.status,
                 dueDate: created.dueDate,
                 paidAt: created.paidAt ?? null,
@@ -2202,6 +2220,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
             }
           }
         },
+        onError: (error) => toast({ variant: "destructive", title: pick(invoiceLanguage, "تعذر إصدار الفاتورة", "Could not issue invoice"),
+          description: (error as { data?: { error?: string } }).data?.error ?? pick(invoiceLanguage, "لم تكتمل العملية. راجع البيانات وحاول مجدداً.", "The operation did not complete. Review the details and retry.") }),
       }
     );
   };
@@ -2695,7 +2715,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="font-black text-sm text-foreground shrink-0">{req.restaurantName}</span>
                     <span className="text-xs text-amber-700 truncate">{usageLine(req, invoiceLanguage) || req.notes || "—"}</span>
-                    <span className="text-xs text-muted-foreground shrink-0">${amount}</span>
+                    <span className="text-xs text-muted-foreground shrink-0">{usd(amount, req.currency)}</span>
                   </div>
                   <div className="flex gap-2 shrink-0">
                     <button
@@ -2766,11 +2786,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           { label: "نسبة القبول", value: overview.totalRestaurants > 0 ? Math.round(((overview.restaurants ?? []).filter((r) => r.approvalStatus === "approved").length / Math.max(overview.totalRestaurants, 1)) * 100) : 0, icon: TrendingUp, action: "approved-restaurants", color: "bg-green-100 text-green-700", numColor: "text-green-700", format: "percent" },
          { label: "اشتراكات منتهية/غير نشطة", value: overview.expiredOrInactiveSubscriptions ?? 0, icon: EyeOff, action: "expired-subscriptions", color: "bg-red-100 text-red-600", numColor: "text-red-600", format: "number" },
          { label: "منشآت محذوفة", value: overview.deletedRestaurants ?? 0, icon: Trash2, action: "archive", color: "bg-zinc-100 text-zinc-600", numColor: "text-zinc-500", format: "number" },
-          { label: "إجمالي الإيرادات (USD)", value: (overview as unknown as Record<string, number>).totalRevenue ?? 0, icon: DollarSign, action: "subscription-invoices", color: "bg-teal-100 text-teal-600", numColor: "text-teal-600", format: "currency" },
-          { label: pick(invoiceLanguage, "إيرادات الاشتراكات (SAR)", "Subscription revenue (SAR)"), value: overview.subscriptionRevenueByCurrency?.find(total => total.currency === "SAR")?.amount ?? 0, icon: DollarSign, action: "subscription-invoices", color: "bg-teal-100 text-teal-600", numColor: "text-teal-600", format: "sar" },
+          { label: "إجمالي الإيرادات (USD)", value: (overview as unknown as Record<string, number>).totalRevenue ?? 0, icon: Banknote, action: "subscription-invoices", color: "bg-teal-100 text-teal-600", numColor: "text-teal-600", format: "currency" },
+          { label: pick(invoiceLanguage, `إجمالي الإيرادات (${platformCurrency})`, `Total revenue (${platformCurrency})`), value: overview.revenueByCurrency?.find(total => total.currency === platformCurrency)?.amount ?? 0, icon: Banknote, action: "subscription-invoices", color: "bg-teal-100 text-teal-600", numColor: "text-teal-600", format: "sar" },
           { label: "نقرات التفاعل", value: overview.totalCallClicks + overview.totalLocationClicks + (overview.totalShareClicks ?? 0), icon: Activity, action: "interactions", color: "bg-blue-100 text-blue-600", numColor: "text-blue-600", format: "number" },
           { label: "تفاعلات اليوم", value: (overview as { todayEvents?: number }).todayEvents ?? 0, icon: TrendingUp, action: "interactions", color: "bg-cyan-100 text-cyan-600", numColor: "text-cyan-600", format: "number" },
-          { label: pick(invoiceLanguage, "سعر اليوم شامل الضريبة (SAR)", "Daily rate including tax (SAR)"), value: overview.subscriptionDailyRate ?? 0, icon: DollarSign, action: "subscription-invoices", color: "bg-indigo-100 text-indigo-600", numColor: "text-indigo-600", format: "sar" },
+          { label: pick(invoiceLanguage, `سعر اليوم شامل الضريبة (${platformCurrency})`, `Daily rate including tax (${platformCurrency})`), value: overview.subscriptionDailyRate ?? 0, icon: Banknote, action: "subscription-invoices", color: "bg-indigo-100 text-indigo-600", numColor: "text-indigo-600", format: "sar" },
           { label: "طلبات اعتماد فروع معلقة", value: overview.pendingApprovals, icon: Calendar, action: "pending-approvals", color: "bg-amber-100 text-amber-600", numColor: "text-amber-600", format: "number" },
           { label: "تحتاج مراجعة", value: overview.pendingReApprovals ?? 0, icon: AlertTriangle, action: "needs-review", color: "bg-orange-100 text-orange-600", numColor: "text-orange-600", format: "number" },
           { label: "إجمالي الكفيهات", value: (overview.restaurants ?? []).filter((r) => r.kind === "cafe").length, icon: Store, action: "cafes", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "number" },
@@ -2785,12 +2805,12 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           { label: "فواتير إعلانات معلقة", value: (overview as { pendingAdInvoices?: number }).pendingAdInvoices ?? 0, icon: Megaphone, action: "ad-invoices-pending", color: "bg-rose-50 text-rose-700", numColor: "text-rose-700", format: "number" },
           { label: "فواتير إعلانات متأخرة", value: (overview as { overdueAdInvoicesCount?: number }).overdueAdInvoicesCount ?? 0, icon: AlertTriangle, action: "ad-invoices-overdue", color: "bg-red-50 text-red-700", numColor: "text-red-700", format: "number" },
           { label: "اشتراكات مُلغاة هذا الشهر", value: (overview as { churnedThisMonth?: number }).churnedThisMonth ?? 0, icon: TrendingUp, action: "expired-this-month", color: "bg-orange-100 text-orange-700", numColor: "text-orange-700", format: "number" },
-          { label: "إيرادات اشتراك معلقة", value: (overview as { pendingSubscriptionRevenue?: number }).pendingSubscriptionRevenue ?? 0, icon: DollarSign, action: "subscription-invoices-pending", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "currency" },
+          { label: "إيرادات اشتراك معلقة", value: (overview as { pendingSubscriptionRevenue?: number }).pendingSubscriptionRevenue ?? 0, icon: Banknote, action: "subscription-invoices-pending", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "currency" },
         ] as const).map((kpi) => {
           const Icon = kpi.icon;
           const displayValue = kpi.format === "currency"
-            ? `$${Number(kpi.value).toLocaleString("en-US")}`
-            : kpi.format === "sar" ? usd(kpi.value, "SAR")
+            ? usd(kpi.value, "USD")
+            : kpi.format === "sar" ? usd(kpi.value, platformCurrency)
             : kpi.format === "percent"
             ? `${Number(kpi.value).toLocaleString("en-US")}%`
             : Number(kpi.value).toLocaleString("en-US");
@@ -2888,7 +2908,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           <Card className="rounded-2xl border-border/50 shadow-sm bg-white">
             <CardHeader className="pb-2 pt-4 px-5">
               <CardTitle className="text-sm font-black flex items-center gap-2">
-                <DollarSign className="h-4 w-4 text-teal-600" />
+                <Banknote className="h-4 w-4 text-teal-600" />
                 {pick(invoiceLanguage, "الإيرادات الشهرية — آخر 12 شهر", "Monthly revenue — last 12 months")} ({monthlyStats.currency ?? "SAR"})
               </CardTitle>
             </CardHeader>
@@ -3529,15 +3549,15 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       max="1000000"
                       placeholder="0"
                       value={defaultAdPriceInput}
-                      onChange={(e) => setDefaultAdPriceInput(e.target.value)}
+                      onChange={(e) => setDefaultAdPriceInput(normalizeDigits(e.target.value))}
                       className="w-20 bg-transparent text-sm font-black text-amber-800 outline-none text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
-                    <span className="text-xs text-amber-600">ر</span>
+                     <span className="text-xs text-amber-600" dir="ltr" data-no-translate>{platformCurrency}</span>
                     <button
                       onClick={() => {
                         const v = defaultAdPriceInput.trim();
                         setDefaultAdPrice(v);
-                        localStorage.setItem("adDefaultPrice", v);
+                        localStorage.setItem(`adDefaultPrice:${platformCurrency}`, v);
                         toast({ title: `تم حفظ السعر الافتراضي: $${v}` });
                       }}
                       className="h-6 px-2 bg-amber-500 text-white rounded-lg text-[10px] font-black hover:bg-amber-600 transition-colors"
@@ -3645,7 +3665,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-muted-foreground">تكلفة الإعلان (USD) *</label>
+                    <label className="text-xs font-bold text-muted-foreground">{pick(invoiceLanguage, `تكلفة الإعلان (${platformCurrency}) *`, `Advertisement cost (${platformCurrency}) *`)}</label>
                     <input
                       type="text" inputMode="decimal" lang="en"
                       min="1"
@@ -3749,7 +3769,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           {ad.imageUrl && (
                             <button
                               type="button"
-                              onClick={() => { setPreviewAd(ad); setPreviewAdAmount(defaultAdPrice || String(ad.price)); }}
+                              onClick={() => { setPreviewAdDiscount(null); setPreviewAd(ad); setPreviewAdAmount(defaultAdPrice || ((ad.currency ?? "USD") === platformCurrency ? String(ad.price) : "")); }}
                               className="w-20 rounded-lg overflow-hidden block relative group"
                               style={{ aspectRatio: "406/136" }}
                             >
@@ -3779,7 +3799,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           <div>{new Date(ad.startDate).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}</div>
                           <div>← {new Date(ad.endDate).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}</div>
                         </TableCell>
-                        <TableCell className="font-black text-primary whitespace-nowrap">{ad.price} ر</TableCell>
+                        <TableCell className="font-black text-primary whitespace-nowrap"><bdi dir="ltr" data-no-translate>{usd(ad.price, ad.currency)}</bdi></TableCell>
                         <TableCell>
                           {ad.status === "active" ? (
                             <Badge className="bg-emerald-100 text-emerald-700 border-none rounded-full gap-1">
@@ -3798,7 +3818,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         <TableCell>
                           <div className="flex items-center gap-1.5">
                             <button
-                              onClick={() => { setPreviewAd(ad); setPreviewAdAmount(defaultAdPrice || String(ad.price)); }}
+                              onClick={() => { setPreviewAdDiscount(null); setPreviewAd(ad); setPreviewAdAmount(defaultAdPrice || ((ad.currency ?? "USD") === platformCurrency ? String(ad.price) : "")); }}
                               className="h-8 w-8 flex items-center justify-center rounded-xl bg-muted text-foreground hover:bg-muted/70 transition-colors border"
                               title="معاينة الإعلان"
                             >
@@ -3815,7 +3835,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                               </SelectContent>
                             </Select>
                             <button
-                              onClick={() => setInvoiceDialog({ adId: ad.id, restaurantId: ad.restaurantId, title: ad.title, amount: defaultAdPrice || String(ad.price) })}
+                              onClick={() => setInvoiceDialog({ adId: ad.id, restaurantId: ad.restaurantId, title: ad.title, amount: defaultAdPrice || ((ad.currency ?? "USD") === platformCurrency ? String(ad.price) : "") })}
                               className="h-8 px-2 text-xs bg-blue-50 text-blue-600 rounded-xl font-bold border border-blue-100 hover:bg-blue-100 transition-colors whitespace-nowrap"
                             >
                               <FileText className="h-3 w-3 inline ml-1" />
@@ -3842,11 +3862,10 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           </TableCell>
                         </TableRow>
                       );
-                      const totalRevenue = filtered.reduce((sum, a) => sum + Number(a.price ?? 0), 0);
                       return (
                         <TableRow className="bg-muted/10 font-black border-t-2">
                           <TableCell colSpan={6} className="text-right text-xs text-muted-foreground py-2">{filtered.length} إعلان</TableCell>
-                          <TableCell className="font-black text-primary py-2">${totalRevenue.toLocaleString("en-US")}</TableCell>
+                          <TableCell className="font-black text-primary py-2">{moneyTotals(filtered.map(ad => ({ amount: ad.price ?? 0, currency: ad.currency })))}</TableCell>
                           <TableCell colSpan={2} />
                         </TableRow>
                       );
@@ -3936,7 +3955,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         </div>
                       </TableCell>
                       <TableCell className="text-muted-foreground max-w-[140px] truncate">{inv.adTitle}</TableCell>
-                      <TableCell className="font-black whitespace-nowrap"><bdi dir="ltr" data-no-translate>{usd(inv.amount)}</bdi></TableCell>
+                      <TableCell className="font-black whitespace-nowrap"><bdi dir="ltr" data-no-translate>{usd(inv.amount, inv.currency)}</bdi></TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                         {(() => { const d = new Date(inv.dueDate); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn"); })()}
                       </TableCell>
@@ -3983,6 +4002,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                               restaurantName: inv.restaurantName,
                               amount: inv.amount,
                               discount: inv.discount,
+                              currency: inv.currency,
                               status: inv.status,
                               dueDate: inv.dueDate,
                               paidAt: inv.paidAt ?? null,
@@ -4014,7 +4034,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     const filtered = (invoices ?? [])
                       .filter((inv) => adInvoiceFilter === "all" || (adInvoiceFilter === "overdue" ? inv.status === "pending" && inv.dueDate && new Date(inv.dueDate).getTime() < Date.now() : inv.status === adInvoiceFilter))
                       .filter((inv) => { const q3 = adInvoiceSearch.trim().toLowerCase(); return !q3 || inv.restaurantName.toLowerCase().includes(q3) || (inv.ownerName ?? "").toLowerCase().includes(q3); });
-                    const adFilteredTotal = filtered.reduce((s, inv) => s + Number(inv.amount || 0), 0);
                     if (filtered.length === 0) return (
                       <TableRow>
                         <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
@@ -4030,7 +4049,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     return (
                       <TableRow className={`${adRowColor} font-bold`}>
                         <TableCell colSpan={2} className={`text-right font-black text-sm py-3 ${adTextColor}`}>{adTotalLabel} ({filtered.length})</TableCell>
-                        <TableCell className={`font-black whitespace-nowrap ${adTextColor}`}>${adFilteredTotal.toLocaleString("en-US")}</TableCell>
+                        <TableCell className={`font-black whitespace-nowrap ${adTextColor}`}>{moneyTotals(filtered)}</TableCell>
                         <TableCell colSpan={6} />
                       </TableRow>
                     );
@@ -4641,6 +4660,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           onSubscriptionChange={handleSubscription}
           subscriptionBusy={updateSub.isPending}
           adminRole={me.role}
+          onInvoiceDiscount={setDiscountTarget}
           onViewOwnerRestaurants={(ownerName) => { setAdminDetailId(null); setRestaurantSearch(ownerName); setTab("restaurants"); }}
           onGoToOwner={(ownerId) => { setAdminDetailId(null); setTab("owners"); }}
         />
@@ -4838,7 +4858,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               </div>
               <div className="flex items-center justify-between text-sm border-t border-blue-200 pt-2 mt-2">
                 <span className="text-muted-foreground font-bold">المبلغ</span>
-                <bdi dir="ltr" data-no-translate className="font-black text-blue-800 text-base">{usd(adPayConfirm.amount)}</bdi>
+                <bdi dir="ltr" data-no-translate className="font-black text-blue-800 text-base">{usd(adPayConfirm.amount, adPayConfirm.currency)}</bdi>
               </div>
               {adPayConfirm.amount === 0 && <p className="text-xs" data-no-translate>{pick(invoiceLanguage, "لا يوجد مبلغ مستحق.", "No payment is due.")}</p>}
             </div>
@@ -4991,7 +5011,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {/* ── Ad Preview Dialog ── */}
       {previewAd && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
-          <div className="bg-background rounded-[1.5rem] border shadow-2xl max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-200">
+          <div className="bg-background rounded-[1.5rem] border shadow-2xl max-w-md w-full max-h-[92dvh] overflow-y-auto animate-in zoom-in-95 duration-200">
             <div className="relative w-full bg-muted" style={{ aspectRatio: "406/136" }}>
               <img src={previewAd.imageUrl} alt={previewAd.title} className="w-full h-full object-cover" />
               <button
@@ -5037,28 +5057,33 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   </div>
                 </div>
                 <div className="rounded-xl bg-muted/40 p-3">
-                  <div className="text-xs text-muted-foreground mb-1">التكلفة (USD)</div>
+                  <div className="text-xs text-muted-foreground mb-1">{pick(invoiceLanguage, `التكلفة (${platformCurrency})`, `Cost (${platformCurrency})`)}</div>
                   <div className="flex items-center gap-1">
                     <input
                       type="text" inputMode="decimal" lang="en"
                       min="0"
                       value={previewAdAmount}
-                      onChange={(e) => setPreviewAdAmount(e.target.value)}
+                      onChange={(e) => setPreviewAdAmount(normalizeDigits(e.target.value).replace(/[\u066b,]/g, "."))}
                       className="w-full bg-transparent font-black text-primary text-base outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       placeholder="0"
                     />
-                    <span className="text-xs text-muted-foreground shrink-0">$</span>
+                    <span className="text-xs text-muted-foreground shrink-0">{platformCurrency}</span>
                   </div>
                 </div>
               </div>
+              {me.role === "super_admin" && previewAd.status !== "active" && (
+                <AdApprovalDiscount subtotal={Number(previewAdAmount)} draft={previewAdDiscount} onChange={setPreviewAdDiscount}
+                  language={invoiceLanguage} currency={platformCurrency} disabled={createInvoice.isPending} />
+              )}
+              <p data-no-translate className="text-xs text-muted-foreground">{pick(invoiceLanguage,
+                "عند التأكيد يُعتمد الإعلان وتُصدر فاتورة مدفوعة بالمبلغ النهائي بعد الخصم.",
+                "Confirmation approves the ad and issues a paid invoice for the final discounted amount.")}</p>
               <div className="flex gap-3 pt-1">
                 <button
                   onClick={() => {
-                    handleAdStatus(previewAd.id, "active");
                     handleCreateInvoice(previewAd.id, previewAd.restaurantId, Number(previewAdAmount) || 0, previewAd.title, true);
-                    setPreviewAd(null);
                   }}
-                  disabled={previewAd.status === "active" || updateAd.isPending || createInvoice.isPending}
+                  disabled={previewAd.status === "active" || !previewDiscount.valid || updateAd.isPending || createInvoice.isPending}
                   className="flex-1 h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                 >
                   <CheckCircle className="h-4 w-4" /> موافقة وإصدار فاتورة
@@ -5087,7 +5112,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
             </div>
             <p className="text-sm text-muted-foreground">{invoiceDialog.title}</p>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-muted-foreground">المبلغ (USD)</label>
+              <label className="text-xs font-bold text-muted-foreground">{pick(invoiceLanguage, `المبلغ (${platformCurrency})`, `Amount (${platformCurrency})`)}</label>
               <div className="flex items-center gap-2 border-2 rounded-xl px-4 h-12 focus-within:border-primary transition-colors">
                 <input
                   type="text" inputMode="decimal" lang="en"
@@ -5099,11 +5124,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   placeholder="0"
                   autoFocus
                 />
-                <span className="text-sm text-muted-foreground">USD</span>
+                <span className="text-sm text-muted-foreground">{platformCurrency}</span>
               </div>
               {defaultAdPrice && (
                 <p className="text-xs text-amber-600 font-medium">
-                  السعر الافتراضي: ${defaultAdPrice}
+                  السعر الافتراضي: {usd(defaultAdPrice, platformCurrency)}
                   {invoiceDialog.amount !== defaultAdPrice && (
                     <button onClick={() => setInvoiceDialog((d) => d ? { ...d, amount: defaultAdPrice } : d)} className="mr-2 underline">إعادة تعيين</button>
                   )}
@@ -5142,6 +5167,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {/* ── Company Settings & Agreements Tab ── */}
       {tab === "company" && me.role === "super_admin" && (
         <CompanySettingsAndAgreementsTab
+          defaultCurrency={platformCurrency}
           restaurants={overview.restaurants.map((restaurant) => ({ id: restaurant.id, name: restaurant.name }))}
           selectedAgreementId={reviewAgreementId}
           onSelectedAgreementHandled={() => setReviewAgreementId(null)}
@@ -5154,8 +5180,14 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {printInvoice && <PrintableInvoice invoice={printInvoice} onClose={() => setPrintInvoice(null)} />}
       {discountTarget && me.role === "super_admin" && (
         <InvoiceDiscountEditor key={`${discountTarget.type}-${discountTarget.id}`} invoice={discountTarget} lang={invoiceLanguage}
-          onClose={() => setDiscountTarget(null)} onSaved={() => {
+          onClose={() => setDiscountTarget(null)} onSaved={(saved) => {
+            const target = discountTarget;
+            if (!target) return;
+            queryClient.setQueriesData<Array<{ id: number; amount: number; discount?: InvoiceDiscount }>>({
+              queryKey: target.type === "ad" ? getListAdInvoicesQueryKey() : getListSubscriptionInvoicesQueryKey(),
+            }, rows => rows?.map(invoice => invoice.id === target.id ? { ...invoice, amount: saved.amount, discount: saved.discount } : invoice));
             invalidateAll();
+            if (adminDetailId !== null) void queryClient.invalidateQueries({ queryKey: ["admin-full", adminDetailId] });
             setDiscountTarget(null);
             toast({ title: pick(invoiceLanguage, "تم تحديث خصم الفاتورة", "Invoice discount updated") });
           }} />

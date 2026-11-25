@@ -3,7 +3,7 @@ import express from "express";
 import type { Server } from "node:http";
 import { writeFile } from "node:fs/promises";
 import { and, eq } from "drizzle-orm";
-import { adminAccountsTable, adminAuditLogTable, adsTable, billingSessionsTable, branchMessagesTable, citiesTable, db, monthlyBillingInvoicesTable, ownerAccountsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
+import { adminAccountsTable, adminAuditLogTable, adInvoicesTable, adsTable, billingSessionsTable, branchMessagesTable, citiesTable, db, monthlyBillingInvoicesTable, ownerAccountsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import { addDays, businessDate, monthEnd, nextMonth, usageForPeriod } from "../lib/billing-calendar";
 import { branchBilling, changeUsageSubscription, ensureBillingSchema, settleUsageBilling, updateUsageSubscription } from "../lib/usage-billing";
 import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
@@ -15,7 +15,7 @@ import ownerRouter from "../routes/owner";
 import restaurantRouter from "../routes/restaurants";
 import { validPublicationDate } from "../lib/venue-publication";
 import { createInvoicePdf } from "../lib/invoice-pdf";
-import { calculateInvoiceDiscount, ensureInvoiceDiscountSchema } from "../lib/invoice-discounts";
+import { calculateInvoiceDiscount, ensureInvoiceDiscountSchema, paidInvoiceCurrencyTotals } from "../lib/invoice-discounts";
 import { logger } from "../lib/logger";
 
 vi.mock("../lib/subscriptionRequirements", () => ({ subscriptionRequirementsError: vi.fn(async () => null) }));
@@ -56,7 +56,7 @@ describe("Persisted arrears billing and authorization", () => {
       name: "Billing integration fixture", email: `billing-unit-${crypto.randomUUID()}@example.test`, passwordHash: "not-a-login",
     }).returning();
     ownerId = owner.id;
-    for (const role of ["super_admin", "finance_manager", "support_agent", "verifier"]) {
+    for (const role of ["super_admin", "finance_manager", "support_agent", "verifier", "ads_specialist"]) {
       const [admin] = await db.insert(adminAccountsTable).values({
         name: `Billing test ${role}`, email: `test-billing-${crypto.randomUUID()}@example.test`, passwordHash: "not-a-login", role,
       }).returning();
@@ -93,6 +93,7 @@ describe("Persisted arrears billing and authorization", () => {
   });
   afterEach(async () => {
     vi.useRealTimers();
+    await db.delete(adInvoicesTable).where(eq(adInvoicesTable.restaurantId, branchId));
     await db.delete(adsTable).where(eq(adsTable.restaurantId, branchId));
     await db.delete(branchMessagesTable).where(eq(branchMessagesTable.restaurantId, branchId));
     await db.delete(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId));
@@ -108,6 +109,84 @@ describe("Persisted arrears billing and authorization", () => {
   });
   const mutate = (path: string, body: object, role?: string, method = "PATCH") => fetch(`${base}${path}`, {
     method, headers: { "Content-Type": "application/json", ...(role ? { "x-billing-test-role": role } : {}) }, body: JSON.stringify(body),
+  });
+  const pendingAd = async (endDate = businessDate()) => {
+    const [ad] = await db.insert(adsTable).values({
+      restaurantId: branchId, cityId, imageUrl: "/fixture-ad.webp", title: "Discount approval fixture",
+      status: "paused", isActive: false, startDate: addDays(businessDate(), -2), endDate,
+    }).returning();
+    return ad.id;
+  };
+  const adInvoice = (adId: number, extra: object = {}, role = "super_admin") => mutate("/admin/ad-invoices", {
+    adId, restaurantId: branchId, amount: 100, dueDate: nextMonth(businessDate()), ...extra,
+  }, role, "POST");
+  it("defaults new ad invoices to SAR, retains USD invoices, and separates paid currency totals", async () => {
+    const adId = await pendingAd();
+    const [legacy] = await db.insert(adInvoicesTable).values({
+      adId, restaurantId: branchId, amount: 125, currency: "USD", status: "paid", dueDate: nextMonth(businessDate()),
+    }).returning();
+    const response = await adInvoice(adId, { approveAd: true, discount: { method: "percentage", value: 10 } });
+    expect(response.status).toBe(201);
+    const created = await response.json() as { id: number };
+    expect(created).toMatchObject({ currency: "SAR", amount: 90, discount: { subtotal: 100, total: 90 } });
+    expect(await paidInvoiceCurrencyTotals(branchId)).toEqual([
+      { currency: "SAR", amount: 90 }, { currency: "USD", amount: 125 },
+    ]);
+    const ownerResponse = await fetch(`${base}/owner/invoices?type=ad`);
+    expect(ownerResponse.status).toBe(200);
+    expect(await ownerResponse.json()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: legacy.id, currency: "USD", amount: 125 }),
+      expect.objectContaining({ id: created.id, currency: "SAR", amount: 90 }),
+    ]));
+    await ensureBillingSchema();
+    const [retained] = await db.select().from(adInvoicesTable).where(eq(adInvoicesTable.id, legacy.id));
+    expect(retained).toMatchObject({ currency: "USD", amount: 125 });
+    const csvResponse = await fetch(`${base}/admin/export/invoices`, { headers: { "x-billing-test-role": "super_admin" } });
+    expect(csvResponse.status).toBe(200);
+    const csvBytes = new Uint8Array(await csvResponse.arrayBuffer());
+    expect([...csvBytes.slice(0, 3)]).toEqual([239, 187, 191]);
+    const rows = new TextDecoder().decode(csvBytes).split(/\r?\n/);
+    expect(rows[0]).toContain("currency");
+    const sarRow = rows.find(row => row.includes(`SM-AD-${String(created.id).padStart(6, "0")}`));
+    const usdRow = rows.find(row => row.includes(`SM-AD-${String(legacy.id).padStart(6, "0")}`));
+    expect(sarRow).toContain("SAR"); expect(sarRow).not.toContain("$");
+    expect(usdRow).toContain("USD"); expect(usdRow).not.toContain("$");
+  });
+  it.each([{ method: "fixed", value: 5.5, total: 94.5 }, { method: "percentage", value: 12.5, total: 87.5 }, { method: "percentage", value: 100, total: 0 }])(
+    "applies $method $value before atomic ad approval and invoice issuance", async ({ method, value, total }) => {
+      const adId = await pendingAd();
+      const response = await adInvoice(adId, { approveAd: true, discount: { method, value } });
+      expect(response.status).toBe(201);
+      expect(await response.json()).toMatchObject({ status: "paid", currency: "SAR", amount: total, discount: { method, value, subtotal: 100, total } });
+      const [ad] = await db.select().from(adsTable).where(eq(adsTable.id, adId));
+      const [invoice] = await db.select().from(adInvoicesTable).where(eq(adInvoicesTable.adId, adId));
+      expect(ad).toMatchObject({ status: "active", isActive: true });
+      expect(invoice.amount).toBe(100);
+      expect(invoice.discount?.total).toBe(total);
+      expect(invoice.paidAt).toBeInstanceOf(Date);
+      expect((await adInvoice(adId, { approveAd: true })).status).toBe(409);
+      expect(await db.select().from(adInvoicesTable).where(eq(adInvoicesTable.adId, adId))).toHaveLength(1);
+    },
+  );
+  it("preserves paused ads when issuing a discounted pending invoice, and blocks duplicate approval", async () => {
+    const adId = await pendingAd();
+    const response = await adInvoice(adId, { discount: { method: "fixed", value: 10 } });
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ status: "pending", amount: 90, discount: { subtotal: 100, total: 90 } });
+    expect((await adInvoice(adId, { approveAd: true })).status).toBe(409);
+    const [ad] = await db.select().from(adsTable).where(eq(adsTable.id, adId));
+    expect(ad.status).toBe("paused");
+    expect(ad.isActive).toBe(false);
+  });
+  it("rejects unauthorized, excessive, and expired-ad discounts without approving or invoicing", async () => {
+    const adId = await pendingAd(addDays(businessDate(), -1));
+    expect((await adInvoice(adId, { approveAd: true, discount: { method: "fixed", value: 10 } }, "ads_specialist")).status).toBe(403);
+    expect((await adInvoice(adId, { approveAd: true, discount: { method: "fixed", value: 101 } })).status).toBe(400);
+    expect((await adInvoice(adId, { approveAd: true, discount: { method: "percentage", value: 101 } })).status).toBe(400);
+    expect((await adInvoice(adId, { approveAd: true, discount: { method: "fixed", value: 10 } })).status).toBe(409);
+    const [ad] = await db.select().from(adsTable).where(eq(adsTable.id, adId));
+    expect(ad.status).toBe("paused");
+    expect(await db.select().from(adInvoicesTable).where(eq(adInvoicesTable.adId, adId))).toHaveLength(0);
   });
   it("validates real ISO start dates with Western digits", () => {
     expect(validPublicationDate("2028-02-29")).toBe(true);

@@ -29,8 +29,18 @@ export function usd(amount: number | string | null | undefined, currency = "USD"
   if (amount == null || amount === "") return "—";
   const n = Number(amount);
   if (!Number.isFinite(n)) return "—";
-  return new Intl.NumberFormat("en-US", { style: "currency", currency, currencyDisplay: currency === "USD" ? "symbol" : "code",
+  return new Intl.NumberFormat("en-US", { style: "currency", currency, currencyDisplay: "code",
     minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+}
+
+/** Never add different currencies into a single financial total. */
+export function moneyTotals(rows: ReadonlyArray<{ amount: number; currency?: string }>): string {
+  const totals = new Map<string, number>();
+  for (const row of rows) {
+    const code = row.currency ?? "USD";
+    totals.set(code, (totals.get(code) ?? 0) + Number(row.amount));
+  }
+  return [...totals].map(([code, amount]) => usd(amount, code)).join(" · ") || "—";
 }
 
 export type InvoiceDisplayStatus = "paid" | "pending" | "overdue" | "cancelled";

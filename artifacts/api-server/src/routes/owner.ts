@@ -29,7 +29,7 @@ import { parseBranchTranslations } from "../lib/branchTranslations";
 import { latestProfileReview, formatProfileReview, type ProfileReviewRow } from "../lib/ownerProfileReviews";
 import { validateRegulatoryDocument } from "../lib/regulatoryDocuments";
 import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
-import { BillingError, closeBillingSessions, updateUsageSubscription } from "../lib/usage-billing";
+import { BillingError, closeBillingSessions, subscriptionPlan, updateUsageSubscription } from "../lib/usage-billing";
 import { businessDate } from "../lib/billing-calendar";
 import { ownerAdStatusAt, ownerAdStatusSql, withOwnerAdStatus } from "../lib/ad-schedule";
 import { invoiceNote } from "../lib/invoice-language";
@@ -929,6 +929,7 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
       restaurantId: restaurant.id, imageType: "venue", url, alt: branchName, sortOrder: index,
     })));
 
+    const newBranchCurrency = (await subscriptionPlan()).currency;
     const slots = MEAL_TYPES_BY_KIND[kind] ?? MEAL_TYPES_BY_KIND.restaurant;
     await tx.insert(mealPackagesTable).values(
       slots.map((mealType) => ({
@@ -937,6 +938,7 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
         title: MEAL_LABELS[mealType] ?? mealType,
         imageUrl: "",
         price: 0,
+        currencyCode: newBranchCurrency,
         shortDescription: "",
         isActive: false,
       }))
@@ -1823,6 +1825,7 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
         startDate: startDay,
         endDate: endDay,
         price: 0,
+        currency: (await subscriptionPlan()).currency,
         status: "paused",
       })
       .returning();
@@ -2077,6 +2080,7 @@ router.get("/owner/ads", ownerSessionOnly, async (req, res): Promise<void> => {
         startDate: adsTable.startDate,
         endDate: adsTable.endDate,
         price: adsTable.price,
+        currency: adsTable.currency,
         createdAt: adsTable.createdAt,
         invoiceStatus: adInvoicesTable.status,
         invoiceId: adInvoicesTable.id,
@@ -2355,7 +2359,7 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
     fetchSub ? db.select().from(subscriptionInvoicesTable).where(subWhere).orderBy(desc(subscriptionInvoicesTable.createdAt), desc(subscriptionInvoicesTable.id)).limit(perTypeCap) : Promise.resolve([]),
     fetchAd ? db.select({
       id: adInvoicesTable.id, adId: adInvoicesTable.adId, restaurantId: adInvoicesTable.restaurantId,
-      amount: adInvoicesTable.amount, discount: adInvoicesTable.discount, status: adInvoicesTable.status, dueDate: adInvoicesTable.dueDate,
+      amount: adInvoicesTable.amount, currency: adInvoicesTable.currency, discount: adInvoicesTable.discount, status: adInvoicesTable.status, dueDate: adInvoicesTable.dueDate,
       paidAt: adInvoicesTable.paidAt, notes: adInvoicesTable.notes, createdAt: adInvoicesTable.createdAt,
       adTitle: adsTable.title, adTitleEn: adsTable.titleEn,
       adDescription: adsTable.description, adDescriptionEn: adsTable.descriptionEn,
@@ -2416,7 +2420,7 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
       adDescriptionEn: i.adDescriptionEn,
       invoiceNumber: `SM-AD-${String(i.id).padStart(6, "0")}`,
       issueDate: businessDate(i.createdAt),
-      periodStart: null, periodEnd: null, usageDays: null, dailyRateUsd: null, currency: "USD",
+      periodStart: null, periodEnd: null, usageDays: null, dailyRateUsd: null, currency: i.currency,
     })),
   ].sort((a, b) => Number(b.createdAt) - Number(a.createdAt) || b.id - a.id || a.type.localeCompare(b.type));
 

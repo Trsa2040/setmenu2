@@ -1,3 +1,5 @@
+import { useLanguage } from "@/lib/i18n";
+import { pick } from "@/lib/billing-format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -207,7 +209,7 @@ function printAgreement(agreement: Agreement): void {
     ["تاريخ البداية", agreement.startDate],
     ["تاريخ النهاية", agreement.endDate],
     ["الخطة / الباقة", agreement.subscriptionPlan],
-    ["المبلغ (USD)", agreement.amountSar],
+    [`المبلغ (${agreement.currency ?? "USD"})`, agreement.amountSar],
     ["تاريخ التوقيع", agreement.signedAt ? adminDateTime(agreement.signedAt) : null],
     ["اسم الموقّع", agreement.signedByName],
     ["صفة الموقّع", agreement.signedByTitle],
@@ -314,16 +316,19 @@ function TextAreaField({ label, value, onChange, placeholder }: Omit<React.Compo
 }
 
 export function CompanySettingsAndAgreementsTab({
+  defaultCurrency = "SAR",
   restaurants,
   selectedAgreementId = null,
   onSelectedAgreementHandled,
 }: {
+  defaultCurrency?: string;
   restaurants: RestaurantOption[];
   /** When set, the matching agreement's edit dialog opens automatically (e.g. from the owners pending-approval list). */
   selectedAgreementId?: number | null;
   onSelectedAgreementHandled?: () => void;
 }) {
   const queryClient = useQueryClient();
+  const { language } = useLanguage();
   const { toast } = useToast();
   const [companyForm, setCompanyForm] = useState<CompanyForm>(emptyCompanyForm);
   const [statusFilter, setStatusFilter] = useState<AgreementStatus | "all">("all");
@@ -832,7 +837,7 @@ export function CompanySettingsAndAgreementsTab({
                     <InputField label="تاريخ البداية" value={agreementForm.startDate} onChange={(value) => updateAgreementForm("startDate", value)} type="date" required dir="ltr" />
                     {!isEditingRegistration && <InputField label="تاريخ النهاية" value={agreementForm.endDate} onChange={(value) => updateAgreementForm("endDate", value)} type="date" dir="ltr" />}
                     <InputField label="الخطة / الباقة" value={agreementForm.subscriptionPlan} onChange={(value) => updateAgreementForm("subscriptionPlan", value)} />
-                    <InputField label="المبلغ (USD)" value={agreementForm.amountSar} onChange={(value) => updateAgreementForm("amountSar", value)} type="number" dir="ltr" />
+                    <InputField label={pick(language, `المبلغ (${editingAgreement?.currency ?? defaultCurrency})`, `Amount (${editingAgreement?.currency ?? defaultCurrency})`)} value={agreementForm.amountSar} onChange={(value) => updateAgreementForm("amountSar", value)} type="number" dir="ltr" />
                   </div>
                 </div>
                 {!isEditingRegistration && (

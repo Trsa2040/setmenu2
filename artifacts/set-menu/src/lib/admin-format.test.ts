@@ -5,7 +5,7 @@ describe("Central administration Western digits", () => {
   it("formats counts, percentages, and currency without Arabic-Indic digits", () => {
     expect(adminNumber(1234567)).toBe("1,234,567");
     expect(adminNumber(0.25, { style: "percent" })).toBe("25%");
-    expect(adminNumber(10, { style: "currency", currency: "USD" })).toBe("$10.00");
+    expect(adminNumber(10, { style: "currency", currency: "USD" }).replace(/\s/g, " ")).toBe("USD 10.00");
     expect(adminNumber("invalid")).toBe("—");
   });
   it("keeps Gregorian years and Western digits with Arabic date labels", () => {
