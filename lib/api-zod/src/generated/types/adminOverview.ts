@@ -12,6 +12,7 @@ import type { AdminOverviewRevenueThisMonthBreakdown } from "./adminOverviewReve
 import type { AdminOverviewSignupTrendItem } from "./adminOverviewSignupTrendItem";
 import type { AdminOverviewTopRestaurantsByVisitsItem } from "./adminOverviewTopRestaurantsByVisitsItem";
 import type { AdminRestaurantStatus } from "./adminRestaurantStatus";
+import type { SubscriptionCurrencyTotal } from "./subscriptionCurrencyTotal";
 
 export interface AdminOverview {
   /** Verified active owner registrations awaiting approval, including accounts with no branches */
@@ -65,6 +66,10 @@ export interface AdminOverview {
   pendingSubscriptionRevenue?: number;
   /** Sum of all analytics event types recorded today across all restaurants */
   todayEvents: number;
+  subscriptionDailyRate?: number;
+  subscriptionCurrency?: string;
+  subscriptionTaxInclusive?: boolean;
+  subscriptionRevenueByCurrency?: SubscriptionCurrencyTotal[];
   /** Daily rate in USD for new standard subscriptions */
   subscriptionPriceUsd: number;
   signupTrend: AdminOverviewSignupTrendItem[];

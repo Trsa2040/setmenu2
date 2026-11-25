@@ -31,10 +31,10 @@
 - [Resend connector delivery](resend-connector-delivery.md) — an added Resend connection can still fail when its key or sender-domain authorization is invalid.
 - [Legacy message table compatibility](legacy-message-table-compatibility.md) — production message tables may lack updated_at; writes must target shared columns explicitly.
 - [Language switching stability](language-switching-stability.md) — persist the locale and reload when switching; live DOM restoration races with React and can block returning to Arabic.
-- [Currency semantics](admin-currency-semantics.md) — vendor menu/package prices retain selected currency; legacy prices and billing stay USD; switching display must not rewrite stored values.
+- [Currency semantics](admin-currency-semantics.md) — menu/package prices retain their selected currency; new subscriptions default to SAR, historical USD remains unchanged.
 - [Country-city hierarchy](country-city-hierarchy.md) — every city belongs to a country; legacy cities were assigned to Saudi Arabia when the relationship was introduced.
 - [Owner deletion policy](owner-deletion-policy.md) — confirmed archiving is separate from email-gated review; never require approving an unverified registration to delete it.
-- [Vendor billing policy](vendor-billing-policy.md) — confirmed $10/day standard activation, explicit Super Admin free activation, no retroactive charges for existing sessions.
+- [Vendor billing policy](vendor-billing-policy.md) — new standard activation is 37.50 SAR/day tax-inclusive; explicit Super Admin free activation, no retroactive repricing.
 - [Advertisement expiration](advertisement-expiration.md) — end days are inclusive in Riyadh; derive expiry on every read and require new dates plus review to renew.
 - [Arabic invoice PDFs](arabic-invoice-pdf.md) — verify shaping visually; do not force RTL after jsPDF Arabic processing.
 - [Central admin priorities](admin-dashboard-priorities.md) — operational review comes before finance; preserve secondary capabilities and use Western digits/Gregorian dates.

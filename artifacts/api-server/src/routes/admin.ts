@@ -26,7 +26,7 @@ import {
 } from "@workspace/db";
 import { DAILY_SUBSCRIPTION_PRICE_USD } from "../lib/billingCron";
 import { businessDate } from "../lib/billing-calendar";
-import { BillingError, billingPricingSql, branchBilling, changeUsageSubscription, closeBillingSessions, subscriptionAutomaticSql } from "../lib/usage-billing";
+import { BillingError, billingPricingSql, branchBilling, changeUsageSubscription, closeBillingSessions, subscriptionAutomaticSql, subscriptionPlan } from "../lib/usage-billing";
 import { isLocked, recordFailure } from "../lib/loginRateLimiter";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import {
@@ -346,13 +346,13 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
   const [[revenueRow], [adRevenueRow], [pendingSubRevRow], [analyticsRow], [menuItemsCountRow]] = await Promise.all([
     db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)` })
       .from(subscriptionInvoicesTable)
-      .where(eq(subscriptionInvoicesTable.status, "paid")),
+      .where(and(eq(subscriptionInvoicesTable.status, "paid"), eq(subscriptionInvoicesTable.currency, "USD"))),
     db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(adInvoicesTable)}), 0)` })
       .from(adInvoicesTable)
       .where(eq(adInvoicesTable.status, "paid")),
     db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)` })
       .from(subscriptionInvoicesTable)
-      .where(eq(subscriptionInvoicesTable.status, "pending")),
+      .where(and(eq(subscriptionInvoicesTable.status, "pending"), eq(subscriptionInvoicesTable.currency, "USD"))),
     db.select({
       visitClicks:    sql<string>`COALESCE(SUM(${restaurantAnalyticsTable.visitClicks}), 0)`,
       callClicks:     sql<string>`COALESCE(SUM(${restaurantAnalyticsTable.callClicks}), 0)`,
@@ -432,6 +432,7 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
       .from(subscriptionInvoicesTable)
       .where(and(
         eq(subscriptionInvoicesTable.status, "paid"),
+        eq(subscriptionInvoicesTable.currency, "USD"),
         sql`${subscriptionInvoicesTable.paidAt}::date >= ${startOfMonthStr}::date`,
       )),
     // Revenue from ad invoices paid this month
@@ -486,6 +487,10 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
     totalLocationClicks: Number(analyticsRow?.locationClicks ?? 0),
     totalShareClicks: Number(analyticsRow?.shareClicks ?? 0),
     totalActiveAds: activeAdsRow?.cnt ?? 0,
+    subscriptionRevenueByCurrency: await db.select({
+      currency: subscriptionInvoicesTable.currency,
+      amount: sql<number>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)`.mapWith(Number),
+    }).from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.status, "paid")).groupBy(subscriptionInvoicesTable.currency),
     totalRevenue: Number(revenueRow?.total ?? 0) + Number(adRevenueRow?.total ?? 0),
     revenueBreakdown: {
       subscriptions: Number(revenueRow?.total ?? 0),
@@ -501,6 +506,9 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
     totalMenuItems: Number(menuItemsCountRow?.cnt ?? 0),
     todayEvents: Number(todayEventsRow?.total ?? 0),
     subscriptionPriceUsd: DAILY_SUBSCRIPTION_PRICE_USD,
+    subscriptionDailyRate: (await subscriptionPlan()).dailyRate,
+    subscriptionCurrency: (await subscriptionPlan()).currency,
+    subscriptionTaxInclusive: (await subscriptionPlan()).taxInclusive,
     expiring7DaysCount: Number(expiring7DaysRow?.cnt ?? 0),
     churnedThisMonth: Number(churnedThisMonthRow?.cnt ?? 0),
     pendingSubscriptionRevenue: Number(pendingSubRevRow?.total ?? 0),
@@ -963,7 +971,7 @@ router.get("/admin/restaurants/:restaurantId/full", requireAdmin(), async (req, 
       createdAt: branchMessagesTable.createdAt,
     }).from(branchMessagesTable).where(eq(branchMessagesTable.restaurantId, row.id)).orderBy(desc(branchMessagesTable.createdAt)).limit(20),
     db.select().from(adsTable).where(eq(adsTable.restaurantId, row.id)).orderBy(desc(adsTable.createdAt)).limit(50),
-    db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)` }).from(subscriptionInvoicesTable).where(and(eq(subscriptionInvoicesTable.restaurantId, row.id), eq(subscriptionInvoicesTable.status, "paid"))),
+    db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)` }).from(subscriptionInvoicesTable).where(and(eq(subscriptionInvoicesTable.restaurantId, row.id), eq(subscriptionInvoicesTable.status, "paid"), eq(subscriptionInvoicesTable.currency, "USD"))),
     row.ownerAccountId
       ? db.select({ cnt: count() }).from(restaurantsTable).where(and(eq(restaurantsTable.ownerAccountId, row.ownerAccountId), isNull(restaurantsTable.deletedAt)))
       : Promise.resolve([{ cnt: 0 }]),
@@ -1004,6 +1012,10 @@ router.get("/admin/restaurants/:restaurantId/full", requireAdmin(), async (req, 
     packages,
     coverImageUrl: venueImages[0]?.url ?? null,
     totalPaidRevenue: Number(paidRevenueRow?.total ?? 0),
+    paidRevenueByCurrency: await db.select({ currency: subscriptionInvoicesTable.currency,
+      amount: sql<number>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)`.mapWith(Number) })
+      .from(subscriptionInvoicesTable).where(and(eq(subscriptionInvoicesTable.restaurantId, row.id), eq(subscriptionInvoicesTable.status, "paid")))
+      .groupBy(subscriptionInvoicesTable.currency),
     siblingRestaurantsCount: Number(siblingCountRows[0]?.cnt ?? 0),
     dailyAnalytics: dailyAnalyticsRows.map((d) => ({
       day: String(d.day),
@@ -1745,7 +1757,7 @@ router.patch("/admin/restaurants/:restaurantId/subscription", requireAdmin(["sup
     const message = subscriptionStatus !== "active"
       ? `تم إيقاف اشتراك «${branch.name}» بتاريخ ${businessDate()}. أي مبالغ مستحقة من الاستخدام السابق تبقى محفوظة.`
       : pricingKind === "free" ? `تم تفعيل الاشتراك المجاني لمنشأة «${branch.name}». لا تُفرض رسوم على أيام هذا الاشتراك.`
-        : `تم تفعيل اشتراك «${branch.name}» بسعر ${DAILY_SUBSCRIPTION_PRICE_USD} USD لكل يوم استخدام. تصدر الفاتورة في أول الشهر التالي.`;
+        : `تم تفعيل اشتراك «${branch.name}» بسعر ${(await subscriptionPlan()).dailyRate} ${(await subscriptionPlan()).currency} لكل يوم استخدام، شامل الضريبة. تصدر الفاتورة في أول الشهر التالي.`;
     await db.execute(sql`INSERT INTO ${branchMessagesTable} (restaurant_id, subject, body, is_read)
       VALUES (${restaurantId}, ${subject}, ${message}, false)`)
       .catch(error => req.log.error({ err: error, restaurantId }, "Could not send subscription change notice"));
@@ -2103,7 +2115,8 @@ router.patch("/admin/invoices/:invoiceType/:invoiceId/discount", requireAdmin(["
   const { method, value } = body.data;
   const table = invoiceType === "subscription" ? subscriptionInvoicesTable : adInvoicesTable;
   const result = await db.transaction(async (tx) => {
-    const [invoice] = await tx.select({ amount: table.amount, status: table.status, discount: table.discount })
+    const [invoice] = await tx.select({ amount: table.amount, status: table.status, discount: table.discount,
+      currency: invoiceType === "subscription" ? subscriptionInvoicesTable.currency : sql<string>`'USD'` })
       .from(table).where(eq(table.id, invoiceId)).for("update");
     if (!invoice) return { status: 404 as const, code: "INVOICE_NOT_FOUND" };
     if (invoice.status !== "pending") return { status: 409 as const, code: "INVOICE_NOT_PENDING" };
@@ -2114,7 +2127,7 @@ router.patch("/admin/invoices/:invoiceType/:invoiceId/discount", requireAdmin(["
     await logAudit(req, method === "remove" ? "remove_invoice_discount" : "set_invoice_discount", {
       targetType: `${invoiceType}_invoice`, targetId: invoiceId,
       targetName: `SM-${invoiceType === "ad" ? "AD" : "SUB"}-${String(invoiceId).padStart(6, "0")}`,
-      details: JSON.stringify({ previous: invoice.discount, current: discount, amount, currency: "USD" }),
+      details: JSON.stringify({ previous: invoice.discount, current: discount, amount, currency: invoice.currency }),
     }, tx);
     return { status: 200 as const, amount, discount };
   });
@@ -2228,6 +2241,8 @@ router.delete("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_ad
 router.get("/admin/statistics/monthly", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
   const statsRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   if (!allowRequest(ipKey("admin_statistics_monthly", statsRlIp), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const currency = req.query.currency ?? (await subscriptionPlan()).currency;
+  if (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) { res.status(400).json({ error: "Invalid currency" }); return; }
   const rawYear = req.query.year ? parseInt(String(req.query.year), 10) : null;
   if (rawYear !== null && (!Number.isFinite(rawYear) || rawYear < 2000 || rawYear > 2100)) {
     res.status(400).json({ error: "year يجب أن يكون سنة ميلادية صحيحة بين 2000 و2100" }); return;
@@ -2259,7 +2274,7 @@ router.get("/admin/statistics/monthly", requireAdmin(["super_admin", "finance_ma
       revenue: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)`,
     })
     .from(subscriptionInvoicesTable)
-    .where(and(eq(subscriptionInvoicesTable.status, "paid"), subInvFilter))
+    .where(and(eq(subscriptionInvoicesTable.status, "paid"), eq(subscriptionInvoicesTable.currency, currency), subInvFilter))
     .groupBy(sql`DATE_TRUNC('month', ${subscriptionInvoicesTable.paidAt})`)
     .orderBy(sql`DATE_TRUNC('month', ${subscriptionInvoicesTable.paidAt})`),
 
@@ -2283,7 +2298,7 @@ router.get("/admin/statistics/monthly", requireAdmin(["super_admin", "finance_ma
     if (ent) { ent.subscriptionRevenue += Number(r.revenue); }
     else { monthMap.set(r.month, { month: r.month, signups: 0, subscriptionRevenue: Number(r.revenue), adRevenue: 0 }); }
   }
-  for (const r of adRevenueRows) {
+  for (const r of currency === "USD" ? adRevenueRows : []) {
     const ent = monthMap.get(r.month);
     if (ent) { ent.adRevenue += Number(r.revenue); }
     else { monthMap.set(r.month, { month: r.month, signups: 0, subscriptionRevenue: 0, adRevenue: Number(r.revenue) }); }
@@ -2309,7 +2324,7 @@ router.get("/admin/statistics/monthly", requireAdmin(["super_admin", "finance_ma
     ...m,
     revenue: m.subscriptionRevenue + m.adRevenue,
   })).sort((a, b) => a.month.localeCompare(b.month));
-  res.json({ months });
+  res.json({ currency, months });
 });
 
 router.get("/admin/export/owners", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
@@ -2329,7 +2344,12 @@ router.get("/admin/export/owners", requireAdmin(["super_admin"]), async (req, re
         FROM ${subscriptionInvoicesTable}
         INNER JOIN ${restaurantsTable} ON ${restaurantsTable.id} = ${subscriptionInvoicesTable.restaurantId}
         WHERE ${restaurantsTable.ownerAccountId} = ${ownerAccountsTable.id} AND ${subscriptionInvoicesTable.status} = 'paid'
-      ), 0)`,
+        AND ${subscriptionInvoicesTable.currency} = 'USD'
+      ), 0)`.mapWith(Number),
+      subscriptionRevenueSar: sql<string>`COALESCE((SELECT SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)})
+        FROM ${subscriptionInvoicesTable} INNER JOIN ${restaurantsTable} ON ${restaurantsTable.id} = ${subscriptionInvoicesTable.restaurantId}
+        WHERE ${restaurantsTable.ownerAccountId} = ${ownerAccountsTable.id} AND ${subscriptionInvoicesTable.status} = 'paid'
+        AND ${subscriptionInvoicesTable.currency} = 'SAR'), 0)`.mapWith(Number),
       createdAt: ownerAccountsTable.createdAt,
     })
     .from(ownerAccountsTable)
@@ -2337,10 +2357,10 @@ router.get("/admin/export/owners", requireAdmin(["super_admin"]), async (req, re
     .groupBy(ownerAccountsTable.id)
     .orderBy(desc(ownerAccountsTable.id))
     .limit(10_000);
-  const headers = ["id", "name", "email", "phone", "isActive", "restaurantCount", "totalRevenuePaid", "createdAt", "commercialRegNumber"] as const;
+  const headers = ["id", "name", "email", "phone", "isActive", "restaurantCount", "totalRevenuePaid", "createdAt", "commercialRegNumber", "subscriptionRevenueSar"] as const;
   sendAdminCsv(res, "owners", adminCsv(headers, rows, {
     identifiers: ["phone", "commercialRegNumber"],
-    numeric: ["totalRevenuePaid"],
+    numeric: ["totalRevenuePaid", "subscriptionRevenueSar"],
     verbatim: ["email"],
   }));
 });
@@ -2384,6 +2404,7 @@ router.get("/admin/export/invoices", requireAdmin(["super_admin", "finance_manag
       ownerName: ownerAccountsTable.name,
       ownerEmail: ownerAccountsTable.email,
       amount: effectiveInvoiceAmount(subscriptionInvoicesTable),
+      currency: subscriptionInvoicesTable.currency,
       discount: subscriptionInvoicesTable.discount,
       status: subscriptionInvoicesTable.status,
       dueDate: subscriptionInvoicesTable.dueDate,
@@ -2431,7 +2452,7 @@ router.get("/admin/export/invoices", requireAdmin(["super_admin", "finance_manag
   sendAdminCsv(res, "invoices", adminCsv(headers, rows.map((row) => ({
     ...row,
     invoiceNumber: `SM-${row.type === "subscription" ? "SUB" : "AD"}-${String(row.id).padStart(6, "0")}`,
-    currency: "USD",
+    currency: "currency" in row ? row.currency : "USD",
     subtotal: row.discount?.subtotal ?? row.amount,
     discountMethod: row.discount?.method,
     discountValue: row.discount?.value,

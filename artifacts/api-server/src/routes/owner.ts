@@ -30,7 +30,7 @@ import { latestProfileReview, formatProfileReview, type ProfileReviewRow } from 
 import { validateRegulatoryDocument } from "../lib/regulatoryDocuments";
 import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
 import { BillingError, closeBillingSessions, updateUsageSubscription } from "../lib/usage-billing";
-import { businessDate, DAILY_RATE_USD } from "../lib/billing-calendar";
+import { businessDate } from "../lib/billing-calendar";
 import { ownerAdStatusAt, ownerAdStatusSql, withOwnerAdStatus } from "../lib/ad-schedule";
 import { invoiceNote } from "../lib/invoice-language";
 import { effectiveInvoiceAmount, invoiceAmount } from "../lib/invoice-discounts";
@@ -1662,17 +1662,17 @@ router.patch("/owner/branches/:branchId/subscription", ownerSessionOnly, async (
     return;
   }
   if (!req.session.ownerAccountId) { res.status(403).json({ error: "Owner session required" }); return; }
-  if (["pricingKind", "free", "dailyRateUsd"].some(key => Object.hasOwn(req.body, key))) {
+  if (["pricingKind", "free", "dailyRateUsd", "dailyRate", "currency", "taxInclusive"].some(key => Object.hasOwn(req.body, key))) {
     res.status(403).json({ error: "التفعيل المجاني متاح للإدارة العليا فقط / Free activation requires Super Admin" }); return;
   }
-  if (body.data.action === "extend" && body.data.acceptedDailyRateUsd !== DAILY_RATE_USD) {
-    res.status(409).json({ error: "راجع سعر التفعيل الحالي وأعد التأكيد / Confirm the current standard rate before activation", code: "RATE_CONFIRMATION_REQUIRED" }); return;
+  if (body.data.action === "extend" && (body.data.acceptedDailyRate === undefined || !body.data.acceptedCurrency)) {
+    res.status(409).json({ error: "Confirm the current rate and currency", code: "RATE_CONFIRMATION_REQUIRED" }); return;
   }
   try {
     const updated = await updateUsageSubscription(branchId, req.session.ownerAccountId, body.data.action, body.data.billingMode, body.data.days,
       (tx, branch, details) => logAudit(req, body.data.action === "extend" ? "owner_subscription_extend_request" : "owner_subscription_stop", {
         targetType: "restaurant", targetId: branchId, targetName: branch.name, details,
-      }, tx));
+      }, tx), body.data.acceptedDailyRate, body.data.acceptedCurrency);
     res.json({
       id: updated.id, name: updated.name, kind: updated.kind, cityId: updated.cityId,
       approvalStatus: updated.approvalStatus, subscriptionStatus: updated.subscriptionStatus,
@@ -2389,7 +2389,8 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
       periodEnd: periodByInvoice.get(i.id)?.periodEnd ?? null,
       usageDays: periodByInvoice.get(i.id)?.usageDays ?? null,
       dailyRateUsd: periodByInvoice.get(i.id)?.dailyRateUsd ?? null,
-      currency: "USD",
+      dailyRate: periodByInvoice.get(i.id)?.dailyRate ?? periodByInvoice.get(i.id)?.dailyRateUsd ?? null,
+      currency: i.currency, taxInclusive: i.taxInclusive,
     })),
     ...adInvs.map((i) => ({
       id: i.id,

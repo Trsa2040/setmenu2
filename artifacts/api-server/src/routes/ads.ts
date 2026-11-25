@@ -738,6 +738,8 @@ router.get("/admin/subscription-invoices", requireAdmin(["super_admin", "finance
         id: subscriptionInvoicesTable.id,
         restaurantId: subscriptionInvoicesTable.restaurantId,
         amount: effectiveInvoiceAmount(subscriptionInvoicesTable),
+        currency: subscriptionInvoicesTable.currency,
+        taxInclusive: subscriptionInvoicesTable.taxInclusive,
         discount: subscriptionInvoicesTable.discount,
         period: monthlyBillingInvoicesTable,
         status: subscriptionInvoicesTable.status,
@@ -768,6 +770,8 @@ router.get("/admin/subscription-invoices", requireAdmin(["super_admin", "finance
   res.json(ListSubscriptionInvoicesResponse.parse(rows.map((r) => ({
     ...r,
     ...(r.period ?? {}),
+    dailyRate: r.period?.dailyRate ?? r.period?.dailyRateUsd ?? undefined,
+    currency: r.currency,
     id: r.id,
     discount: r.discount ?? undefined,
     ownerName: r.ownerName ?? null,

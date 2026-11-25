@@ -2790,7 +2790,18 @@ export const GetOwnerBranchBillingResponse = zod.object({
   mode: zod.enum(["monthly_auto", "custom_days"]),
   customDays: zod.number().nullable(),
   dailyRateUsd: zod.number().describe("Rate for a new standard activation."),
-  currency: zod.enum(["USD"]),
+  currency: zod.string(),
+  dailyRate: zod.number().optional(),
+  taxInclusive: zod.boolean().optional(),
+  currentMonthCurrency: zod.string().optional(),
+  currentMonthAmounts: zod
+    .array(
+      zod.object({
+        currency: zod.string(),
+        amount: zod.number(),
+      }),
+    )
+    .optional(),
   nextInvoiceOn: zod.coerce
     .date()
     .nullable()
@@ -2810,6 +2821,9 @@ export const GetOwnerBranchBillingResponse = zod.object({
       endsOn: zod.coerce.date().nullable(),
       daysUsed: zod.number(),
       dailyRateUsd: zod.number(),
+      dailyRate: zod.number().optional(),
+      currency: zod.string().optional(),
+      taxInclusive: zod.boolean().optional(),
     })
     .nullable(),
 });
@@ -2834,7 +2848,18 @@ export const UpdateOwnerBranchBillingResponse = zod.object({
   mode: zod.enum(["monthly_auto", "custom_days"]),
   customDays: zod.number().nullable(),
   dailyRateUsd: zod.number().describe("Rate for a new standard activation."),
-  currency: zod.enum(["USD"]),
+  currency: zod.string(),
+  dailyRate: zod.number().optional(),
+  taxInclusive: zod.boolean().optional(),
+  currentMonthCurrency: zod.string().optional(),
+  currentMonthAmounts: zod
+    .array(
+      zod.object({
+        currency: zod.string(),
+        amount: zod.number(),
+      }),
+    )
+    .optional(),
   nextInvoiceOn: zod.coerce
     .date()
     .nullable()
@@ -2854,6 +2879,9 @@ export const UpdateOwnerBranchBillingResponse = zod.object({
       endsOn: zod.coerce.date().nullable(),
       daysUsed: zod.number(),
       dailyRateUsd: zod.number(),
+      dailyRate: zod.number().optional(),
+      currency: zod.string().optional(),
+      taxInclusive: zod.boolean().optional(),
     })
     .nullable(),
 });
@@ -2875,12 +2903,9 @@ export const UpdateOwnBranchSubscriptionBody = zod.object({
     .max(updateOwnBranchSubscriptionBodyDaysMax)
     .optional(),
   billingMode: zod.enum(["monthly_auto", "custom_days"]).optional(),
-  acceptedDailyRateUsd: zod
-    .number()
-    .optional()
-    .describe(
-      "The displayed standard rate, confirmed by the owner. Required for activation.",
-    ),
+  acceptedDailyRateUsd: zod.number().optional(),
+  acceptedDailyRate: zod.number().optional(),
+  acceptedCurrency: zod.string().optional(),
 });
 
 export const updateOwnBranchSubscriptionResponseCityEnMax = 100;
@@ -3555,10 +3580,18 @@ export const DeleteAdInvoiceResponse = zod.object({
 /**
  * @summary Monthly signups and revenue — rolling 12 months by default, or a specific calendar year
  */
+export const getAdminMonthlyStatisticsQueryCurrencyDefault = `SAR`;
+export const getAdminMonthlyStatisticsQueryCurrencyRegExp = new RegExp(
+  "^[A-Z]{3}$",
+);
 export const getAdminMonthlyStatisticsQueryYearMin = 2000;
 export const getAdminMonthlyStatisticsQueryYearMax = 2100;
 
 export const GetAdminMonthlyStatisticsQueryParams = zod.object({
+  currency: zod.coerce
+    .string()
+    .regex(getAdminMonthlyStatisticsQueryCurrencyRegExp)
+    .default(getAdminMonthlyStatisticsQueryCurrencyDefault),
   year: zod.coerce
     .number()
     .min(getAdminMonthlyStatisticsQueryYearMin)
@@ -3570,6 +3603,7 @@ export const GetAdminMonthlyStatisticsQueryParams = zod.object({
 });
 
 export const GetAdminMonthlyStatisticsResponse = zod.object({
+  currency: zod.string().optional(),
   months: zod.array(
     zod.object({
       month: zod.string().describe("YYYY-MM"),
@@ -3637,6 +3671,9 @@ export const ListSubscriptionInvoicesResponseItem = zod.object({
       total: zod.number(),
     })
     .optional(),
+  currency: zod.string().optional(),
+  taxInclusive: zod.boolean().optional(),
+  dailyRate: zod.number().optional(),
   issueDate: zod.coerce.date().optional(),
   periodStart: zod.coerce.date().optional(),
   periodEnd: zod.coerce.date().optional(),
@@ -3732,6 +3769,9 @@ export const UpdateSubscriptionInvoiceResponse = zod.object({
       total: zod.number(),
     })
     .optional(),
+  currency: zod.string().optional(),
+  taxInclusive: zod.boolean().optional(),
+  dailyRate: zod.number().optional(),
   issueDate: zod.coerce.date().optional(),
   periodStart: zod.coerce.date().optional(),
   periodEnd: zod.coerce.date().optional(),
@@ -4202,6 +4242,17 @@ export const GetAdminOverviewResponse = zod.object({
     .describe(
       "Sum of all analytics event types recorded today across all restaurants",
     ),
+  subscriptionDailyRate: zod.number().optional(),
+  subscriptionCurrency: zod.string().optional(),
+  subscriptionTaxInclusive: zod.boolean().optional(),
+  subscriptionRevenueByCurrency: zod
+    .array(
+      zod.object({
+        currency: zod.string(),
+        amount: zod.number(),
+      }),
+    )
+    .optional(),
   subscriptionPriceUsd: zod
     .number()
     .default(getAdminOverviewResponseSubscriptionPriceUsdDefault)
@@ -4636,6 +4687,14 @@ export const AdminUpdateRestaurantProfileResponse = zod.object({
     .describe(
       "Total USD collected from paid subscription invoices for this restaurant",
     ),
+  paidRevenueByCurrency: zod
+    .array(
+      zod.object({
+        currency: zod.string(),
+        amount: zod.number(),
+      }),
+    )
+    .optional(),
   siblingRestaurantsCount: zod
     .number()
     .default(adminUpdateRestaurantProfileResponseSiblingRestaurantsCountDefault)
@@ -4959,6 +5018,14 @@ export const GetAdminRestaurantFullResponse = zod.object({
     .describe(
       "Total USD collected from paid subscription invoices for this restaurant",
     ),
+  paidRevenueByCurrency: zod
+    .array(
+      zod.object({
+        currency: zod.string(),
+        amount: zod.number(),
+      }),
+    )
+    .optional(),
   siblingRestaurantsCount: zod
     .number()
     .default(getAdminRestaurantFullResponseSiblingRestaurantsCountDefault)
@@ -5946,7 +6013,9 @@ export const ListOwnerInvoicesResponseItem = zod.object({
   periodEnd: zod.coerce.date().nullish(),
   usageDays: zod.number().nullish(),
   dailyRateUsd: zod.number().nullish(),
-  currency: zod.enum(["USD"]).optional(),
+  currency: zod.string().optional(),
+  dailyRate: zod.number().nullish(),
+  taxInclusive: zod.boolean().optional(),
 });
 export const ListOwnerInvoicesResponse = zod.array(
   ListOwnerInvoicesResponseItem,
@@ -6117,7 +6186,18 @@ export const GetAdminBranchBillingResponse = zod.object({
   mode: zod.enum(["monthly_auto", "custom_days"]),
   customDays: zod.number().nullable(),
   dailyRateUsd: zod.number().describe("Rate for a new standard activation."),
-  currency: zod.enum(["USD"]),
+  currency: zod.string(),
+  dailyRate: zod.number().optional(),
+  taxInclusive: zod.boolean().optional(),
+  currentMonthCurrency: zod.string().optional(),
+  currentMonthAmounts: zod
+    .array(
+      zod.object({
+        currency: zod.string(),
+        amount: zod.number(),
+      }),
+    )
+    .optional(),
   nextInvoiceOn: zod.coerce
     .date()
     .nullable()
@@ -6137,6 +6217,9 @@ export const GetAdminBranchBillingResponse = zod.object({
       endsOn: zod.coerce.date().nullable(),
       daysUsed: zod.number(),
       dailyRateUsd: zod.number(),
+      dailyRate: zod.number().optional(),
+      currency: zod.string().optional(),
+      taxInclusive: zod.boolean().optional(),
     })
     .nullable(),
 });

@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { billingSessionsTable, branchBillingPreferencesTable, db, monthlyBillingInvoicesTable, pool, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
+import { billingSessionsTable, branchBillingPreferencesTable, db, monthlyBillingInvoicesTable, pool, restaurantsTable, subscriptionInvoicesTable, subscriptionPlanTable } from "@workspace/db";
 import { billingAsset } from "./billing-assets";
 import { addDays, businessDate, DAILY_RATE_USD, monthEnd, monthStart, nextMonth, usageForPeriod } from "./billing-calendar";
 import { subscriptionRequirementsError } from "./subscriptionRequirements";
@@ -12,8 +12,13 @@ type BillingSession = typeof billingSessionsTable.$inferSelect;
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const priced = (sessions: BillingSession[]) => sessions.map(session => ({
   ...session,
-  dailyRateUsd: session.pricingKind === "standard" ? session.dailyRateUsd : 0,
+  dailyRateUsd: session.pricingKind === "standard" ? session.dailyRate ?? session.dailyRateUsd : 0,
 }));
+export async function subscriptionPlan() {
+  const [plan] = await db.select().from(subscriptionPlanTable).where(eq(subscriptionPlanTable.id, 1));
+  if (!plan) throw new BillingError(503, "Subscription billing settings are unavailable");
+  return plan;
+}
 const runningOn = (session: BillingSession, day: string) =>
   !session.stoppedOn && session.startsOn <= day && (!session.plannedEndsOn || session.plannedEndsOn >= day);
 
@@ -46,6 +51,7 @@ export async function ensureBillingSchema(): Promise<void> {
 }
 
 export async function branchBilling(branchId: number, today = businessDate()) {
+  const plan = await subscriptionPlan();
   const [preferences] = await db.select().from(branchBillingPreferencesTable).where(eq(branchBillingPreferencesTable.branchId, branchId));
   const sessions = await db.select().from(billingSessionsTable).where(eq(billingSessionsTable.branchId, branchId)).orderBy(asc(billingSessionsTable.id));
   const [branch] = await db.select({ status: restaurantsTable.subscriptionStatus, endsOn: restaurantsTable.subscriptionEndsAt })
@@ -53,7 +59,12 @@ export async function branchBilling(branchId: number, today = businessDate()) {
   const eligible = branch?.status === "active" && branch.endsOn >= today;
   const active = eligible ? sessions.filter(s => runningOn(s, today)).at(-1) : undefined;
   const normalized = priced(sessions);
-  const usage = usageForPeriod(normalized, monthStart(today), today);
+  const currency = active?.currency ?? plan.currency;
+  const usage = usageForPeriod(normalized, monthStart(today), today, currency);
+  const allUsage = usageForPeriod(normalized, monthStart(today), today);
+  const currentMonthAmounts = [...new Set(normalized.map(s => s.currency))].map(currency => ({
+    currency, amount: usageForPeriod(normalized, monthStart(today), today, currency).amount,
+  })).filter(total => total.amount > 0);
   const upcomingMonth = nextMonth(today);
   const forecast = usageForPeriod(normalized, monthStart(today), monthEnd(today));
   const currentPricingKind = eligible ? active?.pricingKind ?? "legacy" : null;
@@ -62,12 +73,15 @@ export async function branchBilling(branchId: number, today = businessDate()) {
       ? nextMonth(upcomingMonth) : null;
   return {
     branchId, mode: preferences?.mode ?? "monthly_auto", customDays: preferences?.customDays ?? null,
-    dailyRateUsd: DAILY_RATE_USD, currency: "USD" as const, nextInvoiceOn,
-    currentPricingKind, currentMonthDays: usage.days, currentMonthBillableDays: usage.billableDays, currentMonthAmount: usage.amount,
+    dailyRateUsd: DAILY_RATE_USD, dailyRate: plan.dailyRate, currency: plan.currency, taxInclusive: plan.taxInclusive, nextInvoiceOn,
+    currentMonthCurrency: currency, currentMonthAmounts,
+    currentPricingKind, currentMonthDays: allUsage.days, currentMonthBillableDays: allUsage.billableDays, currentMonthAmount: usage.amount,
     currentEndsOn: eligible ? (active ? active.plannedEndsOn : branch.endsOn) : null,
     activeSession: active ? {
       id: active.id, mode: active.mode, startsOn: active.startsOn, endsOn: active.plannedEndsOn,
       dailyRateUsd: active.pricingKind === "standard" ? active.dailyRateUsd : 0,
+      dailyRate: active.pricingKind === "standard" ? active.dailyRate ?? active.dailyRateUsd : 0,
+      currency: active.currency, taxInclusive: active.taxInclusive,
       daysUsed: usageForPeriod([active], active.startsOn, today).days,
     } : null,
   };
@@ -90,12 +104,14 @@ type SubscriptionChange = {
   requestedDays?: number;
   requestedEndsOn?: string;
   pricing?: PricingKind;
+  acceptedDailyRate?: number;
+  acceptedCurrency?: string;
   today?: string;
   audit?: (tx: Transaction, branch: typeof restaurantsTable.$inferSelect, details: string) => Promise<void>;
 };
 
 export async function changeUsageSubscription({
-  branchId, actor, action, requestedMode, requestedDays, requestedEndsOn, pricing = "standard", today = businessDate(), audit,
+  branchId, actor, action, requestedMode, requestedDays, requestedEndsOn, pricing = "standard", today = businessDate(), audit, acceptedDailyRate, acceptedCurrency,
 }: SubscriptionChange) {
   const isOwner = "ownerId" in actor;
   if (pricing === "free" && (isOwner || actor.adminRole !== "super_admin")) {
@@ -106,6 +122,11 @@ export async function changeUsageSubscription({
     if (isOwner && (!branch || branch.deletedAt || branch.ownerAccountId !== actor.ownerId)) throw new BillingError(403, "لا تملك صلاحية إدارة هذا الفرع");
     if (!branch || branch.deletedAt) throw new BillingError(404, "الفرع غير موجود");
     if (action === "extend") {
+      const [plan] = await tx.select().from(subscriptionPlanTable).where(eq(subscriptionPlanTable.id, 1)).for("share");
+      if (!plan) throw new BillingError(503, "Subscription billing settings are unavailable");
+      if (isOwner && acceptedDailyRate !== undefined && (acceptedDailyRate !== plan.dailyRate || acceptedCurrency !== plan.currency)) {
+        throw new BillingError(409, "راجع السعر والعملة وأعد التأكيد / Review the current rate and currency before activation");
+      }
       if (branch.approvalStatus !== "approved") throw new BillingError(409, "لا يمكن تفعيل الاشتراك قبل الموافقة على المنشأة");
       const isActive = branch.subscriptionStatus === "active" && branch.subscriptionEndsAt >= today;
       const open = await tx.select().from(billingSessionsTable).where(and(eq(billingSessionsTable.branchId, branchId), isNull(billingSessionsTable.stoppedOn)))
@@ -131,8 +152,10 @@ export async function changeUsageSubscription({
         });
       }
       const plannedEndsOn = mode === "custom_days" ? addDays(today, days! - 1) : null;
-      const dailyRateUsd = pricing === "standard" ? DAILY_RATE_USD : 0;
-      await tx.insert(billingSessionsTable).values({ branchId, mode, startsOn: today, plannedEndsOn, dailyRateUsd, pricingKind: pricing });
+      const dailyRate = pricing === "standard" ? plan.dailyRate : 0;
+      const dailyRateUsd = 0; // Deprecated legacy field; SAR is never represented as a USD rate.
+      await tx.insert(billingSessionsTable).values({ branchId, mode, startsOn: today, plannedEndsOn, dailyRateUsd, dailyRate,
+        currency: plan.currency, taxInclusive: plan.taxInclusive, pricingKind: pricing });
       if (isOwner) await tx.insert(branchBillingPreferencesTable).values({ branchId, mode, customDays: mode === "custom_days" ? days : null })
         .onConflictDoUpdate({ target: branchBillingPreferencesTable.branchId, set: { mode, customDays: mode === "custom_days" ? days : null, updatedAt: new Date() } });
       const [updated] = await tx.update(restaurantsTable).set({
@@ -141,7 +164,7 @@ export async function changeUsageSubscription({
         subscriptionEndsAt: plannedEndsOn ?? monthEnd(nextMonth(today)),
         updatedAt: new Date(),
       }).where(eq(restaurantsTable.id, branchId)).returning();
-      await audit?.(tx, updated, JSON.stringify({ pricing, dailyRateUsd, mode, startsOn: today, endsOn: plannedEndsOn }));
+      await audit?.(tx, updated, JSON.stringify({ pricing, dailyRate, currency: plan.currency, taxInclusive: plan.taxInclusive, mode, startsOn: today, endsOn: plannedEndsOn }));
       return updated;
     }
     const sessions = await closeBillingSessions(tx, branchId, today);
@@ -156,8 +179,8 @@ export async function changeUsageSubscription({
   });
 }
 
-export function updateUsageSubscription(branchId: number, ownerId: number, action: "extend" | "stop", requestedMode?: string, requestedDays?: number, audit?: SubscriptionChange["audit"]) {
-  return changeUsageSubscription({ branchId, actor: { ownerId }, action, requestedMode, requestedDays, audit });
+export function updateUsageSubscription(branchId: number, ownerId: number, action: "extend" | "stop", requestedMode?: string, requestedDays?: number, audit?: SubscriptionChange["audit"], acceptedDailyRate?: number, acceptedCurrency?: string) {
+  return changeUsageSubscription({ branchId, actor: { ownerId }, action, requestedMode, requestedDays, audit, acceptedDailyRate, acceptedCurrency });
 }
 
 /** Reentrant catch-up: lock per branch and insert invoice+period in one transaction. */
@@ -192,22 +215,26 @@ export async function settleUsageBilling(today = businessDate(), onlyBranchIds?:
       if (!firstPaid) return;
       const currentMonth = monthStart(today);
       for (let from = monthStart(firstPaid.startsOn); from < currentMonth; from = nextMonth(from)) {
+       for (const currency of new Set(chargeableSessions.filter(s => s.dailyRateUsd > 0).map(s => s.currency))) {
         const [issued] = await tx.select({ id: monthlyBillingInvoicesTable.invoiceId }).from(monthlyBillingInvoicesTable)
-          .where(and(eq(monthlyBillingInvoicesTable.branchId, branchId), eq(monthlyBillingInvoicesTable.periodStart, from)));
+          .where(and(eq(monthlyBillingInvoicesTable.branchId, branchId), eq(monthlyBillingInvoicesTable.periodStart, from), eq(monthlyBillingInvoicesTable.currency, currency)));
         if (issued) continue;
         const until = monthEnd(from);
-        const usage = usageForPeriod(chargeableSessions, from, until);
+        const usage = usageForPeriod(chargeableSessions, from, until, currency);
         if (usage.billableDays === 0) continue;
         const issueDate = nextMonth(from);
         const rate = usage.amount / usage.billableDays; // One immutable standard price per billed day under the current policy.
         const [invoice] = await tx.insert(subscriptionInvoicesTable).values({
-          restaurantId: branchId, amount: usage.amount, dueDate: issueDate, status: "pending",
-          notes: `فوترة الاستخدام الفعلي للشهر السابق | الفترة: ${from} — ${until} | الأيام: ${usage.billableDays} | السعر اليومي: ${rate} USD | الإصدار: ${issueDate}`,
+          restaurantId: branchId, amount: usage.amount, currency,
+          taxInclusive: sessions.filter(s => s.currency === currency && s.pricingKind === "standard").every(s => s.taxInclusive),
+          dueDate: issueDate, status: "pending",
+          notes: `فوترة الاستخدام الفعلي للشهر السابق | الفترة: ${from} — ${until} | الأيام: ${usage.billableDays} | السعر اليومي: ${rate} ${currency} | الإصدار: ${issueDate}`,
         }).returning({ id: subscriptionInvoicesTable.id });
         await tx.insert(monthlyBillingInvoicesTable).values({
           invoiceId: invoice.id, branchId, periodStart: from, periodEnd: until, issueDate,
-          usageDays: usage.billableDays, dailyRateUsd: rate,
+          usageDays: usage.billableDays, dailyRateUsd: currency === "USD" ? Math.round(rate) : 0, dailyRate: rate, currency,
         });
+       }
       }
     });
   }

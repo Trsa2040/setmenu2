@@ -29,3 +29,36 @@ CREATE TABLE IF NOT EXISTS set_menu_monthly_billing_invoices (
   daily_rate_usd integer NOT NULL,
   CONSTRAINT uq_monthly_billing_branch_period UNIQUE(branch_id, period_start)
 );
+-- Legacy monetary values keep USD and their exact amount; defaults apply only after backfill.
+ALTER TABLE set_menu_subscription_invoices ALTER COLUMN amount TYPE numeric(14,2);
+ALTER TABLE set_menu_subscription_invoices ADD COLUMN IF NOT EXISTS currency text;
+ALTER TABLE set_menu_subscription_invoices ADD COLUMN IF NOT EXISTS tax_inclusive boolean;
+UPDATE set_menu_subscription_invoices SET currency = 'USD', tax_inclusive = false WHERE currency IS NULL;
+ALTER TABLE set_menu_subscription_invoices ALTER COLUMN currency SET DEFAULT 'SAR';
+ALTER TABLE set_menu_subscription_invoices ALTER COLUMN currency SET NOT NULL;
+ALTER TABLE set_menu_subscription_invoices ALTER COLUMN tax_inclusive SET DEFAULT true;
+ALTER TABLE set_menu_subscription_invoices ALTER COLUMN tax_inclusive SET NOT NULL;
+ALTER TABLE set_menu_billing_sessions ADD COLUMN IF NOT EXISTS currency text;
+ALTER TABLE set_menu_billing_sessions ADD COLUMN IF NOT EXISTS daily_rate numeric(14,2);
+ALTER TABLE set_menu_billing_sessions ADD COLUMN IF NOT EXISTS tax_inclusive boolean;
+UPDATE set_menu_billing_sessions SET currency = 'USD', daily_rate = daily_rate_usd, tax_inclusive = false WHERE currency IS NULL;
+ALTER TABLE set_menu_billing_sessions ALTER COLUMN currency SET DEFAULT 'SAR';
+ALTER TABLE set_menu_billing_sessions ALTER COLUMN currency SET NOT NULL;
+ALTER TABLE set_menu_billing_sessions ALTER COLUMN tax_inclusive SET DEFAULT true;
+ALTER TABLE set_menu_billing_sessions ALTER COLUMN tax_inclusive SET NOT NULL;
+ALTER TABLE set_menu_monthly_billing_invoices ADD COLUMN IF NOT EXISTS currency text;
+ALTER TABLE set_menu_monthly_billing_invoices ADD COLUMN IF NOT EXISTS daily_rate numeric(14,2);
+UPDATE set_menu_monthly_billing_invoices SET currency = 'USD', daily_rate = daily_rate_usd WHERE currency IS NULL;
+ALTER TABLE set_menu_monthly_billing_invoices ALTER COLUMN currency SET DEFAULT 'SAR';
+ALTER TABLE set_menu_monthly_billing_invoices ALTER COLUMN currency SET NOT NULL;
+ALTER TABLE set_menu_monthly_billing_invoices DROP CONSTRAINT IF EXISTS uq_monthly_billing_branch_period;
+DROP INDEX IF EXISTS uq_monthly_billing_branch_period;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_monthly_billing_branch_period_currency
+  ON set_menu_monthly_billing_invoices(branch_id, period_start, currency);
+CREATE TABLE IF NOT EXISTS set_menu_subscription_plan (
+  id integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  currency text NOT NULL DEFAULT 'SAR' CHECK (currency ~ '^[A-Z]{3}$'),
+  daily_rate numeric(14,2) NOT NULL DEFAULT 37.50 CHECK (daily_rate >= 0),
+  tax_inclusive boolean NOT NULL DEFAULT true
+);
+INSERT INTO set_menu_subscription_plan (id) VALUES (1) ON CONFLICT DO NOTHING;

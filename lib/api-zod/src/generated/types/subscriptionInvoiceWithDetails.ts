@@ -19,6 +19,9 @@ export interface SubscriptionInvoiceWithDetails {
   ownerPhone?: string | null;
   amount: number;
   discount?: InvoiceDiscount;
+  currency?: string;
+  taxInclusive?: boolean;
+  dailyRate?: number;
   issueDate?: Date;
   periodStart?: Date;
   periodEnd?: Date;

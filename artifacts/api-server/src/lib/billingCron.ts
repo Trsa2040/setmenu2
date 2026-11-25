@@ -5,7 +5,7 @@ import { logger } from "./logger";
 import { settleUsageBilling } from "./usage-billing";
 import { businessDate, DAILY_RATE_USD, nextMonth } from "./billing-calendar";
 
-/** Authoritative subscription price per calendar day in USD. */
+/** Deprecated compatibility value for historical USD clients, not the active plan rate. */
 export const DAILY_SUBSCRIPTION_PRICE_USD = DAILY_RATE_USD;
 
 export function firstOfNextMonth(): string {

@@ -6,9 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BillingSession } from "./billingSession";
-import type { BranchBillingCurrency } from "./branchBillingCurrency";
 import type { BranchBillingCurrentPricingKind } from "./branchBillingCurrentPricingKind";
 import type { BranchBillingMode } from "./branchBillingMode";
+import type { SubscriptionCurrencyTotal } from "./subscriptionCurrencyTotal";
 
 export interface BranchBilling {
   branchId: number;
@@ -17,7 +17,11 @@ export interface BranchBilling {
   customDays: number | null;
   /** Rate for a new standard activation. */
   dailyRateUsd: number;
-  currency: BranchBillingCurrency;
+  currency: string;
+  dailyRate?: number;
+  taxInclusive?: boolean;
+  currentMonthCurrency?: string;
+  currentMonthAmounts?: SubscriptionCurrencyTotal[];
   /**
    * Estimated issue day for the current billing period when chargeable usage is recorded or expected.
    * @nullable

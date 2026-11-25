@@ -218,7 +218,9 @@ export const adInvoicesTable = pgTable("set_menu_ad_invoices", {
 export const subscriptionInvoicesTable = pgTable("set_menu_subscription_invoices", {
   id: serial("id").primaryKey(),
   restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
-  amount: integer("amount").notNull(),
+  amount: numeric("amount", { precision: 14, scale: 2, mode: "number" }).notNull(),
+  currency: text("currency").notNull().default("SAR"),
+  taxInclusive: boolean("tax_inclusive").notNull().default(true),
   discount: jsonb("discount").$type<StoredInvoiceDiscount>(),
   status: text("status").notNull().default("pending"),
   dueDate: date("due_date").notNull(),

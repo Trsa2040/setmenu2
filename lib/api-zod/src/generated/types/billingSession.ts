@@ -15,4 +15,7 @@ export interface BillingSession {
   endsOn: Date | null;
   daysUsed: number;
   dailyRateUsd: number;
+  dailyRate?: number;
+  currency?: string;
+  taxInclusive?: boolean;
 }

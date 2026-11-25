@@ -1463,7 +1463,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
   const [subscriptionClock, setSubscriptionClock] = useState(() => new Date());
   const [confirmPending, setConfirmPending] = useState(false);
   const [activationResult, setActivationResult] = useState<{ startsAt: string; endsAt: string | null; days: number | null } | null>(null);
-  const subscriptionDailyRate = branchBilling?.dailyRateUsd;
+  const subscriptionDailyRate = branchBilling?.dailyRate;
   useEffect(() => {
     setConfirmPending(false);
     setActivationResult(null);
@@ -1872,7 +1872,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               </p>
               <p>
                 <span className="font-bold">{language === "en" ? "Subscription fees: " : "رسوم الاشتراك: "}</span>
-                <bdi dir="ltr" data-no-translate>${subscriptionDailyRate ?? "—"} USD</bdi>{" "}{language === "en" ? "per day of use" : "لكل يوم استخدام"}
+                <bdi dir="ltr" data-no-translate>{subscriptionDailyRate ?? "—"} {branchBilling?.currency}</bdi>{" "}{language === "en" ? "per day of use — tax included" : "لكل يوم استخدام — شامل الضريبة"}
               </p>
               <p>
                 <span className="font-bold">{language === "en" ? "Next invoice: " : "الفاتورة القادمة: "}</span>
@@ -1891,7 +1891,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                     ? { action: "extend" as const, billingMode: "custom_days" as const, days: subscriptionDays }
                     : { action: "extend" as const, billingMode: "monthly_auto" as const };
                   updateOwnSubscription.mutate(
-                    { branchId: restaurantId, data: { ...data, acceptedDailyRateUsd: subscriptionDailyRate } },
+                    { branchId: restaurantId, data: { ...data, acceptedDailyRate: subscriptionDailyRate, acceptedCurrency: branchBilling?.currency } },
                     {
                       onSuccess: async (updated, variables) => {
                         await commitSubscriptionResult(updated);

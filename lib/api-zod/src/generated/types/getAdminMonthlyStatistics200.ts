@@ -8,5 +8,6 @@
 import type { GetAdminMonthlyStatistics200MonthsItem } from "./getAdminMonthlyStatistics200MonthsItem";
 
 export type GetAdminMonthlyStatistics200 = {
+  currency?: string;
   months: GetAdminMonthlyStatistics200MonthsItem[];
 };

@@ -8,18 +8,19 @@ export type DiscountTarget = {
   type: "ad" | "subscription";
   amount: number;
   discount?: InvoiceDiscount;
+  currency?: string;
 };
 
-export function invoiceTotalLines(amount: number, discount: InvoiceDiscount | undefined, lang: Lang) {
+export function invoiceTotalLines(amount: number, discount: InvoiceDiscount | undefined, lang: Lang, currency = "USD") {
   const lines: { label: string; value: string }[] = [];
   if (discount) {
-    lines.push({ label: pick(lang, "الإجمالي قبل الخصم", "Subtotal"), value: usd(discount.subtotal) });
+    lines.push({ label: pick(lang, "الإجمالي قبل الخصم", "Subtotal"), value: usd(discount.subtotal, currency) });
     lines.push({
       label: discount.method === "fixed" ? pick(lang, "خصم بمبلغ ثابت", "Fixed discount") : pick(lang, "خصم بنسبة مئوية", "Percentage discount"),
-      value: `−${usd(discount.deducted)}${discount.method === "percentage" ? ` (${discount.value}%)` : ""}`,
+      value: `−${usd(discount.deducted, currency)}${discount.method === "percentage" ? ` (${discount.value}%)` : ""}`,
     });
   }
-  return [...lines, { label: pick(lang, "الإجمالي النهائي", "Final total"), value: usd(amount) }];
+  return [...lines, { label: pick(lang, "الإجمالي النهائي", "Final total"), value: usd(amount, currency) }];
 }
 
 export function InvoiceDiscountEditor({ invoice, lang, onClose, onSaved }: {
@@ -63,7 +64,7 @@ export function InvoiceDiscountEditor({ invoice, lang, onClose, onSaved }: {
             <label className="grid min-w-0 gap-1.5 text-sm font-bold">
               {text("نوع الخصم", "Discount method")}
               <select value={method} onChange={(event) => { setMethod(event.target.value as typeof method); setError(""); }} className="h-10 rounded-lg border bg-background px-2 text-sm" disabled={mutation.isPending}>
-                <option value="fixed">{text("مبلغ ثابت (USD)", "Fixed amount (USD)")}</option>
+                <option value="fixed">{text(`مبلغ ثابت (${invoice.currency ?? "USD"})`, `Fixed amount (${invoice.currency ?? "USD"})`)}</option>
                 <option value="percentage">{text("نسبة مئوية (%)", "Percentage (%)")}</option>
               </select>
             </label>
@@ -74,9 +75,9 @@ export function InvoiceDiscountEditor({ invoice, lang, onClose, onSaved }: {
             </label>
           </div>
           <dl className="space-y-2 rounded-xl border bg-muted/30 p-3 text-sm">
-            <div className="flex justify-between gap-3"><dt>{text("الإجمالي قبل الخصم", "Subtotal")}</dt><dd dir="ltr" data-no-translate>{usd(subtotal)}</dd></div>
-            <div className="flex justify-between gap-3"><dt>{text("مبلغ الخصم", "Deduction")}</dt><dd dir="ltr" data-no-translate>{deducted == null ? "—" : `−${usd(deducted / 100)}`}</dd></div>
-            <div className="flex justify-between gap-3 border-t pt-2 font-black"><dt>{text("الإجمالي النهائي", "Final total")}</dt><dd dir="ltr" data-no-translate data-testid="invoice-discount-total">{total == null ? "—" : usd(total)}</dd></div>
+            <div className="flex justify-between gap-3"><dt>{text("الإجمالي قبل الخصم", "Subtotal")}</dt><dd dir="ltr" data-no-translate>{usd(subtotal, invoice.currency)}</dd></div>
+            <div className="flex justify-between gap-3"><dt>{text("مبلغ الخصم", "Deduction")}</dt><dd dir="ltr" data-no-translate>{deducted == null ? "—" : `−${usd(deducted / 100, invoice.currency)}`}</dd></div>
+            <div className="flex justify-between gap-3 border-t pt-2 font-black"><dt>{text("الإجمالي النهائي", "Final total")}</dt><dd dir="ltr" data-no-translate data-testid="invoice-discount-total">{total == null ? "—" : usd(total, invoice.currency)}</dd></div>
           </dl>
           {value && !valid && <p className="text-sm text-destructive" role="alert">{text("أدخل قيمة لا تتجاوز الإجمالي أو 100% وبحد أقصى منزلتين عشريتين.", "Enter a value no greater than the subtotal or 100%, with up to two decimal places.")}</p>}
           {total === 0 && <p className="text-sm text-muted-foreground">{text("لا يوجد مبلغ مستحق. ستبقى الفاتورة معلقة حتى تسويتها من الإدارة.", "No payment is due. The invoice remains pending until an admin settles it.")}</p>}

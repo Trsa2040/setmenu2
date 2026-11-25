@@ -25,10 +25,12 @@ export function parseDays(value: string): number | null {
   return Number.isInteger(n) && n >= 1 && n <= 365 ? n : null;
 }
 
-export function usd(amount: number | string | null | undefined): string {
+export function usd(amount: number | string | null | undefined, currency = "USD"): string {
+  if (amount == null || amount === "") return "—";
   const n = Number(amount);
   if (!Number.isFinite(n)) return "—";
-  return `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return new Intl.NumberFormat("en-US", { style: "currency", currency, currencyDisplay: currency === "USD" ? "symbol" : "code",
+    minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 }
 
 export type InvoiceDisplayStatus = "paid" | "pending" | "overdue" | "cancelled";

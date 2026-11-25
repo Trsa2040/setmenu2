@@ -13,7 +13,7 @@ import adminRouter from "../routes/admin";
 import adsRouter from "../routes/ads";
 import ownerRouter from "../routes/owner";
 import { createInvoicePdf } from "../lib/invoice-pdf";
-import { ensureInvoiceDiscountSchema } from "../lib/invoice-discounts";
+import { calculateInvoiceDiscount, ensureInvoiceDiscountSchema } from "../lib/invoice-discounts";
 import { logger } from "../lib/logger";
 
 vi.mock("../lib/subscriptionRequirements", () => ({ subscriptionRequirementsError: vi.fn(async () => null) }));
@@ -123,7 +123,8 @@ describe("Persisted arrears billing and authorization", () => {
     const path = `/owner/branches/${branchId}/subscription`;
     expect((await mutate(path, { action: "extend", pricingKind: "free", acceptedDailyRateUsd: 10 })).status).toBe(403);
     expect((await mutate(path, { action: "extend" })).status).toBe(409);
-    expect((await mutate(path, { action: "extend", acceptedDailyRateUsd: 10 })).status).toBe(200);
+    expect((await mutate(path, { action: "extend", acceptedDailyRate: 10, acceptedCurrency: "USD" })).status).toBe(409);
+    expect((await mutate(path, { action: "extend", acceptedDailyRate: 37.5, acceptedCurrency: "SAR" })).status).toBe(200);
     expect((await branchBilling(branchId)).currentPricingKind).toBe("standard");
   });
   it("defaults to automatic; activation creates a usage session, not an upfront invoice", async () => {
@@ -132,9 +133,9 @@ describe("Persisted arrears billing and authorization", () => {
     expect(await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId))).toHaveLength(0);
     const billing = await branchBilling(branchId);
     expect(billing.activeSession).toMatchObject({ mode: "monthly_auto", endsOn: null, daysUsed: 1 });
-    expect(billing).toMatchObject({ dailyRateUsd: 10, currentMonthAmount: 10, currentPricingKind: "standard", nextInvoiceOn: nextMonth(businessDate()) });
+    expect(billing).toMatchObject({ dailyRate: 37.5, currency: "SAR", taxInclusive: true, currentMonthAmount: 37.5, currentPricingKind: "standard", nextInvoiceOn: nextMonth(businessDate()) });
     const [session] = await db.select().from(billingSessionsTable).where(eq(billingSessionsTable.branchId, branchId));
-    expect(session).toMatchObject({ dailyRateUsd: 10, pricingKind: "standard" });
+    expect(session).toMatchObject({ dailyRate: 37.5, currency: "SAR", taxInclusive: true, pricingKind: "standard" });
   });
   it("serializes concurrent activation requests so only one session is created", async () => {
     const results = await Promise.allSettled([
@@ -186,11 +187,11 @@ describe("Persisted arrears billing and authorization", () => {
     expect(await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId))).toHaveLength(0);
     await Promise.all([settleUsageBilling("2024-03-01", [branchId]), settleUsageBilling("2024-03-01", [branchId])]);
     const invoices = await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId)).orderBy(subscriptionInvoicesTable.dueDate);
-    expect(invoices.map(invoice => [invoice.dueDate, invoice.amount])).toEqual([["2024-02-01", 10], ["2024-03-01", 10]]);
+    expect(invoices.map(invoice => [invoice.dueDate, invoice.amount, invoice.currency, invoice.taxInclusive])).toEqual([["2024-02-01", 37.5, "SAR", true], ["2024-03-01", 37.5, "SAR", true]]);
     const periods = await db.select().from(monthlyBillingInvoicesTable).where(eq(monthlyBillingInvoicesTable.branchId, branchId)).orderBy(monthlyBillingInvoicesTable.periodStart);
     expect(periods).toMatchObject([
-      { periodStart: "2024-01-01", periodEnd: "2024-01-31", usageDays: 1, issueDate: "2024-02-01", dailyRateUsd: 10 },
-      { periodStart: "2024-02-01", periodEnd: "2024-02-29", usageDays: 1, issueDate: "2024-03-01", dailyRateUsd: 10 },
+      { periodStart: "2024-01-01", periodEnd: "2024-01-31", usageDays: 1, issueDate: "2024-02-01", dailyRate: 37.5, currency: "SAR" },
+      { periodStart: "2024-02-01", periodEnd: "2024-02-29", usageDays: 1, issueDate: "2024-03-01", dailyRate: 37.5, currency: "SAR" },
     ]);
   });
   it("does not charge the switch day for an active legacy branch without a usage session", async () => {
@@ -198,12 +199,12 @@ describe("Persisted arrears billing and authorization", () => {
     expect(await branchBilling(branchId, "2024-01-29")).toMatchObject({ currentPricingKind: "legacy", currentMonthAmount: 0 });
     await changeUsageSubscription({ branchId, actor: { adminRole: "super_admin", explicitPricingChoice: true }, action: "extend", today: "2024-01-30" });
     expect(await branchBilling(branchId, "2024-01-30")).toMatchObject({ currentPricingKind: "standard", currentMonthAmount: 0 });
-    expect(await branchBilling(branchId, "2024-01-31")).toMatchObject({ currentPricingKind: "standard", currentMonthAmount: 10 });
+    expect(await branchBilling(branchId, "2024-01-31")).toMatchObject({ currentPricingKind: "standard", currentMonthAmount: 37.5 });
   });
   it("invoices stored standard rates and retains cancelled usage records so they cannot be reissued", async () => {
     await db.insert(billingSessionsTable).values({
       branchId, pricingKind: "standard", mode: "custom_days", startsOn: "2024-02-28", plannedEndsOn: "2024-02-29",
-      stoppedOn: "2024-02-29", dailyRateUsd: 15,
+      stoppedOn: "2024-02-29", dailyRateUsd: 15, currency: "USD", taxInclusive: false,
     });
     await settleUsageBilling("2024-03-01", [branchId]);
     const [invoice] = await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId));
@@ -215,6 +216,36 @@ describe("Persisted arrears billing and authorization", () => {
     await settleUsageBilling("2024-03-01", [branchId]);
     const rows = await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId));
     expect(rows).toMatchObject([{ id: invoice.id, status: "cancelled", amount: 30 }]);
+  });
+  it("separates immutable USD and SAR usage, includes tax once, and discounts decimal SAR amounts", async () => {
+    await db.insert(billingSessionsTable).values([
+      { branchId, pricingKind: "standard", mode: "custom_days", startsOn: "2024-01-01", plannedEndsOn: "2024-01-02",
+        stoppedOn: "2024-01-02", dailyRateUsd: 10, dailyRate: 10, currency: "USD", taxInclusive: false },
+      { branchId, pricingKind: "standard", mode: "custom_days", startsOn: "2024-01-02", plannedEndsOn: "2024-01-03",
+        stoppedOn: "2024-01-03", dailyRateUsd: 0, dailyRate: 37.5, currency: "SAR", taxInclusive: true },
+    ]);
+    await settleUsageBilling("2024-02-01", [branchId]);
+    await settleUsageBilling("2024-02-01", [branchId]);
+    const invoices = await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId));
+    expect(invoices).toHaveLength(2);
+    expect(invoices.find(i => i.currency === "USD")).toMatchObject({ amount: 20, taxInclusive: false });
+    const sar = invoices.find(i => i.currency === "SAR")!;
+    expect(sar).toMatchObject({ amount: 37.5, taxInclusive: true });
+    expect(calculateInvoiceDiscount(112.5, { method: "percentage", value: 10 })).toMatchObject({ subtotal: 112.5, deducted: 11.25, total: 101.25 });
+    expect((await mutate(`/admin/invoices/subscription/${sar.id}/discount`, { method: "fixed", value: 7.5 }, "finance_manager")).status).toBe(403);
+    const discount = await mutate(`/admin/invoices/subscription/${sar.id}/discount`, { method: "fixed", value: 7.5 }, "super_admin");
+    expect(discount.status, await discount.clone().text()).toBe(200);
+    expect(await discount.json()).toMatchObject({ amount: 30, discount: { subtotal: 37.5, deducted: 7.5, total: 30 } });
+    const ownerInvoices = await (await fetch(`${base}/owner/invoices?type=subscription`)).json();
+    expect(ownerInvoices).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: sar.id, currency: "SAR", taxInclusive: true, dailyRate: 37.5, amount: 30 }),
+      expect.objectContaining({ currency: "USD", amount: 20 }),
+    ]));
+    const before = await db.select().from(billingSessionsTable).where(eq(billingSessionsTable.branchId, branchId));
+    await ensureBillingSchema();
+    expect(await db.select().from(billingSessionsTable).where(eq(billingSessionsTable.branchId, branchId))).toEqual(before);
+    const [retained] = await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.id, sar.id));
+    expect(retained).toMatchObject({ currency: "SAR", amount: 37.5, taxInclusive: true, discount: { total: 30 } });
   });
   it("carries automatic usage across a month boundary without expiring it", async () => {
     await db.update(restaurantsTable).set({ subscriptionStatus: "active", subscriptionEndsAt: "2024-01-31" }).where(eq(restaurantsTable.id, branchId));

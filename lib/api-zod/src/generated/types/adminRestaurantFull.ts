@@ -13,6 +13,7 @@ import type { AnalyticsSummary } from "./analyticsSummary";
 import type { ImageItem } from "./imageItem";
 import type { MealPackage } from "./mealPackage";
 import type { MenuItem } from "./menuItem";
+import type { SubscriptionCurrencyTotal } from "./subscriptionCurrencyTotal";
 
 export interface AdminRestaurantFull {
   id: number;
@@ -45,6 +46,7 @@ export interface AdminRestaurantFull {
   coverImageUrl?: string | null;
   /** Total USD collected from paid subscription invoices for this restaurant */
   totalPaidRevenue?: number;
+  paidRevenueByCurrency?: SubscriptionCurrencyTotal[];
   /** Number of restaurants owned by the same owner (includes this one) */
   siblingRestaurantsCount?: number;
   /** Last 30 days of daily analytics for this restaurant */

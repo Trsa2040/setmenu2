@@ -9,11 +9,13 @@ export interface InvoicePdfData {
   usageDays?: number | null; dailyRateUsd?: number | null; notes: string | null;
   type?: "subscription" | "ad"; branchNameEn?: string | null;
   discount?: StoredInvoiceDiscount | null;
+  currency?: string; dailyRate?: number | null; taxInclusive?: boolean;
   ad?: { title: string; titleEn: string | null; description: string; descriptionEn: string | null };
 }
 let fontBytes: Promise<Buffer> | undefined;
 export async function createInvoicePdf(data: InvoicePdfData, language: "ar" | "en"): Promise<Uint8Array> {
   const ar = language === "ar";
+  const currency = data.currency ?? "USD";
   const pdf = new jsPDF({ unit: "pt", format: "a4", compress: true });
   pdf.addFileToVFS("Amiri.ttf", (await (fontBytes ??= billingAsset("fonts/Amiri-Regular.ttf"))).toString("base64"));
   pdf.addFont("Amiri.ttf", "Amiri", "normal");
@@ -81,19 +83,20 @@ export async function createInvoicePdf(data: InvoicePdfData, language: "ar" | "e
   row(ar ? "تاريخ الإصدار" : "Issue date", date(data.issueDate));
   row(ar ? "تاريخ الاستحقاق" : "Due date", date(data.dueDate));
   if (data.periodStart && data.periodEnd) row(ar ? "فترة الاستخدام" : "Usage period", `${date(data.periodStart)} — ${date(data.periodEnd)}`);
-  if (data.usageDays != null && data.dailyRateUsd != null) row(ar ? "تفاصيل الاحتساب — الأيام × سعر اليوم" : "Calculation — days × daily rate", `${data.usageDays} × ${data.dailyRateUsd} USD = ${(data.discount?.subtotal ?? data.amount).toFixed(2)} USD`);
+  if (data.usageDays != null && (data.dailyRate ?? data.dailyRateUsd) != null) row(ar ? "تفاصيل الاحتساب — الأيام × سعر اليوم" : "Calculation — days × daily rate", `${data.usageDays} × ${data.dailyRate ?? data.dailyRateUsd} ${currency} = ${(data.discount?.subtotal ?? data.amount).toFixed(2)} ${currency}`);
   const states: Record<string, string> = ar ? { paid: "مدفوعة", pending: "مستحقة", cancelled: "ملغاة", overdue: "متأخرة" } : { paid: "Paid", pending: "Due", cancelled: "Cancelled", overdue: "Overdue" };
   row(ar ? "حالة الفاتورة" : "Invoice status", states[data.status] ?? data.status);
   if (data.discount) {
-    row(ar ? "الإجمالي قبل الخصم" : "Subtotal", `${data.discount.subtotal.toFixed(2)} USD`);
+    row(ar ? "الإجمالي قبل الخصم" : "Subtotal", `${data.discount.subtotal.toFixed(2)} ${currency}`);
     const label = data.discount.method === "fixed" ? (ar ? "خصم بمبلغ ثابت" : "Fixed discount") : (ar ? "خصم بنسبة مئوية" : "Percentage discount");
     const percent = data.discount.method === "percentage" ? ` (${data.discount.value}%)` : "";
-    row(label, `-${data.discount.deducted.toFixed(2)} USD${percent}`);
+    row(label, `-${data.discount.deducted.toFixed(2)} ${currency}${percent}`);
   }
   pdf.setDrawColor(orange);
   pdf.line(36, 842 - y - 10, 559, 842 - y - 10);
   y -= 12;
-  row(ar ? "الإجمالي بالدولار الأمريكي" : "Total USD", `${data.amount.toFixed(2)} USD`);
+  row(ar ? "الإجمالي النهائي" : "Final total", `${data.amount.toFixed(2)} ${currency}`);
+  if (data.taxInclusive) paragraph(ar ? "الإجمالي شامل الضريبة؛ لا تضاف ضريبة أخرى." : "Total includes tax; no additional tax is added.", 12, muted);
   const note = invoiceNote(data.notes, language, data.ad?.title);
   if (note) paragraph(note, 11, muted);
   if (type === "subscription" && data.periodStart && data.periodEnd) {

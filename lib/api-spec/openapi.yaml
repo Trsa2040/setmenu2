@@ -1666,6 +1666,9 @@ paths:
       summary: Monthly signups and revenue — rolling 12 months by default, or a specific calendar year
       parameters:
         - in: query
+          name: currency
+          schema: { type: string, pattern: "^[A-Z]{3}$", default: SAR }
+        - in: query
           name: year
           schema: { type: integer, minimum: 2000, maximum: 2100 }
           description: Calendar year to report (e.g. 2025). Omit for rolling 12-month window.
@@ -1677,6 +1680,7 @@ paths:
               schema:
                 type: object
                 properties:
+                  currency: { type: string }
                   months:
                     type: array
                     items:
@@ -4060,6 +4064,9 @@ components:
         amount:
           type: number
         discount: { $ref: "#/components/schemas/InvoiceDiscount" }
+        currency: { type: string }
+        taxInclusive: { type: boolean }
+        dailyRate: { type: number }
         issueDate: { type: string, format: date }
         periodStart: { type: string, format: date }
         periodEnd: { type: string, format: date }
@@ -4485,6 +4492,9 @@ components:
         endsOn: { type: [string, "null"], format: date }
         daysUsed: { type: integer }
         dailyRateUsd: { type: integer }
+        dailyRate: { type: number }
+        currency: { type: string }
+        taxInclusive: { type: boolean }
       required: [id, mode, startsOn, endsOn, daysUsed, dailyRateUsd]
     BranchBilling:
       type: object
@@ -4493,13 +4503,19 @@ components:
         mode: { type: string, enum: [monthly_auto, custom_days] }
         customDays: { type: [integer, "null"] }
         dailyRateUsd: { type: integer, description: Rate for a new standard activation. }
-        currency: { type: string, enum: [USD] }
+        currency: { type: string }
+        dailyRate: { type: number }
+        taxInclusive: { type: boolean }
+        currentMonthCurrency: { type: string }
+        currentMonthAmounts:
+          type: array
+          items: { $ref: "#/components/schemas/SubscriptionCurrencyTotal" }
         nextInvoiceOn: { type: [string, "null"], format: date, description: Estimated issue day for the current billing period when chargeable usage is recorded or expected. }
         currentPricingKind: { type: string, enum: [standard, free, legacy], nullable: true }
         currentEndsOn: { type: [string, "null"], format: date }
         currentMonthDays: { type: integer }
         currentMonthBillableDays: { type: integer }
-        currentMonthAmount: { type: integer }
+        currentMonthAmount: { type: number }
         activeSession:
           nullable: true
           allOf:
@@ -4520,7 +4536,9 @@ components:
           enum: [monthly_auto, custom_days]
         acceptedDailyRateUsd:
           type: integer
-          description: The displayed standard rate, confirmed by the owner. Required for activation.
+          deprecated: true
+        acceptedDailyRate: { type: number }
+        acceptedCurrency: { type: string }
       required: [action]
     OwnerAdUpdate:
       type: object
@@ -5394,9 +5412,12 @@ components:
           nullable: true
           description: First venue image URL
         totalPaidRevenue:
-          type: integer
+          type: number
           default: 0
           description: Total USD collected from paid subscription invoices for this restaurant
+        paidRevenueByCurrency:
+          type: array
+          items: { $ref: "#/components/schemas/SubscriptionCurrencyTotal" }
         siblingRestaurantsCount:
           type: integer
           default: 0
@@ -5637,6 +5658,12 @@ components:
           type: integer
           default: 0
           description: Sum of all analytics event types recorded today across all restaurants
+        subscriptionDailyRate: { type: number }
+        subscriptionCurrency: { type: string }
+        subscriptionTaxInclusive: { type: boolean }
+        subscriptionRevenueByCurrency:
+          type: array
+          items: { $ref: "#/components/schemas/SubscriptionCurrencyTotal" }
         subscriptionPriceUsd:
           type: number
           default: 10
@@ -5796,8 +5823,15 @@ components:
           type: [integer, "null"]
         currency:
           type: string
-          enum: [USD]
+        dailyRate: { type: [number, "null"] }
+        taxInclusive: { type: boolean }
       required: [id, type, restaurantId, restaurantName, amount, status, dueDate, createdAt]
+    SubscriptionCurrencyTotal:
+      type: object
+      required: [currency, amount]
+      properties:
+        currency: { type: string }
+        amount: { type: number }
     OwnerToAdminMessage:
       type: object
       properties:

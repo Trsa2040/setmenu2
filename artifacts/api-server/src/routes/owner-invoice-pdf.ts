@@ -30,7 +30,9 @@ router.get("/owner/invoices/:type/:invoiceId/pdf", requireOwner({ checkOwnership
     number, type, branchName: record.branchName, branchNameEn: record.branchNameEn, ad, amount: invoiceAmount(invoice), discount: invoice.discount, status,
     issueDate: period?.issueDate ?? businessDate(invoice.createdAt), dueDate: invoice.dueDate,
     periodStart: period?.periodStart, periodEnd: period?.periodEnd, usageDays: period?.usageDays,
-    dailyRateUsd: period?.dailyRateUsd, notes: invoice.notes,
+    dailyRateUsd: period?.dailyRateUsd, dailyRate: period?.dailyRate,
+    currency: "currency" in invoice ? invoice.currency : "USD",
+    taxInclusive: "taxInclusive" in invoice ? invoice.taxInclusive : false, notes: invoice.notes,
   }, req.query.language === "en" ? "en" : "ar");
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `inline; filename="${number}.pdf"`);

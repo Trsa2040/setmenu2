@@ -8,6 +8,10 @@
 
 export type GetAdminMonthlyStatisticsParams = {
   /**
+   * @pattern ^[A-Z]{3}$
+   */
+  currency?: string;
+  /**
    * Calendar year to report (e.g. 2025). Omit for rolling 12-month window.
    * @minimum 2000
    * @maximum 2100

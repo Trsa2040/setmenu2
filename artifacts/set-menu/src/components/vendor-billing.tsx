@@ -128,7 +128,7 @@ export function BillingPreferencesPanel({ branchId, compact }: { branchId: numbe
     <section className={cn("rounded-[1.5rem] border bg-card overflow-hidden", compact && "rounded-2xl")} data-testid={`billing-prefs-${branchId}`}>
       <div className="grid sm:grid-cols-3 border-b bg-[linear-gradient(120deg,hsl(var(--primary)/0.08),transparent)]">
         <Stat label={pick(lang, "أيام الاستخدام المحتسبة هذا الشهر", "Billable days this month")} value={<span dir="ltr" data-no-translate>{billing.currentMonthBillableDays}</span>} />
-        <Stat label={pick(lang, "الرسوم المتراكمة هذا الشهر", "Charges this month to date")} value={<span dir="ltr" data-no-translate>{usd(billing.currentMonthAmount)}</span>} />
+        <Stat label={pick(lang, "الرسوم المتراكمة هذا الشهر", "Charges this month to date")} value={<span dir="ltr" data-no-translate>{billing.currentMonthAmounts?.map(total => usd(total.amount, total.currency)).join(" + ") || usd(0, billing.currentMonthCurrency)}</span>} />
         <Stat label={pick(lang, "الفاتورة القادمة", "Next invoice")} value={billing.nextInvoiceOn ? <span dir="ltr" data-no-translate>{vendorDate(billing.nextInvoiceOn)}</span> : pick(lang, "لا توجد", "None scheduled")} />
       </div>
       <div className="p-5 space-y-4">
@@ -136,7 +136,7 @@ export function BillingPreferencesPanel({ branchId, compact }: { branchId: numbe
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-800 leading-relaxed" data-testid="text-active-session">
             <span className="font-black">{kind === "legacy" ? pick(lang, "اشتراك سابق دون رسوم جديدة", "Legacy subscription — no new charges")
               : isFree ? pick(lang, "اشتراك مجاني", "Free subscription") : pick(lang, "اشتراك عادي", "Standard subscription")}</span>
-            {!isFree && session && <>{" · "}<bdi dir="ltr" data-no-translate>{usd(session.dailyRateUsd)}</bdi> {pick(lang, "لكل يوم استخدام", "per day of use")}</>}
+            {!isFree && session && <>{" · "}<bdi dir="ltr" data-no-translate>{usd(session.dailyRate ?? session.dailyRateUsd, session.currency)}</bdi> {pick(lang, "لكل يوم استخدام", "per day of use")}</>}
             {session && <>{" · "}{pick(lang, "منذ ", "since ")}<bdi dir="ltr" data-no-translate>{vendorDate(session.startsOn)}</bdi></>}
             {" · "}{billing.currentEndsOn ? <>{pick(lang, "حتى ", "until ")}<bdi dir="ltr" data-no-translate>{vendorDate(billing.currentEndsOn)}</bdi></>
               : pick(lang, "حتى الإيقاف", "Until stopped")}
@@ -165,7 +165,8 @@ export function BillingPreferencesPanel({ branchId, compact }: { branchId: numbe
         </div>
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <p className="text-[11px] text-muted-foreground max-w-md leading-relaxed">
-            {pick(lang, "سعر التفعيل العادي القادم: ", "Next standard activation: ")}<bdi dir="ltr" data-no-translate>{usd(billing.dailyRateUsd)}</bdi>{" "}
+            {pick(lang, "سعر التفعيل العادي القادم: ", "Next standard activation: ")}<bdi dir="ltr" data-no-translate>{usd(billing.dailyRate, billing.currency)}</bdi>{" "}
+            {billing.taxInclusive && pick(lang, "شامل الضريبة. ", "Tax included. ")}
             {pick(lang, "لكل يوم استخدام. لا تصدر فاتورة عند التفعيل؛ تُصدر في أول الشهر التالي.", "per day of use. No invoice is issued at activation; usage is invoiced on the 1st of the following month.")}
           </p>
           <button onClick={() => void save()} disabled={!canSave} data-testid="button-save-billing-prefs"
@@ -309,7 +310,7 @@ function InvoiceRow({ inv, onPreview }: { inv: OwnerInvoiceItem; onPreview: () =
           )}
         </div>
         <div className="text-end shrink-0">
-          <p className="font-black text-lg tabular-nums" dir="ltr" data-no-translate>{usd(inv.amount)}</p>
+          <p className="font-black text-lg tabular-nums" dir="ltr" data-no-translate>{usd(inv.amount, inv.currency)}</p>
           <span className={cn("text-[10px] font-bold px-2 py-0.5 rounded-full border inline-block mt-0.5", STATUS_META[st].cls)} data-testid={`status-invoice-${inv.id}`}>
             {STATUS_META[st][lang]}
           </span>
@@ -386,8 +387,8 @@ function InvoicePreviewDialog({ inv, onClose }: { inv: OwnerInvoiceItem; onClose
           <div className="min-w-0">
             <p className="font-black text-sm">{pick(lang, "فاتورة", "Invoice")} <bdi dir="ltr" data-no-translate className="font-mono whitespace-nowrap">{inv.invoiceNumber ?? `#${inv.id}`}</bdi></p>
             <p className="text-[11px] text-muted-foreground">
-              <span dir="ltr" data-no-translate>{usd(inv.amount)}</span> · {STATUS_META[st][lang]}
-              {days != null && inv.dailyRateUsd != null && <> · <span dir="ltr" data-no-translate>{days} × {usd(inv.dailyRateUsd)}</span></>}
+              <span dir="ltr" data-no-translate>{usd(inv.amount, inv.currency)}</span> · {STATUS_META[st][lang]}
+              {days != null && (inv.dailyRate ?? inv.dailyRateUsd) != null && <> · <span dir="ltr" data-no-translate>{days} × {usd(inv.dailyRate ?? inv.dailyRateUsd, inv.currency)}</span></>}
             </p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -442,7 +443,7 @@ function ClassicInvoiceSheet({ inv }: { inv: OwnerInvoiceItem }) {
   const note = lang === "en" ? inv.notesEn : inv.notesAr;
   const qty = isSub && days != null ? days : 1;
   const subtotal = inv.discount?.subtotal ?? inv.amount;
-  const unit = isSub && inv.dailyRateUsd != null ? inv.dailyRateUsd : subtotal;
+  const unit = isSub && (inv.dailyRate ?? inv.dailyRateUsd) != null ? (inv.dailyRate ?? inv.dailyRateUsd)! : subtotal;
   const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
     <div className="flex justify-between gap-4 py-1"><span className="text-[#6b5d4f]">{k}</span><span className="font-bold text-end" dir="ltr" data-no-translate>{v}</span></div>
   );
@@ -495,20 +496,21 @@ function ClassicInvoiceSheet({ inv }: { inv: OwnerInvoiceItem }) {
                 )}
               </td>
               <td className="py-3 text-center tabular-nums" dir="ltr">{qty}</td>
-              <td className="py-3 text-end tabular-nums" dir="ltr">{usd(unit)}</td>
-              <td className="py-3 text-end tabular-nums font-bold" dir="ltr">{usd(subtotal)}</td>
+              <td className="py-3 text-end tabular-nums" dir="ltr">{usd(unit, inv.currency)}</td>
+              <td className="py-3 text-end tabular-nums font-bold" dir="ltr">{usd(subtotal, inv.currency)}</td>
             </tr>
           </tbody>
         </table>
         <div className="flex justify-end mt-4">
           <div className="w-full sm:w-64 text-sm">
-            {invoiceTotalLines(inv.amount, inv.discount, lang).map(({ label, value }, i, lines) => (
+            {invoiceTotalLines(inv.amount, inv.discount, lang, inv.currency).map(({ label, value }, i, lines) => (
               <div key={label} className={cn("flex justify-between gap-3 py-1", i === lines.length - 1 && "border-t-2 border-[#2b2118] pt-2 text-base font-black")}>
                 <span>{label}</span><span dir="ltr" className="tabular-nums" data-no-translate>{value}</span>
               </div>
             ))}
           </div>
         </div>
+        {inv.taxInclusive && <p className="mt-4 text-sm">{pick(lang, "الإجمالي شامل الضريبة.", "Total includes tax.")}</p>}
         <footer className="mt-10 pt-4 border-t border-[#d9cbb5] flex items-center justify-between gap-3 text-xs text-[#6b5d4f]">
           <span>{pick(lang, "الحالة", "Status")}: <span className="font-black text-[#2b2118]">{STATUS_META[st][lang]}</span>
             {inv.paidAt && <> · {pick(lang, "دفعت في ", "Paid on ")}<span dir="ltr" data-no-translate>{vendorDate(inv.paidAt)}</span></>}</span>

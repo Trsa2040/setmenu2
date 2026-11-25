@@ -16,6 +16,8 @@ export interface UpdateOwnBranchSubscriptionRequest {
    */
   days?: number;
   billingMode?: UpdateOwnBranchSubscriptionRequestBillingMode;
-  /** The displayed standard rate, confirmed by the owner. Required for activation. */
+  /** @deprecated */
   acceptedDailyRateUsd?: number;
+  acceptedDailyRate?: number;
+  acceptedCurrency?: string;
 }

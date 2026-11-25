@@ -483,6 +483,9 @@ export interface SubscriptionInvoiceWithDetails {
   ownerPhone?: string | null;
   amount: number;
   discount?: InvoiceDiscount;
+  currency?: string;
+  taxInclusive?: boolean;
+  dailyRate?: number;
   issueDate?: string;
   periodStart?: string;
   periodEnd?: string;
@@ -768,6 +771,9 @@ export interface BillingSession {
   endsOn: string | null;
   daysUsed: number;
   dailyRateUsd: number;
+  dailyRate?: number;
+  currency?: string;
+  taxInclusive?: boolean;
 }
 
 export type BranchBillingMode =
@@ -776,13 +782,6 @@ export type BranchBillingMode =
 export const BranchBillingMode = {
   monthly_auto: "monthly_auto",
   custom_days: "custom_days",
-} as const;
-
-export type BranchBillingCurrency =
-  (typeof BranchBillingCurrency)[keyof typeof BranchBillingCurrency];
-
-export const BranchBillingCurrency = {
-  USD: "USD",
 } as const;
 
 export type BranchBillingCurrentPricingKind =
@@ -795,6 +794,11 @@ export const BranchBillingCurrentPricingKind = {
   legacy: "legacy",
 } as const;
 
+export interface SubscriptionCurrencyTotal {
+  currency: string;
+  amount: number;
+}
+
 export interface BranchBilling {
   branchId: number;
   mode: BranchBillingMode;
@@ -802,7 +806,11 @@ export interface BranchBilling {
   customDays: number | null;
   /** Rate for a new standard activation. */
   dailyRateUsd: number;
-  currency: BranchBillingCurrency;
+  currency: string;
+  dailyRate?: number;
+  taxInclusive?: boolean;
+  currentMonthCurrency?: string;
+  currentMonthAmounts?: SubscriptionCurrencyTotal[];
   /**
    * Estimated issue day for the current billing period when chargeable usage is recorded or expected.
    * @nullable
@@ -841,8 +849,10 @@ export interface UpdateOwnBranchSubscriptionRequest {
    */
   days?: number;
   billingMode?: UpdateOwnBranchSubscriptionRequestBillingMode;
-  /** The displayed standard rate, confirmed by the owner. Required for activation. */
+  /** @deprecated */
   acceptedDailyRateUsd?: number;
+  acceptedDailyRate?: number;
+  acceptedCurrency?: string;
 }
 
 export interface OwnerAdUpdate {
@@ -1505,6 +1515,7 @@ export interface AdminRestaurantFull {
   coverImageUrl?: string | null;
   /** Total USD collected from paid subscription invoices for this restaurant */
   totalPaidRevenue?: number;
+  paidRevenueByCurrency?: SubscriptionCurrencyTotal[];
   /** Number of restaurants owned by the same owner (includes this one) */
   siblingRestaurantsCount?: number;
   /** Last 30 days of daily analytics for this restaurant */
@@ -1629,6 +1640,10 @@ export interface AdminOverview {
   pendingSubscriptionRevenue?: number;
   /** Sum of all analytics event types recorded today across all restaurants */
   todayEvents: number;
+  subscriptionDailyRate?: number;
+  subscriptionCurrency?: string;
+  subscriptionTaxInclusive?: boolean;
+  subscriptionRevenueByCurrency?: SubscriptionCurrencyTotal[];
   /** Daily rate in USD for new standard subscriptions */
   subscriptionPriceUsd: number;
   signupTrend: AdminOverviewSignupTrendItem[];
@@ -1671,13 +1686,6 @@ export const OwnerInvoiceItemType = {
   ad: "ad",
 } as const;
 
-export type OwnerInvoiceItemCurrency =
-  (typeof OwnerInvoiceItemCurrency)[keyof typeof OwnerInvoiceItemCurrency];
-
-export const OwnerInvoiceItemCurrency = {
-  USD: "USD",
-} as const;
-
 export interface OwnerInvoiceItem {
   restaurantNameEn?: string | null;
   id: number;
@@ -1715,7 +1723,10 @@ export interface OwnerInvoiceItem {
   usageDays?: number | null;
   /** @nullable */
   dailyRateUsd?: number | null;
-  currency?: OwnerInvoiceItemCurrency;
+  currency?: string;
+  /** @nullable */
+  dailyRate?: number | null;
+  taxInclusive?: boolean;
 }
 
 export interface OwnerToAdminMessage {
@@ -2482,6 +2493,10 @@ export const ExportAdminInvoicesStatus = {
 
 export type GetAdminMonthlyStatisticsParams = {
   /**
+   * @pattern ^[A-Z]{3}$
+   */
+  currency?: string;
+  /**
    * Calendar year to report (e.g. 2025). Omit for rolling 12-month window.
    * @minimum 2000
    * @maximum 2100
@@ -2500,6 +2515,7 @@ export type GetAdminMonthlyStatistics200MonthsItem = {
 };
 
 export type GetAdminMonthlyStatistics200 = {
+  currency?: string;
   months: GetAdminMonthlyStatistics200MonthsItem[];
 };
 

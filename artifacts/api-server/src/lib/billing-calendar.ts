@@ -6,6 +6,7 @@ export type UsageSession = {
   plannedEndsOn: string | null;
   stoppedOn: string | null;
   dailyRateUsd: number;
+  currency?: string;
 };
 
 const businessDateFormat = new Intl.DateTimeFormat("en-CA", {
@@ -30,15 +31,16 @@ export function sessionEnd(session: UsageSession, until: string): string {
   return [until, session.plannedEndsOn, session.stoppedOn].filter((v): v is string => !!v).sort()[0];
 }
 /** Sessions must be in activation order. The first session to use a day sets its rate. */
-export function usageForPeriod(sessions: UsageSession[], from: string, until: string) {
-  const days = new Map<string, number>();
+export function usageForPeriod(sessions: UsageSession[], from: string, until: string, currency?: string) {
+  const days = new Map<string, { rate: number; currency: string }>();
   for (const session of sessions) {
     const start = session.startsOn > from ? session.startsOn : from;
     const end = sessionEnd(session, until);
     for (let day = start; day <= end; day = addDays(day, 1)) {
-      if (!days.has(day)) days.set(day, session.dailyRateUsd);
+      if (!days.has(day)) days.set(day, { rate: session.dailyRateUsd, currency: session.currency ?? "USD" });
     }
   }
-  const rates = [...days.values()].filter((rate) => rate > 0);
-  return { days: days.size, billableDays: rates.length, amount: rates.reduce((sum, rate) => sum + rate, 0) };
+  const served = [...days.values()].filter(day => !currency || day.currency === currency);
+  const rates = served.filter(day => day.rate > 0);
+  return { days: served.length, billableDays: rates.length, amount: rates.reduce((sum, day) => sum + Math.round(day.rate * 100), 0) / 100 };
 }

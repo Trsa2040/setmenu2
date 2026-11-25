@@ -2,8 +2,7 @@ import {
   citiesTable, companySettingsTable, db, mealPackagesTable, menuItemsTable, restaurantsTable,
 } from "@workspace/db";
 import { and, asc, eq, isNull } from "drizzle-orm";
-import { DAILY_RATE_USD } from "./billing-calendar";
-import { billingPricingSql } from "./usage-billing";
+import { billingPricingSql, subscriptionPlan } from "./usage-billing";
 
 export function westernSupportDigits(text: string): string {
   return text.replace(/[٠-٩۰-۹]/g, (digit) => String(
@@ -71,9 +70,9 @@ export async function loadOwnerSupportKnowledge(ownerId: number, branchId?: numb
   return {
     refreshedAt: new Date().toISOString(),
     rules: {
-      standardDailyRateUsd: DAILY_RATE_USD,
+      subscriptionPlan: await subscriptionPlan(),
       monthlyInvoiceDay: 1,
-      billingPolicy: "Standard activation costs the displayed USD rate per Riyadh calendar day used. No upfront invoice. Issue date is day 1 of the following Gregorian month. Explicit free or grandfathered days do not create charges. Existing historical invoices are unchanged. Advertising is separate.",
+      billingPolicy: "New standard activation costs the displayed plan rate and currency per Riyadh calendar day used, default 37.50 SAR tax-inclusive. Do not add tax to that total. Existing sessions retain their stored rate and currency. No upfront invoice. Issue date is day 1 of the following Gregorian month. Explicit free or grandfathered days do not create charges. Existing historical invoices are unchanged. Advertising is separate.",
       activationRequires: ["logo", "validated private CR PDF", "validated private municipal store license PDF"],
       branchSetupRequiresGoogleMaps: true,
       documents: "Presence is not validation; activation checks uploaded PDF files on the server.",

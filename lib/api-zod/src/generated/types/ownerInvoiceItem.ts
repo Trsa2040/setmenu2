@@ -6,7 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { InvoiceDiscount } from "./invoiceDiscount";
-import type { OwnerInvoiceItemCurrency } from "./ownerInvoiceItemCurrency";
 import type { OwnerInvoiceItemType } from "./ownerInvoiceItemType";
 
 export interface OwnerInvoiceItem {
@@ -46,5 +45,8 @@ export interface OwnerInvoiceItem {
   usageDays?: number | null;
   /** @nullable */
   dailyRateUsd?: number | null;
-  currency?: OwnerInvoiceItemCurrency;
+  currency?: string;
+  /** @nullable */
+  dailyRate?: number | null;
+  taxInclusive?: boolean;
 }

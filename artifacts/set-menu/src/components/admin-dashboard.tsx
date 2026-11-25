@@ -124,7 +124,8 @@ export type VenueRowActionsProps = {
   canManageApproval: boolean;
   canManageSubscription: boolean;
   subscriptionTier?: "standard" | "free" | "legacy" | null;
-  dailyRateUsd: number;
+  dailyRate: number;
+  currency?: string;
   onOpenDetails: () => void;
   onOpenInvoices?: () => void;
   onArchive: () => void;
@@ -186,7 +187,7 @@ export function VenueRowActions(p: VenueRowActionsProps) {
                 disabled={!p.isApproved || p.subscriptionTier === "standard"}
                 data-testid="row-activate-standard" data-no-translate onSelect={p.onActivate}
               >
-                <ShieldCheck /> {pick(language, `تفعيل عادي — ${usd(p.dailyRateUsd)} يوميًا`, `Activate standard — ${usd(p.dailyRateUsd)}/day`)}
+                <ShieldCheck /> {pick(language, `تفعيل عادي — ${usd(p.dailyRate, p.currency)} يوميًا شامل الضريبة`, `Activate standard — ${usd(p.dailyRate, p.currency)}/day tax included`)}
               </DropdownMenuItem>
               {p.onActivateFree && <DropdownMenuItem disabled={!p.isApproved || p.subscriptionTier === "free"} data-testid="row-activate-free" data-no-translate onSelect={p.onActivateFree}>
                 <ShieldCheck /> {pick(language, "التفعيل المجاني", "Free activation")}

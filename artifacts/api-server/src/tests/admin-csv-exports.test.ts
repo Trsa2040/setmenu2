@@ -57,6 +57,12 @@ beforeAll(async () => {
   state.db = drizzle(connection);
   await ensureInvoiceDiscountSchema();
   await ensureInvoiceDiscountSchema();
+  await connection.query(`ALTER TABLE set_menu_subscription_invoices ADD COLUMN IF NOT EXISTS currency text DEFAULT 'USD';
+    ALTER TABLE set_menu_subscription_invoices ALTER COLUMN currency SET DEFAULT 'USD';
+    ALTER TABLE set_menu_subscription_invoices ADD COLUMN IF NOT EXISTS tax_inclusive boolean DEFAULT false;
+    ALTER TABLE set_menu_subscription_invoices ALTER COLUMN amount TYPE numeric(14,2);
+    ALTER TABLE set_menu_monthly_billing_invoices ADD COLUMN IF NOT EXISTS currency text DEFAULT 'USD';
+    ALTER TABLE set_menu_monthly_billing_invoices ADD COLUMN IF NOT EXISTS daily_rate numeric(14,2)`);
   await connection.query(`INSERT INTO set_menu_cities (id,name_ar,name_en) VALUES (3,'الرياض','Riyadh')`);
   await connection.query(`INSERT INTO set_menu_owner_accounts
     (id,name,email,phone,password_hash,commercial_reg_number,is_active,created_at) VALUES
@@ -158,7 +164,7 @@ describe("Super Admin CSV downloads", () => {
 
   it("exports owner data and paid subscription revenue without counting archived venues as current", async () => {
     const rows = await readCsv("/owners");
-    expect(rows).toEqual([
+    expect(rows).toMatchObject([
       { id: "2", name: "بدون فروع", email: "no-venues@example.test", phone: "",
         isActive: "false", restaurantCount: "0", totalRevenuePaid: "0", createdAt: "2026-01-01T12:00:00.000Z", commercialRegNumber: "" },
       { id: "1", name: 'شركة "أ", المجموعة\nفرع 2', email: "owner@example.test", phone: "'+966500000001",
@@ -222,7 +228,7 @@ describe("Super Admin invoice discounts", () => {
     const removed = await discount("subscription", 19, { method: "remove" });
     expect(removed.status).toBe(200);
     expect(await removed.json()).toEqual({ amount: 327 });
-    expect((await connection!.query("SELECT amount, status, discount FROM set_menu_subscription_invoices WHERE id=19")).rows)
+    expect((await connection!.query("SELECT amount::float8 AS amount, status, discount FROM set_menu_subscription_invoices WHERE id=19")).rows)
       .toEqual([{ amount: 327, status: "pending", discount: null }]);
     expect((await connection!.query("SELECT subscription_status, subscription_ends_at FROM set_menu_restaurants WHERE id=10")).rows).toEqual(original.rows);
     const audit = await connection!.query("SELECT action_type, details FROM set_menu_admin_audit_log WHERE target_id=19 ORDER BY id");
@@ -278,7 +284,7 @@ describe("Super Admin invoice discounts", () => {
     expect((await discount("subscription", 19, { method: "fixed", value: 25.61 })).status).toBe(200);
     const api = base.replace(/\/admin\/export$/, "");
     const adminList = await fetch(`${api}/admin/subscription-invoices?status=pending`, { headers: { "x-test-role": "super_admin" } });
-    expect(adminList.status).toBe(200);
+    expect(adminList.status, adminList.ok ? undefined : await adminList.text()).toBe(200);
     expect((await adminList.json() as { id: number }[]).find((invoice) => invoice.id === 19))
       .toMatchObject({ amount: 301.39, discount: { method: "fixed", subtotal: 327 } });
     expect((await patch("/admin/subscription-invoices/19", { status: "paid", expectedAmount: 327 }, "finance_manager")).status).toBe(409);

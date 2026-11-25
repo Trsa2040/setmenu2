@@ -20,12 +20,13 @@ export function pendingInvoiceUpdate(table: InvoiceTable, id: number, status: st
 }
 
 // Parse decimal input into hundredths before doing any arithmetic. The base
-// subtotal is a PostgreSQL int4 USD amount, so products here are safe integers.
+// Monetary values are rounded to minor units before applying discounts.
 export function calculateInvoiceDiscount(subtotal: number, { method, value }: DiscountInput): StoredInvoiceDiscount | null {
   const input = /^(\d{1,10})(?:\.(\d{1,2}))?$/.exec(String(value));
-  if (!input || !Number.isSafeInteger(subtotal) || subtotal < 0) return null;
+  if (!input || !Number.isFinite(subtotal) || subtotal < 0) return null;
   const valueMinor = Number(input[1]) * 100 + Number((input[2] ?? "").padEnd(2, "0"));
-  const subtotalMinor = subtotal * 100;
+  const subtotalMinor = Math.round(subtotal * 100);
+  if (!Number.isSafeInteger(subtotalMinor) || !Number.isSafeInteger(subtotalMinor * valueMinor)) return null;
   if (method === "percentage" && valueMinor > 10_000) return null;
   const deductedMinor = method === "fixed" ? valueMinor : Math.floor((subtotalMinor * valueMinor + 5000) / 10_000);
   if (deductedMinor > subtotalMinor) return null;
