@@ -11,6 +11,8 @@ import type { ApprovalStatus } from "./approvalStatus";
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export interface AdminRestaurantStatus {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  startDate?: string | null;
   id: number;
   name: string;
   cityId?: number;

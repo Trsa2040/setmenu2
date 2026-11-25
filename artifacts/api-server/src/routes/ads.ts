@@ -4,6 +4,7 @@ import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { adInvoicesTable, adsTable, branchMessagesTable, citiesTable, db, monthlyBillingInvoicesTable, ownerAccountsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import { firstOfNextMonth } from "../lib/billingCron";
 import { businessDate } from "../lib/billing-calendar";
+import { publicationStartedSql } from "../lib/venue-publication";
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
 import { isAllowedImageUrl } from "../lib/uploadValidation";
@@ -46,6 +47,13 @@ router.get("/ads", async (req, res): Promise<void> => {
 
   const today = businessDate();
   const conditions = [eq(adsTable.status, "active"), eq(adsTable.isActive, true), lte(adsTable.startDate, today), gte(adsTable.endDate, today)];
+  conditions.push(sql`EXISTS (SELECT 1 FROM ${restaurantsTable}
+    WHERE ${restaurantsTable.id} = ${adsTable.restaurantId}
+    AND ${restaurantsTable.approvalStatus} = 'approved'
+    AND ${restaurantsTable.subscriptionStatus} = 'active'
+    AND ${restaurantsTable.deletedAt} IS NULL
+    AND ${restaurantsTable.subscriptionEndsAt} >= ${today}::date
+    AND ${publicationStartedSql()})`);
   if (query.data.cityId) conditions.push(eq(adsTable.cityId, query.data.cityId));
   if (query.data.kind) conditions.push(eq(adsTable.kind, query.data.kind));
   if (query.data.restaurantId) conditions.push(eq(adsTable.restaurantId, query.data.restaurantId));

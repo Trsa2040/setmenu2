@@ -1,3 +1,5 @@
+-- Null preserves legacy publication and billing semantics; never backfill charges.
+ALTER TABLE set_menu_restaurants ADD COLUMN IF NOT EXISTS start_date date;
 CREATE TABLE IF NOT EXISTS set_menu_branch_billing_preferences (
   branch_id integer PRIMARY KEY REFERENCES set_menu_restaurants(id) ON DELETE CASCADE,
   mode text NOT NULL DEFAULT 'monthly_auto',

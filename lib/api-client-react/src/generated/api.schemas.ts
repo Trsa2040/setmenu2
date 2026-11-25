@@ -573,6 +573,11 @@ export interface CreateRestaurantRequest {
 }
 
 export interface BranchSummary {
+  /**
+   * Publication and billing start day in Asia/Riyadh; null for legacy records.
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  startDate?: string | null;
   /** @maxLength 100 */
   cityEn?: string | null;
   nameEn?: string | null;
@@ -631,6 +636,8 @@ export type OwnerBranchDetailAnalytics = {
 };
 
 export interface OwnerBranchDetail {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  startDate?: string | null;
   agreementFileUrl?: string | null;
   /** @maxLength 100 */
   cityEn?: string | null;
@@ -800,6 +807,8 @@ export interface SubscriptionCurrencyTotal {
 }
 
 export interface BranchBilling {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  scheduledStartsOn?: string | null;
   branchId: number;
   mode: BranchBillingMode;
   /** @nullable */
@@ -1128,6 +1137,8 @@ export interface AnalyticsSummary {
 }
 
 export type RestaurantDetail = RestaurantCard & {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  startDate?: string | null;
   agreementFileUrl?: string | null;
   /** @maxLength 100 */
   cityEn?: string | null;
@@ -1380,6 +1391,11 @@ export interface VisitorReportUpdate {
 }
 
 export interface UpdateApprovalRequest {
+  /**
+   * Required for Super Admin approval. Publication and usage billing start on this Riyadh calendar day. New charges cannot be backdated.
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  startDate?: string;
   approvalStatus: ApprovalStatus;
   /** @maxLength 500 */
   rejectionReason?: string | null;
@@ -1419,6 +1435,8 @@ export const AdminRestaurantStatusSubscriptionPricingKind = {
 } as const;
 
 export interface AdminRestaurantStatus {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  startDate?: string | null;
   id: number;
   name: string;
   cityId?: number;
@@ -1485,6 +1503,8 @@ export type AdminRestaurantFullRecentNotificationsItem = {
 };
 
 export interface AdminRestaurantFull {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  startDate?: string | null;
   id: number;
   name: string;
   email: string | null;

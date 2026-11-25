@@ -16,6 +16,8 @@ import type { MenuItem } from "./menuItem";
 import type { SubscriptionCurrencyTotal } from "./subscriptionCurrencyTotal";
 
 export interface AdminRestaurantFull {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  startDate?: string | null;
   id: number;
   name: string;
   email: string | null;

@@ -8,6 +8,7 @@ export interface Branch {
   cityId: number;
   logoUrl?: string | null;
   approvalStatus: string;
+  startDate?: string | null;
   subscriptionStatus: string;
   subscriptionEndsAt: string;
   createdAt?: string;

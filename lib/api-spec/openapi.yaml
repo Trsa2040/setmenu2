@@ -4194,6 +4194,7 @@ components:
     BranchSummary:
       type: object
       properties:
+        startDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$', nullable: true, description: "Publication and billing start day in Asia/Riyadh; null for legacy records." }
         cityEn: { type: string, nullable: true, maxLength: 100 }
         nameEn: { type: string, nullable: true }
         summaryEn: { type: string, nullable: true }
@@ -4262,6 +4263,7 @@ components:
     OwnerBranchDetail:
       type: object
       properties:
+        startDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$', nullable: true }
         agreementFileUrl: { type: string, nullable: true }
         cityEn: { type: string, nullable: true, maxLength: 100 }
         nameEn: { type: string, nullable: true }
@@ -4499,6 +4501,7 @@ components:
     BranchBilling:
       type: object
       properties:
+        scheduledStartsOn: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$', nullable: true }
         branchId: { type: integer }
         mode: { type: string, enum: [monthly_auto, custom_days] }
         customDays: { type: [integer, "null"] }
@@ -4859,6 +4862,7 @@ components:
         - $ref: "#/components/schemas/RestaurantCard"
         - type: object
           properties:
+            startDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$', nullable: true }
             agreementFileUrl: { type: string, nullable: true }
             cityEn: { type: string, nullable: true, maxLength: 100 }
             email:
@@ -5211,6 +5215,10 @@ components:
     UpdateApprovalRequest:
       type: object
       properties:
+        startDate:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: Required for Super Admin approval. Publication and usage billing start on this Riyadh calendar day. New charges cannot be backdated.
         approvalStatus:
           $ref: "#/components/schemas/ApprovalStatus"
         rejectionReason:
@@ -5239,6 +5247,7 @@ components:
     AdminRestaurantStatus:
       type: object
       properties:
+        startDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$', nullable: true }
         id:
           type: integer
         name:
@@ -5343,6 +5352,7 @@ components:
     AdminRestaurantFull:
       type: object
       properties:
+        startDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$', nullable: true }
         id:
           type: integer
         name:

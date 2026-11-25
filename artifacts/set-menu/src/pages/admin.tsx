@@ -129,6 +129,8 @@ import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContai
 import { ImageUploadButton } from "@/components/image-upload";
 import { InvoiceDiscountEditor, invoiceTotalLines, type DiscountTarget } from "@/components/invoice-discount";
 import { pick, usd, type Lang } from "@/lib/billing-format";
+import { AdminPublicationControl } from "@/components/admin-publication-control";
+import { vendorBillingDate, vendorDate } from "@/lib/vendor-format";
 import { useLanguage } from "@/lib/i18n";
 import { AdminBranchBilling } from "@/components/admin-branch-billing";
 
@@ -954,15 +956,19 @@ function AdminRestaurantDetailPanel({
   onSubscriptionChange,
   subscriptionBusy,
   adminRole,
+  approvalBusy,
+  focusApproval,
   onViewOwnerRestaurants,
   onGoToOwner,
 }: {
   restaurantId: number;
   onClose: () => void;
-  onApprovalChange: (id: number, status: string, reason?: string) => void;
+  onApprovalChange: (id: number, status: string, reason?: string, startDate?: string) => void;
   onSubscriptionChange: (id: number, status: "active" | "expired", pricing?: "standard" | "free", endsOn?: string) => void;
   subscriptionBusy: boolean;
   adminRole?: string;
+  approvalBusy: boolean;
+  focusApproval: boolean;
   onViewOwnerRestaurants?: (ownerName: string) => void;
   onGoToOwner?: (ownerId: number) => void;
 }) {
@@ -972,6 +978,7 @@ function AdminRestaurantDetailPanel({
   });
   const { data: cities } = useListCities();
   const [detailTab, setDetailTab] = useState<DetailTab>("overview");
+  useEffect(() => { if (focusApproval) setDetailTab("admin"); }, [restaurantId, focusApproval]);
   const [rejectReason, setRejectReason] = useState("");
   const [showRejectField, setShowRejectField] = useState(false);
   const [adminNotesText, setAdminNotesText] = useState<string>("");
@@ -1054,7 +1061,7 @@ function AdminRestaurantDetailPanel({
             <span className="text-xs font-black text-amber-800 flex items-center gap-1.5">⏳ هذه المنشأة تنتظر المراجعة والاعتماد</span>
             <div className="flex gap-2 mr-auto">
               <button
-                onClick={() => onApprovalChange(r.id, "approved")}
+                onClick={() => isSuperAdmin ? setDetailTab("admin") : onApprovalChange(r.id, "approved")}
                 className="h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs transition-colors"
               >✅ اعتماد ونشر</button>
               <button
@@ -1483,6 +1490,8 @@ function AdminRestaurantDetailPanel({
               {canManageApproval && (
               <div className="bg-muted/30 rounded-2xl p-4">
                 <h3 className="font-black text-sm mb-4 flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-primary" /> حالة الاعتماد</h3>
+                {isSuperAdmin && <AdminPublicationControl branchId={r.id} savedDate={r.startDate} busy={approvalBusy}
+                  onApprove={date => onApprovalChange(r.id, "approved", undefined, date)} />}
                 <div className="flex flex-wrap gap-2">
                   {[
                     { v: "approved", label: "✅ اعتماد ونشر",   cls: "bg-emerald-600 hover:bg-emerald-700 text-white" },
@@ -1492,6 +1501,8 @@ function AdminRestaurantDetailPanel({
                     <button
                       key={opt.v}
                       onClick={() => { setShowRejectField(false); onApprovalChange(r.id, opt.v); }}
+                      hidden={isSuperAdmin && opt.v === "approved"}
+                      disabled={approvalBusy}
                       className={cn("h-10 px-4 rounded-xl text-xs font-black transition-colors", opt.cls,
                         r.approvalStatus === opt.v && "ring-2 ring-offset-1 ring-black/20")}
                     >
@@ -1660,6 +1671,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [showAdForm, setShowAdForm] = useState(false);
   const [previewId, setPreviewId] = useState<number | null>(null);
   const [adminDetailId, setAdminDetailId] = useState<number | null>(null);
+  const [approvalFocusId, setApprovalFocusId] = useState<number | null>(null);
 
   const [adForm, setAdForm] = useState({
     restaurantId: "",
@@ -1950,18 +1962,29 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     );
   };
 
-  const handleApproval = (id: number, status: string, rejectionReason?: string) => {
+  const handleApproval = (id: number, status: string, rejectionReason?: string, startDate?: string) => {
+    if (updateApproval.isPending) return;
+    if (status === "approved" && me.role === "super_admin" && !startDate) {
+      setPreviewId(null);
+      setAdminDetailId(id);
+      setApprovalFocusId(id);
+      return;
+    }
     updateApproval.mutate(
-      { restaurantId: id, data: { approvalStatus: status as ApprovalStatus, rejectionReason: rejectionReason ?? null, ...(status === "approved" ? { requiresReApproval: false } : {}) } },
+      { restaurantId: id, data: { approvalStatus: status as ApprovalStatus, rejectionReason: rejectionReason ?? null, ...(startDate ? { startDate } : {}) } },
       {
         onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
+          invalidateAll();
+          void queryClient.invalidateQueries({ queryKey: ["admin-full", id] });
+          void queryClient.invalidateQueries({ queryKey: ["/api/admin/restaurants", id, "billing"] });
+          void queryClient.invalidateQueries({ predicate: ({ queryKey }) => ["restaurants", "/owner/branches", "billing"].some(part => JSON.stringify(queryKey).includes(part)) });
           queryClient.invalidateQueries({ queryKey: getGetAdminRestaurantFullQueryKey(id) });
           setPreviewId(null);
           toast({ title: status === "approved" ? "✅ تم القبول والاعتماد" : status === "rejected" ? "❌ تم الرفض وإرسال السبب" : "تم التحديث" });
         },
-        onError: () => {
-          toast({ variant: "destructive", title: "خطأ", description: "تعذّر تنفيذ العملية، يرجى المحاولة مرة أخرى" });
+        onError: (error) => {
+          const message = (error as { data?: { error?: string } }).data?.error;
+          toast({ variant: "destructive", title: "خطأ", description: message ?? "تعذّر تنفيذ العملية، يرجى المحاولة مرة أخرى" });
         },
       }
     );
@@ -3321,13 +3344,18 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           </div>
                         </TableCell>
                         <TableCell>
-                          {restaurant.approvalStatus === "approved" && restaurant.subscriptionStatus === "active" ? (
+                          {restaurant.startDate && <p className="text-xs font-bold mb-1 text-amber-800" data-testid={`admin-start-${restaurant.id}`}>
+                            {pick(invoiceLanguage, restaurant.startDate > vendorBillingDate() ? "مجدول: " : "تاريخ البدء: ", restaurant.startDate > vendorBillingDate() ? "Scheduled: " : "Start date: ")}
+                            <bdi dir="ltr" data-no-translate>{vendorDate(restaurant.startDate)}</bdi>
+                          </p>}
+                          {restaurant.approvalStatus === "approved" && restaurant.subscriptionStatus === "active" && (!restaurant.startDate || restaurant.startDate <= vendorBillingDate()) ? (
                             <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-none rounded-full px-3 gap-1">
                               <Eye className="w-3 h-3" /> منشور
                             </Badge>
                           ) : restaurant.approvalStatus === "approved" ? (
                             <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 border-none rounded-full px-3 gap-1">
-                              <EyeOff className="w-3 h-3" /> بانتظار الاشتراك
+                              <EyeOff className="w-3 h-3" /> {restaurant.subscriptionStatus === "active" && restaurant.startDate && restaurant.startDate > vendorBillingDate()
+                                ? pick(invoiceLanguage, "بانتظار تاريخ البدء", "Awaiting start date") : "بانتظار الاشتراك"}
                             </Badge>
                           ) : restaurant.approvalStatus === "hidden" ? (
                             <Badge variant="secondary" className="rounded-full px-3 gap-1">
@@ -4606,8 +4634,10 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {adminDetailId !== null && (
         <AdminRestaurantDetailPanel
           restaurantId={adminDetailId}
-          onClose={() => setAdminDetailId(null)}
-          onApprovalChange={(id, status, reason) => handleApproval(id, status, reason)}
+          onClose={() => { setAdminDetailId(null); setApprovalFocusId(null); }}
+          onApprovalChange={handleApproval}
+          approvalBusy={updateApproval.isPending}
+          focusApproval={approvalFocusId === adminDetailId}
           onSubscriptionChange={handleSubscription}
           subscriptionBusy={updateSub.isPending}
           adminRole={me.role}

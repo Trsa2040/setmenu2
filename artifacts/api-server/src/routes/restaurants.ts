@@ -54,6 +54,8 @@ import { logAudit } from "../lib/adminAuditLog";
 import { isAllowedImageUrl, isManagedPrivateObjectPath } from "../lib/uploadValidation";
 import { parseBranchTranslations } from "../lib/branchTranslations";
 import { validatePriceCurrency } from "../lib/priceCurrency";
+import { publicationStartedSql } from "../lib/venue-publication";
+import { businessDate } from "../lib/billing-calendar";
 
 const ownerOnly = requireOwner();
 
@@ -150,6 +152,7 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[], { includeIna
     // Visibility fields — included so the detail-view can perform its own check;
     // stripped from the public LIST response by the Zod parse at the call site.
     approvalStatus: restaurant.approvalStatus,
+    startDate: restaurant.startDate,
     subscriptionStatus: restaurant.subscriptionStatus,
     subscriptionEndsAt: restaurant.subscriptionEndsAt,
     packages: packages.filter((item) => item.restaurantId === restaurant.id && (includeInactivePackages || item.isActive)),
@@ -206,11 +209,12 @@ router.get("/restaurants/cities", async (req, res): Promise<void> => {
     .leftJoin(ownerAccountsTable, eq(restaurantsTable.ownerAccountId, ownerAccountsTable.id))
     .where(and(
       eq(restaurantsTable.approvalStatus, "approved"),
+      publicationStartedSql(),
       eq(restaurantsTable.subscriptionStatus, "active"),
       isNull(restaurantsTable.deletedAt),
       sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.isActive} = true)`,
       eq(citiesTable.isActive, true as unknown as boolean),
-      sql`${restaurantsTable.subscriptionEndsAt}::date >= CURRENT_DATE`,
+      sql`${restaurantsTable.subscriptionEndsAt}::date >= ${businessDate()}::date`,
     ))
     .groupBy(citiesTable.id, citiesTable.nameAr, citiesTable.nameEn)
     .orderBy(asc(citiesTable.nameAr));
@@ -226,7 +230,7 @@ router.get("/cuisine-types", async (req, res): Promise<void> => {
     .selectDistinct({ cuisineType: restaurantsTable.cuisineType })
     .from(restaurantsTable)
     .leftJoin(ownerAccountsTable, eq(restaurantsTable.ownerAccountId, ownerAccountsTable.id))
-    .where(and(eq(restaurantsTable.approvalStatus, "approved"), eq(restaurantsTable.subscriptionStatus, "active"), isNull(restaurantsTable.deletedAt), sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.isActive} = true)`, sql`${restaurantsTable.subscriptionEndsAt}::date >= CURRENT_DATE`, sql`${restaurantsTable.cuisineType} IS NOT NULL AND ${restaurantsTable.cuisineType} != ''`, sql`(${restaurantsTable.cityId} IS NULL OR EXISTS (SELECT 1 FROM set_menu_cities c WHERE c.id = ${restaurantsTable.cityId} AND c.is_active = true))`))
+    .where(and(eq(restaurantsTable.approvalStatus, "approved"), publicationStartedSql(), eq(restaurantsTable.subscriptionStatus, "active"), isNull(restaurantsTable.deletedAt), sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.isActive} = true)`, sql`${restaurantsTable.subscriptionEndsAt}::date >= ${businessDate()}::date`, sql`${restaurantsTable.cuisineType} IS NOT NULL AND ${restaurantsTable.cuisineType} != ''`, sql`(${restaurantsTable.cityId} IS NULL OR EXISTS (SELECT 1 FROM set_menu_cities c WHERE c.id = ${restaurantsTable.cityId} AND c.is_active = true))`))
     .orderBy(asc(restaurantsTable.cuisineType));
   res.json(rows.map((r) => r.cuisineType).filter(Boolean));
 });
@@ -245,7 +249,8 @@ router.get("/restaurants", async (req, res): Promise<void> => {
 
   // Allow restaurants without an owner (ownerAccountId IS NULL) — they are admin-created and always visible
   // Only show restaurants in active cities
-  const filters = [eq(restaurantsTable.approvalStatus, "approved"), eq(restaurantsTable.subscriptionStatus, "active"), isNull(restaurantsTable.deletedAt), sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.isActive} = true)`, sql`${restaurantsTable.subscriptionEndsAt}::date >= CURRENT_DATE`, sql`(${restaurantsTable.cityId} IS NULL OR EXISTS (SELECT 1 FROM set_menu_cities c WHERE c.id = ${restaurantsTable.cityId} AND c.is_active = true))`];
+  const filters = [eq(restaurantsTable.approvalStatus, "approved"), eq(restaurantsTable.subscriptionStatus, "active"), isNull(restaurantsTable.deletedAt), sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.isActive} = true)`, sql`${restaurantsTable.subscriptionEndsAt}::date >= ${businessDate()}::date`, sql`(${restaurantsTable.cityId} IS NULL OR EXISTS (SELECT 1 FROM set_menu_cities c WHERE c.id = ${restaurantsTable.cityId} AND c.is_active = true))`];
+  filters.push(publicationStartedSql());
   if (parsed.data.countryId !== undefined) {
     filters.push(sql`EXISTS (SELECT 1 FROM set_menu_cities c WHERE c.id = ${restaurantsTable.cityId} AND c.country_id = ${parsed.data.countryId})`);
   }
@@ -654,10 +659,10 @@ router.get("/restaurants/:restaurantId", async (req, res): Promise<void> => {
   // Enforce visibility: only approved + active restaurants are visible to the public.
   // Owners can see their own approved restaurant regardless of subscription status (they need access to manage it).
   // Admins can see all.
-  const subscriptionCurrent = detail.subscriptionEndsAt
-    ? new Date(detail.subscriptionEndsAt).setHours(23, 59, 59, 999) >= Date.now()
-    : false;
-  const isVisible = detail.approvalStatus === "approved" && detail.subscriptionStatus === "active" && subscriptionCurrent;
+  const today = businessDate();
+  const subscriptionCurrent = !!detail.subscriptionEndsAt && detail.subscriptionEndsAt.slice(0, 10) >= today;
+  const publicationStarted = !detail.startDate || detail.startDate <= today;
+  const isVisible = detail.approvalStatus === "approved" && detail.subscriptionStatus === "active" && subscriptionCurrent && publicationStarted;
   const isAdmin = isAdminSession;
   // Owners bypass subscription checks but still require approvalStatus !== rejected/hidden
   const ownerCanView = isOwner && detail.approvalStatus !== "rejected" && detail.approvalStatus !== "hidden";
@@ -1217,7 +1222,7 @@ router.get("/restaurants/:restaurantId/menu-items", async (req, res): Promise<vo
     ? await db.select({ id: restaurantsTable.id }).from(restaurantsTable).where(and(eq(restaurantsTable.id, restaurantId), eq(restaurantsTable.ownerAccountId, ownerSession), isNull(restaurantsTable.deletedAt))).limit(1)
     : await db.select({ id: restaurantsTable.id }).from(restaurantsTable)
         .leftJoin(ownerAccountsTable, eq(restaurantsTable.ownerAccountId, ownerAccountsTable.id))
-        .where(and(eq(restaurantsTable.id, restaurantId), isNull(restaurantsTable.deletedAt), eq(restaurantsTable.approvalStatus, "approved"), eq(restaurantsTable.subscriptionStatus, "active"), sql`${restaurantsTable.subscriptionEndsAt}::date >= CURRENT_DATE`, sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.isActive} = true)`, sql`(${restaurantsTable.cityId} IS NULL OR EXISTS (SELECT 1 FROM set_menu_cities c WHERE c.id = ${restaurantsTable.cityId} AND c.is_active = true))`))
+        .where(and(eq(restaurantsTable.id, restaurantId), isNull(restaurantsTable.deletedAt), eq(restaurantsTable.approvalStatus, "approved"), publicationStartedSql(), eq(restaurantsTable.subscriptionStatus, "active"), sql`${restaurantsTable.subscriptionEndsAt}::date >= ${businessDate()}::date`, sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.isActive} = true)`, sql`(${restaurantsTable.cityId} IS NULL OR EXISTS (SELECT 1 FROM set_menu_cities c WHERE c.id = ${restaurantsTable.cityId} AND c.is_active = true))`))
         .limit(1);
   if (!restaurantCheck) { res.status(404).json({ error: "المنشأة غير موجودة" }); return; }
   const category = typeof req.query.category === "string" ? req.query.category.trim() : null;
@@ -1311,7 +1316,7 @@ router.get("/restaurants/:restaurantId/ratings", async (req, res): Promise<void>
   const [row] = await db
     .select({ rating: restaurantsTable.rating, ratingCount: restaurantsTable.ratingCount })
     .from(restaurantsTable)
-    .where(and(eq(restaurantsTable.id, restaurantId), isNull(restaurantsTable.deletedAt), eq(restaurantsTable.approvalStatus, "approved")))
+    .where(and(eq(restaurantsTable.id, restaurantId), isNull(restaurantsTable.deletedAt), eq(restaurantsTable.approvalStatus, "approved"), publicationStartedSql()))
     .limit(1);
   if (!row) { res.status(404).json({ error: "المنشأة غير موجودة" }); return; }
   res.json({ rating: row.rating, ratingCount: row.ratingCount });
@@ -1380,8 +1385,9 @@ router.post("/restaurants/:restaurantId/rate", async (req, res): Promise<void> =
         eq(restaurantsTable.id, restaurantId),
         isNull(restaurantsTable.deletedAt),
         eq(restaurantsTable.approvalStatus, "approved"),
+        publicationStartedSql(),
         eq(restaurantsTable.subscriptionStatus, "active"),
-        sql`${restaurantsTable.subscriptionEndsAt}::date >= CURRENT_DATE`,
+        sql`${restaurantsTable.subscriptionEndsAt}::date >= ${businessDate()}::date`,
         sql`${restaurantsTable.ratingCount} < 2000000000`,
       ))
       .returning({ rating: restaurantsTable.rating, ratingCount: restaurantsTable.ratingCount });

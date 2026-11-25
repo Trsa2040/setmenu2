@@ -9,6 +9,12 @@ The user changed new standard activations to **37.50 SAR per day, tax included**
 
 **How to apply:** Snapshot currency, rate, and tax inclusion on activation and invoices. Preserve old USD sessions and invoices as USD without converting or relabeling their amounts. Never add different currencies into one financial total or invoice. No tax percentage was specified; do not invent a tax breakdown. Unmarked legacy sessions are not billable even if a historic daily-rate field is nonzero. The first session to serve a Riyadh calendar day determines its charge, so switching or restarting cannot double-bill or convert a free day into a paid one. Invoice settlement does not change access; retain the issued period record on cancellation. Advertising fees are separate.
 
+Super Admin's approval start date controls **both visitor publication and the start of subscription charges**, not publication alone. Future approvals remain scheduled until the selected Riyadh calendar day; no new charges may be backdated.
+
+**Why:** The user explicitly selected “النشر وبدء رسوم الاشتراك” when asked whether the approval date should also control billing.
+
+**How to apply:** Save approval, date, and the new billing snapshot together. Exclude scheduled venues and their ads from anonymous views until that day. Cancelling an unstarted session must yield zero days, not a charge on its planned first day. Reapproval must not restart or reprice already-served usage or overwrite an existing free exception.
+
 The default vendor subscription selector must literally display “تلقائي” / “Automatic”, not a numeric spinner with an assumed 30 or 1. Custom-day inputs and all billing numbers use Western digits 0–9 in both languages.
 
 **Why:** The user repeatedly rejected numeric substitutes and supplied a screenshot specifically because “تلقائي” was missing.

@@ -16,14 +16,15 @@ export function AdminBranchBilling({ branchId, approved, canGrantFree, busy, onC
   const query = useGetAdminBranchBilling(branchId, { query: { queryKey: getGetAdminBranchBillingQueryKey(branchId) } });
   const billing = query.data;
   const kind = billing?.currentPricingKind;
-  const tier = kind === "standard" ? text("اشتراك عادي", "Standard subscription")
+  const tier = billing?.scheduledStartsOn ? text("اشتراك مجدول", "Scheduled subscription")
+    : kind === "standard" ? text("اشتراك عادي", "Standard subscription")
     : kind === "free" ? text("اشتراك مجاني", "Free subscription")
     : kind === "legacy" ? text("اشتراك سابق دون رسوم جديدة", "Legacy subscription — no new charges")
     : text("لا يوجد اشتراك نشط", "No active subscription");
   const rows = [
     [text("نوع الاشتراك", "Subscription type"), tier],
-    [text("تاريخ البدء", "Start date"), billing?.activeSession ? vendorDate(billing.activeSession.startsOn) : "—"],
-    [text("تاريخ الانتهاء", "End date"), billing?.currentEndsOn ? vendorDate(billing.currentEndsOn) : kind ? text("حتى الإيقاف", "Until stopped") : "—"],
+    [text("تاريخ البدء", "Start date"), billing?.activeSession ? vendorDate(billing.activeSession.startsOn) : billing?.scheduledStartsOn ? vendorDate(billing.scheduledStartsOn) : "—"],
+    [text("تاريخ الانتهاء", "End date"), billing?.currentEndsOn ? vendorDate(billing.currentEndsOn) : kind || billing?.scheduledStartsOn ? text("حتى الإيقاف", "Until stopped") : "—"],
     [text("رسوم هذا الشهر حتى اليوم", "Charges this month to date"), billing ?
       (billing.currentMonthAmounts?.map(total => usd(total.amount, total.currency)).join(" + ") || usd(0, billing.currentMonthCurrency)) : "—"],
     [text("الفاتورة القادمة", "Next invoice"), billing?.nextInvoiceOn ? vendorDate(billing.nextInvoiceOn) : text("لا توجد", "None scheduled")],
@@ -50,8 +51,8 @@ export function AdminBranchBilling({ branchId, approved, canGrantFree, busy, onC
         </button>
         {canGrantFree && <button type="button" data-testid="admin-activate-free" disabled={!approved || !billing || busy || kind === "free"} onClick={() => onChange("active", "free", end || undefined)}
           className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-800 disabled:opacity-50">{text("التفعيل المجاني", "Free activation")}</button>}
-        {kind && <button type="button" disabled={busy} onClick={() => onChange("expired")}
-          className="rounded-lg border px-3 py-2 text-xs font-bold text-destructive disabled:opacity-50">{text("إيقاف الاشتراك", "Stop subscription")}</button>}
+        {(kind || billing?.scheduledStartsOn) && <button type="button" disabled={busy} onClick={() => onChange("expired")}
+          className="rounded-lg border px-3 py-2 text-xs font-bold text-destructive disabled:opacity-50">{billing?.scheduledStartsOn ? text("إلغاء الاشتراك المجدول", "Cancel scheduled subscription") : text("إيقاف الاشتراك", "Stop subscription")}</button>}
       </div>
       {billing?.taxInclusive && <p className="text-xs text-muted-foreground">{text("السعر شامل الضريبة؛ لا تُضاف ضريبة على الإجمالي.", "Price includes tax; no additional tax is added to the total.")}</p>}
     </section>

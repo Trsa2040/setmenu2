@@ -48,6 +48,7 @@ export async function getRestaurantForAdmin(id: number) {
     rating: restaurant.rating,
     ratingCount: restaurant.ratingCount,
     approvalStatus: restaurant.approvalStatus,
+    startDate: restaurant.startDate,
     rejectionReason: restaurant.rejectionReason ?? null,
     subscriptionStatus: restaurant.subscriptionStatus,
     subscriptionEndsAt: restaurant.subscriptionEndsAt,

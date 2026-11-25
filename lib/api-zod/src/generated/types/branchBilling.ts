@@ -11,6 +11,8 @@ import type { BranchBillingMode } from "./branchBillingMode";
 import type { SubscriptionCurrencyTotal } from "./subscriptionCurrencyTotal";
 
 export interface BranchBilling {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  scheduledStartsOn?: string | null;
   branchId: number;
   mode: BranchBillingMode;
   /** @nullable */

@@ -590,6 +590,9 @@ export const getRestaurantResponseOnePackagesItemIngredientsMax = 1000;
 
 export const getRestaurantResponseOnePackagesItemIngredientsEnMax = 1000;
 
+export const getRestaurantResponseTwoStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const getRestaurantResponseTwoCityEnMax = 100;
 
 export const getRestaurantResponseTwoMenuItemsItemCurrencyCodeRegExp =
@@ -678,6 +681,10 @@ export const GetRestaurantResponse = zod
   })
   .and(
     zod.object({
+      startDate: zod
+        .string()
+        .regex(getRestaurantResponseTwoStartDateRegExp)
+        .nullish(),
       agreementFileUrl: zod.string().nullish(),
       cityEn: zod.string().max(getRestaurantResponseTwoCityEnMax).nullish(),
       email: zod
@@ -860,6 +867,9 @@ export const updateRestaurantProfileResponseOnePackagesItemIngredientsMax = 1000
 
 export const updateRestaurantProfileResponseOnePackagesItemIngredientsEnMax = 1000;
 
+export const updateRestaurantProfileResponseTwoStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const updateRestaurantProfileResponseTwoCityEnMax = 100;
 
 export const updateRestaurantProfileResponseTwoMenuItemsItemCurrencyCodeRegExp =
@@ -952,6 +962,10 @@ export const UpdateRestaurantProfileResponse = zod
   })
   .and(
     zod.object({
+      startDate: zod
+        .string()
+        .regex(updateRestaurantProfileResponseTwoStartDateRegExp)
+        .nullish(),
       agreementFileUrl: zod.string().nullish(),
       cityEn: zod
         .string()
@@ -1104,6 +1118,9 @@ export const replaceRestaurantGalleryResponseOnePackagesItemIngredientsMax = 100
 
 export const replaceRestaurantGalleryResponseOnePackagesItemIngredientsEnMax = 1000;
 
+export const replaceRestaurantGalleryResponseTwoStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const replaceRestaurantGalleryResponseTwoCityEnMax = 100;
 
 export const replaceRestaurantGalleryResponseTwoMenuItemsItemCurrencyCodeRegExp =
@@ -1196,6 +1213,10 @@ export const ReplaceRestaurantGalleryResponse = zod
   })
   .and(
     zod.object({
+      startDate: zod
+        .string()
+        .regex(replaceRestaurantGalleryResponseTwoStartDateRegExp)
+        .nullish(),
       agreementFileUrl: zod.string().nullish(),
       cityEn: zod
         .string()
@@ -1348,6 +1369,9 @@ export const replaceMenuGalleryResponseOnePackagesItemIngredientsMax = 1000;
 
 export const replaceMenuGalleryResponseOnePackagesItemIngredientsEnMax = 1000;
 
+export const replaceMenuGalleryResponseTwoStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const replaceMenuGalleryResponseTwoCityEnMax = 100;
 
 export const replaceMenuGalleryResponseTwoMenuItemsItemCurrencyCodeRegExp =
@@ -1436,6 +1460,10 @@ export const ReplaceMenuGalleryResponse = zod
   })
   .and(
     zod.object({
+      startDate: zod
+        .string()
+        .regex(replaceMenuGalleryResponseTwoStartDateRegExp)
+        .nullish(),
       agreementFileUrl: zod.string().nullish(),
       cityEn: zod
         .string()
@@ -1700,6 +1728,9 @@ export const replaceMenuItemsResponseOnePackagesItemIngredientsMax = 1000;
 
 export const replaceMenuItemsResponseOnePackagesItemIngredientsEnMax = 1000;
 
+export const replaceMenuItemsResponseTwoStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const replaceMenuItemsResponseTwoCityEnMax = 100;
 
 export const replaceMenuItemsResponseTwoMenuItemsItemCurrencyCodeRegExp =
@@ -1788,6 +1819,10 @@ export const ReplaceMenuItemsResponse = zod
   })
   .and(
     zod.object({
+      startDate: zod
+        .string()
+        .regex(replaceMenuItemsResponseTwoStartDateRegExp)
+        .nullish(),
       agreementFileUrl: zod.string().nullish(),
       cityEn: zod.string().max(replaceMenuItemsResponseTwoCityEnMax).nullish(),
       email: zod
@@ -2300,9 +2335,19 @@ export const GetOwnerRegistrationAgreementResponse = zod.object({
 /**
  * @summary List all branches for the current owner
  */
+export const listOwnerBranchesResponseStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const listOwnerBranchesResponseCityEnMax = 100;
 
 export const ListOwnerBranchesResponseItem = zod.object({
+  startDate: zod
+    .string()
+    .regex(listOwnerBranchesResponseStartDateRegExp)
+    .nullish()
+    .describe(
+      "Publication and billing start day in Asia\/Riyadh; null for legacy records.",
+    ),
   cityEn: zod.string().max(listOwnerBranchesResponseCityEnMax).nullish(),
   nameEn: zod.string().nullish(),
   summaryEn: zod.string().nullish(),
@@ -2470,11 +2515,18 @@ export const GetOwnerBranchParams = zod.object({
   branchId: zod.coerce.number(),
 });
 
+export const getOwnerBranchResponseStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const getOwnerBranchResponseCityEnMax = 100;
 
 export const getOwnerBranchResponseRequiresReApprovalDefault = false;
 
 export const GetOwnerBranchResponse = zod.object({
+  startDate: zod
+    .string()
+    .regex(getOwnerBranchResponseStartDateRegExp)
+    .nullish(),
   agreementFileUrl: zod.string().nullish(),
   cityEn: zod.string().max(getOwnerBranchResponseCityEnMax).nullish(),
   nameEn: zod.string().nullish(),
@@ -2652,9 +2704,19 @@ export const UpdateOwnerBranchProfileBody = zod.object({
     .describe("10-digit Saudi commercial registration number"),
 });
 
+export const updateOwnerBranchProfileResponseStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const updateOwnerBranchProfileResponseCityEnMax = 100;
 
 export const UpdateOwnerBranchProfileResponse = zod.object({
+  startDate: zod
+    .string()
+    .regex(updateOwnerBranchProfileResponseStartDateRegExp)
+    .nullish()
+    .describe(
+      "Publication and billing start day in Asia\/Riyadh; null for legacy records.",
+    ),
   cityEn: zod.string().max(updateOwnerBranchProfileResponseCityEnMax).nullish(),
   nameEn: zod.string().nullish(),
   summaryEn: zod.string().nullish(),
@@ -2737,9 +2799,19 @@ export const RequestBranchApprovalParams = zod.object({
   branchId: zod.coerce.number(),
 });
 
+export const requestBranchApprovalResponseStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const requestBranchApprovalResponseCityEnMax = 100;
 
 export const RequestBranchApprovalResponse = zod.object({
+  startDate: zod
+    .string()
+    .regex(requestBranchApprovalResponseStartDateRegExp)
+    .nullish()
+    .describe(
+      "Publication and billing start day in Asia\/Riyadh; null for legacy records.",
+    ),
   cityEn: zod.string().max(requestBranchApprovalResponseCityEnMax).nullish(),
   nameEn: zod.string().nullish(),
   summaryEn: zod.string().nullish(),
@@ -2785,7 +2857,15 @@ export const GetOwnerBranchBillingParams = zod.object({
   branchId: zod.coerce.number(),
 });
 
+export const getOwnerBranchBillingResponseScheduledStartsOnRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+
 export const GetOwnerBranchBillingResponse = zod.object({
+  scheduledStartsOn: zod
+    .string()
+    .regex(getOwnerBranchBillingResponseScheduledStartsOnRegExp)
+    .nullish(),
   branchId: zod.number(),
   mode: zod.enum(["monthly_auto", "custom_days"]),
   customDays: zod.number().nullable(),
@@ -2843,7 +2923,14 @@ export const UpdateOwnerBranchBillingBody = zod.object({
     .nullish(),
 });
 
+export const updateOwnerBranchBillingResponseScheduledStartsOnRegExp =
+  new RegExp("^\\d{4}-\\d{2}-\\d{2}$");
+
 export const UpdateOwnerBranchBillingResponse = zod.object({
+  scheduledStartsOn: zod
+    .string()
+    .regex(updateOwnerBranchBillingResponseScheduledStartsOnRegExp)
+    .nullish(),
   branchId: zod.number(),
   mode: zod.enum(["monthly_auto", "custom_days"]),
   customDays: zod.number().nullable(),
@@ -2908,9 +2995,19 @@ export const UpdateOwnBranchSubscriptionBody = zod.object({
   acceptedCurrency: zod.string().optional(),
 });
 
+export const updateOwnBranchSubscriptionResponseStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const updateOwnBranchSubscriptionResponseCityEnMax = 100;
 
 export const UpdateOwnBranchSubscriptionResponse = zod.object({
+  startDate: zod
+    .string()
+    .regex(updateOwnBranchSubscriptionResponseStartDateRegExp)
+    .nullish()
+    .describe(
+      "Publication and billing start day in Asia\/Riyadh; null for legacy records.",
+    ),
   cityEn: zod
     .string()
     .max(updateOwnBranchSubscriptionResponseCityEnMax)
@@ -4114,6 +4211,8 @@ export const getAdminOverviewResponsePendingSubscriptionRevenueDefault = 0;
 export const getAdminOverviewResponseTodayEventsDefault = 0;
 export const getAdminOverviewResponseSubscriptionPriceUsdDefault = 10;
 export const getAdminOverviewResponseSignupTrendItemOwnersDefault = 0;
+export const getAdminOverviewResponseRestaurantsItemStartDateRegExp =
+  new RegExp("^\\d{4}-\\d{2}-\\d{2}$");
 export const getAdminOverviewResponseRestaurantsItemRequiresReApprovalDefault = false;
 
 export const GetAdminOverviewResponse = zod.object({
@@ -4301,6 +4400,10 @@ export const GetAdminOverviewResponse = zod.object({
     .describe("8 most recently registered restaurants"),
   restaurants: zod.array(
     zod.object({
+      startDate: zod
+        .string()
+        .regex(getAdminOverviewResponseRestaurantsItemStartDateRegExp)
+        .nullish(),
       id: zod.number(),
       name: zod.string(),
       cityId: zod.number().optional(),
@@ -4442,9 +4545,16 @@ export const ListAdminRestaurantsQueryParams = zod.object({
     .optional(),
 });
 
+export const listAdminRestaurantsResponseStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const listAdminRestaurantsResponseRequiresReApprovalDefault = false;
 
 export const ListAdminRestaurantsResponseItem = zod.object({
+  startDate: zod
+    .string()
+    .regex(listAdminRestaurantsResponseStartDateRegExp)
+    .nullish(),
   id: zod.number(),
   name: zod.string(),
   cityId: zod.number().optional(),
@@ -4622,6 +4732,9 @@ export const AdminUpdateRestaurantProfileBody = zod.object({
     .describe("Set to link an owner account; null to unlink"),
 });
 
+export const adminUpdateRestaurantProfileResponseStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const adminUpdateRestaurantProfileResponseRequiresReApprovalDefault = false;
 export const adminUpdateRestaurantProfileResponseTotalPaidRevenueDefault = 0;
 export const adminUpdateRestaurantProfileResponseSiblingRestaurantsCountDefault = 0;
@@ -4652,6 +4765,10 @@ export const adminUpdateRestaurantProfileResponseAdsItemTitleEnMax = 100;
 export const adminUpdateRestaurantProfileResponseAdsItemDescriptionEnMax = 300;
 
 export const AdminUpdateRestaurantProfileResponse = zod.object({
+  startDate: zod
+    .string()
+    .regex(adminUpdateRestaurantProfileResponseStartDateRegExp)
+    .nullish(),
   id: zod.number(),
   name: zod.string(),
   email: zod.string().nullable(),
@@ -4953,6 +5070,9 @@ export const GetAdminRestaurantFullParams = zod.object({
   restaurantId: zod.coerce.number(),
 });
 
+export const getAdminRestaurantFullResponseStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const getAdminRestaurantFullResponseRequiresReApprovalDefault = false;
 export const getAdminRestaurantFullResponseTotalPaidRevenueDefault = 0;
 export const getAdminRestaurantFullResponseSiblingRestaurantsCountDefault = 0;
@@ -4983,6 +5103,10 @@ export const getAdminRestaurantFullResponseAdsItemTitleEnMax = 100;
 export const getAdminRestaurantFullResponseAdsItemDescriptionEnMax = 300;
 
 export const GetAdminRestaurantFullResponse = zod.object({
+  startDate: zod
+    .string()
+    .regex(getAdminRestaurantFullResponseStartDateRegExp)
+    .nullish(),
   id: zod.number(),
   name: zod.string(),
   email: zod.string().nullable(),
@@ -5379,11 +5503,21 @@ export const UpdateRestaurantApprovalParams = zod.object({
   restaurantId: zod.coerce.number(),
 });
 
+export const updateRestaurantApprovalBodyStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const updateRestaurantApprovalBodyRejectionReasonMax = 500;
 
 export const updateRestaurantApprovalBodyAdminNotesMax = 2000;
 
 export const UpdateRestaurantApprovalBody = zod.object({
+  startDate: zod
+    .string()
+    .regex(updateRestaurantApprovalBodyStartDateRegExp)
+    .optional()
+    .describe(
+      "Required for Super Admin approval. Publication and usage billing start on this Riyadh calendar day. New charges cannot be backdated.",
+    ),
   approvalStatus: zod.enum([
     "draft",
     "pending",
@@ -5414,6 +5548,9 @@ export const updateRestaurantApprovalResponseOnePackagesItemIngredientsMax = 100
 
 export const updateRestaurantApprovalResponseOnePackagesItemIngredientsEnMax = 1000;
 
+export const updateRestaurantApprovalResponseTwoStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
 export const updateRestaurantApprovalResponseTwoCityEnMax = 100;
 
 export const updateRestaurantApprovalResponseTwoMenuItemsItemCurrencyCodeRegExp =
@@ -5506,6 +5643,10 @@ export const UpdateRestaurantApprovalResponse = zod
   })
   .and(
     zod.object({
+      startDate: zod
+        .string()
+        .regex(updateRestaurantApprovalResponseTwoStartDateRegExp)
+        .nullish(),
       agreementFileUrl: zod.string().nullish(),
       cityEn: zod
         .string()
@@ -6181,7 +6322,15 @@ export const GetAdminBranchBillingParams = zod.object({
   restaurantId: zod.coerce.number(),
 });
 
+export const getAdminBranchBillingResponseScheduledStartsOnRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+
 export const GetAdminBranchBillingResponse = zod.object({
+  scheduledStartsOn: zod
+    .string()
+    .regex(getAdminBranchBillingResponseScheduledStartsOnRegExp)
+    .nullish(),
   branchId: zod.number(),
   mode: zod.enum(["monthly_auto", "custom_days"]),
   customDays: zod.number().nullable(),

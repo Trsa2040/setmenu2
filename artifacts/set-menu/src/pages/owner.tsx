@@ -94,6 +94,7 @@ import { apiErrorMessage, branchName, emptyToNull, localized, noTranslate, type 
 import { vendorBillingDate, vendorDate, subscriptionDaysLeft, remainingDaysLabel } from "@/lib/vendor-format";
 import { syncSubscriptionCache, type SubscriptionSnapshot } from "@/lib/subscription-cache";
 import { useLanguage } from "@/lib/i18n";
+import { pick } from "@/lib/billing-format";
 import { InvoicesCenter, DaysInput } from "@/components/vendor-billing";
 import { BranchSettingsFields, EMPTY_BRANCH_SETTINGS, VenuePhotoHint, validateBranchSettings, type BranchSettingsErrors, type BranchSettingsValues } from "@/components/branch-settings-form";
 import { IsoDateInput } from "@/components/iso-date-input";
@@ -256,6 +257,11 @@ function MainAccountDashboard({
   });
   const { language } = useLanguage();
   const updateProfile = useUpdateOwnerProfile();
+  useEffect(() => {
+    const timer = window.setInterval(onBranchesChanged, 30_000);
+    window.addEventListener("focus", onBranchesChanged);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", onBranchesChanged); };
+  }, [onBranchesChanged]);
   const deleteOwnerBranchMut = useDeleteOwnerBranch();
   const { data: cities } = useListCities();
   const { toast } = useToast();
@@ -609,15 +615,23 @@ function MainAccountDashboard({
                         {vendorDate(branch.createdAt)}
                       </span>
                     )}
+                    {branch.startDate && <span className="text-xs font-bold text-amber-800" data-testid={`branch-start-${branch.id}`}>
+                      {branch.startDate > vendorBillingDate()
+                        ? pick(language, "النشر والاشتراك مجدولان في ", "Publication and subscription scheduled for ")
+                        : pick(language, "تاريخ البدء: ", "Start date: ")}
+                      <bdi dir="ltr" data-no-translate>{vendorDate(branch.startDate)}</bdi>
+                    </span>}
                     {branch.approvalStatus === "approved" && (() => {
                       const endsAt = branch.subscriptionEndsAt ? new Date(branch.subscriptionEndsAt) : null;
                       const isReallyActive = branch.subscriptionStatus === "active" && !!branch.subscriptionEndsAt && subscriptionDaysLeft(branch.subscriptionEndsAt) >= 0;
                       return (
                         <>
                           <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${isReallyActive ? "text-emerald-600 bg-emerald-50 border-emerald-200" : "text-red-600 bg-red-50 border-red-200"}`}>
-                            {isReallyActive ? "اشتراك نشط" : branch.subscriptionStatus === "active" ? "انتهى الاشتراك" : "غير مشترك"}
+                            {isReallyActive && branch.startDate && branch.startDate > vendorBillingDate()
+                              ? pick(language, "اشتراك مجدول", "Scheduled subscription")
+                              : isReallyActive ? "اشتراك نشط" : branch.subscriptionStatus === "active" ? "انتهى الاشتراك" : "غير مشترك"}
                           </span>
-                          {endsAt && !isNaN(endsAt.getTime()) && (
+                          {endsAt && !isNaN(endsAt.getTime()) && (!branch.startDate || branch.startDate <= vendorBillingDate()) && (
                             <span className="text-xs text-muted-foreground flex items-center gap-1">
                               <Clock className="h-3 w-3" />
                               {isReallyActive ? "ينتهي" : "انتهى"} {vendorDate(endsAt)}
@@ -1436,7 +1450,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
 
   const { data: restaurant, isLoading } = useGetRestaurant(restaurantId, {
     request: { cache: "no-store" },
-    query: { enabled: restaurantId > 0, queryKey: getGetRestaurantQueryKey(restaurantId) },
+    query: { enabled: restaurantId > 0, queryKey: getGetRestaurantQueryKey(restaurantId), refetchInterval: 30_000, refetchOnWindowFocus: true },
   });
   // Fetch owner-specific fields not available in the public endpoint
   const { data: ownerBranchDetail } = useGetOwnerBranch(restaurantId, {
@@ -1749,7 +1763,8 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
           <div>
             <div className="text-xs text-muted-foreground font-medium">حالة الاشتراك</div>
             <div className={`font-black text-lg ${isPendingApproval ? "text-amber-600" : isActive ? "text-emerald-600" : "text-destructive"}`}>
-              {isPendingApproval ? "معلقة" : isActive ? "نشط" : "غير مشترك"}
+              {isPendingApproval ? "معلقة" : isActive && restaurant.startDate && restaurant.startDate > vendorBillingDate(subscriptionClock)
+                ? pick(language, "مجدول", "Scheduled") : isActive ? "نشط" : "غير مشترك"}
             </div>
           </div>
           {isActive && !isPendingApproval && sessionIsAuto && branchBilling?.currentPricingKind === "standard" && (
@@ -1759,7 +1774,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               {activeSession && <span className="block mt-0.5"><span dir="ltr" data-no-translate>{activeSession.daysUsed}</span> {language === "en" ? "days used" : "يوم مستخدم"}</span>}
             </div>
           )}
-          {isActive && !isPendingApproval && !sessionIsAuto && restaurant.subscriptionEndsAt && (() => {
+          {isActive && !isPendingApproval && !sessionIsAuto && !branchBilling?.scheduledStartsOn && restaurant.subscriptionEndsAt && (() => {
             const daysLeft = subscriptionDaysLeft(restaurant.subscriptionEndsAt, subscriptionClock);
             const isExpired = daysLeft < 0;
             return (

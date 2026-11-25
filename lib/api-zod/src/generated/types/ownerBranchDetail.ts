@@ -13,6 +13,8 @@ import type { RestaurantKind } from "./restaurantKind";
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export interface OwnerBranchDetail {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  startDate?: string | null;
   agreementFileUrl?: string | null;
   /** @maxLength 100 */
   cityEn?: string | null;

@@ -3,7 +3,7 @@ import express from "express";
 import type { Server } from "node:http";
 import { writeFile } from "node:fs/promises";
 import { and, eq } from "drizzle-orm";
-import { adminAccountsTable, adminAuditLogTable, billingSessionsTable, branchMessagesTable, citiesTable, db, monthlyBillingInvoicesTable, ownerAccountsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
+import { adminAccountsTable, adminAuditLogTable, adsTable, billingSessionsTable, branchMessagesTable, citiesTable, db, monthlyBillingInvoicesTable, ownerAccountsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import { addDays, businessDate, monthEnd, nextMonth, usageForPeriod } from "../lib/billing-calendar";
 import { branchBilling, changeUsageSubscription, ensureBillingSchema, settleUsageBilling, updateUsageSubscription } from "../lib/usage-billing";
 import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
@@ -12,12 +12,15 @@ import ownerInvoicePdfRouter from "../routes/owner-invoice-pdf";
 import adminRouter from "../routes/admin";
 import adsRouter from "../routes/ads";
 import ownerRouter from "../routes/owner";
+import restaurantRouter from "../routes/restaurants";
+import { validPublicationDate } from "../lib/venue-publication";
 import { createInvoicePdf } from "../lib/invoice-pdf";
 import { calculateInvoiceDiscount, ensureInvoiceDiscountSchema } from "../lib/invoice-discounts";
 import { logger } from "../lib/logger";
 
 vi.mock("../lib/subscriptionRequirements", () => ({ subscriptionRequirementsError: vi.fn(async () => null) }));
 vi.mock("../lib/ipRateLimiter", () => ({ allowRequest: () => true, ipKey: (scope: string) => scope }));
+vi.mock("../lib/setMenuSeed", () => ({ ensureSetMenuSeeded: async () => undefined }));
 
 describe("Billing calendar and daily usage", () => {
   it("uses Riyadh calendar dates and Gregorian month boundaries", () => {
@@ -53,7 +56,7 @@ describe("Persisted arrears billing and authorization", () => {
       name: "Billing integration fixture", email: `billing-unit-${crypto.randomUUID()}@example.test`, passwordHash: "not-a-login",
     }).returning();
     ownerId = owner.id;
-    for (const role of ["super_admin", "finance_manager", "support_agent"]) {
+    for (const role of ["super_admin", "finance_manager", "support_agent", "verifier"]) {
       const [admin] = await db.insert(adminAccountsTable).values({
         name: `Billing test ${role}`, email: `test-billing-${crypto.randomUUID()}@example.test`, passwordHash: "not-a-login", role,
       }).returning();
@@ -63,7 +66,7 @@ describe("Persisted arrears billing and authorization", () => {
     app.use(express.json());
     app.use((req, _res, next) => {
       const adminRole = typeof req.headers["x-billing-test-role"] === "string" ? req.headers["x-billing-test-role"] : "";
-      req.session = (adminRole ? { adminAccountId: admins.get(adminRole), adminRole }
+      req.session = (req.headers["x-public-test"] ? {} : adminRole ? { adminAccountId: admins.get(adminRole), adminRole }
         : { ownerAccountId: req.headers["x-foreign-owner"] ? 2147483000 : ownerId }) as typeof req.session;
       req.log = logger;
       next();
@@ -72,6 +75,7 @@ describe("Persisted arrears billing and authorization", () => {
     app.use("/api", ownerInvoicePdfRouter);
     app.use("/api", ownerRouter);
     app.use("/api", adsRouter);
+    app.use("/api", restaurantRouter);
     app.use("/api", adminRouter);
     server = app.listen(0, "127.0.0.1");
     await new Promise<void>(resolve => server.once("listening", resolve));
@@ -88,6 +92,8 @@ describe("Persisted arrears billing and authorization", () => {
     branchId = branch.id;
   });
   afterEach(async () => {
+    vi.useRealTimers();
+    await db.delete(adsTable).where(eq(adsTable.restaurantId, branchId));
     await db.delete(branchMessagesTable).where(eq(branchMessagesTable.restaurantId, branchId));
     await db.delete(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId));
     await db.delete(restaurantsTable).where(eq(restaurantsTable.id, branchId));
@@ -102,6 +108,82 @@ describe("Persisted arrears billing and authorization", () => {
   });
   const mutate = (path: string, body: object, role?: string, method = "PATCH") => fetch(`${base}${path}`, {
     method, headers: { "Content-Type": "application/json", ...(role ? { "x-billing-test-role": role } : {}) }, body: JSON.stringify(body),
+  });
+  it("validates real ISO start dates with Western digits", () => {
+    expect(validPublicationDate("2028-02-29")).toBe(true);
+    for (const invalid of ["2027-02-29", "2026-02-30", "2026-13-01", "٢٠٢٦-١٢-٠١", "2026-12-01T00:00:00Z", ""]) {
+      expect(validPublicationDate(invalid)).toBe(false);
+    }
+  });
+  it("saves approval and its future paid session atomically, publishes at Riyadh midnight, and charges from that date only", async () => {
+    const today = businessDate();
+    const startDate = addDays(today, 3);
+    await db.update(restaurantsTable).set({ approvalStatus: "pending" }).where(eq(restaurantsTable.id, branchId));
+    const path = `/admin/restaurants/${branchId}/approval`;
+    expect((await mutate(path, { approvalStatus: "approved" }, "super_admin")).status).toBe(400);
+    expect((await mutate(path, { approvalStatus: "approved", startDate }, "verifier")).status).toBe(403);
+    expect((await mutate(path, { approvalStatus: "approved", startDate: addDays(today, -1) }, "super_admin")).status).toBe(400);
+    expect((await mutate(path, { approvalStatus: "approved", startDate: "2027-02-30" }, "super_admin")).status).toBe(400);
+    const approval = await mutate(path, { approvalStatus: "approved", startDate }, "super_admin");
+    expect(approval.status).toBe(200);
+    expect(await approval.json()).toMatchObject({ approvalStatus: "approved", startDate, subscriptionStatus: "active" });
+    expect((await mutate(path, { approvalStatus: "approved", startDate }, "super_admin")).status).toBe(200);
+    const sessions = await db.select().from(billingSessionsTable).where(eq(billingSessionsTable.branchId, branchId));
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]).toMatchObject({ startsOn: startDate, dailyRate: 37.5, currency: "SAR", pricingKind: "standard", taxInclusive: true });
+    expect(await branchBilling(branchId, today)).toMatchObject({ scheduledStartsOn: startDate, currentEndsOn: null, currentMonthAmount: 0, currentMonthDays: 0 });
+    const full = await fetch(`${base}/admin/restaurants/${branchId}/full`, { headers: { "x-billing-test-role": "super_admin" } });
+    expect((await full.json() as { startDate: string }).startDate).toBe(startDate);
+    const owner = await fetch(`${base}/owner/branches`);
+    expect((await owner.json() as { id: number; startDate: string }[]).find(b => b.id === branchId)?.startDate).toBe(startDate);
+    const visitor = () => fetch(`${base}/restaurants/${branchId}`, { headers: { "x-public-test": "1" } });
+    expect((await visitor()).status).toBe(404);
+    await db.insert(adsTable).values({
+      restaurantId: branchId, cityId, imageUrl: "/fixture-ad.webp", title: "Scheduled fixture ad",
+      startDate: today, endDate: addDays(startDate, 10),
+    });
+    const publicAds = () => fetch(`${base}/ads?restaurantId=${branchId}`, { headers: { "x-public-test": "1" } });
+    expect(await (await publicAds()).json()).toEqual([]);
+    const publicMenu = () => fetch(`${base}/restaurants/${branchId}/menu-items`, { headers: { "x-public-test": "1" } });
+    expect((await publicMenu()).status).toBe(404);
+    await settleUsageBilling(today, [branchId]);
+    expect(await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId))).toHaveLength(0);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${startDate}T00:00:00+03:00`).getTime() - 1);
+    expect((await visitor()).status).toBe(404);
+    vi.setSystemTime(new Date(`${startDate}T00:00:00+03:00`));
+    expect((await visitor()).status).toBe(200);
+    expect((await (await publicAds()).json() as unknown[])).toHaveLength(1);
+    expect((await publicMenu()).status).toBe(200);
+    const billing = await branchBilling(branchId, startDate);
+    expect(billing.currentMonthAmount).toBe(37.5);
+    expect(billing.activeSession?.startsOn).toBe(startDate);
+    expect(billing.scheduledStartsOn).toBeNull();
+  });
+  it("cancels a future approval without charging even one day after its original start", async () => {
+    const today = businessDate(), startDate = nextMonth(nextMonth(today));
+    const path = `/admin/restaurants/${branchId}/approval`;
+    expect((await mutate(path, { approvalStatus: "approved", startDate }, "super_admin")).status).toBe(200);
+    await settleUsageBilling(today, [branchId]);
+    const [futureBranch] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, branchId));
+    expect(futureBranch.subscriptionEndsAt >= startDate).toBe(true);
+    expect((await branchBilling(branchId, today)).scheduledStartsOn).toBe(startDate);
+    expect((await mutate(path, { approvalStatus: "hidden" }, "super_admin")).status).toBe(200);
+    await settleUsageBilling(nextMonth(nextMonth(startDate)), [branchId]);
+    expect(await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId))).toHaveLength(0);
+    const sessions = await db.select().from(billingSessionsTable).where(eq(billingSessionsTable.branchId, branchId));
+    expect(usageForPeriod(sessions.map(s => ({ ...s, dailyRateUsd: s.dailyRate ?? 0 })), today, addDays(startDate, 10)).amount).toBe(0);
+  });
+  it("moves an unstarted schedule safely and refuses moving already-served usage", async () => {
+    const today = businessDate(), original = addDays(today, 5), next = addDays(today, 7);
+    const path = `/admin/restaurants/${branchId}/approval`;
+    expect((await mutate(path, { approvalStatus: "approved", startDate: original }, "super_admin")).status).toBe(200);
+    expect((await mutate(path, { approvalStatus: "approved", startDate: next }, "super_admin")).status).toBe(200);
+    expect((await branchBilling(branchId, today)).scheduledStartsOn).toBe(next);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${next}T12:00:00+03:00`));
+    expect((await mutate(path, { approvalStatus: "approved", startDate: addDays(next, 1) }, "super_admin")).status).toBe(409);
+    expect((await branchBilling(branchId, next)).currentMonthAmount).toBe(37.5);
   });
   it("enforces real endpoint permissions, defaults to standard and keeps invoices separate from activation", async () => {
     const path = `/admin/restaurants/${branchId}/subscription`;

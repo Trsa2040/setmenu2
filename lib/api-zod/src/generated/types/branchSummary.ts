@@ -10,6 +10,11 @@ import type { RestaurantKind } from "./restaurantKind";
 import type { SubscriptionStatus } from "./subscriptionStatus";
 
 export interface BranchSummary {
+  /**
+   * Publication and billing start day in Asia/Riyadh; null for legacy records.
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  startDate?: string | null;
   /** @maxLength 100 */
   cityEn?: string | null;
   nameEn?: string | null;

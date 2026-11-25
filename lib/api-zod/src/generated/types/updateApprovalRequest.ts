@@ -8,6 +8,11 @@
 import type { ApprovalStatus } from "./approvalStatus";
 
 export interface UpdateApprovalRequest {
+  /**
+   * Required for Super Admin approval. Publication and usage billing start on this Riyadh calendar day. New charges cannot be backdated.
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  startDate?: string;
   approvalStatus: ApprovalStatus;
   /** @maxLength 500 */
   rejectionReason?: string | null;

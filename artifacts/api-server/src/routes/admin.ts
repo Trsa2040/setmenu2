@@ -26,6 +26,7 @@ import {
 } from "@workspace/db";
 import { DAILY_SUBSCRIPTION_PRICE_USD } from "../lib/billingCron";
 import { businessDate } from "../lib/billing-calendar";
+import { approvePublication } from "../lib/venue-publication";
 import { BillingError, billingPricingSql, branchBilling, changeUsageSubscription, closeBillingSessions, subscriptionAutomaticSql, subscriptionPlan } from "../lib/usage-billing";
 import { isLocked, recordFailure } from "../lib/loginRateLimiter";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
@@ -199,6 +200,7 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
         commercialRegImageUrl: restaurantsTable.commercialRegImageUrl,
         cityId: restaurantsTable.cityId,
         cityNameAr: citiesTable.nameAr,
+        startDate: restaurantsTable.startDate,
         approvalStatus: restaurantsTable.approvalStatus,
         subscriptionStatus: restaurantsTable.subscriptionStatus,
         subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
@@ -278,6 +280,7 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
     commercialRegImageUrl: row.commercialRegImageUrl ?? null,
     cityId: row.cityId,
     cityNameAr: row.cityNameAr,
+    startDate: row.startDate,
     approvalStatus: row.approvalStatus,
     subscriptionStatus: row.subscriptionStatus,
     subscriptionEndsAt: row.subscriptionEndsAt,
@@ -390,6 +393,7 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
       isNull(restaurantsTable.deletedAt),
       eq(restaurantsTable.approvalStatus, "approved"),
       eq(restaurantsTable.subscriptionStatus, "active"),
+      sql`(${restaurantsTable.startDate} IS NULL OR ${restaurantsTable.startDate} <= ${todayDateStr}::date)`,
       sql`(${restaurantsTable.subscriptionEndsAt} IS NULL OR ${restaurantsTable.subscriptionEndsAt}::date >= ${todayDateStr}::date)`,
     )),
     // Expired or inactive subscriptions (approved restaurants only): status != active OR endDate < today
@@ -671,6 +675,7 @@ router.get("/admin/restaurants", requireAdmin(), async (req, res): Promise<void>
         commercialRegImageUrl: restaurantsTable.commercialRegImageUrl,
         cityNameAr: citiesTable.nameAr,
         cityNameEn: citiesTable.nameEn,
+        startDate: restaurantsTable.startDate,
         approvalStatus: restaurantsTable.approvalStatus,
         subscriptionStatus: restaurantsTable.subscriptionStatus,
         subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
@@ -729,6 +734,7 @@ router.get("/admin/restaurants", requireAdmin(), async (req, res): Promise<void>
     cityId: row.cityId,
     cityNameAr: row.cityNameAr,
     cityNameEn: row.cityNameEn ?? null,
+    startDate: row.startDate,
     approvalStatus: row.approvalStatus,
     subscriptionStatus: row.subscriptionStatus,
     subscriptionEndsAt: row.subscriptionEndsAt ? String(row.subscriptionEndsAt) : null,
@@ -931,6 +937,7 @@ router.get("/admin/restaurants/:restaurantId/full", requireAdmin(), async (req, 
       approvalStatus: restaurantsTable.approvalStatus,
       rejectionReason: restaurantsTable.rejectionReason,
       adminNotes: restaurantsTable.adminNotes,
+      startDate: restaurantsTable.startDate,
       subscriptionStatus: restaurantsTable.subscriptionStatus,
       subscriptionEndsAt: restaurantsTable.subscriptionEndsAt,
       subscriptionAutomatic: subscriptionAutomaticSql,
@@ -1357,6 +1364,16 @@ router.patch("/admin/restaurants/:restaurantId/approval", requireAdmin(["super_a
 
   const restaurantId = params.data.restaurantId;
   const isApproving = body.data.approvalStatus === "approved";
+  const selectedStartDate = body.data.startDate;
+  if (selectedStartDate !== undefined && req.session.adminRole !== "super_admin") {
+    res.status(403).json({ error: "تحديد تاريخ النشر وبدء الرسوم متاح للإدارة العليا فقط / Only Super Admin may schedule publication and billing" }); return;
+  }
+  if (isApproving && req.session.adminRole === "super_admin" && !selectedStartDate) {
+    res.status(400).json({ error: "حدد تاريخ البدء قبل الاعتماد والنشر / Select a start date before approval" }); return;
+  }
+  if (!isApproving && selectedStartDate !== undefined) {
+    res.status(400).json({ error: "تاريخ البدء مخصص لإجراء الاعتماد والنشر / Start date is only valid for approval" }); return;
+  }
 
   // Validate optional adminNotes that can be set in the same approval call
   const approvalAdminNotes = typeof (req.body as Record<string, unknown>).adminNotes === "string"
@@ -1399,18 +1416,6 @@ router.patch("/admin/restaurants/:restaurantId/approval", requireAdmin(["super_a
     const attachmentsError = await subscriptionRequirementsError(beforeUpdate);
     if (attachmentsError) { res.status(400).json({ error: attachmentsError }); return; }
   }
-  await db.transaction(async tx => {
-  const [locked] = await tx.update(restaurantsTable).set({
-    approvalStatus: body.data.approvalStatus,
-    rejectionReason: body.data.approvalStatus === "rejected" ? (body.data.rejectionReason ?? null) : null,
-    ...(approvalAdminNotes !== undefined ? { adminNotes: approvalAdminNotes } : {}),
-    requiresReApproval: false, // always clear the flag when admin takes any approval action
-    updatedAt: new Date(),
-    ...(!isApproving ? { subscriptionStatus: "expired" as const } : {}),
-  }).where(and(eq(restaurantsTable.id, restaurantId), isNull(restaurantsTable.deletedAt))).returning({ id: restaurantsTable.id });
-  if (locked && !isApproving) await closeBillingSessions(tx, restaurantId);
-  });
-
   const statusLabels: Record<string, string> = {
     approved: "قبول واعتماد",
     rejected: "رفض",
@@ -1421,36 +1426,48 @@ router.patch("/admin/restaurants/:restaurantId/approval", requireAdmin(["super_a
   const detailParts: string[] = [`${beforeUpdate.approvalStatus} → ${body.data.approvalStatus}`, statusLabels[body.data.approvalStatus]];
   if (body.data.approvalStatus === "rejected" && body.data.rejectionReason) detailParts.push(`السبب: ${body.data.rejectionReason}`);
   if (approvalAdminNotes !== undefined) detailParts.push("تم تحديث الملاحظات الإدارية");
+  if (selectedStartDate) detailParts.push(`publicationAndBillingStart=${selectedStartDate} (Asia/Riyadh)`);
   detailParts.push("requiresReApproval → false");
   const details = detailParts.filter(Boolean).join(" — ");
   // Notify the restaurant owner via an in-app branch message
   const notifyBody = isApproving
-    ? alreadyActive
+    ? selectedStartDate
+      ? `تم اعتماد منشأتك «${beforeUpdate.name}». تاريخ النشر وبدء الاشتراك: ${selectedStartDate} بتوقيت الرياض. لا تُحتسب رسوم قبل موعد البدء. / Approved. Publication and subscription start: ${selectedStartDate} (Asia/Riyadh). No charges accrue before the start date.`
+      : alreadyActive
       ? `تم اعتماد منشأتك «${beforeUpdate.name}» مجدداً. لم تتغير شروط اشتراكك.`
       : `تم اعتماد منشأتك «${beforeUpdate.name}». يمكنك تفعيل الاشتراك من لوحة المنشأة بعد مراجعة السعر.`
     : `مرحباً،\n\nنأسف لإخبارك بأن منشأتك «${beforeUpdate.name}» لم تستوفِ متطلبات الاعتماد حالياً.${body.data.rejectionReason ? `\n\nسبب الرفض: ${body.data.rejectionReason}` : ""}\n\nيرجى التواصل معنا لمزيد من التفاصيل.`;
   const notifySubject = isApproving ? "تمت الموافقة على منشأتك ✅" : "تحديث حالة منشأتك ❌";
-  await Promise.all([
-    logAudit(req, `approval_${body.data.approvalStatus}`, {
-      targetType: "restaurant",
-      targetId: restaurantId,
-      targetName: beforeUpdate?.name,
-      details,
-    }),
-    // Target shared columns explicitly: older databases do not have updated_at.
-    db.execute(sql`INSERT INTO ${branchMessagesTable}
-      (restaurant_id, subject, body, is_read)
-      VALUES (${restaurantId}, ${notifySubject}, ${notifyBody}, false)`),
-  ]);
-
-  // A review decision never changes invoices already issued for usage.
-  if (!isApproving) {
-    await db.update(adInvoicesTable)
-        .set({ status: "cancelled" })
-        .where(and(
-          eq(adInvoicesTable.restaurantId, restaurantId),
-          eq(adInvoicesTable.status, "pending"),
-        ));
+  try {
+    await db.transaction(async tx => {
+      const [current] = await tx.select().from(restaurantsTable)
+        .where(and(eq(restaurantsTable.id, restaurantId), isNull(restaurantsTable.deletedAt))).for("update");
+      if (!current) throw new BillingError(404, "المنشأة غير موجودة");
+      if (isApproving && selectedStartDate) await approvePublication(tx, current, selectedStartDate);
+      await tx.update(restaurantsTable).set({
+        approvalStatus: body.data.approvalStatus,
+        rejectionReason: body.data.approvalStatus === "rejected" ? (body.data.rejectionReason ?? null) : null,
+        ...(approvalAdminNotes !== undefined ? { adminNotes: approvalAdminNotes } : {}),
+        requiresReApproval: false, updatedAt: new Date(),
+        ...(!isApproving ? { subscriptionStatus: "expired" as const } : {}),
+      }).where(eq(restaurantsTable.id, restaurantId));
+      if (!isApproving) {
+        await closeBillingSessions(tx, restaurantId);
+        // Approval changes never alter issued subscription usage invoices.
+        await tx.update(adInvoicesTable).set({ status: "cancelled" })
+          .where(and(eq(adInvoicesTable.restaurantId, restaurantId), eq(adInvoicesTable.status, "pending")));
+      }
+      await logAudit(req, `approval_${body.data.approvalStatus}`, {
+        targetType: "restaurant", targetId: restaurantId, targetName: current.name, details,
+      }, tx);
+      // Shared columns only: older databases may not have message.updated_at.
+      await tx.execute(sql`INSERT INTO ${branchMessagesTable}
+        (restaurant_id, subject, body, is_read)
+        VALUES (${restaurantId}, ${notifySubject}, ${notifyBody}, false)`);
+    });
+  } catch (error) {
+    if (error instanceof BillingError) { res.status(error.status).json({ error: error.message }); return; }
+    throw error;
   }
 
   const detail = await getRestaurantForAdmin(restaurantId);

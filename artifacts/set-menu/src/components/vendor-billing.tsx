@@ -132,6 +132,11 @@ export function BillingPreferencesPanel({ branchId, compact }: { branchId: numbe
         <Stat label={pick(lang, "الفاتورة القادمة", "Next invoice")} value={billing.nextInvoiceOn ? <span dir="ltr" data-no-translate>{vendorDate(billing.nextInvoiceOn)}</span> : pick(lang, "لا توجد", "None scheduled")} />
       </div>
       <div className="p-5 space-y-4">
+        {billing.scheduledStartsOn && <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm" data-testid="scheduled-subscription">
+          <b>{pick(lang, "النشر والاشتراك مجدولان", "Publication and subscription scheduled")}</b>
+          {" · "}<bdi dir="ltr" data-no-translate>{vendorDate(billing.scheduledStartsOn)}</bdi>
+          <p className="mt-1 text-xs">{pick(lang, "لن تظهر المنشأة للزوار ولن تُحتسب رسوم قبل هذا الموعد بتوقيت الرياض.", "The venue stays hidden and no charges accrue before this date in Asia/Riyadh.")}</p>
+        </div>}
         {kind && (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-800 leading-relaxed" data-testid="text-active-session">
             <span className="font-black">{kind === "legacy" ? pick(lang, "اشتراك سابق دون رسوم جديدة", "Legacy subscription — no new charges")
