@@ -1,4 +1,4 @@
-import { useGetRestaurant, useRecordRestaurantEvent, useRateRestaurant, getGetRestaurantQueryKey, useListAds, getListAdsQueryKey } from "@workspace/api-client-react";
+import { useGetRestaurant, useRecordRestaurantEvent, useRateRestaurant, getGetRestaurantQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams, useLocation } from "wouter";
 import { useRef, useState, useEffect } from "react";
@@ -6,11 +6,13 @@ import { Heart, MapPin, Phone, Mail, Share2, CheckCircle2, Star, UtensilsCrossed
 import { useFavorites } from "@/hooks/use-favorites";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { useLanguage, type AppLanguage } from "@/lib/i18n";
+import { useLanguage } from "@/lib/i18n";
 import { branchCuisine, branchName, branchSummary, localized, noTranslate } from "@/lib/branch-locale";
 import { useVisitorAuth } from "@/components/visitor-auth";
 import { useCurrency } from "@/lib/currency-context";
-import type { MealPackage } from "@workspace/api-client-react";
+import { useCurrentVisitorAds } from "@/hooks/use-current-visitor-ads";
+import { PackageCardRow, PackageViewer, VisitorAdCard, type PackageGroupSelection } from "@/components/package-viewer";
+import { groupPackages } from "@/lib/visitor-packages";
 
 const MEAL_META: Record<string, { label: string; icon: typeof Sun; bg: string; badge: string }> = {
   breakfast: { label: "فطور", icon: Sun, bg: "bg-amber-50", badge: "bg-amber-100 text-amber-700" },
@@ -25,7 +27,8 @@ export default function RestaurantDetail() {
   const [, navigate] = useLocation();
   const restaurantId = parseInt(id || "0", 10);
   const { data: restaurant, isLoading, isError } = useGetRestaurant(restaurantId, { request: { cache: "no-cache" }, query: { enabled: !!restaurantId, queryKey: getGetRestaurantQueryKey(restaurantId) } });
-  const { data: restaurantAds } = useListAds({ restaurantId }, { query: { enabled: !!restaurantId, queryKey: getListAdsQueryKey({ restaurantId }) } });
+  const restaurantAds = useCurrentVisitorAds({ restaurantId });
+  const [viewer, setViewer] = useState<PackageGroupSelection | null>(null);
   const { toggleFavorite, isFavorite } = useFavorites();
   const recordEvent = useRecordRestaurantEvent();
   const rateRestaurant = useRateRestaurant();
@@ -112,11 +115,7 @@ export default function RestaurantDetail() {
   };
 
   const mealOrder = isCafe ? (["breakfast", "evening"] as const) : (["breakfast", "lunch", "dinner"] as const);
-  const mealsByType = mealOrder.map((mealType) => ({
-    mealType,
-    meta: MEAL_META[mealType],
-    packages: restaurant.packages?.filter((p) => p.mealType === mealType && p.isActive) || [],
-  }));
+  const mealsByType = groupPackages(restaurant.packages, mealOrder).map((g) => ({ ...g, meta: MEAL_META[g.mealType] }));
 
   const groupedMenu = (restaurant.menuItems || []).reduce<Record<string, typeof restaurant.menuItems>>((acc, item) => {
     const key = item.category || "أخرى";
@@ -240,13 +239,14 @@ export default function RestaurantDetail() {
 
       <div className="px-4 py-6 space-y-6 max-w-4xl mx-auto">
 
-        {/* Meal Packages */}
+        {/* Meal Packages — only categories with real packages */}
+        {mealsByType.length > 0 && (
         <section>
           <div className="flex items-center gap-2 mb-4">
             <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
               <UtensilsCrossed className="h-4 w-4 text-primary" />
             </div>
-            <h2 className="font-black text-lg">الوجبات والعروض</h2>
+            <h2 className="font-black text-lg">{t("الوجبات والعروض")}</h2>
           </div>
 
           <div className="space-y-5">
@@ -254,43 +254,30 @@ export default function RestaurantDetail() {
               const Icon = meta.icon;
               return (
                 <div key={mealType} data-testid={`section-meal-${mealType}`}>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center", meta.bg)}>
-                        <Icon className="h-4 w-4 text-gray-600" />
-                      </div>
-                      <div>
-                        <span className="font-black text-base">{meta.label}</span>
-                        <span className="text-xs text-gray-400 mr-2 font-medium">
-                          {packages.length > 0 ? `${packages.length} عروض` : "لا يوجد"}
-                        </span>
-                      </div>
+                  <div className="flex items-center gap-2.5 mb-3">
+                    <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center", meta.bg)}>
+                      <Icon className="h-4 w-4 text-gray-600" />
                     </div>
-                    {packages.length > 1 && (
-                      <span className="text-xs text-gray-400 hidden sm:block">اسحب لتصفح</span>
-                    )}
+                    <span className="font-black text-base">{t(meta.label)}</span>
+                    <span className="text-xs text-gray-400 font-medium" dir="ltr">{packages.length}</span>
                   </div>
-
-                  {packages.length === 0 ? (
-                    <div className="bg-gray-50 rounded-2xl p-5 text-center text-sm text-gray-400 border border-dashed border-gray-200">
-                      لم يُضف المطعم عرض {meta.label} اليوم
-                    </div>
-                  ) : (
-                    <div
-                      dir="rtl"
-                      className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 scroll-smooth"
-                      style={{ scrollbarWidth: "none" }}
-                    >
-                      {packages.map((pkg) => (
-                        <PackageCard key={pkg.id} pkg={pkg} language={language} />
-                      ))}
-                    </div>
-                  )}
+                  <div
+                    className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 scroll-smooth"
+                    style={{ scrollbarWidth: "none" }}
+                  >
+                    <PackageCardRow
+                      packages={packages}
+                      mealType={mealType}
+                      labelMode="title"
+                      onOpen={(index) => setViewer({ packages, index, mealType, venueId: restaurant.id, venueName: displayName })}
+                    />
+                  </div>
                 </div>
               );
             })}
           </div>
         </section>
+        )}
 
         {/* Menu */}
         <section>
@@ -335,22 +322,12 @@ export default function RestaurantDetail() {
           <section>
             <div className="flex items-center gap-2 mb-4">
               <div className="w-8 h-8 rounded-xl bg-amber-100 flex items-center justify-center">
-                <span className="text-amber-600 text-sm font-black">🔥</span>
+                <Star className="h-4 w-4 text-amber-600" />
               </div>
               <h2 className="font-black text-lg">عروض خاصة</h2>
             </div>
             <div className="space-y-3">
-              {restaurantAds.map((ad) => (
-                <div key={ad.id} className="bg-white rounded-[1.5rem] shadow-sm overflow-hidden border border-amber-100">
-                  {ad.imageUrl && (
-                    <img src={ad.imageUrl} alt={localized(ad.title, ad.titleEn, language)} className="w-full h-40 object-cover" />
-                  )}
-                  <div className="p-4">
-                    <p {...noTranslate} className="font-black text-gray-900 text-base break-words">{localized(ad.title, ad.titleEn, language)}</p>
-                    {localized(ad.description, ad.descriptionEn, language) && <p {...noTranslate} className="text-sm text-gray-500 mt-1 leading-relaxed break-words">{localized(ad.description, ad.descriptionEn, language)}</p>}
-                  </div>
-                </div>
-              ))}
+              {restaurantAds.map((ad) => <VisitorAdCard key={ad.id} ad={ad} venueDetail />)}
             </div>
           </section>
         )}
@@ -358,6 +335,8 @@ export default function RestaurantDetail() {
         {/* Bottom spacing */}
         <div className="h-8" />
       </div>
+
+      <PackageViewer selection={viewer} onClose={() => setViewer(null)} />
 
       {/* ── Share Sheet ── */}
       {shareSheetOpen && (
@@ -591,38 +570,6 @@ function HeroCover({
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-function PackageCard({ pkg, language }: { pkg: MealPackage; language: AppLanguage }) {
-  const { formatPrice } = useCurrency();
-  const title = localized(pkg.title, pkg.titleEn, language);
-  const desc = localized(pkg.shortDescription, pkg.shortDescriptionEn, language);
-  const ingredients = localized(pkg.ingredients, pkg.ingredientsEn, language);
-  return (
-    <div
-      data-testid={`card-package-${pkg.id}`}
-      className="snap-start shrink-0 relative rounded-[1.5rem] overflow-hidden shadow-lg"
-      style={{ width: 200, aspectRatio: "3/4" }}
-    >
-      {pkg.imageUrl ? (
-        <img src={pkg.imageUrl} alt={title} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
-      ) : (
-        <div className="absolute inset-0 bg-gray-200 flex items-center justify-center"><UtensilsCrossed className="h-10 w-10 text-gray-400" /></div>
-      )}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{ background: "linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.2) 50%, transparent 75%)" }}
-      />
-      <div className="absolute bottom-0 left-0 right-0 px-4 pb-2" dir={language === "en" ? "ltr" : "rtl"} {...noTranslate}>
-        <div className="flex items-end justify-between gap-2">
-          <h4 className="font-black text-white text-base leading-snug drop-shadow-md">{title}</h4>
-          <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{formatPrice(pkg.price, pkg.currencyCode)}</span>
-        </div>
-        {desc ? <p className="text-white/80 text-[11px] leading-relaxed mt-0.5 line-clamp-2 drop-shadow">{desc}</p> : null}
-        {ingredients ? <p className="text-white/65 text-[10px] leading-relaxed mt-0.5 line-clamp-2 drop-shadow">{ingredients}</p> : null}
-      </div>
     </div>
   );
 }

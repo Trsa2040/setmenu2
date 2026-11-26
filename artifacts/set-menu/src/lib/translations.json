@@ -5530,5 +5530,9 @@
   {
     "ar": "🔄 تمديد",
     "en": "🔄 Extend"
-  }
+  },
+  { "ar": "إضافة إلى المفضلة", "en": "Add to favorites" },
+  { "ar": "الباقة السابقة", "en": "Previous package" },
+  { "ar": "الباقة التالية", "en": "Next package" },
+  { "ar": "عرض المنشأة", "en": "View venue" }
 ]

@@ -67,7 +67,8 @@ router.get("/ads", async (req, res): Promise<void> => {
 
   res.setHeader("X-Total-Count", String(total));
   res.setHeader("Cache-Control", "no-store");
-  res.json(ListAdsResponse.parse(ads));
+  // The price column stores the venue's advertising cost, not a consumer offer price.
+  res.json(ListAdsResponse.parse(ads.map(({ price: _advertisingCost, ...ad }) => ad)));
 });
 
 router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {

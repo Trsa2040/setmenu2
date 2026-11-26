@@ -1,0 +1,28 @@
+---
+name: Visitor image presentation
+description: User constraints when adding package and advertisement details to visitor images.
+---
+
+Keep the existing visitor image design when adding package or advertisement information and interactions.
+
+**Why:** The user explicitly requested: «بدون تغير في تصميم الصور بس اضافه».
+
+**How to apply:** Preserve existing photo dimensions, cropping, and visual treatment. A newly opened package viewer may show the full image without cropping; do not use that as a reason to redesign the original cards.
+
+Put descriptions and components inside the images for both advertisements and packages, without a separate strip underneath.
+
+**Why:** The user clarified «الوصف يكون داخل الصوره بدون الشريط» and explicitly selected «الإعلانات والباقات».
+
+**How to apply:** Add readable text over the existing photos, not a separate information bar. Long descriptions must remain readable without introducing a separate strip.
+
+Tapping an advertisement or package photo should enlarge the image only, without opening or displaying the venue.
+
+**Why:** The user requested «عند الضغط على الصوره فقط كبر الصوره بدون عرض المنشاة».
+
+**How to apply:** Keep venue navigation separate from photo interaction. The zoom view may retain the image's own details and close/same-category navigation controls.
+
+The enlarged image's size is approved; do not surround it with solid black top or bottom strips.
+
+**Why:** The user requested «حذف الشريط الاسود في الاعلى وفي الاسفل والكتفاء بالصوره مع بياناتها وحجمها ممتاز».
+
+**How to apply:** Preserve the full, uncropped contained-image dimensions and place its own details over the actual image area, without header/footer bars or a venue-information panel.

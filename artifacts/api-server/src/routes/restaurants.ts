@@ -57,6 +57,7 @@ import { parseBranchTranslations } from "../lib/branchTranslations";
 import { validatePriceCurrency } from "../lib/priceCurrency";
 import { publicationStartedSql } from "../lib/venue-publication";
 import { businessDate } from "../lib/billing-calendar";
+import { isPopulatedPublicPackage } from "../lib/publicPackages";
 
 const ownerOnly = requireOwner();
 
@@ -80,7 +81,7 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[], { includeIna
   }
 
   const uniqueCityIds = [...new Set(restaurants.map((r) => r.cityId))];
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = businessDate();
   const [packages, images, coverImages, menuItems, analyticsRows, cities, activeAds] = await Promise.all([
     db.select().from(mealPackagesTable).where(inArray(mealPackagesTable.restaurantId, ids)).orderBy(asc(mealPackagesTable.id)),
     // Fetch full gallery only for single-restaurant detail view; for list view fetch only the first venue image per restaurant
@@ -106,7 +107,7 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[], { includeIna
     db.select({ id: citiesTable.id, nameAr: citiesTable.nameAr, nameEn: citiesTable.nameEn }).from(citiesTable).where(inArray(citiesTable.id, uniqueCityIds)),
     // Active ads for single-restaurant detail view only
     ids.length === 1
-      ? db.select().from(adsTable).where(and(eq(adsTable.restaurantId, ids[0]), eq(adsTable.isActive, true), sql`${adsTable.startDate} <= ${todayStr}`, sql`${adsTable.endDate} >= ${todayStr}`)).orderBy(desc(adsTable.createdAt)).limit(20)
+      ? db.select().from(adsTable).where(and(eq(adsTable.restaurantId, ids[0]), eq(adsTable.status, "active"), eq(adsTable.isActive, true), sql`${adsTable.startDate} <= ${todayStr}`, sql`${adsTable.endDate} >= ${todayStr}`)).orderBy(desc(adsTable.createdAt)).limit(20)
       : Promise.resolve([] as (typeof adsTable.$inferSelect)[]),
   ]);
 
@@ -156,14 +157,14 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[], { includeIna
     startDate: restaurant.startDate,
     subscriptionStatus: restaurant.subscriptionStatus,
     subscriptionEndsAt: restaurant.subscriptionEndsAt,
-    packages: packages.filter((item) => item.restaurantId === restaurant.id && (includeInactivePackages || item.isActive)),
+    packages: packages.filter((item) => item.restaurantId === restaurant.id && (includeInactivePackages || isPopulatedPublicPackage(item))),
     venueGallery: images.filter((item) => item.restaurantId === restaurant.id && item.imageType === "venue").map(({ imageType, restaurantId, ...image }) => image),
     menuGallery: images.filter((item) => item.restaurantId === restaurant.id && item.imageType === "menu").map(({ imageType, restaurantId, ...image }) => image),
     menuItems: menuItems.filter((item) => item.restaurantId === restaurant.id),
     // Only include analytics for single-restaurant detail view (not public list)
     ...(ids.length === 1 ? { analytics: analyticsRows.find((item) => item.restaurantId === restaurant.id) ?? { visitClicks: 0, callClicks: 0, locationClicks: 0, shareClicks: 0 } } : {}),
-    // Active ads only in detail view; strip price field from public response
-    ...(ids.length === 1 ? { ads: activeAds.map(({ price: _p, ...a }) => {
+    // Advertising costs are private billing values, not visitor-facing offer prices.
+    ...(ids.length === 1 ? { ads: activeAds.map(({ price: _advertisingCost, ...a }) => {
       const toD = (v: unknown) => (v as Date | null)?.toISOString?.().slice(0, 10) ?? String(v);
       const toI = (v: unknown) => (v as Date | null)?.toISOString?.() ?? String(v);
       return { ...a, startDate: toD(a.startDate), endDate: toD(a.endDate), createdAt: toI(a.createdAt), updatedAt: toI(a.updatedAt) };
@@ -283,7 +284,10 @@ router.get("/restaurants", async (req, res): Promise<void> => {
     filters.push(sql`CAST(${restaurantsTable.rating} AS NUMERIC) <= ${parsed.data.maxRating}`);
   }
   if (parsed.data.mealType) {
-    filters.push(sql`EXISTS (SELECT 1 FROM ${mealPackagesTable} mp WHERE mp.restaurant_id = ${restaurantsTable.id} AND mp.meal_type = ${parsed.data.mealType} AND mp.is_active = true)`);
+    filters.push(sql`EXISTS (SELECT 1 FROM ${mealPackagesTable} mp
+      WHERE mp.restaurant_id = ${restaurantsTable.id} AND mp.meal_type = ${parsed.data.mealType}
+      AND mp.is_active = true AND mp.price > 0 AND btrim(mp.image_url) <> ''
+      AND (btrim(mp.title) <> '' OR btrim(coalesce(mp.title_en, '')) <> ''))`);
   }
 
   const rawLimit = parseInt(String(parsed.data.limit ?? "200"), 10);

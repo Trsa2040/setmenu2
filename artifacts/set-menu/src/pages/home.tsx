@@ -3,13 +3,14 @@ import { useVisitorCountryFilter } from "@/hooks/use-visitor-country-filter";
 import { useCurrentVisitorAds } from "@/hooks/use-current-visitor-ads";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
-import { Heart, Star, Store, Check, Navigation, X, Search, ChevronLeft, ChevronUp } from "lucide-react";
+import { Heart, Star, Check, Navigation, X, Search, ChevronLeft, ChevronUp } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
-import { branchCuisine, branchName, branchSummary, noTranslate, localized } from "@/lib/branch-locale";
+import { branchCuisine, branchName, branchSummary, noTranslate } from "@/lib/branch-locale";
 import { useLanguage } from "@/lib/i18n";
-import { useCurrency } from "@/lib/currency-context";
+import { PackageCardRow, PackageViewer, VisitorAdCard, type PackageGroupSelection } from "@/components/package-viewer";
+import { groupPackages } from "@/lib/visitor-packages";
 
 const cuisineCategories = [
   { value: "all", label: "الكل" },
@@ -20,17 +21,10 @@ const cuisineCategories = [
   { value: "asian", label: "آسيوي" },
 ] as const;
 
-const MEAL_LABELS: Record<string, string> = {
-  breakfast: "فطور",
-  lunch: "غداء",
-  dinner: "عشاء",
-};
-
 const PAGE_SIZE = 30;
 
 export default function Home() {
   const { language, direction, t } = useLanguage();
-  const { formatPrice } = useCurrency();
   const { countryId, setCountryId, cityId, setCityId, countryOpen, setCountryOpen, visibleCountries, showCountries } = useVisitorCountryFilter();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -39,6 +33,7 @@ export default function Home() {
   const [filterOpen, setFilterOpen] = useState<"cuisine" | null>(null);
   const [sortBy, setSortBy] = useState<"default" | "rating" | "nearest">("default");
   const [page, setPage] = useState(0);
+  const [viewer, setViewer] = useState<PackageGroupSelection | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -241,24 +236,7 @@ export default function Home() {
               className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-1 -mx-4 px-4 scroll-smooth"
               style={{ scrollbarWidth: "none" }}
             >
-              {ads.map((ad) => (
-                <Link
-                  key={ad.id}
-                  href={`/restaurant/${ad.restaurantId}`}
-                  className="block aspect-[16/7] w-full shrink-0 snap-start cursor-pointer overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-md md:aspect-[406/136] md:w-[calc(100%-2rem)] md:rounded-[1.25rem]"
-                >
-                  {ad.imageUrl ? (
-                    <img src={ad.imageUrl} alt={localized(ad.title, ad.titleEn, language)} loading="lazy" className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-300" />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-l from-primary/80 to-orange-400 flex items-center px-5 hover:opacity-95 transition-opacity">
-                      <div>
-                        <p {...noTranslate} className="text-white font-black text-base leading-tight break-words">{localized(ad.title, ad.titleEn, language)}</p>
-                        {localized(ad.description, ad.descriptionEn, language) && <p {...noTranslate} className="text-white/80 text-xs mt-0.5 break-words">{localized(ad.description, ad.descriptionEn, language)}</p>}
-                      </div>
-                    </div>
-                  )}
-                </Link>
-              ))}
+              {ads.map((ad) => <VisitorAdCard key={ad.id} ad={ad} accent="primary" />)}
             </div>
           </div>
         )}
@@ -385,15 +363,15 @@ export default function Home() {
             sortedRestaurants?.map((restaurant: NonNullable<ListRestaurantsQueryResult>[number]) => {
               const fav = isFavorite(restaurant.id);
               const distance = (restaurant as { _distance?: number })._distance;
-              const mealSlots = ["breakfast", "lunch", "dinner"] as const;
+              const packageGroups = groupPackages(restaurant.packages, ["breakfast", "lunch", "dinner"]);
 
               return (
-                <Link key={restaurant.id} href={`/restaurant/${restaurant.id}`} className="block group">
+                <div key={restaurant.id} data-testid={`card-venue-${restaurant.id}`} className="block group">
                   <div className="bg-white rounded-[1.5rem] overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300">
 
                     {/* ── HEADER: Logo + Name + Description (merged) ── */}
                     <div className="flex items-start justify-between px-4 pt-4 pb-3 gap-3">
-                      <div className="flex items-start gap-3 min-w-0">
+                      <Link href={`/restaurant/${restaurant.id}`} data-testid={`link-venue-${restaurant.id}`} className="flex items-start gap-3 min-w-0 flex-1 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                         <div className="w-14 h-14 rounded-2xl overflow-hidden bg-gray-100 shrink-0 border border-gray-100">
                           {restaurant.logoUrl ? (
                             <img src={restaurant.logoUrl} alt={branchName(restaurant, language)} loading="lazy" className="w-full h-full object-cover" />
@@ -429,8 +407,9 @@ export default function Home() {
                           {/* Description merged here */}
                           <p className="text-xs text-gray-500 leading-relaxed line-clamp-2 mt-1" {...noTranslate}>{branchSummary(restaurant, language)}</p>
                         </div>
-                      </div>
+                      </Link>
                       <button
+                        type="button" aria-label={isFavoriteLabel(fav, language)} data-testid={`button-favorite-${restaurant.id}`}
                         onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFavorite(restaurant.id); }}
                         className="w-9 h-9 rounded-full bg-gray-50 flex items-center justify-center shrink-0 hover:scale-110 transition-transform mt-0.5"
                       >
@@ -438,50 +417,24 @@ export default function Home() {
                       </button>
                     </div>
 
-                    {/* ── MEAL THUMBNAILS: portrait cards ── */}
-                    <div
-                      className="flex gap-2.5 px-4 pb-4 overflow-x-auto snap-x snap-mandatory"
-                      style={{ scrollbarWidth: "none" }}
-                    >
-                      {mealSlots.map((mealType) => {
-                        const pkg = restaurant.packages?.find((p) => p.mealType === mealType && p.isActive);
-                        return (
-                          <div
-                            key={mealType}
-                            className="snap-start shrink-0 relative rounded-[1.25rem] overflow-hidden"
-                            style={{ width: 200, aspectRatio: "3/4" }}
-                          >
-                            {pkg?.imageUrl ? (
-                              <img src={pkg.imageUrl} alt={MEAL_LABELS[mealType]} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
-                            ) : (
-                              <div className="absolute inset-0 bg-gray-100 flex items-center justify-center">
-                                <Store className="h-8 w-8 text-gray-300" />
-                              </div>
-                            )}
-                            <div
-                              className="absolute inset-0 pointer-events-none"
-                              style={{ background: "linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 45%, transparent 70%)" }}
-                            />
-                            <div className="absolute bottom-0 left-0 right-0 px-4 pb-2" dir="rtl">
-                              <div className="flex items-end justify-between gap-2">
-                                <p className="font-black text-white text-base leading-snug drop-shadow-md line-clamp-1">{MEAL_LABELS[mealType]}</p>
-                                {pkg ? (
-                                  <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{formatPrice(Number(pkg.price), pkg.currencyCode)}</span>
-                                ) : (
-                                  <span className="text-white/50 text-xs font-bold whitespace-nowrap shrink-0">غير متاح</span>
-                                )}
-                              </div>
-                              {pkg && localized(pkg.shortDescription, pkg.shortDescriptionEn, language) && (
-                                <p className="text-white/80 text-[11px] leading-relaxed mt-0.5 line-clamp-2 drop-shadow" data-no-translate="" translate="no">{localized(pkg.shortDescription, pkg.shortDescriptionEn, language)}</p>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
+                    {packageGroups.length > 0 && (
+                      <div
+                        className="flex gap-2.5 px-4 pb-4 overflow-x-auto snap-x snap-mandatory"
+                        style={{ scrollbarWidth: "none" }}
+                      >
+                        {packageGroups.map((g) => (
+                          <PackageCardRow
+                            key={g.mealType}
+                            packages={g.packages}
+                            mealType={g.mealType}
+                            onOpen={(index) => setViewer({ packages: g.packages, index, mealType: g.mealType, venueId: restaurant.id, venueName: branchName(restaurant, language) })}
+                          />
+                        ))}
+                      </div>
+                    )}
 
                   </div>
-                </Link>
+                </div>
               );
             })
           )}
@@ -502,6 +455,8 @@ export default function Home() {
         </div>
       </div>
 
+      <PackageViewer selection={viewer} onClose={() => setViewer(null)} />
+
       {/* Back to top */}
       <button
         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
@@ -513,4 +468,9 @@ export default function Home() {
       </button>
     </div>
   );
+}
+
+function isFavoriteLabel(fav: boolean, language: string) {
+  if (language === "en") return fav ? "Remove from favorites" : "Add to favorites";
+  return fav ? "إزالة من المفضلة" : "إضافة إلى المفضلة";
 }

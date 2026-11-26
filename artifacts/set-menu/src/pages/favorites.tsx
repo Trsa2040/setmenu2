@@ -8,6 +8,9 @@ import { branchCuisine, branchName, branchSummary, noTranslate } from "@/lib/bra
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { useCurrency } from "@/lib/currency-context";
+import { useState } from "react";
+import { PackageCardRow, PackageViewer, type PackageGroupSelection } from "@/components/package-viewer";
+import { groupPackages, isPopulatedPackage } from "@/lib/visitor-packages";
 
 export default function Favorites() {
   const { favorites, toggleFavorite, clearFavorites } = useFavorites();
@@ -15,6 +18,7 @@ export default function Favorites() {
   const { toast } = useToast();
   const { language } = useLanguage();
   const { formatPrice, countries } = useCurrency();
+  const [viewer, setViewer] = useState<PackageGroupSelection | null>(null);
 
   const favoriteRestaurants = restaurants?.filter((r) => favorites.includes(r.id)) || [];
 
@@ -74,17 +78,16 @@ export default function Favorites() {
                 تصفح المطاعم واضغط على قلب أي مطعم لحفظه هنا
               </p>
             </div>
-            <Link href="/">
-              <button className="h-12 px-8 rounded-2xl bg-primary text-white font-black text-sm shadow-sm shadow-primary/30 hover:bg-primary/90 transition-all mt-2">
+            <Link href="/" className="h-12 px-8 rounded-2xl bg-primary text-white font-black text-sm shadow-sm shadow-primary/30 hover:bg-primary/90 transition-all mt-2 inline-flex items-center">
                 تصفح المطاعم
-              </button>
             </Link>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {favoriteRestaurants.map((restaurant) => {
               const isCafe = restaurant.kind === "cafe";
-              const activePkgs = restaurant.packages?.filter((p) => p.isActive) ?? [];
+              const activePkgs = restaurant.packages?.filter(isPopulatedPackage) ?? [];
+              const packageGroups = groupPackages(restaurant.packages, isCafe ? ["breakfast", "evening"] : ["breakfast", "lunch", "dinner"]);
               const comparablePrice = (pkg: typeof activePkgs[number]) => {
                 const code = pkg.currencyCode ?? "USD";
                 const rate = code === "USD" ? 1 : countries.find((c) => c.currencyCode === code)?.rateFromUsd;
@@ -93,9 +96,10 @@ export default function Favorites() {
               const cheapestPackage = [...activePkgs].sort((a, b) => comparablePrice(a) - comparablePrice(b))[0];
 
               return (
-                <Link key={restaurant.id} href={`/restaurant/${restaurant.id}`} className="block group">
+                <div key={restaurant.id} data-testid={`card-favorite-${restaurant.id}`} className="block group min-w-0">
                   <div className="bg-white rounded-[1.5rem] overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
                     <div className="relative h-44 bg-gray-100 overflow-hidden">
+                      <Link href={`/restaurant/${restaurant.id}`} data-testid={`link-favorite-venue-${restaurant.id}`} aria-label={branchName(restaurant, language)} className="absolute inset-0 block">
                       {restaurant.logoUrl ? (
                         <img
                           src={restaurant.logoUrl}
@@ -109,6 +113,7 @@ export default function Favorites() {
                         </div>
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
+                      </Link>
 
                       {/* Rating */}
                       <div className="absolute top-3 right-3 flex items-center gap-1 bg-white rounded-full px-2.5 py-1 shadow-sm">
@@ -134,6 +139,9 @@ export default function Favorites() {
                             ),
                           });
                         }}
+                        type="button"
+                        data-testid={`button-remove-favorite-${restaurant.id}`}
+                        aria-label="إزالة من المفضلة"
                         className="absolute top-3 left-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow-sm hover:scale-110 transition-transform"
                       >
                         <Heart aria-label="إزالة من المفضلة" className="h-4 w-4 fill-red-500 text-red-500" />
@@ -158,17 +166,30 @@ export default function Favorites() {
                       </div>
                     </div>
 
-                    <div className="p-4">
+                    <Link href={`/restaurant/${restaurant.id}`} className="block p-4">
                       <h3 className="font-black text-base line-clamp-1 tracking-tight" {...noTranslate}>{branchName(restaurant, language)}</h3>
                       <p className="text-xs text-gray-500 line-clamp-2 mt-1 leading-relaxed" {...noTranslate}>{branchSummary(restaurant, language)}</p>
-                    </div>
+                    </Link>
+                    {packageGroups.length > 0 && (
+                      <div className="flex gap-2.5 px-4 pb-4 overflow-x-auto snap-x snap-mandatory" style={{ scrollbarWidth: "none" }}>
+                        {packageGroups.map((g) => (
+                          <PackageCardRow
+                            key={g.mealType}
+                            packages={g.packages}
+                            mealType={g.mealType}
+                            onOpen={(index) => setViewer({ packages: g.packages, index, mealType: g.mealType, venueId: restaurant.id, venueName: branchName(restaurant, language) })}
+                          />
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </Link>
+                </div>
               );
             })}
           </div>
         )}
       </div>
+      <PackageViewer selection={viewer} onClose={() => setViewer(null)} />
     </div>
   );
 }
