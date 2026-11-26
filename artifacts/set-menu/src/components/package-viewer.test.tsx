@@ -63,6 +63,7 @@ describe("image-only zoom interactions", () => {
     const cardText = element('[data-testid="package-image-overlay-1"]');
     expect(cardText.querySelector("p")?.className).toContain("text-sm");
     expect(cardText.className).toContain("space-y-1");
+    expect(cardText.className).toContain("-bottom-2");
     expect(cardText.querySelector("p")?.textContent).toBe(language === "en" ? "Meal 1" : "وجبة 1");
     expect(cardText.textContent).not.toContain("فطور");
     expect(cardText.textContent).not.toContain("Breakfast");
