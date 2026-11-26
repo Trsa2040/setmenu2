@@ -152,9 +152,9 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
                 style={{ background: labelMode === "title" ? "linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.2) 50%, transparent 75%)" : "linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 45%, transparent 70%)" }}
               />
               <div data-testid={`package-image-overlay-${pkg.id}`} className="absolute bottom-0 left-0 right-0 max-h-[70%] space-y-1 overflow-y-auto overscroll-contain px-4 pb-3 [scrollbar-width:none] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]" dir={language === "en" ? "ltr" : "rtl"}>
-                <p className="translate-y-4 font-bold text-white text-sm leading-snug drop-shadow-md break-words" {...noTranslate}>{overlayLabel}</p>
-                {text.description && <p className="translate-y-4 text-white/95 text-[11px] leading-relaxed whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.description}</p>}
-                {text.components && <p className="translate-y-4 text-white/90 text-[11px] leading-relaxed whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.components}</p>}
+                <p className="translate-y-6 font-bold text-white text-sm leading-snug drop-shadow-md break-words" {...noTranslate}>{overlayLabel}</p>
+                {text.description && <p className="translate-y-6 text-white/95 text-[11px] leading-relaxed whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.description}</p>}
+                {text.components && <p className="translate-y-6 text-white/90 text-[11px] leading-relaxed whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.components}</p>}
                 <p data-testid={`text-package-card-price-${pkg.id}`} dir="ltr" className="pt-1 text-left font-bold text-white text-sm leading-snug drop-shadow whitespace-nowrap">{formatPrice(Number(pkg.price), pkg.currencyCode)}</p>
               </div>
           </button>
@@ -165,23 +165,18 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
 /** Localized ad details overlay the original image frame without a separate information strip. */
 export function VisitorAdCard({ ad, accent = "primary", venueDetail = false }: { ad: Ad; accent?: "primary" | "amber"; venueDetail?: boolean }) {
   const { language } = useLanguage();
-  const [zoomed, setZoomed] = useState(false);
   const title = visitorText(ad.title, ad.titleEn, language);
   const description = visitorText(ad.description, ad.descriptionEn, language);
   return (
-    <>
-    <button type="button"
-      disabled={!ad.imageUrl}
-      onClick={(event) => { event.currentTarget.focus(); setZoomed(true); }}
-      aria-label={`${language === "en" ? "Enlarge image" : "تكبير الصورة"}: ${title}`}
+    <article
       data-testid={`card-ad-${ad.id}`}
-      className={cn("block w-full text-start shrink-0 snap-start cursor-pointer overflow-hidden bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary", venueDetail ? "rounded-[1.5rem] shadow-sm border border-amber-100" : "rounded-2xl border border-gray-100 shadow-md md:w-[calc(100%-2rem)] md:rounded-[1.25rem]")}
+      className={cn("block w-full text-start shrink-0 snap-start overflow-hidden bg-white", venueDetail ? "rounded-[1.5rem] shadow-sm border border-amber-100" : "rounded-2xl border border-gray-100 shadow-md md:w-[calc(100%-2rem)] md:rounded-[1.25rem]")}
     >
       <div className={cn("relative w-full overflow-hidden", venueDetail ? "h-40" : "aspect-[16/7] md:aspect-[406/136]")}>
         {ad.imageUrl ? (
-          <img src={ad.imageUrl} alt={title} loading="lazy" className={cn("w-full h-full object-cover", !venueDetail && "hover:scale-[1.02] transition-transform duration-300")} />
+          <img src={ad.imageUrl} alt={title} loading="lazy" className="w-full h-full object-cover" />
         ) : (
-          <div className={cn("w-full h-full flex items-center px-5 hover:opacity-95 transition-opacity", accent === "amber" ? "bg-gradient-to-l from-amber-600/80 to-amber-400" : "bg-gradient-to-l from-primary/80 to-orange-400")}>
+          <div className={cn("w-full h-full flex items-center px-5", accent === "amber" ? "bg-gradient-to-l from-amber-600/80 to-amber-400" : "bg-gradient-to-l from-primary/80 to-orange-400")}>
           </div>
         )}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
@@ -192,8 +187,6 @@ export function VisitorAdCard({ ad, accent = "primary", venueDetail = false }: {
         {description && <p data-testid={`text-ad-description-${ad.id}`} className="whitespace-pre-line break-words text-sm leading-relaxed text-white/95">{description}</p>}
       </div>
       </div>
-    </button>
-    {zoomed && <PhotoViewer images={[{id: ad.id, url: ad.imageUrl || "", alt: title, description}]} onClose={() => setZoomed(false)} />}
-    </>
+    </article>
   );
 }

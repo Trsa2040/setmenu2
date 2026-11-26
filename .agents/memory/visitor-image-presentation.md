@@ -15,11 +15,11 @@ Put descriptions and components inside the images for both advertisements and pa
 
 **How to apply:** Add readable text over the existing photos, not a separate information bar. Long descriptions must remain readable without introducing a separate strip.
 
-Tapping an advertisement or package photo should enlarge the image only, without opening or displaying the venue.
+Tapping a package photo should enlarge it without opening or displaying the venue. Advertisement photos must remain static and must not open a zoom viewer.
 
-**Why:** The user requested «عند الضغط على الصوره فقط كبر الصوره بدون عرض المنشاة».
+**Why:** The user requested «عند الضغط على الصوره فقط كبر الصوره بدون عرض المنشاة», then specifically clarified «صورة الاعلان لايحتاج الى تكبير».
 
-**How to apply:** Keep venue navigation separate from photo interaction. The zoom view may retain the image's own details and close/same-category navigation controls.
+**How to apply:** Keep venue navigation separate from photo interaction. Preserve package zoom with its own details and same-category navigation. Do not add click-to-zoom or hover enlargement to advertisement images.
 
 The enlarged image's size is approved; do not surround it with solid black top or bottom strips.
 

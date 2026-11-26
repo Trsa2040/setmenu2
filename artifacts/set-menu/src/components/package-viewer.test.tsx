@@ -70,8 +70,8 @@ describe("image-only zoom interactions", () => {
     expect(cardText.lastElementChild?.textContent).toBe("25 SAR");
     expect(cardText.lastElementChild?.className).toContain("text-left");
     expect(cardText.lastElementChild?.getAttribute("dir")).toBe("ltr");
-    expect(cardText.querySelector("p")?.className).toContain("translate-y-4");
-    expect(cardText.querySelectorAll("p")[1]?.className).toContain("translate-y-4");
+    expect(cardText.querySelector("p")?.className).toContain("translate-y-6");
+    expect(cardText.querySelectorAll("p")[1]?.className).toContain("translate-y-6");
     expect(cardText.lastElementChild?.className).not.toMatch(/translate-y-/);
     const location = window.location.href;
     await flush(() => element<HTMLImageElement>('[data-testid="card-package-1"] img').click());
@@ -117,23 +117,22 @@ describe("image-only zoom interactions", () => {
     await flush(() => root.render(<PackageCardRow packages={options} mealType="breakfast" onOpen={() => {}} />));
     expect(element('[data-testid="badge-package-count-1"]').textContent).toBe("2 packages");
   });
-  it("enlarges an advertisement without navigating or showing the advertising charge", async () => {
-    state.language = "en";
+  it.each(["ar", "en"])("keeps advertisement photos static without navigation or zoom in %s", async (language) => {
+    state.language = language;
     const ad: Ad = { id: 8, restaurantId: 9, cityId: 1, kind: "restaurant", title: "عرض", titleEn: "Offer", description: "تفاصيل", imageUrl: "/ad.webp", price: 500, currency: "SAR", startDate: "2026-11-01", endDate: "2026-11-30", status: "active", isActive: true };
     await flush(() => root.render(<VisitorAdCard ad={ad} />));
-    const source = element<HTMLButtonElement>('[data-testid="card-ad-8"]');
+    const source = element<HTMLElement>('[data-testid="card-ad-8"]');
     expect(source.textContent).not.toContain("500");
     expect(element('[data-testid="text-ad-title-8"]').className).toContain("text-base");
     expect(element('[data-testid="text-ad-description-8"]').className).toContain("text-sm");
     expect(source.closest("a")).toBeNull();
+    expect(source.tagName).toBe("ARTICLE");
+    expect(source.querySelector("button")).toBeNull();
+    expect(element<HTMLImageElement>('[data-testid="card-ad-8"] img').className).not.toContain("hover:scale");
     const location = window.location.href;
     await flush(() => element<HTMLImageElement>('[data-testid="card-ad-8"] img').click());
-    expect(element<HTMLImageElement>('[data-testid="img-package-full-8"]').getAttribute("src")).toBe("/ad.webp");
-    expect(element('[role="dialog"]').querySelector("a")).toBeNull();
-    expect(element('[data-testid="zoom-image-details"]').textContent).not.toContain("500");
-    await flush(() => element<HTMLButtonElement>('[data-testid="button-close-package-viewer"]').click());
     expect(document.querySelector('[role="dialog"]')).toBeNull();
-    expect(document.activeElement).toBe(source);
+    expect(document.querySelector('[data-testid="img-package-full-8"]')).toBeNull();
     expect(window.location.href).toBe(location);
   });
 });
