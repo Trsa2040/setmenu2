@@ -20,6 +20,7 @@ const MEAL_META: Record<string, { label: string; icon: typeof Sun; bg: string; b
   dinner: { label: "عشاء", icon: Moon, bg: "bg-indigo-50", badge: "bg-indigo-100 text-indigo-700" },
   evening: { label: "قهوة مساء", icon: Coffee, bg: "bg-rose-50", badge: "bg-rose-100 text-rose-700" },
   coffee: { label: "قهوة", icon: Coffee, bg: "bg-amber-50", badge: "bg-amber-100 text-amber-800" },
+  offer: { label: "عروض خاصة", icon: UtensilsCrossed, bg: "bg-orange-50", badge: "bg-orange-100 text-orange-700" },
 };
 
 export default function RestaurantDetail() {
@@ -115,7 +116,7 @@ export default function RestaurantDetail() {
   };
 
   const mealOrder = isCafe ? (["breakfast", "evening"] as const) : (["breakfast", "lunch", "dinner"] as const);
-  const mealsByType = groupPackages(restaurant.packages, mealOrder).map((g) => ({ ...g, meta: MEAL_META[g.mealType] }));
+  const mealsByType = groupPackages(restaurant.packages, mealOrder).map((g) => ({ ...g, meta: MEAL_META[g.mealType] ?? MEAL_META.offer }));
 
   const groupedMenu = (restaurant.menuItems || []).reduce<Record<string, typeof restaurant.menuItems>>((acc, item) => {
     const key = item.category || "أخرى";

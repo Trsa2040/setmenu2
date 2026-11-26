@@ -14,6 +14,7 @@ const MEAL_LABELS: Record<string, string> = {
   dinner: "عشاء",
   evening: "قهوة مساء",
   coffee: "قهوة",
+  offer: "عروض خاصة",
 };
 
 export type PackageGroupSelection = {
@@ -89,11 +90,11 @@ function PhotoViewer({ images, initialIndex = 0, onClose }: { images: ViewerImag
               {images.length > 1 && <span data-testid="text-package-counter" className="absolute z-10 top-4 start-4 text-sm font-bold text-white tabular-nums [text-shadow:0_1px_3px_black]" dir="ltr">{index + 1} / {images.length}</span>}
               <div data-testid="zoom-image-details" className="absolute bottom-0 inset-x-0 max-h-[45%] overflow-y-auto overscroll-contain px-5 py-3 text-white [scrollbar-width:none] [text-shadow:0_1px_3px_black,0_0_4px_black]" dir={dir} {...noTranslate}>
                 <div className="flex items-start justify-between gap-3">
-                  <p className="min-w-0 font-black text-base break-words">{image.alt}</p>
-                  {image.displayPrice && <span className="shrink-0 whitespace-nowrap text-sm font-black">{image.displayPrice}</span>}
+                  <p className="min-w-0 font-black text-xl break-words">{image.alt}</p>
+                  {image.displayPrice && <span className="shrink-0 whitespace-nowrap text-xl font-black">{image.displayPrice}</span>}
                 </div>
-                {image.description && <p className="mt-1 whitespace-pre-line break-words text-sm leading-relaxed">{image.description}</p>}
-                {image.components && <p className="mt-1 whitespace-pre-line break-words text-sm leading-relaxed">{image.components}</p>}
+                {image.description && <p className="mt-1 whitespace-pre-line break-words text-lg leading-relaxed">{image.description}</p>}
+                {image.components && <p className="mt-1 whitespace-pre-line break-words text-lg leading-relaxed">{image.components}</p>}
               </div>
               {images.length > 1 && (
                 <>
@@ -141,12 +142,12 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
               />
               <div data-testid={`package-image-overlay-${pkg.id}`} className="absolute bottom-0 left-0 right-0 max-h-[70%] overflow-y-auto overscroll-contain px-4 pb-2 [scrollbar-width:none] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]" dir={language === "en" ? "ltr" : "rtl"}>
                 <div className="flex items-end justify-between gap-2">
-                  <p className="min-w-0 font-black text-white text-base leading-snug drop-shadow-md break-words" {...(labelMode === "title" ? noTranslate : {})}>{overlayLabel}</p>
-                  <span className="font-black text-white text-sm drop-shadow whitespace-nowrap shrink-0">{formatPrice(Number(pkg.price), pkg.currencyCode)}</span>
+                  <p className="min-w-0 font-black text-white text-lg leading-snug drop-shadow-md break-words" {...(labelMode === "title" ? noTranslate : {})}>{overlayLabel}</p>
+                  <span className="font-black text-white text-base drop-shadow whitespace-nowrap shrink-0">{formatPrice(Number(pkg.price), pkg.currencyCode)}</span>
                 </div>
-                {labelMode === "meal" && <p className="mt-0.5 font-bold text-white text-xs break-words" {...noTranslate}>{text.title}</p>}
-                {text.description && <p className="text-white/95 text-[11px] leading-relaxed mt-0.5 whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.description}</p>}
-                {text.components && <p className="text-white/90 text-[11px] leading-relaxed mt-0.5 whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.components}</p>}
+                {labelMode === "meal" && <p className="mt-0.5 font-bold text-white text-base break-words" {...noTranslate}>{text.title}</p>}
+                {text.description && <p className="text-white/95 text-sm leading-relaxed mt-0.5 whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.description}</p>}
+                {text.components && <p className="text-white/90 text-sm leading-relaxed mt-0.5 whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.components}</p>}
               </div>
           </button>
         );
@@ -180,9 +181,9 @@ export function VisitorAdCard({ ad, accent = "primary", venueDetail = false }: {
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
       <div data-testid={`ad-image-overlay-${ad.id}`} className="absolute bottom-0 inset-x-0 max-h-[85%] overflow-y-auto overscroll-contain flex flex-col gap-1 px-4 py-3 text-white [scrollbar-width:none] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]" dir={language === "en" ? "ltr" : "rtl"} {...noTranslate}>
         <div className="flex items-start justify-between gap-3">
-          <p data-testid={`text-ad-title-${ad.id}`} className="min-w-0 font-black text-base leading-tight break-words">{title}</p>
+          <p data-testid={`text-ad-title-${ad.id}`} className="min-w-0 font-black text-lg leading-tight break-words">{title}</p>
         </div>
-        {description && <p data-testid={`text-ad-description-${ad.id}`} className="whitespace-pre-line break-words text-xs leading-relaxed text-white/95">{description}</p>}
+        {description && <p data-testid={`text-ad-description-${ad.id}`} className="whitespace-pre-line break-words text-base leading-relaxed text-white/95">{description}</p>}
       </div>
       </div>
     </button>

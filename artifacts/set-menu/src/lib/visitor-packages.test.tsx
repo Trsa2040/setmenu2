@@ -9,7 +9,13 @@ vi.mock("@workspace/api-client-react", () => ({
   useListCountries: () => ({ data: [] }),
   useListCities: () => ({ data: [] }),
   useListRestaurants: () => ({ data: fx.restaurants, isLoading: false }),
+  useGetRestaurant: () => ({ data: fx.restaurants[0], isLoading: false, isError: false }),
+  getGetRestaurantQueryKey: (id: number) => ["/api/restaurants", id],
+  useRecordRestaurantEvent: () => ({ mutate: () => {} }),
+  useRateRestaurant: () => ({ mutate: () => {} }),
 }));
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
+vi.mock("@/components/visitor-auth", () => ({ useVisitorAuth: () => ({ requireVerification: () => {} }) }));
 vi.mock("@/hooks/use-current-visitor-ads", () => ({ useCurrentVisitorAds: () => fx.ads }));
 vi.mock("@/hooks/use-favorites", () => ({ useFavorites: () => ({ favorites: [9], clearFavorites: () => {}, isFavorite: () => true, toggleFavorite: () => {} }) }));
 vi.mock("@/hooks/use-geolocation", () => ({ useGeolocation: () => ({}), distanceKm: () => 0 }));
@@ -20,8 +26,9 @@ vi.mock("@/lib/i18n", () => ({
 }));
 import { groupPackages, isPopulatedPackage, keyStep, packageText, swipeStep, visitorText } from "./visitor-packages";
 import Home from "@/pages/home";
-import { Router } from "wouter";
+import { Router, Route } from "wouter";
 import Favorites from "@/pages/favorites";
+import RestaurantDetail from "@/pages/restaurant-detail";
 import { PackageCardRow, VisitorAdCard } from "@/components/package-viewer";
 const render = (Page: React.ComponentType = Home) => renderToStaticMarkup(<Router ssrPath="/"><Page /></Router>);
 
@@ -80,6 +87,18 @@ describe("listing rendering", () => {
     expect(html).toContain("مكون طويل جدا");
     expect(html).not.toMatch(/<a[^>]*>(?:(?!<\/a>).)*card-package/s);
     expect(html).not.toMatch(/<a[^>]*>(?:(?!<\/a>).)*<button/s);
+  });
+  it("renders a venue with a populated offer package without losing its category or viewer launch button", () => {
+    fx.language = "ar";
+    fx.restaurants = [{ ...venue, summary: "وصف المنشأة", menuItems: [], packages: [pkg({ id: 7, mealType: "offer", title: "عرض غداء" })] }];
+    fx.ads = [];
+    vi.stubGlobal("sessionStorage", { getItem: () => null });
+    try {
+      const html = renderToStaticMarkup(<Router ssrPath="/restaurant/9"><Route path="/restaurant/:id"><RestaurantDetail /></Route></Router>);
+      expect(html).toContain("عروض خاصة");
+      expect(html).toContain("عرض غداء");
+      expect(html).toContain('data-testid="card-package-7"');
+    } finally { vi.unstubAllGlobals(); }
   });
   it("shows ad text inside the image and never presents the advertising cost as an offer price", () => {
     fx.language = "en"; fx.restaurants = [];
