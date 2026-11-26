@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Layers, X } from "lucide-react";
 import type { Ad, MealPackage } from "@workspace/api-client-react";
 import { useLanguage } from "@/lib/i18n";
 import { useCurrency } from "@/lib/currency-context";
 import { noTranslate } from "@/lib/branch-locale";
-import { clampIndex, keyStep, packageText, swipeStep, visitorText } from "@/lib/visitor-packages";
+import { clampIndex, isPopulatedPackage, keyStep, packageText, swipeStep, visitorText } from "@/lib/visitor-packages";
 import { cn } from "@/lib/utils";
 
 const MEAL_LABELS: Record<string, string> = {
@@ -120,6 +120,8 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
   const { language, t } = useLanguage();
   const { formatPrice } = useCurrency();
   const mealLabel = t(MEAL_LABELS[mealType] ?? mealType);
+  const packageCount = packages.filter((pkg) => pkg.mealType === mealType && isPopulatedPackage(pkg)).length;
+  const countLabel = `${packageCount} ${language === "en" ? "packages" : "باقات"}`;
   return (
     <>
       {packages.map((pkg, i) => {
@@ -131,11 +133,23 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
             type="button"
             data-testid={`card-package-${pkg.id}`}
             onClick={(event) => { event.currentTarget.focus(); onOpen(i); }}
-            aria-label={`${mealLabel}: ${text.title}`}
+            aria-label={`${mealLabel}: ${text.title}${packageCount > 1 ? ` — ${countLabel}` : ""}`}
+            aria-haspopup="dialog"
             className={cn("snap-start shrink-0 self-start relative overflow-hidden text-start align-top focus:outline-none focus-visible:ring-2 focus-visible:ring-primary", labelMode === "title" ? "rounded-[1.5rem] shadow-lg" : "rounded-[1.25rem]")}
             style={{ width: 200, aspectRatio: "3/4" }}
           >
               <img src={pkg.imageUrl} alt={overlayLabel} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+              {packageCount > 1 && (
+                <span
+                  data-testid={`badge-package-count-${pkg.id}`}
+                  dir={language === "en" ? "ltr" : "rtl"}
+                  className="pointer-events-none absolute top-3 start-3 z-10 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-sm font-bold text-gray-900 shadow-sm ring-1 ring-black/5 backdrop-blur-sm"
+                  {...noTranslate}
+                >
+                  <Layers aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-primary" />
+                  <span className="whitespace-nowrap"><bdi dir="ltr" className="tabular-nums">{packageCount}</bdi> {language === "en" ? "packages" : "باقات"}</span>
+                </span>
+              )}
               <div
                 className="absolute inset-0 pointer-events-none"
                 style={{ background: labelMode === "title" ? "linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.2) 50%, transparent 75%)" : "linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 45%, transparent 70%)" }}

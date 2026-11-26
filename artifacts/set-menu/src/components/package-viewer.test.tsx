@@ -52,6 +52,11 @@ describe("image-only zoom interactions", () => {
     state.language = language;
     await flush(() => root.render(<Harness />));
     const source = element<HTMLButtonElement>('[data-testid="card-package-1"]');
+    const badge = element<HTMLElement>('[data-testid="badge-package-count-1"]');
+    expect(badge.textContent).toBe(language === "en" ? "2 packages" : "2 باقات");
+    expect(badge.getAttribute("dir")).toBe(language === "en" ? "ltr" : "rtl");
+    expect(badge.querySelector("bdi")?.getAttribute("dir")).toBe("ltr");
+    expect(source.getAttribute("aria-label")).toContain(badge.textContent);
     const location = window.location.href;
     await flush(() => element<HTMLImageElement>('[data-testid="card-package-1"] img').click());
     const dialog = element<HTMLElement>('[role="dialog"]');
@@ -73,6 +78,18 @@ describe("image-only zoom interactions", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).toBe(source);
     expect(window.location.href).toBe(location);
+  });
+  it("does not show a multiple-package indicator for a single active package", async () => {
+    await flush(() => root.render(<PackageCardRow packages={[packages[0]]} mealType="breakfast" onOpen={() => {}} />));
+    expect(document.querySelector('[data-testid^="badge-package-count-"]')).toBeNull();
+    await flush(() => root.render(<PackageCardRow packages={[packages[0], { ...packages[1], isActive: false }]} mealType="breakfast" onOpen={() => {}} />));
+    expect(document.querySelector('[data-testid^="badge-package-count-"]')).toBeNull();
+  });
+  it("counts only active populated packages in the same category", async () => {
+    state.language = "en";
+    const options = [...packages, { ...packages[0], id: 3, isActive: false }, { ...packages[0], id: 4, imageUrl: "" }, { ...packages[0], id: 5, mealType: "lunch" as const }];
+    await flush(() => root.render(<PackageCardRow packages={options} mealType="breakfast" onOpen={() => {}} />));
+    expect(element('[data-testid="badge-package-count-1"]').textContent).toBe("2 packages");
   });
   it("enlarges an advertisement without navigating or showing the advertising charge", async () => {
     state.language = "en";
