@@ -8,15 +8,6 @@ import { noTranslate } from "@/lib/branch-locale";
 import { clampIndex, isPopulatedPackage, keyStep, packageText, swipeStep, visitorText } from "@/lib/visitor-packages";
 import { cn } from "@/lib/utils";
 
-const MEAL_LABELS: Record<string, string> = {
-  breakfast: "فطور",
-  lunch: "غداء",
-  dinner: "عشاء",
-  evening: "قهوة مساء",
-  coffee: "قهوة",
-  offer: "عروض خاصة",
-};
-
 export type PackageGroupSelection = {
   packages: MealPackage[];
   index: number;
@@ -117,16 +108,15 @@ function PhotoViewer({ images, initialIndex = 0, onClose }: { images: ViewerImag
 
 /** Keep the original photo frame; details stay on the photo, never in a separate strip. */
 export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" }: { packages: MealPackage[]; mealType: string; onOpen: (index: number) => void; labelMode?: "meal" | "title" }) {
-  const { language, t } = useLanguage();
+  const { language } = useLanguage();
   const { formatPrice } = useCurrency();
-  const mealLabel = t(MEAL_LABELS[mealType] ?? mealType);
   const categoryPackages = packages.filter((pkg) => pkg.mealType === mealType && isPopulatedPackage(pkg));
   const packageCount = categoryPackages.length;
   const countLabel = `${packageCount} ${language === "en" ? "packages" : "باقات"}`;
   const pkg = categoryPackages[0];
   if (!pkg) return null;
   const text = packageText(pkg, language);
-  const overlayLabel = labelMode === "title" ? text.title : mealLabel;
+  const overlayLabel = text.title;
   const backCards = categoryPackages.slice(1, 3);
   const stackOffset = backCards.length * 6;
   return (
@@ -141,7 +131,7 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
             type="button"
             data-testid={`card-package-${pkg.id}`}
             onClick={(event) => { event.currentTarget.focus(); onOpen(packages.indexOf(pkg)); }}
-            aria-label={`${mealLabel}: ${text.title}${packageCount > 1 ? ` — ${countLabel}` : ""}`}
+            aria-label={`${text.title}${packageCount > 1 ? ` — ${countLabel}` : ""}`}
             aria-haspopup="dialog"
             className={cn("absolute top-0 start-0 z-10 overflow-hidden text-start align-top focus:outline-none focus-visible:ring-2 focus-visible:ring-primary", labelMode === "title" ? "rounded-[1.5rem] shadow-lg" : "rounded-[1.25rem]")}
             style={{ width: 200, aspectRatio: "3/4" }}
@@ -162,13 +152,10 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
                 style={{ background: labelMode === "title" ? "linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.2) 50%, transparent 75%)" : "linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 45%, transparent 70%)" }}
               />
               <div data-testid={`package-image-overlay-${pkg.id}`} className="absolute bottom-0 left-0 right-0 max-h-[70%] space-y-1 overflow-y-auto overscroll-contain px-4 pb-3 [scrollbar-width:none] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]" dir={language === "en" ? "ltr" : "rtl"}>
-                <div className="flex items-baseline justify-between gap-2">
-                  <p className="min-w-0 font-bold text-white text-sm leading-snug drop-shadow-md break-words" {...(labelMode === "title" ? noTranslate : {})}>{overlayLabel}</p>
-                  <span className="font-bold text-white text-sm leading-snug drop-shadow whitespace-nowrap shrink-0">{formatPrice(Number(pkg.price), pkg.currencyCode)}</span>
-                </div>
-                {labelMode === "meal" && <p className="font-semibold text-white text-xs leading-relaxed break-words" {...noTranslate}>{text.title}</p>}
+                <p className="font-bold text-white text-sm leading-snug drop-shadow-md break-words" {...noTranslate}>{overlayLabel}</p>
                 {text.description && <p className="text-white/95 text-[11px] leading-relaxed whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.description}</p>}
                 {text.components && <p className="text-white/90 text-[11px] leading-relaxed whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.components}</p>}
+                <p data-testid={`text-package-card-price-${pkg.id}`} dir="ltr" className="pt-1 text-left font-bold text-white text-sm leading-snug drop-shadow whitespace-nowrap">{formatPrice(Number(pkg.price), pkg.currencyCode)}</p>
               </div>
           </button>
     </div>

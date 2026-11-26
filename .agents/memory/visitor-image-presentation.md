@@ -38,3 +38,9 @@ Keep text on the small cards compact and neatly spaced; retain the larger text i
 **Why:** When asked whether smaller text should affect the cards or the zoomed image too, the user explicitly chose «البطاقات الصغيرة فقط».
 
 **How to apply:** Scope card typography adjustments separately from enlarged-image typography, without changing image dimensions or reducing the zoom viewer's text.
+
+Show only the authored package name as the small card's heading, and place the price below its details at the left of the image.
+
+**Why:** The user requested «احذف كلمة فطور وغداء ونكتفي باسم الباقه ... والسعر اجعله تحت», then clarified «السعر يسار الصوره».
+
+**How to apply:** Do not add a separate category-name heading on the photo or duplicate its package name. Retain category grouping and put the package price on its own final, left-aligned line inside the image.

@@ -63,6 +63,13 @@ describe("image-only zoom interactions", () => {
     const cardText = element('[data-testid="package-image-overlay-1"]');
     expect(cardText.querySelector("p")?.className).toContain("text-sm");
     expect(cardText.className).toContain("space-y-1");
+    expect(cardText.querySelector("p")?.textContent).toBe(language === "en" ? "Meal 1" : "وجبة 1");
+    expect(cardText.textContent).not.toContain("فطور");
+    expect(cardText.textContent).not.toContain("Breakfast");
+    expect(cardText.lastElementChild?.getAttribute("data-testid")).toBe("text-package-card-price-1");
+    expect(cardText.lastElementChild?.textContent).toBe("25 SAR");
+    expect(cardText.lastElementChild?.className).toContain("text-left");
+    expect(cardText.lastElementChild?.getAttribute("dir")).toBe("ltr");
     const location = window.location.href;
     await flush(() => element<HTMLImageElement>('[data-testid="card-package-1"] img').click());
     const dialog = element<HTMLElement>('[role="dialog"]');
