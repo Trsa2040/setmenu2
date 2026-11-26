@@ -151,7 +151,7 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
                 <span
                   data-testid={`badge-package-count-${pkg.id}`}
                   dir={language === "en" ? "ltr" : "rtl"}
-                  className="pointer-events-none absolute top-3 start-3 z-10 max-w-[calc(100%-1.5rem)] whitespace-nowrap text-sm font-bold text-white [text-shadow:0_1px_3px_black,0_0_4px_black]"
+                  className="pointer-events-none absolute top-3 start-3 z-10 max-w-[calc(100%-1.5rem)] whitespace-nowrap text-xs font-semibold text-white [text-shadow:0_1px_3px_black,0_0_4px_black]"
                   {...noTranslate}
                 >
                   <span className="whitespace-nowrap"><bdi dir="ltr" className="tabular-nums">{packageCount}</bdi> {language === "en" ? "packages" : "باقات"}</span>
@@ -161,14 +161,14 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
                 className="absolute inset-0 pointer-events-none"
                 style={{ background: labelMode === "title" ? "linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.2) 50%, transparent 75%)" : "linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 45%, transparent 70%)" }}
               />
-              <div data-testid={`package-image-overlay-${pkg.id}`} className="absolute bottom-0 left-0 right-0 max-h-[70%] overflow-y-auto overscroll-contain px-4 pb-2 [scrollbar-width:none] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]" dir={language === "en" ? "ltr" : "rtl"}>
-                <div className="flex items-end justify-between gap-2">
-                  <p className="min-w-0 font-black text-white text-lg leading-snug drop-shadow-md break-words" {...(labelMode === "title" ? noTranslate : {})}>{overlayLabel}</p>
-                  <span className="font-black text-white text-base drop-shadow whitespace-nowrap shrink-0">{formatPrice(Number(pkg.price), pkg.currencyCode)}</span>
+              <div data-testid={`package-image-overlay-${pkg.id}`} className="absolute bottom-0 left-0 right-0 max-h-[70%] space-y-1 overflow-y-auto overscroll-contain px-4 pb-3 [scrollbar-width:none] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]" dir={language === "en" ? "ltr" : "rtl"}>
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="min-w-0 font-bold text-white text-sm leading-snug drop-shadow-md break-words" {...(labelMode === "title" ? noTranslate : {})}>{overlayLabel}</p>
+                  <span className="font-bold text-white text-sm leading-snug drop-shadow whitespace-nowrap shrink-0">{formatPrice(Number(pkg.price), pkg.currencyCode)}</span>
                 </div>
-                {labelMode === "meal" && <p className="mt-0.5 font-bold text-white text-base break-words" {...noTranslate}>{text.title}</p>}
-                {text.description && <p className="text-white/95 text-sm leading-relaxed mt-0.5 whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.description}</p>}
-                {text.components && <p className="text-white/90 text-sm leading-relaxed mt-0.5 whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.components}</p>}
+                {labelMode === "meal" && <p className="font-semibold text-white text-xs leading-relaxed break-words" {...noTranslate}>{text.title}</p>}
+                {text.description && <p className="text-white/95 text-[11px] leading-relaxed whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.description}</p>}
+                {text.components && <p className="text-white/90 text-[11px] leading-relaxed whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.components}</p>}
               </div>
           </button>
     </div>
@@ -200,9 +200,9 @@ export function VisitorAdCard({ ad, accent = "primary", venueDetail = false }: {
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
       <div data-testid={`ad-image-overlay-${ad.id}`} className="absolute bottom-0 inset-x-0 max-h-[85%] overflow-y-auto overscroll-contain flex flex-col gap-1 px-4 py-3 text-white [scrollbar-width:none] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]" dir={language === "en" ? "ltr" : "rtl"} {...noTranslate}>
         <div className="flex items-start justify-between gap-3">
-          <p data-testid={`text-ad-title-${ad.id}`} className="min-w-0 font-black text-lg leading-tight break-words">{title}</p>
+          <p data-testid={`text-ad-title-${ad.id}`} className="min-w-0 font-bold text-base leading-snug break-words">{title}</p>
         </div>
-        {description && <p data-testid={`text-ad-description-${ad.id}`} className="whitespace-pre-line break-words text-base leading-relaxed text-white/95">{description}</p>}
+        {description && <p data-testid={`text-ad-description-${ad.id}`} className="whitespace-pre-line break-words text-sm leading-relaxed text-white/95">{description}</p>}
       </div>
       </div>
     </button>

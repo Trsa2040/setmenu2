@@ -60,6 +60,9 @@ describe("image-only zoom interactions", () => {
     expect(document.querySelectorAll('[data-testid^="card-package-"]')).toHaveLength(1);
     expect(document.querySelectorAll('[data-testid="package-stack-back"]')).toHaveLength(1);
     expect(source.getAttribute("aria-label")).toContain(badge.textContent);
+    const cardText = element('[data-testid="package-image-overlay-1"]');
+    expect(cardText.querySelector("p")?.className).toContain("text-sm");
+    expect(cardText.className).toContain("space-y-1");
     const location = window.location.href;
     await flush(() => element<HTMLImageElement>('[data-testid="card-package-1"] img').click());
     const dialog = element<HTMLElement>('[role="dialog"]');
@@ -70,6 +73,7 @@ describe("image-only zoom interactions", () => {
     expect(element('[data-testid="zoom-image-details"]').textContent).toContain("25 SAR");
     expect(element('[data-testid="zoom-image-details"]').textContent).toContain("وصف كامل داخل الصورة");
     expect(element('[data-testid="zoom-image-details"] p').className).toContain("text-2xl");
+    expect(element('[data-testid="zoom-image-details"] p').className).not.toContain("text-sm");
     expect(element<HTMLImageElement>('[data-testid="img-package-full-1"]').className).toContain("object-contain");
     expect(dialog.contains(document.activeElement)).toBe(true);
     await flush(() => swipe(element('[data-testid="img-package-full-1"]'), language === "ar" ? 90 : -90));
@@ -109,6 +113,8 @@ describe("image-only zoom interactions", () => {
     await flush(() => root.render(<VisitorAdCard ad={ad} />));
     const source = element<HTMLButtonElement>('[data-testid="card-ad-8"]');
     expect(source.textContent).not.toContain("500");
+    expect(element('[data-testid="text-ad-title-8"]').className).toContain("text-base");
+    expect(element('[data-testid="text-ad-description-8"]').className).toContain("text-sm");
     expect(source.closest("a")).toBeNull();
     const location = window.location.href;
     await flush(() => element<HTMLImageElement>('[data-testid="card-ad-8"] img').click());
