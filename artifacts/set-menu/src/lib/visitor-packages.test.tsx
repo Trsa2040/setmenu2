@@ -77,11 +77,13 @@ describe("navigation helpers", () => {
 describe("listing rendering", () => {
   const venue = { id: 9, name: "مطعم", rating: "4.2", ratingCount: 3, kind: "restaurant",
     packages: [pkg({ id: 1, title: "أولى", ingredients: "مكون طويل جدا" }), pkg({ id: 2, title: "ثانية" }), pkg({ id: 3, mealType: "dinner", isActive: false })] };
-  it("favorites renders every real package as a button outside venue links without placeholders", () => {
+  it("favorites stacks packages behind one category button outside venue links without placeholders", () => {
     fx.language = "ar"; fx.restaurants = [venue]; fx.ads = [];
     const html = render(Favorites);
     expect(html).toContain('data-testid="card-package-1"');
-    expect(html).toContain('data-testid="card-package-2"');
+    expect(html).not.toContain('data-testid="card-package-2"');
+    expect(html).toContain('data-testid="package-stack-back"');
+    expect(html).toContain('data-testid="badge-package-count-1"');
     expect(html).not.toContain('data-testid="card-package-3"');
     expect(html).not.toContain("غير متاح");
     expect(html).toContain("مكون طويل جدا");

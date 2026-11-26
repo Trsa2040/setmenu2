@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { ChevronLeft, ChevronRight, Layers, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { Ad, MealPackage } from "@workspace/api-client-react";
 import { useLanguage } from "@/lib/i18n";
 import { useCurrency } from "@/lib/currency-context";
@@ -90,11 +90,11 @@ function PhotoViewer({ images, initialIndex = 0, onClose }: { images: ViewerImag
               {images.length > 1 && <span data-testid="text-package-counter" className="absolute z-10 top-4 start-4 text-sm font-bold text-white tabular-nums [text-shadow:0_1px_3px_black]" dir="ltr">{index + 1} / {images.length}</span>}
               <div data-testid="zoom-image-details" className="absolute bottom-0 inset-x-0 max-h-[45%] overflow-y-auto overscroll-contain px-5 py-3 text-white [scrollbar-width:none] [text-shadow:0_1px_3px_black,0_0_4px_black]" dir={dir} {...noTranslate}>
                 <div className="flex items-start justify-between gap-3">
-                  <p className="min-w-0 font-black text-xl break-words">{image.alt}</p>
-                  {image.displayPrice && <span className="shrink-0 whitespace-nowrap text-xl font-black">{image.displayPrice}</span>}
+                  <p className="min-w-0 font-black text-2xl sm:text-3xl break-words">{image.alt}</p>
+                  {image.displayPrice && <span className="shrink-0 whitespace-nowrap text-2xl sm:text-3xl font-black">{image.displayPrice}</span>}
                 </div>
-                {image.description && <p className="mt-1 whitespace-pre-line break-words text-lg leading-relaxed">{image.description}</p>}
-                {image.components && <p className="mt-1 whitespace-pre-line break-words text-lg leading-relaxed">{image.components}</p>}
+                {image.description && <p className="mt-1 whitespace-pre-line break-words text-xl sm:text-2xl leading-relaxed">{image.description}</p>}
+                {image.components && <p className="mt-1 whitespace-pre-line break-words text-xl sm:text-2xl leading-relaxed">{image.components}</p>}
               </div>
               {images.length > 1 && (
                 <>
@@ -120,22 +120,30 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
   const { language, t } = useLanguage();
   const { formatPrice } = useCurrency();
   const mealLabel = t(MEAL_LABELS[mealType] ?? mealType);
-  const packageCount = packages.filter((pkg) => pkg.mealType === mealType && isPopulatedPackage(pkg)).length;
+  const categoryPackages = packages.filter((pkg) => pkg.mealType === mealType && isPopulatedPackage(pkg));
+  const packageCount = categoryPackages.length;
   const countLabel = `${packageCount} ${language === "en" ? "packages" : "باقات"}`;
+  const pkg = categoryPackages[0];
+  if (!pkg) return null;
+  const text = packageText(pkg, language);
+  const overlayLabel = labelMode === "title" ? text.title : mealLabel;
+  const backCards = categoryPackages.slice(1, 3);
+  const stackOffset = backCards.length * 6;
   return (
-    <>
-      {packages.map((pkg, i) => {
-        const text = packageText(pkg, language);
-        const overlayLabel = labelMode === "title" ? text.title : mealLabel;
-        return (
+    <div data-testid={`package-stack-${mealType}`} dir={language === "en" ? "ltr" : "rtl"} className="relative snap-start shrink-0 self-start" style={{ width: 200 + stackOffset, height: 200 * 4 / 3 + stackOffset }}>
+      {backCards.map((back, index) => (
+        <div key={back.id} data-testid="package-stack-back" aria-hidden="true" className={cn("absolute overflow-hidden border border-gray-200 bg-white shadow-sm pointer-events-none", labelMode === "title" ? "rounded-[1.5rem]" : "rounded-[1.25rem]")} style={{ width: 200, aspectRatio: "3/4", insetInlineStart: (index + 1) * 6, top: (index + 1) * 6, zIndex: 2 - index }}>
+          <img src={back.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover opacity-70" />
+        </div>
+      ))}
           <button
             key={pkg.id}
             type="button"
             data-testid={`card-package-${pkg.id}`}
-            onClick={(event) => { event.currentTarget.focus(); onOpen(i); }}
+            onClick={(event) => { event.currentTarget.focus(); onOpen(packages.indexOf(pkg)); }}
             aria-label={`${mealLabel}: ${text.title}${packageCount > 1 ? ` — ${countLabel}` : ""}`}
             aria-haspopup="dialog"
-            className={cn("snap-start shrink-0 self-start relative overflow-hidden text-start align-top focus:outline-none focus-visible:ring-2 focus-visible:ring-primary", labelMode === "title" ? "rounded-[1.5rem] shadow-lg" : "rounded-[1.25rem]")}
+            className={cn("absolute top-0 start-0 z-10 overflow-hidden text-start align-top focus:outline-none focus-visible:ring-2 focus-visible:ring-primary", labelMode === "title" ? "rounded-[1.5rem] shadow-lg" : "rounded-[1.25rem]")}
             style={{ width: 200, aspectRatio: "3/4" }}
           >
               <img src={pkg.imageUrl} alt={overlayLabel} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
@@ -143,10 +151,9 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
                 <span
                   data-testid={`badge-package-count-${pkg.id}`}
                   dir={language === "en" ? "ltr" : "rtl"}
-                  className="pointer-events-none absolute top-3 start-3 z-10 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-sm font-bold text-gray-900 shadow-sm ring-1 ring-black/5 backdrop-blur-sm"
+                  className="pointer-events-none absolute top-3 start-3 z-10 max-w-[calc(100%-1.5rem)] whitespace-nowrap text-sm font-bold text-white [text-shadow:0_1px_3px_black,0_0_4px_black]"
                   {...noTranslate}
                 >
-                  <Layers aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-primary" />
                   <span className="whitespace-nowrap"><bdi dir="ltr" className="tabular-nums">{packageCount}</bdi> {language === "en" ? "packages" : "باقات"}</span>
                 </span>
               )}
@@ -164,9 +171,7 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
                 {text.components && <p className="text-white/90 text-sm leading-relaxed mt-0.5 whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.components}</p>}
               </div>
           </button>
-        );
-      })}
-    </>
+    </div>
   );
 }
 

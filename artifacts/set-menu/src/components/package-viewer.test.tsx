@@ -56,6 +56,9 @@ describe("image-only zoom interactions", () => {
     expect(badge.textContent).toBe(language === "en" ? "2 packages" : "2 باقات");
     expect(badge.getAttribute("dir")).toBe(language === "en" ? "ltr" : "rtl");
     expect(badge.querySelector("bdi")?.getAttribute("dir")).toBe("ltr");
+    expect(badge.className).not.toMatch(/bg-|rounded|ring-|border/);
+    expect(document.querySelectorAll('[data-testid^="card-package-"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-testid="package-stack-back"]')).toHaveLength(1);
     expect(source.getAttribute("aria-label")).toContain(badge.textContent);
     const location = window.location.href;
     await flush(() => element<HTMLImageElement>('[data-testid="card-package-1"] img').click());
@@ -66,6 +69,7 @@ describe("image-only zoom interactions", () => {
     expect(dialog.className).not.toContain("bg-black");
     expect(element('[data-testid="zoom-image-details"]').textContent).toContain("25 SAR");
     expect(element('[data-testid="zoom-image-details"]').textContent).toContain("وصف كامل داخل الصورة");
+    expect(element('[data-testid="zoom-image-details"] p').className).toContain("text-2xl");
     expect(element<HTMLImageElement>('[data-testid="img-package-full-1"]').className).toContain("object-contain");
     expect(dialog.contains(document.activeElement)).toBe(true);
     await flush(() => swipe(element('[data-testid="img-package-full-1"]'), language === "ar" ? 90 : -90));
@@ -82,8 +86,16 @@ describe("image-only zoom interactions", () => {
   it("does not show a multiple-package indicator for a single active package", async () => {
     await flush(() => root.render(<PackageCardRow packages={[packages[0]]} mealType="breakfast" onOpen={() => {}} />));
     expect(document.querySelector('[data-testid^="badge-package-count-"]')).toBeNull();
+    expect(document.querySelector('[data-testid="package-stack-back"]')).toBeNull();
     await flush(() => root.render(<PackageCardRow packages={[packages[0], { ...packages[1], isActive: false }]} mealType="breakfast" onOpen={() => {}} />));
     expect(document.querySelector('[data-testid^="badge-package-count-"]')).toBeNull();
+  });
+  it.each(["breakfast", "lunch", "dinner"])("stacks every package of the %s category behind its first card", async (mealType) => {
+    const options = [...packages, { ...packages[0], id: 3 }].map((pkg) => ({ ...pkg, mealType: mealType as MealPackage["mealType"] }));
+    await flush(() => root.render(<PackageCardRow packages={options} mealType={mealType} onOpen={() => {}} />));
+    expect(document.querySelectorAll('[data-testid^="card-package-"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-testid="package-stack-back"]')).toHaveLength(2);
+    expect(element('[data-testid="badge-package-count-1"] bdi').textContent).toBe("3");
   });
   it("counts only active populated packages in the same category", async () => {
     state.language = "en";

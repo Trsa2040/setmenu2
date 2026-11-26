@@ -26,3 +26,9 @@ The enlarged image's size is approved; do not surround it with solid black top o
 **Why:** The user requested «حذف الشريط الاسود في الاعلى وفي الاسفل والكتفاء بالصوره مع بياناتها وحجمها ممتاز».
 
 **How to apply:** Preserve the full, uncropped contained-image dimensions and place its own details over the actual image area, without header/footer bars or a venue-information panel.
+
+Group same-category packages behind one stacked card, make the text larger on enlargement, and show the package count as bare text.
+
+**Why:** The user requested «باقات الفطور اجعلها خلف بعض وكذالك الغداء والعشاء»، «الخط يكبر عند تكبير الصوره»، and «كلمة 2 باقات بدون خلفية او شريط».
+
+**How to apply:** Preserve the front photo's size, indicate additional packages behind it, and retain same-category browsing in the zoom viewer. Do not restore a pill, badge background, or bar behind the count.
