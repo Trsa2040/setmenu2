@@ -15,6 +15,7 @@ import { ShieldCheck, Lock, UserPlus, FileText, CheckCircle, XCircle, Trash2, Ed
 import { ACTION_LABELS, ROLE_LABELS, apiErrorMsg, syncApiErrorMsg, checkPasswordStrength } from "./admin-constants";
 import { cn } from "@/lib/utils";
 import { adminDate, adminDateTime } from "@/lib/admin-format";
+import { useLanguage } from "@/lib/i18n";
 import {
   useAdminLogin,
   useListAdminStaff,
@@ -1639,6 +1640,7 @@ export function OwnerAccountsTab({
    Cities Management Tab
 ───────────────────────────────────────────── */
 export function CitiesTab() {
+  const { language } = useLanguage();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { data: cities = [], isLoading, isError, refetch: refetchCities } = useListCities();
@@ -1749,13 +1751,26 @@ export function CitiesTab() {
           {countriesLoading ? <span className="text-sm text-muted-foreground">جاري تحميل الدول...</span> : countries.map((country) => (
             <div key={country.id} className="flex items-center gap-2 rounded-xl border bg-background px-3 py-2">
               <span>{country.flagEmoji}</span>
-              <span className="text-sm font-bold">{country.nameAr}</span>
+              <span className="text-sm font-bold" data-no-translate="" translate="no">{language === "en" ? country.nameEn || country.nameAr : country.nameAr}</span>
               <span className="text-[11px] text-muted-foreground" dir="ltr">{country.isoCode} · {country.currencyCode}</span>
+              <span className="text-[11px]" data-no-translate="" translate="no">{country.isActive ? (language === "en" ? "Visible" : "ظاهرة") : (language === "en" ? "Hidden" : "مخفية")}</span>
               <button
-                onClick={() => updateCountryMut.mutate({ countryId: country.id, data: { isActive: !country.isActive } }, { onSuccess: invalidateCountries })}
-                className={cn("text-[11px] font-bold px-2 py-1 rounded-lg", country.isActive ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-600")}
+                type="button"
+                disabled={updateCountryMut.isPending}
+                data-testid={`toggle-country-${country.id}`}
+                data-no-translate=""
+                translate="no"
+                onClick={() => updateCountryMut.mutate({ countryId: country.id, data: { isActive: !country.isActive } }, {
+                  onSuccess: (updated) => {
+                    queryClient.setQueryData(getListCountriesQueryKey(), countries.map((item) => item.id === updated.id ? updated : item));
+                    invalidateCountries();
+                    toast({ title: updated.isActive ? (language === "en" ? "Country shown" : "تم إظهار الدولة") : (language === "en" ? "Country hidden" : "تم إخفاء الدولة") });
+                  },
+                  onError: () => toast({ variant: "destructive", title: language === "en" ? "Could not change country visibility. Please try again." : "تعذّر تغيير ظهور الدولة. يرجى المحاولة مجددًا." }),
+                })}
+                className={cn("text-[11px] font-bold px-2 py-1 rounded-lg disabled:opacity-50", country.isActive ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-600")}
               >
-                {country.isActive ? "نشطة" : "معطلة"}
+                {country.isActive ? (language === "en" ? "Hide" : "إخفاء") : (language === "en" ? "Show" : "إظهار")}
               </button>
             </div>
           ))}

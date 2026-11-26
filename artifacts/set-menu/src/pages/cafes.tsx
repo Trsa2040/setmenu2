@@ -1,4 +1,5 @@
-import { useListCities, useListCountries, useListRestaurants, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
+import { useListCities, useListRestaurants, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
+import { useVisitorCountryFilter } from "@/hooks/use-visitor-country-filter";
 import { useCurrentVisitorAds } from "@/hooks/use-current-visitor-ads";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
@@ -26,13 +27,11 @@ const CAFE_PAGE_SIZE = 30;
 export default function Cafes() {
   const { language, direction, t } = useLanguage();
   const { formatPrice } = useCurrency();
-  const [countryId, setCountryId] = useState<number | undefined>(undefined);
-  const [cityId, setCityId] = useState<number | undefined>(undefined);
+  const { countryId, setCountryId, cityId, setCityId, countryOpen, setCountryOpen, visibleCountries, showCountries } = useVisitorCountryFilter();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [cuisine, setCuisine] = useState<(typeof cafeCategories)[number]["value"]>("all");
   const [cityOpen, setCityOpen] = useState(false);
-  const [countryOpen, setCountryOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState<"cuisine" | null>(null);
   const [sortBy, setSortBy] = useState<"default" | "rating" | "nearest">("default");
   const [page, setPage] = useState(0);
@@ -48,7 +47,6 @@ export default function Cafes() {
     setAllCafes([]);
   }, [countryId, cityId, debouncedSearch, cuisine, sortBy]);
 
-  const { data: countries } = useListCountries();
   const { data: cities } = useListCities();
 
   const params: ListRestaurantsParams = { kind: "cafe", limit: CAFE_PAGE_SIZE, offset: page * CAFE_PAGE_SIZE };
@@ -94,10 +92,10 @@ export default function Cafes() {
   }, [coords, cafes, sortBy]);
 
   const selectedCity = cities?.find((c) => c.id === cityId);
-  const selectedCountry = countries?.find((country) => country.id === countryId);
+   const selectedCountry = visibleCountries.find((country) => country.id === countryId);
   const countryOptions = [
     { id: undefined, nameAr: "دول", nameEn: "Countries", flagEmoji: "🌍" },
-    ...(countries ?? []).filter((country) => country.isActive),
+    ...visibleCountries,
   ];
   const cityOptions = [
     { id: undefined, nameAr: "مدن", nameEn: "Cities" },
@@ -116,7 +114,7 @@ export default function Cafes() {
         <div className="flex items-center justify-between mb-2">
           <div className="pt-4">
             <div className="flex items-center gap-3">
-              <button onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className="flex items-center gap-1 font-black text-sm">{selectedCountryLabel}</button>
+              {showCountries && <button data-testid="button-country-select-mobile" onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className="flex items-center gap-1 font-black text-sm">{selectedCountryLabel}</button>}
               <button onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }} className="flex items-center gap-1 font-black text-sm">{selectedCityLabel}</button>
             </div>
           </div>
@@ -170,8 +168,8 @@ export default function Cafes() {
           </div>
 
           {/* City dropdown */}
-          <div className="relative">
-             <button onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className={cn("h-10 px-3 text-sm font-bold transition-all flex items-center gap-2 hover:text-amber-500", countryId ? "text-amber-500" : "text-gray-600")}>
+          {showCountries && <div className="relative" data-testid="country-select-desktop">
+             <button data-testid="button-country-select-desktop" onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className={cn("h-10 px-3 text-sm font-bold transition-all flex items-center gap-2 hover:text-amber-500", countryId ? "text-amber-500" : "text-gray-600")}>
               {selectedCountryLabel}<ChevronLeft className={cn("h-4 w-4 transition-transform", countryOpen && "-rotate-90")} />
             </button>
             {countryOpen && (
@@ -179,7 +177,7 @@ export default function Cafes() {
                 {countryOptions.map((country) => <button key={country.id ?? "all"} onClick={() => { setCountryId(country.id); setCityId(undefined); setCountryOpen(false); }} className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-amber-50 text-sm font-bold"><span>{country.flagEmoji} {language === "en" ? country.nameEn : country.nameAr}</span>{countryId === country.id && <Check className="h-4 w-4 text-amber-500" />}</button>)}
               </div>
             )}
-          </div>
+          </div>}
           <div className="relative">
             <button
               onClick={() => { setCityOpen((v) => !v); setCountryOpen(false); }}

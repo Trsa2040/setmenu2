@@ -1,4 +1,5 @@
-import { useListCities, useListCountries, useListRestaurants, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
+import { useListCities, useListRestaurants, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
+import { useVisitorCountryFilter } from "@/hooks/use-visitor-country-filter";
 import { useCurrentVisitorAds } from "@/hooks/use-current-visitor-ads";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
@@ -30,13 +31,11 @@ const PAGE_SIZE = 30;
 export default function Home() {
   const { language, direction, t } = useLanguage();
   const { formatPrice } = useCurrency();
-  const [countryId, setCountryId] = useState<number | undefined>(undefined);
-  const [cityId, setCityId] = useState<number | undefined>(undefined);
+  const { countryId, setCountryId, cityId, setCityId, countryOpen, setCountryOpen, visibleCountries, showCountries } = useVisitorCountryFilter();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [cuisine, setCuisine] = useState<(typeof cuisineCategories)[number]["value"]>("all");
   const [cityOpen, setCityOpen] = useState(false);
-  const [countryOpen, setCountryOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState<"cuisine" | null>(null);
   const [sortBy, setSortBy] = useState<"default" | "rating" | "nearest">("default");
   const [page, setPage] = useState(0);
@@ -52,7 +51,6 @@ export default function Home() {
     setAllRestaurants([]);
   }, [countryId, cityId, debouncedSearch, cuisine, sortBy]);
 
-  const { data: countries } = useListCountries();
   const { data: cities } = useListCities();
 
   const params: ListRestaurantsParams = { kind: "restaurant", limit: PAGE_SIZE, offset: page * PAGE_SIZE };
@@ -99,10 +97,10 @@ export default function Home() {
   }, [coords, restaurants, sortBy]);
 
   const selectedCity = cities?.find((c) => c.id === cityId);
-  const selectedCountry = countries?.find((country) => country.id === countryId);
+  const selectedCountry = visibleCountries.find((country) => country.id === countryId);
   const countryOptions = [
     { id: undefined, nameAr: "دول", nameEn: "Countries", flagEmoji: "🌍" },
-    ...(countries ?? []).filter((country) => country.isActive),
+    ...visibleCountries,
   ];
   const cityOptions = [
     { id: undefined, nameAr: "مدن", nameEn: "Cities" },
@@ -122,9 +120,9 @@ export default function Home() {
         <div className="flex min-h-12 items-center justify-between mb-2 pe-28">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <button onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className="flex items-center gap-1 font-black text-sm text-foreground">
+               {showCountries && <button data-testid="button-country-select-mobile" onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className="flex items-center gap-1 font-black text-sm text-foreground">
                 {selectedCountryLabel}
-              </button>
+               </button>}
               <button onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }} className="flex items-center gap-1 font-black text-sm text-foreground">
                 {selectedCityLabel}
               </button>
@@ -182,8 +180,9 @@ export default function Home() {
               data-testid="input-search"
             />
           </div>
-          <div className="relative">
+          {showCountries && <div className="relative" data-testid="country-select-desktop">
             <button
+              data-testid="button-country-select-desktop"
               onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }}
                className={cn("h-10 px-3 text-sm font-bold transition-all flex items-center gap-2 hover:text-primary", countryId ? "text-primary" : "text-gray-600")}
             >
@@ -199,7 +198,7 @@ export default function Home() {
                 ))}
               </div>
             )}
-          </div>
+          </div>}
           <div className="relative">
             <button
               onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }}
