@@ -152,9 +152,9 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
                 style={{ background: labelMode === "title" ? "linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.2) 50%, transparent 75%)" : "linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 45%, transparent 70%)" }}
               />
               <div data-testid={`package-image-overlay-${pkg.id}`} className="absolute bottom-0 left-0 right-0 max-h-[70%] space-y-1 overflow-y-auto overscroll-contain px-4 pb-3 [scrollbar-width:none] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]" dir={language === "en" ? "ltr" : "rtl"}>
-                <p className="translate-y-1 font-bold text-white text-sm leading-snug drop-shadow-md break-words" {...noTranslate}>{overlayLabel}</p>
-                {text.description && <p className="translate-y-1 text-white/95 text-[11px] leading-relaxed whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.description}</p>}
-                {text.components && <p className="translate-y-1 text-white/90 text-[11px] leading-relaxed whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.components}</p>}
+                <p className="translate-y-4 font-bold text-white text-sm leading-snug drop-shadow-md break-words" {...noTranslate}>{overlayLabel}</p>
+                {text.description && <p className="translate-y-4 text-white/95 text-[11px] leading-relaxed whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.description}</p>}
+                {text.components && <p className="translate-y-4 text-white/90 text-[11px] leading-relaxed whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.components}</p>}
                 <p data-testid={`text-package-card-price-${pkg.id}`} dir="ltr" className="pt-1 text-left font-bold text-white text-sm leading-snug drop-shadow whitespace-nowrap">{formatPrice(Number(pkg.price), pkg.currencyCode)}</p>
               </div>
           </button>

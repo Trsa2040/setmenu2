@@ -70,9 +70,9 @@ describe("image-only zoom interactions", () => {
     expect(cardText.lastElementChild?.textContent).toBe("25 SAR");
     expect(cardText.lastElementChild?.className).toContain("text-left");
     expect(cardText.lastElementChild?.getAttribute("dir")).toBe("ltr");
-    expect(cardText.querySelector("p")?.className).toContain("translate-y-1");
-    expect(cardText.querySelectorAll("p")[1]?.className).toContain("translate-y-1");
-    expect(cardText.lastElementChild?.className).not.toContain("translate-y-1");
+    expect(cardText.querySelector("p")?.className).toContain("translate-y-4");
+    expect(cardText.querySelectorAll("p")[1]?.className).toContain("translate-y-4");
+    expect(cardText.lastElementChild?.className).not.toMatch(/translate-y-/);
     const location = window.location.href;
     await flush(() => element<HTMLImageElement>('[data-testid="card-package-1"] img').click());
     const dialog = element<HTMLElement>('[role="dialog"]');
