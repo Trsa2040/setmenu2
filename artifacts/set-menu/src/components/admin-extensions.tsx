@@ -1727,13 +1727,13 @@ export function CitiesTab() {
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         <MapPin className="h-5 w-5 text-primary" />
-        <h2 className="text-lg font-black">إدارة المدن</h2>
+        <h2 className="text-lg font-black" data-no-translate="" translate="no">{language === "en" ? "Countries and cities" : "إدارة الدول والمدن"}</h2>
       </div>
 
       <div className="border rounded-2xl p-4 bg-muted/20 space-y-4">
         <div className="flex items-center gap-2">
           <Globe2 className="h-5 w-5 text-primary" />
-          <p className="text-sm font-black">الدول</p>
+          <p className="text-sm font-black" data-no-translate="" translate="no">{language === "en" ? "Countries" : "الدول"}</p>
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-7 gap-2">
           <input value={countryForm.flagEmoji} onChange={(e) => setCountryForm({ ...countryForm, flagEmoji: e.target.value })} placeholder="العلم 🇸🇦" maxLength={10} className="h-10 px-3 rounded-xl border bg-background text-sm" />
@@ -1745,10 +1745,10 @@ export function CitiesTab() {
           <input value={countryForm.fallbackRateFromUsd} onChange={(e) => setCountryForm({ ...countryForm, fallbackRateFromUsd: e.target.value })} placeholder="سعر الدولار" type="text" inputMode="decimal" lang="en" min="0.0001" step="0.0001" dir="ltr" className="h-10 px-3 rounded-xl border bg-background text-sm" />
         </div>
         <button onClick={handleCreateCountry} disabled={createCountryMut.isPending} className="h-9 px-5 bg-primary text-primary-foreground rounded-xl text-sm font-black flex items-center gap-2 disabled:opacity-60">
-          <Plus className="h-4 w-4" /> إضافة دولة
+          <Plus className="h-4 w-4" /> {language === "en" ? "Add country" : "إضافة دولة"}
         </button>
         <div className="flex flex-wrap gap-2">
-          {countriesLoading ? <span className="text-sm text-muted-foreground">جاري تحميل الدول...</span> : countries.map((country) => (
+          {countriesLoading ? <span className="text-sm text-muted-foreground">{language === "en" ? "Loading countries..." : "جاري تحميل الدول..."}</span> : countries.map((country) => (
             <div key={country.id} className="flex items-center gap-2 rounded-xl border bg-background px-3 py-2">
               <span>{country.flagEmoji}</span>
               <span className="text-sm font-bold" data-no-translate="" translate="no">{language === "en" ? country.nameEn || country.nameAr : country.nameAr}</span>
@@ -1758,11 +1758,13 @@ export function CitiesTab() {
                 type="button"
                 disabled={updateCountryMut.isPending}
                 data-testid={`toggle-country-${country.id}`}
+                aria-pressed={country.isActive}
+                aria-label={language === "en" ? `${country.isActive ? "Hide" : "Show"} ${country.nameEn || country.nameAr}` : `${country.isActive ? "إخفاء" : "إظهار"} ${country.nameAr}`}
                 data-no-translate=""
                 translate="no"
                 onClick={() => updateCountryMut.mutate({ countryId: country.id, data: { isActive: !country.isActive } }, {
                   onSuccess: (updated) => {
-                    queryClient.setQueryData(getListCountriesQueryKey(), countries.map((item) => item.id === updated.id ? updated : item));
+                    queryClient.setQueryData<typeof countries>(getListCountriesQueryKey(), (current) => (current ?? countries).map((item) => item.id === updated.id ? updated : item));
                     invalidateCountries();
                     toast({ title: updated.isActive ? (language === "en" ? "Country shown" : "تم إظهار الدولة") : (language === "en" ? "Country hidden" : "تم إخفاء الدولة") });
                   },

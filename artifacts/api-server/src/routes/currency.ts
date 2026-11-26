@@ -51,6 +51,7 @@ export async function ensureCountriesSeeded(): Promise<void> {
 }
 
 router.get("/countries", async (_req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
   await ensureCountriesSeeded();
   const rows = await db
     .select({

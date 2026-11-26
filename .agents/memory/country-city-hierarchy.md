@@ -20,3 +20,9 @@ Branch-authored English city names are optional overrides of the selected direct
 **Why:** The user requested an editable English city field per branch. Editing the shared city would unexpectedly change other owners' locations.
 
 **How to apply:** Preserve the city relationship, use the directory English name when the override is blank, and clear an old override when the owner selects a different city.
+
+When no countries are visible, hide the entire visitor Countries control, including its label, icon, arrow, and dropdown. Country visibility is a non-destructive display setting.
+
+**Why:** The user explicitly requested that the whole control disappear when countries are hidden and that existing records remain intact across all pages.
+
+**How to apply:** Keep per-country Show/Hide under Super Admin control, remove empty visitor control wrappers rather than only their options, and never delete countries, cities, or venues to hide the selector.

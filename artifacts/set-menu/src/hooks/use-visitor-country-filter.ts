@@ -8,7 +8,7 @@ export function useVisitorCountryFilter() {
   const [open, setCountryOpen] = useState(false);
   const { data: countries } = useListCountries({
     request: { cache: "no-store" },
-    query: { queryKey: getListCountriesQueryKey(), staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: true, refetchInterval: 30_000 },
+    query: { queryKey: getListCountriesQueryKey(), staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: true, refetchOnReconnect: "always", refetchInterval: 5_000 },
   });
   const state = countryFilterState(countries, selectedCountryId, selectedCityId);
 
