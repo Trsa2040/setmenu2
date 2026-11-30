@@ -141,7 +141,7 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
                 <span
                   data-testid={`badge-package-count-${pkg.id}`}
                   dir={language === "en" ? "ltr" : "rtl"}
-                  className="pointer-events-none absolute top-3 start-3 z-10 max-w-[calc(100%-1.5rem)] whitespace-nowrap text-xs font-semibold text-white [text-shadow:0_1px_3px_black,0_0_4px_black]"
+                  className="pointer-events-none absolute top-3 start-3 z-10 max-w-[calc(100%-1.5rem)] rounded-md bg-black/50 px-2 py-1 whitespace-nowrap text-xs font-semibold text-white [text-shadow:0_1px_3px_black,0_0_4px_black]"
                   {...noTranslate}
                 >
                   <span className="whitespace-nowrap"><bdi dir="ltr" className="tabular-nums">{packageCount}</bdi> {language === "en" ? "packages" : "باقات"}</span>

@@ -27,11 +27,17 @@ The enlarged image's size is approved; do not surround it with solid black top o
 
 **How to apply:** Preserve the full, uncropped contained-image dimensions and place its own details over the actual image area, without header/footer bars or a venue-information panel.
 
-Group same-category packages behind one stacked card, make the text larger on enlargement, and show the package count as bare text.
+Group same-category packages behind one stacked card and make the text larger on enlargement.
 
 **Why:** The user requested «باقات الفطور اجعلها خلف بعض وكذالك الغداء والعشاء»، «الخط يكبر عند تكبير الصوره»، and «كلمة 2 باقات بدون خلفية او شريط».
 
-**How to apply:** On the Restaurants and Cafes listings, preserve the front photo's size, indicate additional packages behind it, and retain same-category browsing in the zoom viewer. Do not restore a pill, badge background, or bar behind the count.
+**How to apply:** On the Restaurants and Cafes listings, preserve the front photo's size, indicate additional packages behind it, and retain same-category browsing in the zoom viewer.
+
+Give the package-count label a translucent black background.
+
+**Why:** The user superseded the earlier bare-text preference by circling the count labels and requesting «اجعل لها شريط اسود شفاف. مثل ماهو موضح بالصوره».
+
+**How to apply:** Limit the translucent background to the count at the top of the photo; do not add strips behind the title, description, or price.
 
 Inside an individual venue's Meals and Offers section, show every package in a category side by side, not stacked.
 

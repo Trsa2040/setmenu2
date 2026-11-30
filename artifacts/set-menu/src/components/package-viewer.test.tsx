@@ -56,7 +56,8 @@ describe("image-only zoom interactions", () => {
     expect(badge.textContent).toBe(language === "en" ? "2 packages" : "2 باقات");
     expect(badge.getAttribute("dir")).toBe(language === "en" ? "ltr" : "rtl");
     expect(badge.querySelector("bdi")?.getAttribute("dir")).toBe("ltr");
-    expect(badge.className).not.toMatch(/bg-|rounded|ring-|border/);
+    expect(badge.className).toContain("bg-black/50");
+    expect(badge.className).toContain("px-2 py-1");
     expect(document.querySelectorAll('[data-testid^="card-package-"]')).toHaveLength(1);
     expect(document.querySelectorAll('[data-testid="package-stack-back"]')).toHaveLength(1);
     expect(source.getAttribute("aria-label")).toContain(badge.textContent);
