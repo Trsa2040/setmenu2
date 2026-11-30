@@ -106,30 +106,30 @@ export default function Cafes() {
     <div className="min-h-screen bg-[#f8f8f8]" dir={direction}>
 
       {/* Mobile Top Bar */}
-      <div className="relative md:hidden sticky top-0 z-40 mx-3 rounded-2xl bg-white px-4 pt-2 pb-2 shadow-sm">
-        <div className="flex items-center justify-between mb-2">
-          <div className="pt-4">
-            <div className="flex items-center gap-3">
-              {showCountries && <button data-testid="button-country-select-mobile" onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className="flex items-center gap-1 font-black text-sm">{selectedCountryLabel}</button>}
-              <button onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }} className="flex items-center gap-1 font-black text-sm">{selectedCityLabel}</button>
+      <div data-testid="visitor-mobile-top-bar" className="relative md:hidden sticky top-0 z-40 mx-3 h-16 rounded-2xl bg-white px-4 shadow-sm">
+        <div data-testid="visitor-mobile-header-row" className="grid h-full grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+              {showCountries && <button data-testid="button-country-select-mobile" onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className="max-w-full truncate font-black text-xs leading-5 text-foreground" title={selectedCountryLabel}>{selectedCountryLabel}</button>}
+              <button data-testid="button-city-select-mobile" onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }} className="max-w-full truncate font-black text-xs leading-5 text-foreground" title={selectedCityLabel}>{selectedCityLabel}</button>
             </div>
-          </div>
-        </div>
 
-        <div className="absolute left-1/2 top-5 z-10 w-32 -translate-x-1/2">
-          <Search className="absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500" />
+        <div className="relative z-10 min-w-0">
+          <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500" />
           <input
             type="text"
             placeholder={language === "en" ? "Search" : "بحث"}
-            className="h-8 w-full rounded-2xl border border-gray-200 bg-white pr-8 pl-2 text-xs font-medium shadow-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+            className="h-8 w-full rounded-2xl border border-gray-200 bg-white ps-8 pe-6 text-xs font-medium shadow-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+            aria-label={language === "en" ? "Search cafes" : "البحث عن كفيه"}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
           {search && (
-            <button onClick={() => setSearch("")} className="absolute left-2 top-1/2 -translate-y-1/2">
+            <button onClick={() => setSearch("")} aria-label={language === "en" ? "Clear search" : "مسح البحث"} className="absolute end-1.5 top-1/2 -translate-y-1/2">
               <X className="h-3.5 w-3.5 text-gray-500" />
             </button>
           )}
+        </div>
+        <div aria-hidden="true" />
         </div>
 
         {(countryOpen || cityOpen) && (
@@ -225,22 +225,26 @@ export default function Cafes() {
         )}
 
         {/* Cafe filters */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between mb-3">
+        <section className="space-y-2 md:space-y-5">
+        <h2 className="font-black text-lg md:hidden">{t("الكفيهات")}</h2>
+        <div data-testid="visitor-filter-sort-row" className="flex min-w-0 items-center gap-1.5 md:block md:space-y-5">
+        <div className="min-w-0 flex-1 md:space-y-3">
+          <div className="hidden md:flex items-center justify-between mb-3">
             <h2 className="font-black text-lg">{t("تصفية الكفيهات")}</h2>
           </div>
 
           <div className="grid grid-cols-1 gap-2">
             <div className="relative min-w-0">
               <button
+                data-testid="button-category-select"
                 onClick={() => setFilterOpen(filterOpen === "cuisine" ? null : "cuisine")}
-                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2.5 text-[11px] font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300 md:px-3 min-[390px]:text-xs md:text-xs"
+                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2 text-[10px] font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300 min-[360px]:text-[11px] md:px-3 min-[390px]:text-xs md:text-xs"
               >
-                <span className="whitespace-nowrap">{t("الكفيه")}: {t(cafeCategories.find((item) => item.value === cuisine)?.label ?? "")}</span>
-                <ChevronLeft className={cn("h-3 w-3 text-gray-500 transition-transform duration-200", filterOpen === "cuisine" && "-rotate-90")} />
+                <span className="min-w-0 truncate">{t("الكفيه")}: {t(cafeCategories.find((item) => item.value === cuisine)?.label ?? "")}</span>
+                <ChevronLeft className={cn("h-3 w-3 shrink-0 text-gray-500 transition-transform duration-200", filterOpen === "cuisine" && "-rotate-90")} />
               </button>
               {filterOpen === "cuisine" && (
-                <div className="absolute top-full right-0 mt-2 w-44 max-h-64 overflow-y-auto rounded-xl border border-gray-100 bg-white shadow-xl z-30">
+                <div className="absolute top-full start-0 mt-2 w-44 max-h-64 overflow-y-auto rounded-xl border border-gray-100 bg-white shadow-xl z-30">
                   {cafeCategories.map((item) => (
                     <button
                       key={item.value}
@@ -259,9 +263,9 @@ export default function Cafes() {
         </div>
 
         {/* Section title + Sort controls */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="shrink-0 font-black text-lg">{t("الكفيهات")}</h2>
-          <div className="flex shrink-0 max-w-full items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[11px] font-bold shadow-sm min-[390px]:text-xs">
+        <div className="shrink-0 md:flex md:flex-wrap md:items-center md:justify-between md:gap-3">
+          <h2 className="hidden md:block shrink-0 font-black text-lg">{t("الكفيهات")}</h2>
+          <div data-testid="visitor-sort-controls" className="flex items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[10px] font-bold shadow-sm min-[390px]:text-xs">
               {([
                 { value: "default", label: "افتراضي" },
                 { value: "rating", label: "الأعلى تقييماً" },
@@ -269,16 +273,18 @@ export default function Cafes() {
               ] as const).map((opt) => (
                 <button
                   key={opt.value}
+                  data-testid={`button-sort-${opt.value}`}
+                  aria-pressed={sortBy === opt.value}
                   onClick={() => {
                     if ("needsGeo" in opt && opt.needsGeo && !coords) requestLocation();
                     setSortBy(opt.value);
                   }}
                   className={cn(
-                    "h-7 px-2 rounded-full transition-all whitespace-nowrap flex items-center gap-1 text-[11px] md:px-3 min-[390px]:text-xs",
+                    "h-7 px-1.5 rounded-full transition-all whitespace-nowrap flex items-center gap-1 text-[10px] md:px-3 min-[390px]:text-xs",
                     sortBy === opt.value ? "font-black text-amber-600" : "text-gray-600 hover:text-gray-800",
                     "needsGeo" in opt && opt.needsGeo && !coords && "opacity-60"
                   )}
-                  title={"needsGeo" in opt && opt.needsGeo && !coords ? "يتطلب تفعيل الموقع" : undefined}
+                  title={"needsGeo" in opt && opt.needsGeo && !coords ? (language === "en" ? "Requires location access" : "يتطلب تفعيل الموقع") : undefined}
                 >
                   {t(opt.label)}
                   {"needsGeo" in opt && opt.needsGeo && !coords && <Navigation className="h-2.5 w-2.5" />}
@@ -286,6 +292,8 @@ export default function Cafes() {
               ))}
           </div>
         </div>
+        </div>
+        </section>
 
         {/* Cafe Cards — full-width list */}
         <div className="space-y-4">

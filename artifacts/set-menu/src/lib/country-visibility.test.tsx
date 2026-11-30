@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -77,4 +78,34 @@ describe.each([["restaurants", Home], ["cafes", Cafes]] as const)("%s country se
       expect(html).toContain(language === "en" ? "Countries" : "دول");
     });
   }
+});
+
+describe("compact mobile visitor layouts", () => {
+  it.each(["ar", "en"])("keeps both pages' header and filter layouts consistent in %s", (language) => {
+    fixtures.language = language;
+    fixtures.countries = [visible];
+    const headerClasses: string[] = [];
+    for (const Page of [Home, Cafes]) {
+      const host = document.createElement("div");
+      host.innerHTML = renderToStaticMarkup(<Page />);
+      const bar = host.querySelector<HTMLElement>('[data-testid="visitor-mobile-top-bar"]')!;
+      headerClasses.push(bar.className);
+      expect(bar.classList.contains("h-16")).toBe(true);
+      const headerRow = bar.querySelector('[data-testid="visitor-mobile-header-row"]')!;
+      expect(headerRow.children).toHaveLength(3);
+      expect(headerRow.children[0].contains(bar.querySelector('[data-testid="button-city-select-mobile"]'))).toBe(true);
+      expect(headerRow.children[1].querySelector("input")).not.toBeNull();
+      const row = host.querySelector<HTMLElement>('[data-testid="visitor-filter-sort-row"]')!;
+      expect(row.classList.contains("flex")).toBe(true);
+      expect(row.classList.contains("flex-wrap")).toBe(false);
+      expect(row.children).toHaveLength(2);
+      expect(row.children[0].querySelector('[data-testid="button-category-select"]')).not.toBeNull();
+      expect(row.children[1].querySelectorAll('[data-testid^="button-sort-"]')).toHaveLength(3);
+      expect(row.querySelector('[data-testid="button-sort-default"]')?.getAttribute("aria-pressed")).toBe("true");
+      const heading = [...host.querySelectorAll("h2")].find((element) => element.textContent?.startsWith("تصفية"));
+      expect(heading?.parentElement?.classList.contains("hidden")).toBe(true);
+      expect(heading?.parentElement?.classList.contains("md:flex")).toBe(true);
+    }
+    expect(new Set(headerClasses).size).toBe(1);
+  });
 });
