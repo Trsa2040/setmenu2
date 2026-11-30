@@ -266,12 +266,15 @@ export default function RestaurantDetail() {
                     className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 scroll-smooth"
                     style={{ scrollbarWidth: "none" }}
                   >
-                    <PackageCardRow
-                      packages={packages}
-                      mealType={mealType}
-                      labelMode="title"
-                      onOpen={(index) => setViewer({ packages, index, mealType, venueId: restaurant.id, venueName: displayName })}
-                    />
+                    {packages.map((pkg, index) => (
+                      <PackageCardRow
+                        key={pkg.id}
+                        packages={[pkg]}
+                        mealType={mealType}
+                        labelMode="title"
+                        onOpen={() => setViewer({ packages, index, mealType, venueId: restaurant.id, venueName: displayName })}
+                      />
+                    ))}
                   </div>
                 </div>
               );

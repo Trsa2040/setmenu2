@@ -31,7 +31,13 @@ Group same-category packages behind one stacked card, make the text larger on en
 
 **Why:** The user requested «باقات الفطور اجعلها خلف بعض وكذالك الغداء والعشاء»، «الخط يكبر عند تكبير الصوره»، and «كلمة 2 باقات بدون خلفية او شريط».
 
-**How to apply:** Preserve the front photo's size, indicate additional packages behind it, and retain same-category browsing in the zoom viewer. Do not restore a pill, badge background, or bar behind the count.
+**How to apply:** On the Restaurants and Cafes listings, preserve the front photo's size, indicate additional packages behind it, and retain same-category browsing in the zoom viewer. Do not restore a pill, badge background, or bar behind the count.
+
+Inside an individual venue's Meals and Offers section, show every package in a category side by side, not stacked.
+
+**Why:** The user clarified «الوجبات والعروض في صفحة المطعم لا تجعل الباقات متكدسه على بعض مثلا الفطور اجعل الباقات محاذيه».
+
+**How to apply:** Keep the listing-page stacks unchanged. Within a venue, retain the existing card images and same-category zoom browsing while exposing each package as its own adjacent card.
 
 Keep text on the small cards compact and neatly spaced; retain the larger text in the zoom viewer.
 
