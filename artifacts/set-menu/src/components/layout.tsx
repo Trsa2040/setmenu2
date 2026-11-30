@@ -18,7 +18,7 @@ export function VisitorLayout({ children }: LayoutProps) {
   const { favorites } = useFavorites();
   const { language, direction, t } = useLanguage();
   const favCount = favorites.length;
-  const showVisitorPreferences = location === "/";
+  const showVisitorPreferences = location === "/" || location === "/cafes";
 
   const navItems = [
     { href: "/", icon: UtensilsCrossed, label: t("مطاعم") },

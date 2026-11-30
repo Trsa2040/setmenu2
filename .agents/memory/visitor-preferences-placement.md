@@ -3,11 +3,11 @@ name: Visitor language and currency controls
 description: User-specified scope for language and currency controls in visitor pages.
 ---
 
-Show visitor language and currency selectors on the visitor homepage only, not on an individual venue page.
+Show visitor language and currency selectors on both the Restaurants and Cafes listing pages, not on an individual venue page.
 
-**Why:** The user explicitly clarified “في الصفحة الرئيسية للزوار فقط، دون صفحة المنشأة” after rejecting their placement on the venue cover.
+**Why:** The user explicitly clarified “في الصفحة الرئيسية للزوار فقط، دون صفحة المنشأة” after rejecting their placement on the venue cover, then requested “ايقونة اللغه والعملة غير موجوده في صفحة الكفيهات ارجو التعديل”.
 
-**How to apply:** Restrict both desktop and mobile visitor selectors to the homepage. This request does not remove administrative or vendor dashboard language controls; selected visitor preferences still apply to venue content.
+**How to apply:** Include both listing pages on desktop and mobile, using the same placement without duplicating visible controls. Keep selectors off individual venue pages. This does not remove administrative or vendor dashboard language controls; selected visitor preferences still apply to venue content.
 
 Do not display the scroll-triggered venue mini-header or enable cover-image enlargement (neither a zoom button nor a click-to-open lightbox).
 

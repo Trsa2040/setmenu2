@@ -1,0 +1,40 @@
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({ location: "/", language: "ar" }));
+vi.mock("wouter", () => ({
+  useLocation: () => [state.location],
+  Link: ({ href, className, children }: { href: string; className?: string; children: React.ReactNode }) => <a href={href} className={className}>{children}</a>,
+}));
+vi.mock("@/hooks/use-favorites", () => ({ useFavorites: () => ({ favorites: [] }) }));
+vi.mock("@/lib/i18n", () => ({
+  useLanguage: () => ({ language: state.language, direction: state.language === "ar" ? "rtl" : "ltr", t: (text: string) => text }),
+  LanguageToggle: ({ compact, className }: { compact?: boolean; className?: string }) => <button data-testid="language-toggle" data-compact={String(!!compact)} className={className}>Language</button>,
+}));
+vi.mock("@/lib/currency", () => ({
+  CurrencySwitcher: ({ compact, className }: { compact?: boolean; className?: string }) => <button data-testid="currency-switcher" data-compact={String(!!compact)} className={className}>SAR</button>,
+}));
+import { VisitorLayout } from "./layout";
+
+describe.each(["ar", "en"])("visitor preference placement in %s", (language) => {
+  it.each(["/", "/cafes"])("shows one mobile and one desktop control pair on %s", (location) => {
+    state.location = location;
+    state.language = language;
+    const html = renderToStaticMarkup(<VisitorLayout>Listing</VisitorLayout>);
+    for (const id of ["language-toggle", "currency-switcher"]) {
+      expect(html.match(new RegExp(`data-testid="${id}"`, "g"))).toHaveLength(2);
+      expect(html).toContain(`data-testid="${id}" data-compact="true"`);
+      expect(html).toContain(`data-testid="${id}" data-compact="false"`);
+    }
+    expect(html).toContain(language === "ar" ? "left-16" : "right-16");
+    expect(html).toContain(language === "ar" ? "left-3" : "right-3");
+  });
+  it.each(["/restaurant/151", "/favorites", "/contact"])("keeps preference controls off %s", (location) => {
+    state.location = location;
+    state.language = language;
+    const html = renderToStaticMarkup(<VisitorLayout>Other visitor page</VisitorLayout>);
+    expect(html).not.toContain('data-testid="language-toggle"');
+    expect(html).not.toContain('data-testid="currency-switcher"');
+  });
+});

@@ -39,7 +39,7 @@
 - [Arabic invoice PDFs](arabic-invoice-pdf.md) — verify shaping visually; avoid forced RTL; guard fixture cleanup before automated printing.
 - [Central admin priorities](admin-dashboard-priorities.md) — operational review comes before finance; preserve secondary capabilities and use Western digits/Gregorian dates.
 - [Vendor support knowledge](vendor-support-knowledge.md) — self-learning means fresh owner-scoped retrieval, not training; preserve free subscriptions and private-document boundaries.
-- [Visitor preferences placement](visitor-preferences-placement.md) — language and currency selectors belong on the visitor homepage only, not individual venue pages.
+- [Visitor preferences placement](visitor-preferences-placement.md) — language and currency selectors belong on both Restaurants and Cafes listings, not individual venue pages.
 - [Visitor image presentation](visitor-image-presentation.md) — preserve existing image design when adding package and advertisement details or viewers.
 - [Owner profile review](owner-profile-review-policy.md) — stage core account edits for Super Admin review; protect approved identity and ad invoice history.
 - [Admin CSV spreadsheet compatibility](admin-csv-spreadsheet-compatibility.md) — keep download bytes intact, and distinguish numbers from identifiers and formula-like text.
