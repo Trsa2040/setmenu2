@@ -170,13 +170,13 @@ export function VisitorAdCard({ ad, accent = "primary", venueDetail = false }: {
   return (
     <article
       data-testid={`card-ad-${ad.id}`}
-      className={cn("block w-full text-start shrink-0 snap-start overflow-hidden bg-white", venueDetail ? "rounded-[1.5rem] shadow-sm border border-amber-100" : "rounded-2xl border border-gray-100 shadow-md md:w-[calc(100%-2rem)] md:rounded-[1.25rem]")}
+      className={cn("block w-full text-start shrink-0 snap-start overflow-hidden bg-white", venueDetail ? "rounded-[1.5rem] shadow-sm border border-gray-200" : "rounded-2xl border border-gray-100 shadow-md md:w-[calc(100%-2rem)] md:rounded-[1.25rem]")}
     >
       <div className={cn("relative w-full overflow-hidden", venueDetail ? "h-40" : "aspect-[16/7] md:aspect-[406/136]")}>
         {ad.imageUrl ? (
           <img src={ad.imageUrl} alt={title} loading="lazy" className="w-full h-full object-cover" />
         ) : (
-          <div className={cn("w-full h-full flex items-center px-5", accent === "amber" ? "bg-gradient-to-l from-amber-600/80 to-amber-400" : "bg-gradient-to-l from-primary/80 to-orange-400")}>
+          <div className={cn("w-full h-full flex items-center px-5", venueDetail ? "bg-gradient-to-l from-gray-700 to-gray-500" : accent === "amber" ? "bg-gradient-to-l from-amber-600/80 to-amber-400" : "bg-gradient-to-l from-primary/80 to-orange-400")}>
           </div>
         )}
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />

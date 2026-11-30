@@ -31,7 +31,7 @@ export function VisitorLayout({ children }: LayoutProps) {
     href === "/" ? location === "/" : location.startsWith(href);
 
   return (
-    <div className="relative min-h-[100dvh] flex flex-col bg-[#f8f8f8] text-foreground font-sans" dir={direction}>
+    <div className={cn("relative min-h-[100dvh] flex flex-col bg-[#f8f8f8] text-foreground font-sans", location.startsWith("/restaurant/") && "[--primary:0_0%_15%] [--ring:0_0%_30%] [--accent:0_0%_96%]")} dir={direction}>
       {showVisitorPreferences && <LanguageToggle
         compact
         className={cn(

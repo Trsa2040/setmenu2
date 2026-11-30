@@ -17,6 +17,15 @@ vi.mock("@/lib/currency", () => ({
 }));
 import { VisitorLayout } from "./layout";
 
+it("limits the monochrome visitor shell to venue details", () => {
+  state.location = "/restaurant/357";
+  expect(renderToStaticMarkup(<VisitorLayout>Venue</VisitorLayout>)).toContain("[--primary:0_0%_15%]");
+  for (const location of ["/", "/cafes", "/favorites"]) {
+    state.location = location;
+    expect(renderToStaticMarkup(<VisitorLayout>Listing</VisitorLayout>)).not.toContain("[--primary:0_0%_15%]");
+  }
+});
+
 describe.each(["ar", "en"])("visitor preference placement in %s", (language) => {
   it.each(["/", "/cafes"])("shows one mobile and one desktop control pair on %s", (location) => {
     state.location = location;

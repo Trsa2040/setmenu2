@@ -14,13 +14,13 @@ import { useCurrentVisitorAds } from "@/hooks/use-current-visitor-ads";
 import { PackageCardRow, PackageViewer, VisitorAdCard, type PackageGroupSelection } from "@/components/package-viewer";
 import { groupPackages } from "@/lib/visitor-packages";
 
-const MEAL_META: Record<string, { label: string; icon: typeof Sun; bg: string; badge: string }> = {
-  breakfast: { label: "فطور", icon: Sun, bg: "bg-amber-50", badge: "bg-amber-100 text-amber-700" },
-  lunch: { label: "غداء", icon: UtensilsCrossed, bg: "bg-orange-50", badge: "bg-orange-100 text-orange-700" },
-  dinner: { label: "عشاء", icon: Moon, bg: "bg-indigo-50", badge: "bg-indigo-100 text-indigo-700" },
-  evening: { label: "قهوة مساء", icon: Coffee, bg: "bg-rose-50", badge: "bg-rose-100 text-rose-700" },
-  coffee: { label: "قهوة", icon: Coffee, bg: "bg-amber-50", badge: "bg-amber-100 text-amber-800" },
-  offer: { label: "عروض خاصة", icon: UtensilsCrossed, bg: "bg-orange-50", badge: "bg-orange-100 text-orange-700" },
+const MEAL_META: Record<string, { label: string; icon: typeof Sun }> = {
+  breakfast: { label: "فطور", icon: Sun },
+  lunch: { label: "غداء", icon: UtensilsCrossed },
+  dinner: { label: "عشاء", icon: Moon },
+  evening: { label: "قهوة مساء", icon: Coffee },
+  coffee: { label: "قهوة", icon: Coffee },
+  offer: { label: "عروض خاصة", icon: UtensilsCrossed },
 };
 
 export default function RestaurantDetail() {
@@ -70,10 +70,10 @@ export default function RestaurantDetail() {
   if (isError) {
     return (
       <div className="min-h-screen bg-[#f8f8f8] flex flex-col items-center justify-center gap-4 text-center p-8">
-        <div className="text-6xl">⚠️</div>
+        <UtensilsCrossed className="h-14 w-14 text-gray-400" />
         <p className="font-black text-xl">تعذّر تحميل بيانات المنشأة</p>
         <p className="text-muted-foreground text-sm">يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً</p>
-        <button onClick={() => navigate("/")} className="h-12 px-8 rounded-2xl bg-primary text-white font-bold">
+        <button onClick={() => navigate("/")} className="h-12 px-8 rounded-2xl bg-gray-900 text-white font-bold">
           العودة للرئيسية
         </button>
       </div>
@@ -83,9 +83,9 @@ export default function RestaurantDetail() {
   if (!restaurant) {
     return (
       <div className="min-h-screen bg-[#f8f8f8] flex flex-col items-center justify-center gap-4 text-center p-8">
-        <div className="text-6xl">🍽️</div>
+        <UtensilsCrossed className="h-14 w-14 text-gray-400" />
         <p className="font-black text-xl">المطعم غير موجود</p>
-        <button onClick={() => navigate("/")} className="h-12 px-8 rounded-2xl bg-primary text-white font-bold">
+        <button onClick={() => navigate("/")} className="h-12 px-8 rounded-2xl bg-gray-900 text-white font-bold">
           العودة للرئيسية
         </button>
       </div>
@@ -126,7 +126,7 @@ export default function RestaurantDetail() {
   }, {});
 
   return (
-    <div className="min-h-screen bg-[#f8f8f8]" dir="rtl">
+    <div data-testid="venue-detail-page" className="min-h-screen bg-[#f8f8f8] text-gray-900" dir={language === "en" ? "ltr" : "rtl"}>
 
       {/* Hero Cover — swipeable gallery carousel */}
       {(() => {
@@ -153,7 +153,7 @@ export default function RestaurantDetail() {
       })()}
 
       {/* Restaurant Info Card */}
-      <div className="bg-white mx-4 mt-2 rounded-[1.25rem] shadow-md px-4 py-3.5 relative z-10">
+      <div data-testid="venue-info-card" className="bg-white mx-4 md:mx-auto md:w-[calc(100%-2rem)] max-w-4xl mt-3 rounded-[1.25rem] border border-gray-200 shadow-sm p-4 relative z-10">
 
         {/* Row: logo + name/type + action icons */}
         <div className="flex items-center gap-3">
@@ -162,7 +162,7 @@ export default function RestaurantDetail() {
             {restaurant.logoUrl ? (
               <img src={restaurant.logoUrl} alt={displayName} loading="lazy" className="w-full h-full object-cover" />
             ) : (
-              <div className="w-full h-full flex items-center justify-center bg-primary/10 text-primary font-black text-lg">
+              <div className="w-full h-full flex items-center justify-center bg-gray-100 text-gray-700 font-black text-lg">
                 {displayName.charAt(0) || "؟"}
               </div>
             )}
@@ -172,10 +172,7 @@ export default function RestaurantDetail() {
           <div className="flex-1 min-w-0">
             <h1 className="font-black text-lg leading-tight truncate" {...noTranslate}>{displayName}</h1>
             <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-              <span className={cn(
-                "text-[11px] font-bold px-2 py-0.5 rounded-full",
-                isCafe ? "bg-amber-100 text-amber-700" : "bg-primary/10 text-primary"
-              )} {...(cuisinePick.isAuthoredEn ? noTranslate : {})}>
+              <span className="text-[11px] font-medium text-gray-600" {...(cuisinePick.isAuthoredEn ? noTranslate : {})}>
                 {cuisineLabel}
               </span>
               {restaurant.cityNameAr && (
@@ -187,21 +184,28 @@ export default function RestaurantDetail() {
             </div>
           </div>
 
-          {/* Action icon buttons */}
-          <div className="flex items-center gap-2 shrink-0">
+        </div>
+
+        {displaySummary ? (
+          <p className="text-gray-500 text-xs leading-relaxed mt-3" {...noTranslate}>{displaySummary}</p>
+        ) : null}
+
+          {/* Matching monochrome contact actions; no long email row. */}
+          <div data-testid="venue-contact-actions" className="mt-4 flex items-center gap-2 border-t border-gray-100 pt-3">
             {restaurant.phone ? (
               <a
                 href={`tel:${restaurant.phone}`}
                 onClick={() => handleAction("call")}
                 data-testid="button-detail-call"
-                className="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center shadow-sm shadow-emerald-200 hover:bg-emerald-600 active:scale-95 transition-all"
-                title="اتصال"
+                className="h-10 w-10 rounded-xl border border-gray-200 bg-gray-50 text-gray-700 flex items-center justify-center hover:bg-gray-100 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-700"
+                title={language === "en" ? "Call" : "اتصال"}
+                aria-label={language === "en" ? "Call" : "اتصال"}
               >
-                <Phone className="h-4 w-4 text-white" />
+                <Phone aria-hidden="true" className="h-4 w-4" />
               </a>
             ) : (
-              <span className="w-9 h-9 rounded-xl bg-emerald-500/40 flex items-center justify-center cursor-not-allowed" title="رقم الهاتف غير متاح">
-                <Phone className="h-4 w-4 text-white/60" />
+              <span className="h-10 w-10 rounded-xl border border-gray-100 bg-gray-50 text-gray-300 flex items-center justify-center cursor-not-allowed" aria-disabled="true" aria-label={language === "en" ? "Phone unavailable" : "رقم الهاتف غير متاح"}>
+                <Phone aria-hidden="true" className="h-4 w-4" />
               </span>
             )}
             {(restaurant.googleMapsUrl || (restaurant.latitude != null && restaurant.longitude != null)) ? (
@@ -211,31 +215,26 @@ export default function RestaurantDetail() {
                 rel="noopener noreferrer"
                 onClick={() => handleAction("location")}
                 data-testid="button-detail-location"
-                className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center hover:bg-gray-200 active:scale-95 transition-all"
-                title="الموقع على الخريطة"
+                className="h-10 w-10 rounded-xl border border-gray-200 bg-gray-50 text-gray-700 flex items-center justify-center hover:bg-gray-100 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-700"
+                title={language === "en" ? "View on map" : "الموقع على الخريطة"}
+                aria-label={language === "en" ? "View on map" : "الموقع على الخريطة"}
               >
-                <MapPin className="h-4 w-4 text-primary" />
+                <MapPin aria-hidden="true" className="h-4 w-4" />
               </a>
             ) : (
-              <span className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center cursor-not-allowed opacity-40" title="الموقع غير متاح">
-                <MapPin className="h-4 w-4 text-primary" />
+              <span className="h-10 w-10 rounded-xl border border-gray-100 bg-gray-50 text-gray-300 flex items-center justify-center cursor-not-allowed" aria-disabled="true" aria-label={language === "en" ? "Location unavailable" : "الموقع غير متاح"}>
+                <MapPin aria-hidden="true" className="h-4 w-4" />
               </span>
             )}
-          </div>
-        </div>
-
         {restaurant.email && (
           <a href={`mailto:${restaurant.email}`} data-testid="link-venue-email"
-            className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2 text-sm min-w-0 hover:bg-gray-50">
-            <Mail aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
-            <span className="shrink-0 text-muted-foreground">{t("branch.email")}</span>
-            <span dir="ltr" {...noTranslate} className="truncate">{restaurant.email}</span>
+            aria-label={language === "en" ? "Email venue" : "مراسلة المنشأة بالبريد الإلكتروني"}
+            title={`${language === "en" ? "Email" : "البريد الإلكتروني"}: ${restaurant.email}`}
+            className="h-10 w-10 rounded-xl border border-gray-200 bg-gray-50 text-gray-700 flex items-center justify-center hover:bg-gray-100 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-700">
+            <Mail aria-hidden="true" className="h-4 w-4" />
           </a>
         )}
-        {/* Description */}
-        {displaySummary ? (
-          <p className="text-gray-400 text-[11px] leading-relaxed mt-2.5 line-clamp-2" {...noTranslate}>{displaySummary}</p>
-        ) : null}
+          </div>
       </div>
 
       <div className="px-4 py-6 space-y-6 max-w-4xl mx-auto">
@@ -244,8 +243,8 @@ export default function RestaurantDetail() {
         {mealsByType.length > 0 && (
         <section>
           <div className="flex items-center gap-2 mb-4">
-            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-              <UtensilsCrossed className="h-4 w-4 text-primary" />
+            <div className="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center">
+              <UtensilsCrossed className="h-4 w-4 text-gray-600" />
             </div>
             <h2 className="font-black text-lg">{t("الوجبات والعروض")}</h2>
           </div>
@@ -256,7 +255,7 @@ export default function RestaurantDetail() {
               return (
                 <div key={mealType} data-testid={`section-meal-${mealType}`}>
                   <div className="flex items-center gap-2.5 mb-3">
-                    <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center", meta.bg)}>
+                    <div className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center">
                       <Icon className="h-4 w-4 text-gray-600" />
                     </div>
                     <span className="font-black text-base">{t(meta.label)}</span>
@@ -286,8 +285,8 @@ export default function RestaurantDetail() {
         {/* Menu */}
         <section>
           <div className="flex items-center gap-2 mb-4">
-            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
-              <BookOpen className="h-4 w-4 text-primary" />
+            <div className="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center">
+              <BookOpen className="h-4 w-4 text-gray-600" />
             </div>
             <h2 className="font-black text-lg">المنيو والتسعيرة</h2>
           </div>
@@ -303,7 +302,7 @@ export default function RestaurantDetail() {
                   className={catIndex > 0 ? "border-t border-gray-100" : ""}
                 >
                   <div className="bg-gray-50 px-5 py-3">
-                    <h3 className="font-black text-sm text-primary">{category}</h3>
+                    <h3 className="font-black text-sm text-gray-700">{category}</h3>
                   </div>
                   <ul className="px-5 divide-y divide-gray-50">
                     {items.map((item) => (
@@ -311,7 +310,7 @@ export default function RestaurantDetail() {
                         <div className="min-w-0 flex-1" {...noTranslate}>
                           <span className="font-bold text-sm text-gray-800 block">{localized(item.name, item.nameEn, language)}</span>
                         </div>
-                        <span className="font-black text-primary text-sm whitespace-nowrap shrink-0">{formatPrice(Number(item.price), item.currencyCode)}</span>
+                        <span className="font-black text-gray-900 text-sm whitespace-nowrap shrink-0">{formatPrice(Number(item.price), item.currencyCode)}</span>
                       </li>
                     ))}
                   </ul>
@@ -325,8 +324,8 @@ export default function RestaurantDetail() {
         {restaurantAds && restaurantAds.length > 0 && (
           <section>
             <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-xl bg-amber-100 flex items-center justify-center">
-                <Star className="h-4 w-4 text-amber-600" />
+              <div className="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center">
+                <Star className="h-4 w-4 text-gray-600" />
               </div>
               <h2 className="font-black text-lg">عروض خاصة</h2>
             </div>
@@ -354,10 +353,10 @@ export default function RestaurantDetail() {
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(`${displayName} — شاهد العروض على سيت منيو: ${window.location.href}`)}`}
                 target="_blank" rel="noopener noreferrer"
-                className="flex flex-col items-center gap-2 p-3 rounded-2xl hover:bg-green-50 transition-colors"
+                className="flex flex-col items-center gap-2 p-3 rounded-2xl hover:bg-gray-50 transition-colors"
                 onClick={() => setShareSheetOpen(false)}
               >
-                <div className="w-12 h-12 rounded-full bg-green-500 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-full bg-gray-900 flex items-center justify-center">
                   <svg viewBox="0 0 24 24" className="w-6 h-6 fill-white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.118.554 4.107 1.523 5.831L0 24l6.326-1.499C8.017 23.445 9.966 24 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.898 0-3.664-.522-5.174-1.43L2.5 21.75l1.219-4.21A9.952 9.952 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/></svg>
                 </div>
                 <span className="text-xs font-bold text-gray-600">واتساب</span>
@@ -448,7 +447,7 @@ export default function RestaurantDetail() {
                   <Star
                     className={cn(
                       "h-10 w-10 transition-colors",
-                      n <= (hoverStar || 0) ? "fill-amber-400 text-amber-400" : "text-gray-200 fill-gray-200"
+                      n <= (hoverStar || 0) ? "fill-gray-800 text-gray-800" : "text-gray-200 fill-gray-200"
                     )}
                   />
                 </button>
@@ -530,7 +529,7 @@ function HeroCover({
         <button onClick={onFav} aria-label={t("المفضلة")}
           className="h-11 w-11 shrink-0 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center hover:bg-black/60 transition-all"
         >
-          <Heart className={cn("h-5 w-5", isFav ? "fill-red-500 text-red-500" : "text-white")} />
+          <Heart className={cn("h-5 w-5 text-white", isFav && "fill-white")} />
         </button>
         <button onClick={onShare} aria-label={t("مشاركة")}
           className="h-11 w-11 shrink-0 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/60 transition-all"
@@ -552,11 +551,11 @@ function HeroCover({
         className={cn(
           "absolute bottom-3 left-3 flex items-center gap-1 backdrop-blur-sm rounded-full px-2.5 h-11 z-10 transition-all",
           hasRated
-            ? "bg-amber-500/70 cursor-default"
+            ? "bg-black/60 cursor-default"
             : "bg-black/30 active:scale-95 hover:bg-black/50"
         )}
       >
-        <Star className={cn("h-4 w-4", hasRated ? "fill-white text-white" : "fill-amber-400 text-amber-400")} />
+        <Star className="h-4 w-4 fill-white text-white" />
         <span className="font-black text-sm text-white">{isNaN(parseFloat(rating)) ? "—" : parseFloat(rating).toFixed(1)}</span>
         {hasRated && <span className="text-[10px] text-white/80 font-bold">✓</span>}
       </button>

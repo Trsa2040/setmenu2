@@ -77,6 +77,33 @@ describe("navigation helpers", () => {
 describe("listing rendering", () => {
   const venue = { id: 9, name: "مطعم", rating: "4.2", ratingCount: 3, kind: "restaurant",
     packages: [pkg({ id: 1, title: "أولى", ingredients: "مكون طويل جدا" }), pkg({ id: 2, title: "ثانية" }), pkg({ id: 3, mealType: "dinner", isActive: false })] };
+  it.each([
+    ["ar", "restaurant"], ["en", "restaurant"], ["ar", "cafe"], ["en", "cafe"],
+  ])("keeps %s %s detail monochrome with accessible icon-only email", (language, kind) => {
+    fx.language = language;
+    fx.restaurants = [{ ...venue, kind, email: "contact@example.test", phone: "0500000000", googleMapsUrl: "https://maps.google.com", menuItems: [{ id: 1, name: "طبق", price: 10 }], venueGallery: [{ url: "/original.jpg" }] }];
+    fx.ads = [{ id: 5, title: "عرض", imageUrl: "", description: "تفاصيل" }];
+    vi.stubGlobal("sessionStorage", { getItem: () => null });
+    try {
+      const html = renderToStaticMarkup(<Router ssrPath="/restaurant/9"><Route path="/restaurant/:id"><RestaurantDetail /></Route></Router>);
+      const email = html.match(/<a[^>]*data-testid="link-venue-email"[^>]*>[\s\S]*?<\/a>/)?.[0];
+      expect(email).toContain('href="mailto:contact@example.test"');
+      expect(email).toContain(language === "en" ? 'aria-label="Email venue"' : 'aria-label="مراسلة المنشأة بالبريد الإلكتروني"');
+      expect(email).toContain("<svg");
+      expect(email).not.toContain("<span");
+      expect(email).not.toContain(">contact@example.test<");
+      expect(html).toContain('data-testid="venue-contact-actions"');
+      expect(html).toContain('data-testid="button-detail-call"');
+      expect(html).toContain('data-testid="button-detail-location"');
+      expect(html).toContain(`dir="${language === "en" ? "ltr" : "rtl"}"`);
+      expect(html).not.toMatch(/(?:bg|text|fill|border|from|to)-(?:primary|amber|orange|emerald|red|green|indigo|rose)/);
+      expect(html).toContain('src="/original.jpg"');
+      expect(html).not.toContain("grayscale");
+      expect(html).toContain('data-testid="card-package-1"');
+      expect(html).toContain('data-testid="card-package-2"');
+      expect(html).not.toContain('data-testid="package-stack-back"');
+    } finally { vi.unstubAllGlobals(); }
+  });
   it("favorites stacks packages behind one category button outside venue links without placeholders", () => {
     fx.language = "ar"; fx.restaurants = [venue]; fx.ads = [];
     const html = render(Favorites);

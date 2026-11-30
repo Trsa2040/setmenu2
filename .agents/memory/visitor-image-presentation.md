@@ -9,6 +9,12 @@ Keep the existing visitor image design when adding package or advertisement info
 
 **How to apply:** Preserve existing photo dimensions, cropping, and visual treatment. A newly opened package viewer may show the full image without cropping; do not use that as a reason to redesign the original cards.
 
+Individual restaurant and cafe pages use monochrome interface elements, with email represented by a contact icon rather than a full address row.
+
+**Why:** The user requested «شكل البريد الالكتروني سيئ اجعله ايقونه ورتب المظهر العام وبدون الوان» and explicitly chose «الصفحة كاملة» when asked about the color-removal scope.
+
+**How to apply:** Keep detail-page controls, badges, section icons, prices, and the surrounding navigation neutral. Do not apply this preference to the Restaurants/Cafes listing pages or change the original photos.
+
 Put descriptions and components inside the images for both advertisements and packages, without a separate strip underneath.
 
 **Why:** The user clarified «الوصف يكون داخل الصوره بدون الشريط» and explicitly selected «الإعلانات والباقات».
