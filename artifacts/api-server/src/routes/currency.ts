@@ -1,12 +1,14 @@
 import { Router, type IRouter, type Request } from "express";
 import { asc, count, eq } from "drizzle-orm";
-import { citiesTable, countriesTable, db } from "@workspace/db";
+import { citiesTable, countriesTable, db, visitorCurrencySettingsTable } from "@workspace/db";
 import {
   CreateCountryBody,
   GetVisitorCurrencyOptionsResponse,
   ListCountriesResponse,
   UpdateCountryBody,
+  UpdateVisitorCurrencySettingsBody,
 } from "@workspace/api-zod";
+import { visitorCurrencySettings } from "../lib/visitor-currency-settings";
 import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
 
@@ -186,26 +188,57 @@ async function currentRates(): Promise<Record<string, number>> {
 
 router.get("/visitor/currency-options", async (req, res): Promise<void> => {
   await ensureCountriesSeeded();
-  const [countries, detectedCountryCode, rates] = await Promise.all([
-    db.select().from(countriesTable).where(eq(countriesTable.isActive, true)).orderBy(asc(countriesTable.id)),
+  const [countries, detectedCountryCode, settings] = await Promise.all([
+    db.select().from(countriesTable).orderBy(asc(countriesTable.id)),
     detectCountryCode(req),
-    currentRates(),
+    visitorCurrencySettings(),
   ]);
-  const availableCountryCodes = new Set(countries.map((country) => country.isoCode));
+  const rates = await currentRates();
   res.setHeader("Cache-Control", "private, no-store");
   res.json(GetVisitorCurrencyOptionsResponse.parse({
-    detectedCountryCode: availableCountryCodes.has(detectedCountryCode) ? detectedCountryCode : "SA",
-    countries: countries.map((country) => ({
-      id: country.id,
-      isoCode: country.isoCode,
-      nameAr: country.nameAr,
-      nameEn: country.nameEn,
-      currencyCode: country.currencyCode,
-      currencySymbol: country.currencyCode,
-      flagEmoji: country.flagEmoji,
-      rateFromUsd: rates[country.currencyCode] ?? Number(country.fallbackRateFromUsd),
-    })),
+    selectorVisible: settings.selectorVisible,
+    defaultCurrencyCode: "SAR",
+    availableCurrencyCodes: settings.currencies.filter(c => c.enabled).map(c => c.code),
+    detectedCountryCode,
+    // Include disabled currencies as source rates for existing prices, never as selectable options.
+    countries: settings.currencies.map((currency, index) => {
+      const country = countries.find(c => c.currencyCode === currency.code);
+      return {
+        id: country?.id ?? -(index + 1),
+        isoCode: country?.isoCode ?? String(index).padStart(2, "0"),
+        nameAr: currency.nameAr, nameEn: currency.nameEn,
+        currencyCode: currency.code, currencySymbol: currency.code,
+        flagEmoji: country?.flagEmoji ?? "",
+        rateFromUsd: rates[currency.code] ?? currency.rateFromUsd,
+      };
+    }),
   }));
+});
+
+router.get("/admin/visitor-currencies", requireAdmin(["super_admin"]), async (_req, res): Promise<void> => {
+  await ensureCountriesSeeded();
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json(await visitorCurrencySettings());
+});
+
+router.patch("/admin/visitor-currencies", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const parsed = UpdateVisitorCurrencySettingsBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+  const settings = parsed.data;
+  if (new Set(settings.currencies.map(c => c.code)).size !== settings.currencies.length ||
+      !settings.currencies.some(c => c.code === "SAR" && c.rateFromUsd > 0) ||
+      settings.currencies.some(c => !c.nameAr.trim() || !c.nameEn.trim() || !Number.isFinite(c.rateFromUsd))) {
+    res.status(400).json({ error: "تأكد من عدم تكرار العملات ووجود SAR وأسماء صحيحة" }); return;
+  }
+  await ensureCountriesSeeded();
+  const previous = await visitorCurrencySettings();
+  // Retain source rates used by old prices; hiding a currency is not deletion.
+  if (previous.currencies.some(c => !settings.currencies.some(next => next.code === c.code))) {
+    res.status(400).json({ error: "أخفِ العملة بدلاً من حذفها للحفاظ على الأسعار القديمة" }); return;
+  }
+  await db.update(visitorCurrencySettingsTable).set(settings).where(eq(visitorCurrencySettingsTable.id, 1));
+  await logAudit(req, "update_visitor_currencies", { targetType: "settings", targetId: 1 });
+  res.json(settings);
 });
 
 export default router;

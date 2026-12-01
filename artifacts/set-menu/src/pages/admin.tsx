@@ -61,6 +61,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, useEffect } from "react";
 import { AdminLoginScreen, StaffTab, AuditTab, ChangePasswordModal, OwnerAccountsTab, CitiesTab } from "@/components/admin-extensions";
+import { AdminVisitorCurrencies } from "@/components/admin-visitor-currencies";
 import { OwnerProfileReviews } from "@/components/owner-profile-reviews";
 import { CompanySettingsAndAgreementsTab } from "@/components/company-settings-agreements";
 import { type MealType } from "@workspace/api-client-react";
@@ -5169,7 +5170,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {tab === "owners" && <OwnerAccountsTab key={ownersTabKey} initialFilter={ownersInitialFilter} pendingTotal={pendingOwnerApprovals} pendingTotalError={overviewIsError} onReviewRegistration={me.role === "super_admin" ? (agreementId) => { setReviewAgreementId(agreementId); setTab("company"); } : undefined} createdSince={ownerCreatedSince} onOpenArchive={canAccessStaff ? () => setTab("archive") : undefined} onArchiveRestaurant={canAccessStaff ? handleDeleteRestaurant : undefined} onDeleteArchivedRestaurant={canAccessStaff ? (id, name) => { setPermanentDeleteId(id); setPermanentDeleteName(name); } : undefined} onViewOwnerRestaurants={(ownerName) => { setRestaurantSearch(ownerName); setTab("restaurants"); }} />}
 
       {/* ── Cities Tab ── */}
-      {tab === "cities" && <CitiesTab />}
+      {tab === "cities" && <div className="space-y-6">{me.role === "super_admin" && <AdminVisitorCurrencies />}<CitiesTab /></div>}
 
       {/* ── Company Settings & Agreements Tab ── */}
       {tab === "company" && me.role === "super_admin" && (

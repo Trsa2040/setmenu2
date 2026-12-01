@@ -329,6 +329,9 @@ export const getVisitorCurrencyOptionsResponseCountriesItemCurrencyCodeMax = 3;
 export const getVisitorCurrencyOptionsResponseCountriesItemRateFromUsdExclusiveMin = 0;
 
 export const GetVisitorCurrencyOptionsResponse = zod.object({
+  selectorVisible: zod.boolean().optional(),
+  availableCurrencyCodes: zod.array(zod.string()).optional(),
+  defaultCurrencyCode: zod.string().optional(),
   detectedCountryCode: zod
     .string()
     .min(getVisitorCurrencyOptionsResponseDetectedCountryCodeMin)
@@ -355,6 +358,134 @@ export const GetVisitorCurrencyOptionsResponse = zod.object({
         ),
     }),
   ),
+});
+
+/**
+ * @summary Visitor currency settings (super_admin only)
+ */
+export const getVisitorCurrencySettingsResponseCurrenciesItemCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
+export const getVisitorCurrencySettingsResponseCurrenciesItemNameArMax = 100;
+
+export const getVisitorCurrencySettingsResponseCurrenciesItemNameEnMax = 100;
+
+export const getVisitorCurrencySettingsResponseCurrenciesItemRateFromUsdExclusiveMin = 0;
+export const getVisitorCurrencySettingsResponseCurrenciesItemRateFromUsdMax = 1000000000;
+
+export const getVisitorCurrencySettingsResponseCurrenciesMax = 100;
+
+export const GetVisitorCurrencySettingsResponse = zod.object({
+  selectorVisible: zod.boolean(),
+  currencies: zod
+    .array(
+      zod.object({
+        code: zod
+          .string()
+          .regex(getVisitorCurrencySettingsResponseCurrenciesItemCodeRegExp),
+        nameAr: zod
+          .string()
+          .min(1)
+          .max(getVisitorCurrencySettingsResponseCurrenciesItemNameArMax),
+        nameEn: zod
+          .string()
+          .min(1)
+          .max(getVisitorCurrencySettingsResponseCurrenciesItemNameEnMax),
+        rateFromUsd: zod
+          .number()
+          .gt(
+            getVisitorCurrencySettingsResponseCurrenciesItemRateFromUsdExclusiveMin,
+          )
+          .max(getVisitorCurrencySettingsResponseCurrenciesItemRateFromUsdMax),
+        enabled: zod.boolean(),
+      }),
+    )
+    .min(1)
+    .max(getVisitorCurrencySettingsResponseCurrenciesMax),
+});
+
+/**
+ * @summary Save visitor currency settings (super_admin only)
+ */
+export const updateVisitorCurrencySettingsBodyCurrenciesItemCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
+export const updateVisitorCurrencySettingsBodyCurrenciesItemNameArMax = 100;
+
+export const updateVisitorCurrencySettingsBodyCurrenciesItemNameEnMax = 100;
+
+export const updateVisitorCurrencySettingsBodyCurrenciesItemRateFromUsdExclusiveMin = 0;
+export const updateVisitorCurrencySettingsBodyCurrenciesItemRateFromUsdMax = 1000000000;
+
+export const updateVisitorCurrencySettingsBodyCurrenciesMax = 100;
+
+export const UpdateVisitorCurrencySettingsBody = zod.object({
+  selectorVisible: zod.boolean(),
+  currencies: zod
+    .array(
+      zod.object({
+        code: zod
+          .string()
+          .regex(updateVisitorCurrencySettingsBodyCurrenciesItemCodeRegExp),
+        nameAr: zod
+          .string()
+          .min(1)
+          .max(updateVisitorCurrencySettingsBodyCurrenciesItemNameArMax),
+        nameEn: zod
+          .string()
+          .min(1)
+          .max(updateVisitorCurrencySettingsBodyCurrenciesItemNameEnMax),
+        rateFromUsd: zod
+          .number()
+          .gt(
+            updateVisitorCurrencySettingsBodyCurrenciesItemRateFromUsdExclusiveMin,
+          )
+          .max(updateVisitorCurrencySettingsBodyCurrenciesItemRateFromUsdMax),
+        enabled: zod.boolean(),
+      }),
+    )
+    .min(1)
+    .max(updateVisitorCurrencySettingsBodyCurrenciesMax),
+});
+
+export const updateVisitorCurrencySettingsResponseCurrenciesItemCodeRegExp =
+  new RegExp("^[A-Z]{3}$");
+export const updateVisitorCurrencySettingsResponseCurrenciesItemNameArMax = 100;
+
+export const updateVisitorCurrencySettingsResponseCurrenciesItemNameEnMax = 100;
+
+export const updateVisitorCurrencySettingsResponseCurrenciesItemRateFromUsdExclusiveMin = 0;
+export const updateVisitorCurrencySettingsResponseCurrenciesItemRateFromUsdMax = 1000000000;
+
+export const updateVisitorCurrencySettingsResponseCurrenciesMax = 100;
+
+export const UpdateVisitorCurrencySettingsResponse = zod.object({
+  selectorVisible: zod.boolean(),
+  currencies: zod
+    .array(
+      zod.object({
+        code: zod
+          .string()
+          .regex(updateVisitorCurrencySettingsResponseCurrenciesItemCodeRegExp),
+        nameAr: zod
+          .string()
+          .min(1)
+          .max(updateVisitorCurrencySettingsResponseCurrenciesItemNameArMax),
+        nameEn: zod
+          .string()
+          .min(1)
+          .max(updateVisitorCurrencySettingsResponseCurrenciesItemNameEnMax),
+        rateFromUsd: zod
+          .number()
+          .gt(
+            updateVisitorCurrencySettingsResponseCurrenciesItemRateFromUsdExclusiveMin,
+          )
+          .max(
+            updateVisitorCurrencySettingsResponseCurrenciesItemRateFromUsdMax,
+          ),
+        enabled: zod.boolean(),
+      }),
+    )
+    .min(1)
+    .max(updateVisitorCurrencySettingsResponseCurrenciesMax),
 });
 
 /**

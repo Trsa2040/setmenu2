@@ -270,6 +270,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/VisitorCurrencyOptionsResponse"
+  /admin/visitor-currencies:
+    get:
+      operationId: getVisitorCurrencySettings
+      tags: [admin]
+      summary: Visitor currency settings (super_admin only)
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisitorCurrencySettings"
+    patch:
+      operationId: updateVisitorCurrencySettings
+      tags: [admin]
+      summary: Save visitor currency settings (super_admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VisitorCurrencySettings"
+      responses:
+        "200":
+          description: Saved settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisitorCurrencySettings"
   /cities/{cityId}:
     patch:
       operationId: updateCity
@@ -3687,6 +3716,11 @@ components:
     VisitorCurrencyOptionsResponse:
       type: object
       properties:
+        selectorVisible: { type: boolean }
+        availableCurrencyCodes:
+          type: array
+          items: { type: string }
+        defaultCurrencyCode: { type: string }
         detectedCountryCode:
           type: string
           minLength: 2
@@ -3696,6 +3730,26 @@ components:
           items:
             $ref: "#/components/schemas/VisitorCurrencyCountry"
       required: [detectedCountryCode, countries]
+    VisitorCurrencySettingItem:
+      type: object
+      required: [code, nameAr, nameEn, rateFromUsd, enabled]
+      properties:
+        code: { type: string, pattern: "^[A-Z]{3}$" }
+        nameAr: { type: string, minLength: 1, maxLength: 100 }
+        nameEn: { type: string, minLength: 1, maxLength: 100 }
+        rateFromUsd: { type: number, exclusiveMinimum: 0, maximum: 1000000000 }
+        enabled: { type: boolean }
+    VisitorCurrencySettings:
+      type: object
+      required: [selectorVisible, currencies]
+      properties:
+        selectorVisible: { type: boolean }
+        currencies:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/VisitorCurrencySettingItem"
     CreateCityRequest:
       type: object
       properties:

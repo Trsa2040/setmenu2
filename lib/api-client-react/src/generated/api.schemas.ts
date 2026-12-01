@@ -180,12 +180,45 @@ export interface VisitorCurrencyCountry {
 }
 
 export interface VisitorCurrencyOptionsResponse {
+  selectorVisible?: boolean;
+  availableCurrencyCodes?: string[];
+  defaultCurrencyCode?: string;
   /**
    * @minLength 2
    * @maxLength 2
    */
   detectedCountryCode: string;
   countries: VisitorCurrencyCountry[];
+}
+
+export interface VisitorCurrencySettingItem {
+  /** @pattern ^[A-Z]{3}$ */
+  code: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  nameAr: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  nameEn: string;
+  /**
+   * @maximum 1000000000
+   * @exclusiveMinimum 0
+   */
+  rateFromUsd: number;
+  enabled: boolean;
+}
+
+export interface VisitorCurrencySettings {
+  selectorVisible: boolean;
+  /**
+   * @minItems 1
+   * @maxItems 100
+   */
+  currencies: VisitorCurrencySettingItem[];
 }
 
 export interface CreateCityRequest {

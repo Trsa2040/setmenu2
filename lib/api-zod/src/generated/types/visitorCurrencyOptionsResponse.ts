@@ -8,6 +8,9 @@
 import type { VisitorCurrencyCountry } from "./visitorCurrencyCountry";
 
 export interface VisitorCurrencyOptionsResponse {
+  selectorVisible?: boolean;
+  availableCurrencyCodes?: string[];
+  defaultCurrencyCode?: string;
   /**
    * @minLength 2
    * @maxLength 2

@@ -156,6 +156,7 @@ import type {
   UpdateSubscriptionRequest,
   UploadValidatedImage201,
   VisitorCurrencyOptionsResponse,
+  VisitorCurrencySettings,
   VisitorFavoriteResponse,
   VisitorFavoritesResponse,
   VisitorOtpRequest,
@@ -1257,6 +1258,175 @@ export function useGetVisitorCurrencyOptions<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Visitor currency settings (super_admin only)
+ */
+export const getGetVisitorCurrencySettingsUrl = () => {
+  return `/api/admin/visitor-currencies`;
+};
+
+export const getVisitorCurrencySettings = async (
+  options?: RequestInit,
+): Promise<VisitorCurrencySettings> => {
+  return customFetch<VisitorCurrencySettings>(
+    getGetVisitorCurrencySettingsUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetVisitorCurrencySettingsQueryKey = () => {
+  return [`/api/admin/visitor-currencies`] as const;
+};
+
+export const getGetVisitorCurrencySettingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getVisitorCurrencySettings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getVisitorCurrencySettings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetVisitorCurrencySettingsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getVisitorCurrencySettings>>
+  > = ({ signal }) => getVisitorCurrencySettings({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getVisitorCurrencySettings>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetVisitorCurrencySettingsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getVisitorCurrencySettings>>
+>;
+export type GetVisitorCurrencySettingsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Visitor currency settings (super_admin only)
+ */
+
+export function useGetVisitorCurrencySettings<
+  TData = Awaited<ReturnType<typeof getVisitorCurrencySettings>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getVisitorCurrencySettings>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetVisitorCurrencySettingsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Save visitor currency settings (super_admin only)
+ */
+export const getUpdateVisitorCurrencySettingsUrl = () => {
+  return `/api/admin/visitor-currencies`;
+};
+
+export const updateVisitorCurrencySettings = async (
+  visitorCurrencySettings: VisitorCurrencySettings,
+  options?: RequestInit,
+): Promise<VisitorCurrencySettings> => {
+  return customFetch<VisitorCurrencySettings>(
+    getUpdateVisitorCurrencySettingsUrl(),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(visitorCurrencySettings),
+    },
+  );
+};
+
+export const getUpdateVisitorCurrencySettingsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateVisitorCurrencySettings>>,
+    TError,
+    { data: BodyType<VisitorCurrencySettings> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateVisitorCurrencySettings>>,
+  TError,
+  { data: BodyType<VisitorCurrencySettings> },
+  TContext
+> => {
+  const mutationKey = ["updateVisitorCurrencySettings"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateVisitorCurrencySettings>>,
+    { data: BodyType<VisitorCurrencySettings> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateVisitorCurrencySettings(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateVisitorCurrencySettingsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateVisitorCurrencySettings>>
+>;
+export type UpdateVisitorCurrencySettingsMutationBody =
+  BodyType<VisitorCurrencySettings>;
+export type UpdateVisitorCurrencySettingsMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Save visitor currency settings (super_admin only)
+ */
+export const useUpdateVisitorCurrencySettings = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateVisitorCurrencySettings>>,
+    TError,
+    { data: BodyType<VisitorCurrencySettings> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateVisitorCurrencySettings>>,
+  TError,
+  { data: BodyType<VisitorCurrencySettings> },
+  TContext
+> => {
+  return useMutation(getUpdateVisitorCurrencySettingsMutationOptions(options));
+};
 
 /**
  * @summary Update a city (super_admin only)

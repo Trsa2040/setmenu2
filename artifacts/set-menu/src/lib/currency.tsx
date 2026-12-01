@@ -27,7 +27,10 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const { data } = useGetVisitorCurrencyOptions({
     query: {
       queryKey: getGetVisitorCurrencyOptionsQueryKey(),
-      staleTime: 6 * 60 * 60 * 1000,
+      staleTime: 0,
+      refetchOnMount: "always",
+      refetchOnWindowFocus: true,
+      refetchInterval: 5000,
       retry: 1,
     },
   });
@@ -38,23 +41,30 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!data?.countries.length) return;
     const storedIsAvailable = selectedIsoCode
-      ? data.countries.some((country) => country.isoCode === selectedIsoCode)
+      ? data.countries.some((country) => country.isoCode === selectedIsoCode && (!data.availableCurrencyCodes || data.availableCurrencyCodes.includes(country.currencyCode)))
       : false;
     if (storedIsAvailable) return;
     const detectedIsAvailable = data.countries.some(
-      (country) => country.isoCode === data.detectedCountryCode,
+      (country) => country.isoCode === data.detectedCountryCode && (!data.availableCurrencyCodes || data.availableCurrencyCodes.includes(country.currencyCode)),
     );
     setSelectedIsoCode(detectedIsAvailable ? data.detectedCountryCode : "SA");
   }, [data, selectedIsoCode]);
 
   const countries = data?.countries ?? [DEFAULT_COUNTRY];
-  const country = countries.find((item) => item.isoCode === selectedIsoCode)
-    ?? countries.find((item) => item.isoCode === data?.detectedCountryCode)
-    ?? DEFAULT_COUNTRY;
+  const availableCurrencyCodes = data?.availableCurrencyCodes;
+  const available = (item: VisitorCurrencyCountry) => !availableCurrencyCodes || availableCurrencyCodes.includes(item.currencyCode);
+  const defaultCountry = countries.find(item => item.currencyCode === "SAR") ?? DEFAULT_COUNTRY;
+  const selectorVisible = (data?.selectorVisible ?? false) && (!availableCurrencyCodes || availableCurrencyCodes.length > 0);
+  const country = !selectorVisible ? defaultCountry
+    : countries.find((item) => item.isoCode === selectedIsoCode && available(item))
+      ?? countries.find((item) => item.isoCode === data?.detectedCountryCode && available(item))
+      ?? defaultCountry;
 
   const value = useMemo<CurrencyContextValue>(() => ({
     country,
     countries,
+    selectorVisible,
+    availableCurrencyCodes,
     setCountry: (isoCode) => {
       if (!countries.some((item) => item.isoCode === isoCode)) return;
       localStorage.setItem(STORAGE_KEY, isoCode);
@@ -71,18 +81,20 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       const sourceRate = sourceCurrency === "USD" ? 1 : countries.find((c) => c.currencyCode === sourceCurrency)?.rateFromUsd;
       return sourceRate ? convertPriceInput(amount, sourceRate, country.rateFromUsd, country.currencyCode) : "";
     },
-  }), [countries, country, language]);
+  }), [countries, country, language, selectorVisible, availableCurrencyCodes]);
 
   return <CurrencyContext.Provider value={value}>{children}</CurrencyContext.Provider>;
 }
 
 export function CurrencySwitcher({ compact = false, className }: { compact?: boolean; className?: string }) {
-  const { country, countries, setCountry } = useContext(CurrencyContext)!;
+  const { country, countries, setCountry, selectorVisible = true, availableCurrencyCodes } = useContext(CurrencyContext)!;
   const { language } = useLanguage();
+  if (!selectorVisible) return null;
 
   return (
     <details className={cn("relative inline-block group", className)}>
       <summary
+        data-testid="button-visitor-currency"
         className={cn(
           "list-none appearance-none cursor-pointer bg-transparent border-0 shadow-none hover:text-primary transition-colors flex items-center justify-center rounded-lg [&::-webkit-details-marker]:hidden [&::marker]:hidden",
           compact ? "h-8 px-1.5 gap-1 text-sm font-black shrink-0" : "h-9 px-2 gap-1.5 text-sm font-black shrink-0",
@@ -102,8 +114,9 @@ export function CurrencySwitcher({ compact = false, className }: { compact?: boo
         <p className="px-3 py-2 text-xs font-bold text-muted-foreground">
           {language === "ar" ? "اختر العملة" : "Choose currency"}
         </p>
-        {countries.map((item) => (
+        {countries.filter(item => !availableCurrencyCodes || availableCurrencyCodes.includes(item.currencyCode)).map((item) => (
           <button
+            data-testid={`button-visitor-currency-${item.currencyCode}`}
             key={item.isoCode}
             type="button"
             onClick={(event) => {
