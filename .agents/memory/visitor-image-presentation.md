@@ -13,7 +13,7 @@ Individual restaurant and cafe pages use monochrome interface elements, with ema
 
 **Why:** The user requested «شكل البريد الالكتروني سيئ اجعله ايقونه ورتب المظهر العام وبدون الوان» and explicitly chose «الصفحة كاملة» when asked about the color-removal scope.
 
-**How to apply:** Keep detail-page controls, badges, section icons, prices, and the surrounding navigation neutral. Do not apply this preference to the Restaurants/Cafes listing pages or change the original photos.
+**How to apply:** Keep detail-page controls, badges, section icons, prices, and the surrounding navigation neutral. Put phone, location, and email icons in the same row as the logo and venue name, per the follow-up «اجعلها في صف الشعار». Do not apply this preference to the Restaurants/Cafes listing pages or change the original photos.
 
 Put descriptions and components inside the images for both advertisements and packages, without a separate strip underneath.
 

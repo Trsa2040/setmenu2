@@ -156,7 +156,7 @@ export default function RestaurantDetail() {
       <div data-testid="venue-info-card" className="bg-white mx-4 md:mx-auto md:w-[calc(100%-2rem)] max-w-4xl mt-3 rounded-[1.25rem] border border-gray-200 shadow-sm p-4 relative z-10">
 
         {/* Row: logo + name/type + action icons */}
-        <div className="flex items-center gap-3">
+        <div data-testid="venue-identity-row" className="flex items-center gap-2 sm:gap-3">
           {/* Logo */}
           <div className="w-12 h-12 rounded-xl overflow-hidden border border-gray-100 shadow-sm shrink-0 bg-gray-100">
             {restaurant.logoUrl ? (
@@ -184,14 +184,8 @@ export default function RestaurantDetail() {
             </div>
           </div>
 
-        </div>
-
-        {displaySummary ? (
-          <p className="text-gray-500 text-xs leading-relaxed mt-3" {...noTranslate}>{displaySummary}</p>
-        ) : null}
-
           {/* Matching monochrome contact actions; no long email row. */}
-          <div data-testid="venue-contact-actions" className="mt-4 flex items-center gap-2 border-t border-gray-100 pt-3">
+          <div data-testid="venue-contact-actions" className="flex shrink-0 items-center gap-1 sm:gap-2">
             {restaurant.phone ? (
               <a
                 href={`tel:${restaurant.phone}`}
@@ -235,6 +229,11 @@ export default function RestaurantDetail() {
           </a>
         )}
           </div>
+        </div>
+
+        {displaySummary ? (
+          <p className="text-gray-500 text-xs leading-relaxed mt-3" {...noTranslate}>{displaySummary}</p>
+        ) : null}
       </div>
 
       <div className="px-4 py-6 space-y-6 max-w-4xl mx-auto">
