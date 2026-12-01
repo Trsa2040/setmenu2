@@ -517,6 +517,10 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
     expiring7DaysCount: Number(expiring7DaysRow?.cnt ?? 0),
     churnedThisMonth: Number(churnedThisMonthRow?.cnt ?? 0),
     pendingSubscriptionRevenue: Number(pendingSubRevRow?.total ?? 0),
+    pendingSubscriptionRevenueByCurrency: await db.select({
+      currency: subscriptionInvoicesTable.currency,
+      amount: sql<number>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)`.mapWith(Number),
+    }).from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.status, "pending")).groupBy(subscriptionInvoicesTable.currency),
     signupTrend: signupTrendRows.map((r) => {
       const ownerRow = ownerTrendRows.find((o) => o.day === r.day);
       return { day: r.day, count: Number(r.count), owners: Number(ownerRow?.owners ?? 0) };

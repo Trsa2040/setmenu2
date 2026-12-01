@@ -4285,6 +4285,14 @@ export const getAdminOverviewResponseRestaurantsItemStartDateRegExp =
 export const getAdminOverviewResponseRestaurantsItemRequiresReApprovalDefault = false;
 
 export const GetAdminOverviewResponse = zod.object({
+  pendingSubscriptionRevenueByCurrency: zod
+    .array(
+      zod.object({
+        currency: zod.string(),
+        amount: zod.number(),
+      }),
+    )
+    .optional(),
   revenueByCurrency: zod
     .array(
       zod.object({

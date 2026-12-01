@@ -2796,7 +2796,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           { label: "نسبة القبول", value: overview.totalRestaurants > 0 ? Math.round(((overview.restaurants ?? []).filter((r) => r.approvalStatus === "approved").length / Math.max(overview.totalRestaurants, 1)) * 100) : 0, icon: TrendingUp, action: "approved-restaurants", color: "bg-green-100 text-green-700", numColor: "text-green-700", format: "percent" },
          { label: "اشتراكات منتهية/غير نشطة", value: overview.expiredOrInactiveSubscriptions ?? 0, icon: EyeOff, action: "expired-subscriptions", color: "bg-red-100 text-red-600", numColor: "text-red-600", format: "number" },
          { label: "منشآت محذوفة", value: overview.deletedRestaurants ?? 0, icon: Trash2, action: "archive", color: "bg-zinc-100 text-zinc-600", numColor: "text-zinc-500", format: "number" },
-          { label: "إجمالي الإيرادات (USD)", value: (overview as unknown as Record<string, number>).totalRevenue ?? 0, icon: Banknote, action: "subscription-invoices", color: "bg-teal-100 text-teal-600", numColor: "text-teal-600", format: "currency" },
           { label: pick(invoiceLanguage, `إجمالي الإيرادات (${platformCurrency})`, `Total revenue (${platformCurrency})`), value: overview.revenueByCurrency?.find(total => total.currency === platformCurrency)?.amount ?? 0, icon: Banknote, action: "subscription-invoices", color: "bg-teal-100 text-teal-600", numColor: "text-teal-600", format: "sar" },
           { label: "نقرات التفاعل", value: overview.totalCallClicks + overview.totalLocationClicks + (overview.totalShareClicks ?? 0), icon: Activity, action: "interactions", color: "bg-blue-100 text-blue-600", numColor: "text-blue-600", format: "number" },
           { label: "تفاعلات اليوم", value: (overview as { todayEvents?: number }).todayEvents ?? 0, icon: TrendingUp, action: "interactions", color: "bg-cyan-100 text-cyan-600", numColor: "text-cyan-600", format: "number" },
@@ -2815,12 +2814,10 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           { label: "فواتير إعلانات معلقة", value: (overview as { pendingAdInvoices?: number }).pendingAdInvoices ?? 0, icon: Megaphone, action: "ad-invoices-pending", color: "bg-rose-50 text-rose-700", numColor: "text-rose-700", format: "number" },
           { label: "فواتير إعلانات متأخرة", value: (overview as { overdueAdInvoicesCount?: number }).overdueAdInvoicesCount ?? 0, icon: AlertTriangle, action: "ad-invoices-overdue", color: "bg-red-50 text-red-700", numColor: "text-red-700", format: "number" },
           { label: "اشتراكات مُلغاة هذا الشهر", value: (overview as { churnedThisMonth?: number }).churnedThisMonth ?? 0, icon: TrendingUp, action: "expired-this-month", color: "bg-orange-100 text-orange-700", numColor: "text-orange-700", format: "number" },
-          { label: "إيرادات اشتراك معلقة", value: (overview as { pendingSubscriptionRevenue?: number }).pendingSubscriptionRevenue ?? 0, icon: Banknote, action: "subscription-invoices-pending", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "currency" },
+          { label: pick(invoiceLanguage, `إيرادات اشتراك معلقة (${platformCurrency})`, `Pending subscription revenue (${platformCurrency})`), value: overview.pendingSubscriptionRevenueByCurrency?.find(total => total.currency === platformCurrency)?.amount ?? 0, icon: Banknote, action: "subscription-invoices-pending", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "sar" },
         ] as const).map((kpi) => {
           const Icon = kpi.icon;
-          const displayValue = kpi.format === "currency"
-            ? usd(kpi.value, "USD")
-            : kpi.format === "sar" ? usd(kpi.value, platformCurrency)
+          const displayValue = kpi.format === "sar" ? usd(kpi.value, platformCurrency)
             : kpi.format === "percent"
             ? `${Number(kpi.value).toLocaleString("en-US")}%`
             : Number(kpi.value).toLocaleString("en-US");

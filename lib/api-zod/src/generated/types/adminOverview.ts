@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AdminOverviewPendingSubscriptionRevenueByCurrencyItem } from "./adminOverviewPendingSubscriptionRevenueByCurrencyItem";
 import type { AdminOverviewRecentlyRegisteredItem } from "./adminOverviewRecentlyRegisteredItem";
 import type { AdminOverviewRestaurantsByCityItem } from "./adminOverviewRestaurantsByCityItem";
 import type { AdminOverviewRevenueBreakdown } from "./adminOverviewRevenueBreakdown";
@@ -16,6 +17,7 @@ import type { AdminRestaurantStatus } from "./adminRestaurantStatus";
 import type { SubscriptionCurrencyTotal } from "./subscriptionCurrencyTotal";
 
 export interface AdminOverview {
+  pendingSubscriptionRevenueByCurrency?: AdminOverviewPendingSubscriptionRevenueByCurrencyItem[];
   revenueByCurrency?: AdminOverviewRevenueByCurrencyItem[];
   /** Verified active owner registrations awaiting approval, including accounts with no branches */
   pendingOwnerApprovals?: number;
