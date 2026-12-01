@@ -103,8 +103,14 @@ describe("compact mobile visitor layouts", () => {
       expect(row.children[1].querySelectorAll('[data-testid^="button-sort-"]')).toHaveLength(3);
       expect(row.querySelector('[data-testid="button-sort-default"]')?.getAttribute("aria-pressed")).toBe("true");
       const heading = [...host.querySelectorAll("h2")].find((element) => element.textContent?.startsWith("تصفية"));
-      expect(heading?.parentElement?.classList.contains("hidden")).toBe(true);
-      expect(heading?.parentElement?.classList.contains("md:flex")).toBe(true);
+      if (Page === Home) {
+        expect(heading).toBeUndefined();
+        expect(row.classList.contains("md:block")).toBe(false);
+        expect(row.classList.contains("justify-between")).toBe(true);
+      } else {
+        expect(heading?.parentElement?.classList.contains("hidden")).toBe(true);
+        expect(heading?.parentElement?.classList.contains("md:flex")).toBe(true);
+      }
     }
     expect(new Set(headerClasses).size).toBe(1);
   });

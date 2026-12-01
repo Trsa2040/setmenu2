@@ -243,13 +243,9 @@ export default function Home() {
 
         {/* Visitor filters */}
         <section className="space-y-2 md:space-y-5">
-        <h2 className="font-black text-lg md:hidden">{t("المطاعم")}</h2>
-        <div data-testid="visitor-filter-sort-row" className="flex min-w-0 items-center gap-1.5 md:block md:space-y-5">
-        <div className="min-w-0 flex-1 md:space-y-3">
-          <div className="hidden md:flex items-center justify-between mb-3">
-            <h2 className="font-black text-lg">{t("تصفية المطاعم")}</h2>
-          </div>
-
+        <h2 className="font-black text-lg">{t("المطاعم")}</h2>
+        <div data-testid="visitor-filter-sort-row" className="flex min-w-0 items-center justify-between gap-1.5">
+        <div className="min-w-0 flex-1 md:max-w-xs">
           <div className="grid grid-cols-1 gap-2">
             <div className="relative min-w-0">
               <button
@@ -279,9 +275,8 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Section title + Sort controls */}
-        <div className="shrink-0 md:flex md:flex-wrap md:items-center md:justify-between md:gap-3">
-          <h2 className="hidden md:block shrink-0 font-black text-lg">{t("المطاعم")}</h2>
+        {/* Sort controls share the cuisine row on mobile and desktop. */}
+        <div className="shrink-0">
           <div data-testid="visitor-sort-controls" className="flex items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[10px] font-bold shadow-sm min-[390px]:text-xs">
               {([
                 { value: "default", label: "افتراضي" },
