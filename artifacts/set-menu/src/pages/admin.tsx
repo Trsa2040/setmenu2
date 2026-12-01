@@ -999,7 +999,7 @@ function AdminRestaurantDetailPanel({
   onInvoiceDiscount: (invoice: DiscountTarget) => void;
 }) {
   const { language: detailLanguage } = useLanguage();
-  const { data: r, isLoading } = useGetAdminRestaurantFull(restaurantId, {
+  const { data: r, isLoading, isError, isFetching, refetch } = useGetAdminRestaurantFull(restaurantId, {
     query: { enabled: !!restaurantId, queryKey: ["admin-full", restaurantId] },
   });
   const { data: cities } = useListCities();
@@ -1055,7 +1055,7 @@ function AdminRestaurantDetailPanel({
             ? <img src={r!.logoUrl || (r as { coverImageUrl?: string | null }).coverImageUrl!} alt="" className="w-10 h-10 rounded-xl object-cover border border-border" />
             : <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center font-black text-primary text-lg">{r?.name?.charAt(0) ?? "?"}</div>}
           <div className="flex-1 min-w-0">
-            <h2 className="font-black text-base leading-tight truncate">{isLoading ? "جاري التحميل…" : (r?.name ?? "—")}</h2>
+            <h2 className="font-black text-base leading-tight truncate">{isLoading ? "جاري التحميل…" : (r?.name ?? pick(detailLanguage, "الملف الكامل للمنشأة", "Venue full profile"))}</h2>
             {r && (
               <p className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap">
                 <button
@@ -1103,6 +1103,7 @@ function AdminRestaurantDetailPanel({
           {tabs.map(t => (
             <button
               key={t.id}
+              disabled={!r}
               onClick={() => setDetailTab(t.id)}
               className={cn(
                 "flex items-center gap-1.5 px-4 py-3 text-xs font-bold whitespace-nowrap border-b-2 transition-colors shrink-0",
@@ -1118,6 +1119,15 @@ function AdminRestaurantDetailPanel({
 
         {/* Body */}
         <div className="overflow-y-auto flex-1">
+          {!isLoading && (isError || !r) && (
+            <div data-testid="admin-profile-load-error" role="alert" className="p-8 min-h-48 flex flex-col items-center justify-center gap-3 text-center">
+              <p className="font-bold">{pick(detailLanguage, "تعذّر تحميل الملف الكامل للمنشأة", "Unable to load the venue profile")}</p>
+              <p className="text-sm text-muted-foreground">{pick(detailLanguage, "تحقق من اتصالك وصلاحية جلستك ثم أعد المحاولة.", "Check your connection and session, then try again.")}</p>
+              <button type="button" data-testid="button-retry-admin-profile" className="rounded-xl border border-border px-4 py-2 text-sm font-bold hover:bg-muted disabled:opacity-50" disabled={isFetching} onClick={() => void refetch()}>
+                {pick(detailLanguage, isFetching ? "جارٍ التحميل…" : "إعادة المحاولة", isFetching ? "Loading…" : "Try again")}
+              </button>
+            </div>
+          )}
           {isLoading && (
             <div className="flex items-center justify-center h-60">
               <div className="w-10 h-10 rounded-full border-4 border-primary/30 border-t-primary animate-spin" />

@@ -959,7 +959,9 @@ router.get("/admin/restaurants/:restaurantId/full", requireAdmin(), async (req, 
     .from(restaurantsTable)
     .innerJoin(citiesTable, eq(citiesTable.id, restaurantsTable.cityId))
     .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
-    .where(and(eq(restaurantsTable.id, params.data.restaurantId), isNull(restaurantsTable.deletedAt)));
+    // Full profiles are also opened from Archive. This read remains admin-only;
+    // public and owner visibility and all archive/mutation rules stay unchanged.
+    .where(eq(restaurantsTable.id, params.data.restaurantId));
 
   if (!row) { res.status(404).json({ error: "not found" }); return; }
 
