@@ -6,6 +6,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Building2, ExternalLink, FileSignature, Pencil, Plus, Printer, Save, Trash2, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { adminDate, adminDateTime } from "@/lib/admin-format";
+import { AgreementDateField } from "@/components/agreement-date-field";
+import { isMatch } from "date-fns";
 import {
   getGetAdminCompanySettingsQueryKey,
   getGetAdminOverviewQueryKey,
@@ -499,6 +501,11 @@ export function CompanySettingsAndAgreementsTab({
       toast({ variant: "destructive", title: "رقم الاتفاقية والطرف الآخر وتاريخ البداية حقول مطلوبة" });
       return;
     }
+    if (!isMatch(agreementForm.startDate, "yyyy-MM-dd") ||
+        (agreementForm.signedAt && !isMatch(agreementForm.signedAt, "yyyy-MM-dd'T'HH:mm"))) {
+      toast({ variant: "destructive", title: pick(language, "أدخل تاريخًا ميلاديًا صحيحًا بصيغة YYYY-MM-DD ووقتًا بنظام 24 ساعة HH:mm", "Enter a valid date as YYYY-MM-DD and a 24-hour time as HH:mm") });
+      return;
+    }
     const amountSar = agreementForm.amountSar === "" ? null : Number(agreementForm.amountSar);
     if (amountSar !== null && (!Number.isInteger(amountSar) || amountSar < 0)) {
       toast({ variant: "destructive", title: "مبلغ الاتفاقية يجب أن يكون رقمًا صحيحًا موجبًا" });
@@ -834,7 +841,7 @@ export function CompanySettingsAndAgreementsTab({
                 <div>
                   <h4 className="mb-3 text-sm font-black">المدة والقيمة</h4>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
-                    <InputField label="تاريخ البداية" value={agreementForm.startDate} onChange={(value) => updateAgreementForm("startDate", value)} type="date" required dir="ltr" />
+                    <AgreementDateField value={agreementForm.startDate} onChange={(value) => updateAgreementForm("startDate", value)} />
                     {!isEditingRegistration && <InputField label="تاريخ النهاية" value={agreementForm.endDate} onChange={(value) => updateAgreementForm("endDate", value)} type="date" dir="ltr" />}
                     <InputField label="الخطة / الباقة" value={agreementForm.subscriptionPlan} onChange={(value) => updateAgreementForm("subscriptionPlan", value)} />
                     <InputField label={pick(language, `المبلغ (${editingAgreement?.currency ?? defaultCurrency})`, `Amount (${editingAgreement?.currency ?? defaultCurrency})`)} value={agreementForm.amountSar} onChange={(value) => updateAgreementForm("amountSar", value)} type="number" dir="ltr" />
@@ -856,7 +863,9 @@ export function CompanySettingsAndAgreementsTab({
                   <h4 className="mb-3 text-sm font-black">التوقيع والمستند</h4>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
                     <InputField label="رابط المستند" value={agreementForm.documentUrl} onChange={(value) => updateAgreementForm("documentUrl", value)} type="url" placeholder="https://" dir="ltr" />
-                    <InputField label="تاريخ التوقيع" value={agreementForm.signedAt} onChange={(value) => updateAgreementForm("signedAt", value)} type="datetime-local" dir="ltr" />
+                    <div className="min-w-0 lg:col-span-2">
+                      <AgreementDateField value={agreementForm.signedAt} onChange={(value) => updateAgreementForm("signedAt", value)} withTime />
+                    </div>
                     <InputField label="اسم الموقّع" value={agreementForm.signedByName} onChange={(value) => updateAgreementForm("signedByName", value)} />
                     <InputField label="صفة الموقّع" value={agreementForm.signedByTitle} onChange={(value) => updateAgreementForm("signedByTitle", value)} />
                   </div>
