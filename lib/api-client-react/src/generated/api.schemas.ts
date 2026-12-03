@@ -1267,9 +1267,19 @@ export interface ReplaceImagesRequest {
   images: ReplaceImagesRequestImagesItem[];
 }
 
+/**
+ * Menu item prices are entered and saved in Saudi Riyals only.
+ */
+export type ReplaceMenuItemsRequestItemsItemCurrencyCode =
+  (typeof ReplaceMenuItemsRequestItemsItemCurrencyCode)[keyof typeof ReplaceMenuItemsRequestItemsItemCurrencyCode];
+
+export const ReplaceMenuItemsRequestItemsItemCurrencyCode = {
+  SAR: "SAR",
+} as const;
+
 export type ReplaceMenuItemsRequestItemsItem = {
-  /** @pattern ^[A-Z]{3}$ */
-  currencyCode?: string;
+  /** Menu item prices are entered and saved in Saudi Riyals only. */
+  currencyCode?: ReplaceMenuItemsRequestItemsItemCurrencyCode;
   /** @maxLength 100 */
   nameEn?: string | null;
   /** @maxLength 500 */

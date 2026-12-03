@@ -9,19 +9,21 @@ import { parsePriceInput } from "@/lib/price-currency";
 type Props = Omit<ComponentProps<typeof Input>, "value" | "onChange" | "type"> & {
   value: string;
   currencyCode: string;
+  fixedCurrencyCode?: string;
   onValueChange: (value: string, currencyCode: string) => void;
 };
 
 /** Display conversion is separate from storage: edits retain the entered amount + selected code. */
-export function CurrencyPriceInput({ value, currencyCode, onValueChange, className, ...props }: Props) {
+export function CurrencyPriceInput({ value, currencyCode, fixedCurrencyCode, onValueChange, className, ...props }: Props) {
   const { country, displayPrice } = useCurrency();
   const { language } = useLanguage();
-  const { currencyCode: code, rateFromUsd: rate } = country;
+  const code = fixedCurrencyCode ?? country.currencyCode;
+  const rate = fixedCurrencyCode ? 1 : country.rateFromUsd;
   const symbol = code;
   const [draft, setDraft] = useState<{ value: string; code: string; text: string } | null>(null);
   const text = draft?.value === value && draft.code === code && currencyCode === code
     ? draft.text
-    : displayPrice(value, currencyCode);
+    : fixedCurrencyCode ? value : displayPrice(value, currencyCode);
   return (
     <div className="flex min-w-0 items-center gap-2" dir="ltr" data-no-translate>
       <Input

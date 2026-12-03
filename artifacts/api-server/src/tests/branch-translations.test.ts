@@ -405,19 +405,22 @@ describe("Native-currency pricing", () => {
       packages: expect.arrayContaining([expect.objectContaining({ id: pkg.id, price: 0.307, currencyCode: "KWD" })]),
     });
   });
-  it("round-trips mixed-currency menu prices and rejects invalid replacements atomically", async () => {
+  it("round-trips SAR-only menu prices, defaults omitted currency and rejects invalid replacements atomically", async () => {
     const url = `/restaurants/${branchId}/menu-items`;
     const items = [
       { category: "general", name: "ريال", price: 100.5, currencyCode: "SAR", sortOrder: 0 },
-      { category: "general", name: "دولار", price: 10.25, currencyCode: "USD", sortOrder: 1 },
-      { category: "general", name: "دينار", price: 0.307, currencyCode: "KWD", sortOrder: 2 },
+      { category: "general", name: "صنف جديد", price: 10.25, sortOrder: 1 },
     ];
     expect((await request(url, "PUT", { items })).status).toBe(200);
     const saved = await (await request(url)).json();
-    expect(saved).toMatchObject(items);
+    expect(saved).toMatchObject(items.map((item) => ({ ...item, currencyCode: "SAR" })));
+    expect((await request(url, "PUT", { items: [{ ...items[0], price: 125.75 }] })).status).toBe(200);
+    expect(await (await request(url)).json()).toMatchObject([{ price: 125.75, currencyCode: "SAR" }]);
     const before = await db.select().from(menuItemsTable).where(eq(menuItemsTable.restaurantId, branchId));
     for (const invalid of [
       { ...items[0], currencyCode: "XXX" },
+      { ...items[0], currencyCode: "USD" },
+      { ...items[0], currencyCode: "KWD" },
       { ...items[0], currencyCode: null },
       { ...items[0], price: 1.234 },
       { ...items[0], price: -10 },

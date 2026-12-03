@@ -1803,9 +1803,7 @@ export const ReplaceMenuItemsParams = zod.object({
   restaurantId: zod.coerce.number(),
 });
 
-export const replaceMenuItemsBodyItemsItemCurrencyCodeRegExp = new RegExp(
-  "^[A-Z]{3}$",
-);
+export const replaceMenuItemsBodyItemsItemCurrencyCodeDefault = `SAR`;
 export const replaceMenuItemsBodyItemsItemNameEnMax = 100;
 
 export const replaceMenuItemsBodyItemsItemDescriptionMax = 500;
@@ -1822,9 +1820,11 @@ export const ReplaceMenuItemsBody = zod.object({
   items: zod.array(
     zod.object({
       currencyCode: zod
-        .string()
-        .regex(replaceMenuItemsBodyItemsItemCurrencyCodeRegExp)
-        .optional(),
+        .enum(["SAR"])
+        .default(replaceMenuItemsBodyItemsItemCurrencyCodeDefault)
+        .describe(
+          "Menu item prices are entered and saved in Saudi Riyals only.",
+        ),
       nameEn: zod
         .string()
         .max(replaceMenuItemsBodyItemsItemNameEnMax)

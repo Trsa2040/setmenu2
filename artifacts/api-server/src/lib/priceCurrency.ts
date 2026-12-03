@@ -1,10 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { countriesTable, db } from "@workspace/db";
 
-/** USD is retained for legacy records; new codes must be enabled by the platform. */
+/** SAR is always supported; USD is retained for legacy records. Country visibility must not disable SAR billing. */
 export async function validatePriceCurrency(code: string, price?: number): Promise<string | null> {
   if (!/^[A-Z]{3}$/.test(code)) return "رمز العملة غير صالح";
-  if (code !== "USD") {
+  if (code !== "USD" && code !== "SAR") {
     const [country] = await db.select({ id: countriesTable.id }).from(countriesTable)
       .where(and(eq(countriesTable.currencyCode, code), eq(countriesTable.isActive, true))).limit(1);
     if (!country) return "العملة غير متاحة على المنصة";

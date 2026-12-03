@@ -5,10 +5,11 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ReplaceMenuItemsRequestItemsItemCurrencyCode } from "./replaceMenuItemsRequestItemsItemCurrencyCode";
 
 export type ReplaceMenuItemsRequestItemsItem = {
-  /** @pattern ^[A-Z]{3}$ */
-  currencyCode?: string;
+  /** Menu item prices are entered and saved in Saudi Riyals only. */
+  currencyCode?: ReplaceMenuItemsRequestItemsItemCurrencyCode;
   /** @maxLength 100 */
   nameEn?: string | null;
   /** @maxLength 500 */

@@ -5075,7 +5075,7 @@ components:
           items:
             type: object
             properties:
-              currencyCode: { type: string, pattern: '^[A-Z]{3}$' }
+              currencyCode: { type: string, enum: [SAR], default: SAR, description: Menu item prices are entered and saved in Saudi Riyals only. }
               nameEn: { type: string, nullable: true, maxLength: 100 }
               description: { type: string, nullable: true, maxLength: 500 }
               descriptionEn: { type: string, nullable: true, maxLength: 500 }

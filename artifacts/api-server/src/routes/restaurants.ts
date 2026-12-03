@@ -1289,7 +1289,10 @@ router.put("/restaurants/:restaurantId/menu-items", ownerOnly, async (req, res):
   for (const item of body.data.items) {
     const text = parseOptionalMenuText(item, MENU_TEXT_LIMITS);
     if (!text.data) { res.status(400).json({ error: text.error }); return; }
-    const currencyCode = item.currencyCode ?? "USD";
+    const currencyCode = item.currencyCode ?? "SAR";
+    if (currencyCode !== "SAR") {
+      res.status(400).json({ error: "عملة أصناف المنيو يجب أن تكون SAR" }); return;
+    }
     const currencyError = await validatePriceCurrency(currencyCode, item.price);
     if (currencyError) { res.status(400).json({ error: currencyError }); return; }
     rows.push({

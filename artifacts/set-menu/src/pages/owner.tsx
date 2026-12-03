@@ -3158,7 +3158,6 @@ function MenuEditor({
   menuItems: MenuItem[];
 }) {
   const { t, language } = useLanguage();
-  const { country } = useCurrency();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const replaceItems = useReplaceMenuItems();
@@ -3168,7 +3167,7 @@ function MenuEditor({
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((i) => ({
         id: i.id, category: i.category || "general",
-        name: i.name, nameEn: i.nameEn ?? "", price: String(i.price), currencyCode: i.currencyCode ?? "USD",
+        name: i.name, nameEn: i.nameEn ?? "", price: i.currencyCode === "SAR" ? String(i.price) : "", currencyCode: "SAR",
         description: i.description ?? "", descriptionEn: i.descriptionEn ?? "",
         ingredients: i.ingredients ?? "", ingredientsEn: i.ingredientsEn ?? "",
       }));
@@ -3178,7 +3177,7 @@ function MenuEditor({
   const [showErrors, setShowErrors] = useState(false);
 
   const addItem = () => {
-    setItems((prev) => [...prev, blankMenuDraft(country.currencyCode)]);
+    setItems((prev) => [...prev, blankMenuDraft("SAR")]);
     setIsDirty(true);
   };
 
@@ -3220,7 +3219,7 @@ function MenuEditor({
         ingredients: emptyToNull(r.ingredients),
         ingredientsEn: emptyToNull(r.ingredientsEn),
         price: Number(r.price),
-        currencyCode: r.currencyCode,
+        currencyCode: "SAR" as const,
         sortOrder: idx,
       }));
 
@@ -3241,7 +3240,17 @@ function MenuEditor({
 
   return (
     <div className="space-y-6">
-      <PricingCurrencyControl />
+      <div className="flex items-center gap-2 text-sm" data-testid="menu-currency-control">
+        <span>{language === "ar" ? "عملة المنيو" : "Menu currency"}</span>
+        <span dir="ltr" lang="en" data-no-translate className="shrink-0 rounded-md bg-muted px-2 py-1 font-bold">SAR</span>
+      </div>
+      {menuItems.some((item) => item.currencyCode !== "SAR") && (
+        <p className="text-sm text-muted-foreground" data-testid="menu-legacy-currency-notice">
+          {language === "ar"
+            ? "توجد أسعار قديمة بعملة أخرى. أدخل أسعارها بالريال السعودي قبل الحفظ؛ لن تُغيّر مبالغها أو عملاتها تلقائيًا."
+            : "Some existing prices use another currency. Enter their SAR prices before saving; their amounts and currencies are not changed automatically."}
+        </p>
+      )}
       <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
         <CardHeader className="border-b px-6 py-4 bg-muted/30">
           <div className="flex items-center justify-between">
@@ -3286,7 +3295,7 @@ function MenuEditor({
                       </div>
                       <div className="space-y-1">
                         <span className="text-[11px] font-bold text-muted-foreground">{t("menu.price")} <span className="text-destructive">*</span></span>
-                        <CurrencyPriceInput required data-testid={`input-menu-price-${idx}`} value={item.price} currencyCode={item.currencyCode}
+                        <CurrencyPriceInput required fixedCurrencyCode="SAR" data-testid={`input-menu-price-${idx}`} value={item.price} currencyCode={item.currencyCode}
                           onValueChange={(value, code) => {
                             setItems((prev) => prev.map((row, rowIdx) => rowIdx === idx ? { ...row, price: value, currencyCode: code } : row));
                             setIsDirty(true);

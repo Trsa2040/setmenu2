@@ -191,6 +191,7 @@ export * from "./replaceImagesRequest";
 export * from "./replaceImagesRequestImagesItem";
 export * from "./replaceMenuItemsRequest";
 export * from "./replaceMenuItemsRequestItemsItem";
+export * from "./replaceMenuItemsRequestItemsItemCurrencyCode";
 export * from "./resetOwnerPasswordRequest";
 export * from "./restaurantCard";
 export * from "./restaurantDetail";
