@@ -61,4 +61,6 @@ Show only the authored package name as the small card's heading, and place the p
 
 **Why:** The user requested «احذف كلمة فطور وغداء ونكتفي باسم الباقه ... والسعر اجعله تحت», then clarified «السعر يسار الصوره».
 
-**How to apply:** Do not add a separate category-name heading on the photo or duplicate its package name. Retain category grouping and put the package price on its own final, left-aligned line inside the image.
+**How to apply:** Do not add a separate category-name heading on the photo or duplicate its package name. Retain category grouping and put the package price on its own final line inside the image, left-aligned in Arabic and right-aligned in English. Keep the description in a separate non-overlapping area above it.
+
+**Why for language alignment:** The user subsequently requested changing the price side in the English page while fixing overlapping package descriptions and prices.
