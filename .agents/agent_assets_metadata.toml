@@ -29,3 +29,17 @@ mtime_ms = 1788692405872
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e995895-e689-4189-90e9-cbc602af665b/54b7df78-dd8e-4028-b6a9-f9fe181891ad/84d02797-faa7-414f-8950-c4fe4eb377e1"
 storage_version_token = "1788692431683101"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "zi0R9aCQW85cCzu4w4Amo"
+uri = "file://generated-artifacts/invoices-2026-11-30.xlsx"
+type = "table"
+title = "ملف الفواتير بصيغة Excel"
+description = "نسخة XLSX تحفظ العربية والمبالغ والعملات الأصلية، مع 3 فواتير و19 عمودًا دون تغيير البيانات."
+logical_id = "47b3b521-59e9-4f05-89e8-ec502ae61c1f"
+content_hash = "sha256:0e4cbd086db5a34721c5f15bdbca67afca045f0f96fca00061dbc5d398abd07a"
+size = 3010
+mtime_ms = 1796304089022
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:2e995895-e689-4189-90e9-cbc602af665b/47b3b521-59e9-4f05-89e8-ec502ae61c1f/0b56b9f8-9521-43bf-b8c0-cf8fb125828b"
+storage_version_token = "1796304103953535"
+content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
