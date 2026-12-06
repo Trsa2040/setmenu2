@@ -38,6 +38,7 @@ describe.each(["ar", "en"])("visitor preference placement in %s", (language) => 
     }
     expect(html).toContain(language === "ar" ? "left-16" : "right-16");
     expect(html).toContain(language === "ar" ? "left-3" : "right-3");
+    expect(html).toContain("container mx-auto flex h-16 items-center justify-between px-4 lg:px-6");
   });
   it.each(["/restaurant/151", "/favorites", "/contact"])("keeps preference controls off %s", (location) => {
     state.location = location;

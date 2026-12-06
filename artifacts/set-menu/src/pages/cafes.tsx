@@ -133,7 +133,7 @@ export default function Cafes() {
         </div>
 
         {(countryOpen || cityOpen) && (
-          <div className="absolute top-full right-4 left-4 bg-white rounded-2xl shadow-xl border border-gray-100 z-50 overflow-hidden">
+          <div className="absolute top-full right-4 left-4 max-h-[50dvh] overflow-y-auto overscroll-contain bg-white rounded-2xl shadow-xl border border-gray-100 z-50">
             {(countryOpen ? countryOptions : cityOptions).map((item) => (
               <button
                 key={item.id ?? "all"}
@@ -190,7 +190,7 @@ export default function Cafes() {
             {cityOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setCityOpen(false)} />
-                <div className="absolute top-full mt-2 right-0 bg-white rounded-2xl shadow-xl border border-gray-100 z-50 min-w-[160px] overflow-hidden">
+                <div className="absolute top-full mt-2 right-0 max-h-[50dvh] overflow-y-auto overscroll-contain bg-white rounded-2xl shadow-xl border border-gray-100 z-50 min-w-[160px]">
                   {cityOptions.map((city) => (
                     <button
                       key={city.id ?? "all"}

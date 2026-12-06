@@ -78,7 +78,7 @@ function PhotoViewer({ images, initialIndex = 0, onClose }: { images: ViewerImag
               <DialogPrimitive.Close data-testid="button-close-package-viewer" aria-label={en ? "Close" : "إغلاق"} className="absolute z-10 top-3 end-3 h-11 w-11 rounded-full bg-white/90 flex items-center justify-center hover:bg-white">
                 <X className="h-5 w-5 text-gray-800" />
               </DialogPrimitive.Close>
-              {images.length > 1 && <span data-testid="text-package-counter" className="absolute z-10 top-4 start-4 text-sm font-bold text-white tabular-nums [text-shadow:0_1px_3px_black]" dir="ltr">{index + 1} / {images.length}</span>}
+              {images.length > 1 && <span data-testid="text-package-counter" className={cn("absolute z-10 top-4 text-sm font-bold text-white tabular-nums [text-shadow:0_1px_3px_black]", dir === "rtl" ? "right-4" : "left-4")} dir="ltr">{index + 1} / {images.length}</span>}
               <div data-testid="zoom-image-details" className="absolute bottom-0 inset-x-0 max-h-[45%] overflow-y-auto overscroll-contain px-5 py-3 text-white [scrollbar-width:none] [text-shadow:0_1px_3px_black,0_0_4px_black]" dir={dir} {...noTranslate}>
                 <div className="flex items-start justify-between gap-3">
                   <p className="min-w-0 font-black text-2xl sm:text-3xl break-words">{image.alt}</p>

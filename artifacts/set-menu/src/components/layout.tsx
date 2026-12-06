@@ -49,7 +49,7 @@ export function VisitorLayout({ children }: LayoutProps) {
 
       {/* Desktop header */}
       <header className="hidden md:flex sticky top-0 z-50 w-full bg-white border-b border-gray-100 shadow-sm">
-        <div className="container flex h-16 items-center justify-between">
+        <div className="container mx-auto flex h-16 items-center justify-between px-4 lg:px-6">
           <details className="relative group">
             <summary
               className="list-none appearance-none cursor-pointer flex items-center gap-2.5 rounded-xl [&::-webkit-details-marker]:hidden [&::marker]:hidden"

@@ -436,7 +436,7 @@ function MainAccountDashboard({
               <Building2 className="h-8 w-8 text-primary" />
             </div>
             <div>
-              <p className="text-sm text-muted-foreground font-medium mb-0.5">لوحة الإدارة الرئيسية</p>
+              <p className="text-sm text-muted-foreground font-medium mb-0.5" data-no-translate>{language === "en" ? "Establishment Dashboard" : "لوحة تحكم المنشأة"}</p>
               <h1 className="text-2xl font-black leading-tight">
                 {profile?.name ?? <span className="opacity-40">جاري التحميل...</span>}
               </h1>

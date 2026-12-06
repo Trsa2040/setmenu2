@@ -87,6 +87,10 @@ describe("image-only zoom interactions", () => {
     expect(dialog.textContent).not.toContain("Venue must not open");
     expect(dialog.className).toContain("bg-transparent");
     expect(dialog.className).not.toContain("bg-black");
+    const counter = element('[data-testid="text-package-counter"]');
+    expect(counter.className).toContain(language === "ar" ? "right-4" : "left-4");
+    expect(counter.className).not.toContain("start-4");
+    expect(counter.getAttribute("dir")).toBe("ltr");
     expect(element('[data-testid="zoom-image-details"]').textContent).toContain("25 SAR");
     expect(element('[data-testid="zoom-image-details"]').textContent).toContain("وصف كامل داخل الصورة");
     expect(element('[data-testid="zoom-image-details"] p').className).toContain("text-2xl");
