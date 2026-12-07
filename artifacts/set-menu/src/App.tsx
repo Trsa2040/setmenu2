@@ -1,6 +1,8 @@
 import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
 import { lazy, Suspense, type ReactNode } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createQueryClient } from "@/lib/query-client";
+import { NetworkStatus } from "@/components/network-status";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { VisitorLayout, DashboardLayout } from "@/components/layout";
@@ -23,7 +25,7 @@ const RegisterPage = lazy(() => import("@/pages/register"));
 const LoginPage = lazy(() => import("@/pages/login"));
 const VerifyEmailPage = lazy(() => import("@/pages/verify-email"));
 
-const queryClient = new QueryClient();
+const queryClient = createQueryClient();
 
 function PortalLoading() {
   const { t } = useLanguage();
@@ -31,8 +33,13 @@ function PortalLoading() {
 }
 
 function RequireOwner({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth();
+  const { language } = useLanguage();
+  const { user, loading, loadError, refetch } = useAuth();
   if (loading) return null;
+  if (!user && loadError) return <div className="p-6 text-center" role="alert">
+    <p>{language === "en" ? "Could not verify your session. Check your connection and retry." : "تعذر التحقق من الجلسة. تحقق من اتصالك وحاول مجددًا."}</p>
+    <button type="button" className="mt-4 rounded-xl border px-4 py-3" onClick={() => void refetch()}>{language === "en" ? "Retry" : "إعادة المحاولة"}</button>
+  </div>;
   if (!user) return <Redirect to="/vendor/login" />;
   return (
     <>
@@ -171,6 +178,7 @@ function App() {
             <Router />
           </WouterRouter>
           <Toaster />
+          <NetworkStatus />
         </TooltipProvider>
       </QueryClientProvider>
     </LanguageProvider>

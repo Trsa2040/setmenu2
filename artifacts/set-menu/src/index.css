@@ -5,6 +5,16 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Keep dashboard save bars above the connection notice, at either breakpoint. */
+html[data-network-notice] .sticky.bottom-4 {
+  bottom: calc(var(--network-notice-height, 0px) + 96px);
+}
+@media (min-width: 768px) {
+  html[data-network-notice] .sticky.bottom-4 {
+    bottom: calc(var(--network-notice-height, 0px) + 32px);
+  }
+}
+
 /* Text must wrap inside flex/grid cards; tables retain their own horizontal scroll. */
 :where(main, section, article, [role="dialog"]) {
   min-width: 0;

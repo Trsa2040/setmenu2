@@ -1,3 +1,4 @@
+- [Network write safety](network-write-safety.md) — reconnection must not replay writes; an unconfirmed save is not a proven failure, and outages are not logouts.
 - [Admin auth system](admin-auth-system.md) — admin_accounts table, requireAdmin middleware, audit log helper, useGetAdminMe requires queryKey in options.
 - [Set Menu registration flow](set-menu-registration.md) — account-only registration; establishments are added later, commercial register is PDF, and VAT is omitted only from registration.
 - [Vendor branch management](vendor-branch-management.md) — direct settings with mandatory bilingual fields and PDFs; restaurant/cafe component counts and image guidance.

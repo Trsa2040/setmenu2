@@ -3176,6 +3176,13 @@ function MenuEditor({
   const [isDirty, setIsDirty] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
 
+  useEffect(() => {
+    if (!isDirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty]);
+
   const addItem = () => {
     setItems((prev) => [...prev, blankMenuDraft("SAR")]);
     setIsDirty(true);
@@ -3200,6 +3207,7 @@ function MenuEditor({
   };
 
   const handleSave = () => {
+    if (replaceItems.isPending) return;
     const badPrice = (r: MenuItemDraft) => r.price.trim() === "" || !Number.isFinite(Number(r.price)) || Number(r.price) < 0 || Number(r.price) > 99999;
     const invalid = items.map((r, i) => (!r.name.trim() || badPrice(r) ? i : -1)).filter((i) => i >= 0);
     if (invalid.length) {
@@ -3260,7 +3268,7 @@ function MenuEditor({
                 <Badge variant="secondary" className="text-xs font-bold rounded-full"><span dir="ltr" data-no-translate>{filledCount}</span>&nbsp;{language === "en" ? (filledCount === 1 ? "item" : "items") : "صنف"}</Badge>
               )}
             </CardTitle>
-            <Button variant="outline" size="sm" onClick={addItem} data-testid="button-add-menu-item"
+            <Button variant="outline" size="sm" onClick={addItem} disabled={replaceItems.isPending} data-testid="button-add-menu-item"
               className="rounded-xl gap-1.5 text-xs font-bold border-primary/30 text-primary hover:bg-primary/5">
               <Plus className="h-3.5 w-3.5" /> {t("menu.addItem")}
             </Button>
@@ -3268,6 +3276,7 @@ function MenuEditor({
         </CardHeader>
 
         <CardContent className="p-4 md:p-6">
+          <fieldset disabled={replaceItems.isPending} className="min-w-0">
           {items.length === 0 ? (
             <button onClick={addItem}
               className="w-full rounded-2xl border-2 border-dashed border-primary/20 py-14 flex flex-col items-center gap-3 text-muted-foreground hover:bg-primary/5 hover:border-primary/40 transition-all">
@@ -3316,6 +3325,7 @@ function MenuEditor({
               </button>
             </div>
           )}
+          </fieldset>
         </CardContent>
       </Card>
 

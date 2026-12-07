@@ -5291,8 +5291,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 }
 
 export default function AdminDashboard() {
-  const { data: me, isLoading: isMeLoading, isError: isMeError, refetch } = useGetAdminMe({
-    query: { retry: false, queryKey: getGetAdminMeQueryKey() },
+  const { language } = useLanguage();
+  const { data: me, error, isLoading: isMeLoading, isError: isMeError, refetch } = useGetAdminMe({
+    query: { retry: false, networkMode: "always", queryKey: getGetAdminMeQueryKey() },
   });
 
   if (isMeLoading) {
@@ -5303,7 +5304,16 @@ export default function AdminDashboard() {
     );
   }
 
-  if (isMeError || !me) {
+  const status = (error as { status?: number } | null)?.status;
+  const unauthorized = status === 401 || status === 403;
+  if (isMeError && !unauthorized && !me) {
+    return <div role="alert" className="p-6 text-center">
+      <p>{language === "en" ? "Could not verify your session. Check your connection and retry." : "تعذر التحقق من الجلسة. تحقق من اتصالك وحاول مجددًا."}</p>
+      <button type="button" className="mt-4 rounded-xl border px-4 py-3" onClick={() => void refetch()}>{language === "en" ? "Retry" : "إعادة المحاولة"}</button>
+    </div>;
+  }
+  // Keep mounted forms when only a background session refresh failed.
+  if (unauthorized || !me) {
     return <AdminLoginScreen onLoginSuccess={refetch} />;
   }
 

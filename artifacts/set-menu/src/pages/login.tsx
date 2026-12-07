@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,7 +13,7 @@ import { PasswordWhitespaceHint } from "@/components/password-whitespace-hint";
 const inputCls = "w-full h-11 rounded-xl border bg-background px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30";
 
 export default function LoginPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { login, user, loading } = useAuth();
   const [, navigate] = useLocation();
   const { toast } = useToast();
@@ -23,10 +23,9 @@ export default function LoginPage() {
   const [showPass, setShowPass] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  if (!loading && user) {
-    navigate("/vendor");
-    return null;
-  }
+  useEffect(() => {
+    if (!loading && user) navigate("/vendor");
+  }, [loading, user, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,17 +34,22 @@ export default function LoginPage() {
       return;
     }
     setSubmitting(true);
-    const result = await login(email, password);
-    setSubmitting(false);
-    if (result.error) {
-      if (result.code === "EMAIL_NOT_VERIFIED") {
-        navigate(`/vendor/verify-email?email=${encodeURIComponent(email.trim().toLowerCase())}`);
+    try {
+      const result = await login(email, password);
+      if (result.error) {
+        if (result.code === "EMAIL_NOT_VERIFIED") {
+          navigate(`/vendor/verify-email?email=${encodeURIComponent(email.trim().toLowerCase())}`);
+          return;
+        }
+        toast({ title: result.error, variant: "destructive" });
         return;
       }
-      toast({ title: result.error, variant: "destructive" });
-      return;
+      navigate("/vendor");
+    } catch {
+      toast({ title: language === "en" ? "Could not connect to the server" : "تعذر الاتصال بالخادم", description: language === "en" ? "Check your connection before retrying." : "تحقق من الاتصال قبل المحاولة مجددًا.", variant: "destructive" });
+    } finally {
+      setSubmitting(false);
     }
-    navigate("/vendor");
   };
 
   return (

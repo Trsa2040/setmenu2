@@ -33,6 +33,7 @@ const ACTIVE_BRANCH_KEY = "setmenu_active_branch_id";
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
+  loadError: boolean;
   activeBranchId: number | null;
   setActiveBranchId: (id: number) => void;
   clearActiveBranch: () => void;
@@ -47,6 +48,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [activeBranchId, setActiveBranchIdState] = useState<number | null>(() => {
     const saved = localStorage.getItem(ACTIVE_BRANCH_KEY);
     return saved ? parseInt(saved, 10) : null;
@@ -69,6 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const fetchMe = useCallback(async () => {
+    setLoadError(false);
     try {
       const res = await fetch("/api/auth/me", { credentials: "include" });
       if (res.ok) {
@@ -82,13 +85,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           localStorage.removeItem(ACTIVE_BRANCH_KEY);
           setActiveBranchIdState(null);
         }
-      } else {
+      } else if (res.status === 401 || res.status === 403) {
         setUser(null);
         setActiveBranchIdState(null);
         localStorage.removeItem(ACTIVE_BRANCH_KEY);
+      } else {
+        setLoadError(true);
       }
     } catch {
-      setUser(null);
+      // Losing the network is not evidence that the session ended.
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -124,7 +130,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider value={{
-      user, loading, activeBranchId,
+      user, loading, loadError, activeBranchId,
       setActiveBranchId, clearActiveBranch,
       login, logout, refetch: fetchMe, updateBranchSubscription,
     }}>
