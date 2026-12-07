@@ -37,6 +37,7 @@
 - [Owner deletion policy](owner-deletion-policy.md) — confirmed archiving is separate from email-gated review; never require approving an unverified registration to delete it.
 - [Vendor billing policy](vendor-billing-policy.md) — new standard activation is 37.50 SAR/day tax-inclusive; explicit Super Admin free activation, no retroactive repricing.
 - [Advertisement expiration](advertisement-expiration.md) — end days are inclusive in Riyadh; derive expiry on every read and require new dates plus review to renew.
+- [Advertising placements](advertising-placement-policy.md) — map glow has a small badge; top listing has none, with 3 concurrent venues per city/section and separate SAR invoices.
 - [Arabic invoice PDFs](arabic-invoice-pdf.md) — verify shaping visually; avoid forced RTL; guard fixture cleanup before automated printing.
 - [Central admin priorities](admin-dashboard-priorities.md) — operational review comes before finance; preserve secondary capabilities and use Western digits/Gregorian dates.
 - [Vendor support knowledge](vendor-support-knowledge.md) — self-learning means fresh owner-scoped retrieval, not training; preserve free subscriptions and private-document boundaries.

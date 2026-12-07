@@ -1,4 +1,5 @@
 import { subscriptionPlan } from "../lib/usage-billing";
+import { priorityRankSql } from "../lib/ad-placements";
 import { Router, type IRouter } from "express";
 import { and, asc, count, desc, eq, ilike, inArray, isNull, sql, gte } from "drizzle-orm";
 import bcrypt from "bcrypt";
@@ -107,7 +108,7 @@ async function buildRestaurantDetails(restaurants: RestaurantRow[], { includeIna
     db.select({ id: citiesTable.id, nameAr: citiesTable.nameAr, nameEn: citiesTable.nameEn }).from(citiesTable).where(inArray(citiesTable.id, uniqueCityIds)),
     // Active ads for single-restaurant detail view only
     ids.length === 1
-      ? db.select().from(adsTable).where(and(eq(adsTable.restaurantId, ids[0]), eq(adsTable.status, "active"), eq(adsTable.isActive, true), sql`${adsTable.startDate} <= ${todayStr}`, sql`${adsTable.endDate} >= ${todayStr}`)).orderBy(desc(adsTable.createdAt)).limit(20)
+      ? db.select().from(adsTable).where(and(eq(adsTable.placement, "page"), eq(adsTable.restaurantId, ids[0]), eq(adsTable.status, "active"), eq(adsTable.isActive, true), sql`${adsTable.startDate} <= ${todayStr}`, sql`${adsTable.endDate} >= ${todayStr}`)).orderBy(desc(adsTable.createdAt)).limit(20)
       : Promise.resolve([] as (typeof adsTable.$inferSelect)[]),
   ]);
 
@@ -306,7 +307,7 @@ router.get("/restaurants", async (req, res): Promise<void> => {
   const [restaurants, [{ total }]] = await Promise.all([
     db.select({ restaurant: restaurantsTable }).from(restaurantsTable)
       .leftJoin(ownerAccountsTable, eq(restaurantsTable.ownerAccountId, ownerAccountsTable.id))
-      .where(and(...filters)).orderBy(...orderClause).limit(limit).offset(offset)
+      .where(and(...filters)).orderBy(priorityRankSql(businessDate()), ...orderClause).limit(limit).offset(offset)
       .then((rows) => rows.map((r) => r.restaurant)),
     db.select({ total: count() }).from(restaurantsTable)
       .leftJoin(ownerAccountsTable, eq(restaurantsTable.ownerAccountId, ownerAccountsTable.id))

@@ -1,4 +1,7 @@
 import React from "react";
+import { AdPlacementSelect } from "@/components/ad-placement-select";
+import { adPlacementLabel } from "@/lib/ad-placement";
+import { adminDate } from "@/lib/admin-format";
 import { applyConfirmedInboxReads } from "@/lib/admin-inbox-cache";
 import {
   useGetAdminMe,
@@ -1711,6 +1714,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [approvalFocusId, setApprovalFocusId] = useState<number | null>(null);
 
   const [adForm, setAdForm] = useState({
+    placement: "page" as "page" | "map" | "priority",
     restaurantId: "",
     cityId: "",
     kind: "restaurant" as "restaurant" | "cafe",
@@ -1849,6 +1853,12 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [invoiceDialog, setInvoiceDialog] = useState<{ adId: number; restaurantId: number; title: string; amount: string } | null>(null);
   const [previewAdAmount, setPreviewAdAmount] = useState<string>("");
   const [previewAdDiscount, setPreviewAdDiscount] = useState<DiscountDraft>(null);
+  const [previewComplimentary, setPreviewComplimentary] = useState(false);
+  const [previewStartDate, setPreviewStartDate] = useState("");
+  useEffect(() => {
+    setPreviewComplimentary(false);
+    setPreviewStartDate(previewAd?.startDate.slice(0, 10) ?? "");
+  }, [previewAd?.id]);
   const previewDiscount = calculateDiscountDraft(Number(previewAdAmount), me.role === "super_admin" ? previewAdDiscount : null);
   const [showMsgForm, setShowMsgForm] = useState(false);
   const [msgForm, setMsgForm] = useState({ restaurantId: "", subject: "", body: "" });
@@ -2090,6 +2100,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           restaurantId: Number(adForm.restaurantId),
           cityId: Number(adForm.cityId),
           kind: adForm.kind,
+          placement: adForm.placement,
           imageUrl: adForm.imageUrl,
           title: trimmedTitle,
           description: adForm.description,
@@ -2102,8 +2113,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         onSuccess: () => {
           invalidateAll();
           setShowAdForm(false);
-          setAdForm({ restaurantId: "", cityId: "", kind: "restaurant", imageUrl: "", title: "", description: "", startDate: "", endDate: "", price: "" });
-          toast({ title: "تم إنشاء الإعلان", description: "الإعلان نشط الآن" });
+          setAdForm({ placement: "page", restaurantId: "", cityId: "", kind: "restaurant", imageUrl: "", title: "", description: "", startDate: "", endDate: "", price: "" });
+          toast({ title: "تم إنشاء الإعلان", description: "بانتظار الاعتماد وإصدار الفاتورة" });
         },
         onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إنشاء الإعلان، يرجى المحاولة مرة أخرى" }),
       }
@@ -2195,10 +2206,14 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           adId,
           restaurantId,
           amount,
-          currency: platformCurrency,
+          currency: "SAR",
           dueDate: due.toISOString(),
           notes: `فاتورة إعلان: ${title}`,
-          ...(markAsPaid ? { approveAd: true, discount: previewDiscount.discount } : {}),
+          ...(markAsPaid ? {
+            approveAd: true,
+            ...(me.role === "super_admin" ? { startDate: previewStartDate, isComplimentary: previewComplimentary } : {}),
+            ...(!previewComplimentary ? { discount: previewDiscount.discount } : {}),
+          } : {}),
         },
       },
       {
@@ -3588,9 +3603,13 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               <div className="p-6 border-b bg-muted/10">
                 <h3 className="font-black text-base mb-4">بيانات الإعلان الجديد</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <AdPlacementSelect value={adForm.placement} onChange={placement => setAdForm(form => ({ ...form, placement }))} />
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-muted-foreground">المنشأة *</label>
-                    <Select value={adForm.restaurantId} onValueChange={(v) => setAdForm((p) => ({ ...p, restaurantId: v }))}>
+                      <Select value={adForm.restaurantId} onValueChange={(v) => setAdForm((p) => {
+                        const venue = overview?.restaurants.find(restaurant => restaurant.id === Number(v));
+                        return { ...p, restaurantId: v, cityId: venue ? String(venue.cityId) : p.cityId, kind: venue?.kind === "cafe" ? "cafe" : "restaurant" };
+                      })}>
                       <SelectTrigger className="rounded-xl"><SelectValue placeholder="اختر مطعم/كفيه" /></SelectTrigger>
                       <SelectContent>
                         {overview.restaurants.map((r) => (
@@ -3673,7 +3692,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-muted-foreground">{pick(invoiceLanguage, `تكلفة الإعلان (${platformCurrency}) *`, `Advertisement cost (${platformCurrency}) *`)}</label>
+                    <label className="text-xs font-bold text-muted-foreground">{pick(invoiceLanguage, "تكلفة الإعلان (SAR) *", "Advertisement cost (SAR) *")}</label>
                     <input
                       type="text" inputMode="decimal" lang="en"
                       min="1"
@@ -3777,7 +3796,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           {ad.imageUrl && (
                             <button
                               type="button"
-                              onClick={() => { setPreviewAdDiscount(null); setPreviewAd(ad); setPreviewAdAmount(defaultAdPrice || ((ad.currency ?? "USD") === platformCurrency ? String(ad.price) : "")); }}
+                              onClick={() => { setPreviewAdDiscount(null); setPreviewAd(ad); setPreviewAdAmount(defaultAdPrice || ((ad.currency ?? "SAR") === "SAR" ? String(ad.price) : "")); }}
                               className="w-20 rounded-lg overflow-hidden block relative group"
                               style={{ aspectRatio: "406/136" }}
                             >
@@ -3788,7 +3807,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             </button>
                           )}
                         </TableCell>
-                        <TableCell className="font-bold whitespace-nowrap max-w-[150px] truncate">{ad.title}</TableCell>
+                        <TableCell className="font-bold max-w-[190px]"><span className="block truncate">{ad.title}</span><span className="text-xs font-normal text-muted-foreground">{adPlacementLabel(ad.placement, invoiceLanguage === "en")}</span></TableCell>
                         <TableCell className="text-muted-foreground whitespace-nowrap">
                           <button
                             onClick={() => { setAdminDetailId(ad.restaurantId); setTab("restaurants"); }}
@@ -3804,8 +3823,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                          <div>{new Date(ad.startDate).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}</div>
-                          <div>← {new Date(ad.endDate).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}</div>
+                          <div>{adminDate(ad.startDate)}</div>
+                          <div>← {adminDate(ad.endDate)}</div>
                         </TableCell>
                         <TableCell className="font-black text-primary whitespace-nowrap"><bdi dir="ltr" data-no-translate>{usd(ad.price, ad.currency)}</bdi></TableCell>
                         <TableCell>
@@ -3826,7 +3845,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         <TableCell>
                           <div className="flex items-center gap-1.5">
                             <button
-                              onClick={() => { setPreviewAdDiscount(null); setPreviewAd(ad); setPreviewAdAmount(defaultAdPrice || ((ad.currency ?? "USD") === platformCurrency ? String(ad.price) : "")); }}
+                              onClick={() => { setPreviewAdDiscount(null); setPreviewAd(ad); setPreviewAdAmount(defaultAdPrice || ((ad.currency ?? "SAR") === "SAR" ? String(ad.price) : "")); }}
                               className="h-8 w-8 flex items-center justify-center rounded-xl bg-muted text-foreground hover:bg-muted/70 transition-colors border"
                               title="معاينة الإعلان"
                             >
@@ -5061,7 +5080,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 <div className="rounded-xl bg-muted/40 p-3">
                   <div className="text-xs text-muted-foreground">الفترة</div>
                   <div className="font-bold">
-                    {new Date(previewAd.startDate).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")} ← {new Date(previewAd.endDate).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}
+                    {adminDate(previewAd.startDate)} ← {adminDate(previewAd.endDate)}
                   </div>
                 </div>
                 <div className="rounded-xl bg-muted/40 p-3">
@@ -5075,23 +5094,37 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       className="w-full bg-transparent font-black text-primary text-base outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       placeholder="0"
                     />
-                    <span className="text-xs text-muted-foreground shrink-0">{platformCurrency}</span>
+                    <span className="text-xs text-muted-foreground shrink-0">SAR</span>
                   </div>
                 </div>
               </div>
               {me.role === "super_admin" && previewAd.status !== "active" && (
-                <AdApprovalDiscount subtotal={Number(previewAdAmount)} draft={previewAdDiscount} onChange={setPreviewAdDiscount}
-                  language={invoiceLanguage} currency={platformCurrency} disabled={createInvoice.isPending} />
+                <div className="space-y-3">
+                  <label className="block text-sm font-bold">{pick(invoiceLanguage, "تاريخ بداية النشر", "Publication start date")}
+                    <input data-testid="input-ad-approval-start" type="date" lang="en-GB" dir="ltr"
+                      value={previewStartDate} onChange={event => setPreviewStartDate(event.target.value)}
+                      max={previewAd.endDate.slice(0, 10)} disabled={createInvoice.isPending}
+                      className="mt-1 h-10 w-full rounded-xl border bg-background px-3 font-normal" />
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input data-testid="checkbox-ad-complimentary" type="checkbox" checked={previewComplimentary} disabled={createInvoice.isPending}
+                      onChange={event => setPreviewComplimentary(event.target.checked)} />
+                    {pick(invoiceLanguage, "تفعيل مجاني بقرار المشرف العام", "Complimentary activation by Super Admin")}
+                  </label>
+                  {!previewComplimentary && <AdApprovalDiscount subtotal={Number(previewAdAmount)} draft={previewAdDiscount} onChange={setPreviewAdDiscount}
+                    language={invoiceLanguage} currency="SAR" disabled={createInvoice.isPending} />}
+                  {previewComplimentary && <p className="text-sm font-bold" dir="ltr">0.00 SAR</p>}
+                </div>
               )}
               <p data-no-translate className="text-xs text-muted-foreground">{pick(invoiceLanguage,
-                "عند التأكيد يُعتمد الإعلان وتُصدر فاتورة مدفوعة بالمبلغ النهائي بعد الخصم.",
-                "Confirmation approves the ad and issues a paid invoice for the final discounted amount.")}</p>
+                previewComplimentary ? "عند التأكيد يُعتمد الإعلان وتصدر فاتورة بقيمة 0 SAR توثق التفعيل المجاني." : "عند التأكيد يُعتمد الإعلان وتُصدر فاتورة مدفوعة بالمبلغ النهائي بعد الخصم.",
+                previewComplimentary ? "Confirmation schedules the ad with a 0 SAR complimentary invoice." : "Confirmation approves the ad and issues a paid invoice for the final discounted amount.")}</p>
               <div className="flex gap-3 pt-1">
                 <button
                   onClick={() => {
                     handleCreateInvoice(previewAd.id, previewAd.restaurantId, Number(previewAdAmount) || 0, previewAd.title, true);
                   }}
-                  disabled={previewAd.status === "active" || !previewDiscount.valid || updateAd.isPending || createInvoice.isPending}
+                  disabled={previewAd.status === "active" || (!previewComplimentary && !previewDiscount.valid) || updateAd.isPending || createInvoice.isPending}
                   className="flex-1 h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                 >
                   <CheckCircle className="h-4 w-4" /> موافقة وإصدار فاتورة

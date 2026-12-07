@@ -122,6 +122,7 @@ import type {
   OwnerSupportReply,
   OwnerSupportRequest,
   OwnerToAdminMessage,
+  PublicPromotion,
   RateRestaurantRequest,
   RatingResult,
   RecordEventRequest,
@@ -5408,6 +5409,81 @@ export const useDeleteOwnerAd = <
 > => {
   return useMutation(getDeleteOwnerAdMutationOptions(options));
 };
+
+/**
+ * @summary Currently active map and priority placements for publicly visible venues
+ */
+export const getListPublicPromotionsUrl = () => {
+  return `/api/visitor/promotions`;
+};
+
+export const listPublicPromotions = async (
+  options?: RequestInit,
+): Promise<PublicPromotion[]> => {
+  return customFetch<PublicPromotion[]>(getListPublicPromotionsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListPublicPromotionsQueryKey = () => {
+  return [`/api/visitor/promotions`] as const;
+};
+
+export const getListPublicPromotionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listPublicPromotions>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listPublicPromotions>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListPublicPromotionsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listPublicPromotions>>
+  > = ({ signal }) => listPublicPromotions({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listPublicPromotions>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListPublicPromotionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listPublicPromotions>>
+>;
+export type ListPublicPromotionsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Currently active map and priority placements for publicly visible venues
+ */
+
+export function useListPublicPromotions<
+  TData = Awaited<ReturnType<typeof listPublicPromotions>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listPublicPromotions>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListPublicPromotionsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary List published ads within their inclusive Riyadh calendar date range, filtered by city, kind, and restaurant

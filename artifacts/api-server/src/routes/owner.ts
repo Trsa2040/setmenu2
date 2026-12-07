@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { priorityCapacityError } from "../lib/ad-placements";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { adsTable, adInvoicesTable, adminAuditLogTable, agreementsTable, billingSessionsTable, monthlyBillingInvoicesTable, branchMessagesTable, citiesTable, companySettingsTable, db, menuItemsTable, pool, mealPackagesTable, ownerAccountsTable, ownerToAdminMessagesTable, restaurantAnalyticsTable, restaurantAnalyticsDailyTable, restaurantImagesTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
@@ -1817,6 +1818,7 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
         restaurantId: branch.id,
         cityId: branch.cityId,
         kind: branch.kind,
+        placement: body.data.placement ?? "page",
         imageUrl: body.data.imageUrl,
         title: trimTitle,
         titleEn,
@@ -1825,7 +1827,7 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
         startDate: startDay,
         endDate: endDay,
         price: 0,
-        currency: (await subscriptionPlan()).currency,
+        currency: "SAR",
         status: "paused",
       })
       .returning();
@@ -1960,8 +1962,24 @@ router.patch("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<voi
     }
   }
 
-  const [updated] = await db.update(adsTable).set(updates)
-    .where(and(eq(adsTable.id, adId), eq(adsTable.status, ad.status), eq(adsTable.startDate, ad.startDate), eq(adsTable.endDate, ad.endDate))).returning();
+  const result = await db.transaction(async tx => {
+    const [current] = await tx.select().from(adsTable).where(eq(adsTable.id, adId)).for("update");
+    if (!current || current.status !== ad.status || current.startDate !== ad.startDate || current.endDate !== ad.endDate) return { error: "تم تغيير الإعلان. حدّث القائمة وحاول مجدداً." };
+    if (updates.isActive === true) {
+      if ((current.approvedStartDate && current.approvedStartDate !== current.startDate) || (current.approvedEndDate && current.approvedEndDate !== current.endDate)) {
+        return { error: "الفترة الجديدة تتطلب اعتماد الإدارة وفاتورة جديدة" };
+      }
+      const [settled] = await tx.select({ id: adInvoicesTable.id }).from(adInvoicesTable)
+        .where(and(eq(adInvoicesTable.adId, adId), eq(adInvoicesTable.status, "paid"))).limit(1);
+      if (!settled) return { error: "يتطلب الإعلان اعتماد الإدارة وإصدار فاتورته أولاً" };
+      const capacity = await priorityCapacityError(tx, current);
+      if (capacity) return { error: capacity };
+    }
+    const [updated] = await tx.update(adsTable).set(updates).where(eq(adsTable.id, adId)).returning();
+    return { updated };
+  });
+  const updated = result.updated;
+  if (!updated) { res.status(409).json({ error: result.error }); return; }
   if (!updated) { res.status(409).json({ error: "تم تغيير الإعلان. حدّث القائمة وحاول مجدداً." }); return; }
   await logAudit(req, "owner_update_ad", { targetType: "restaurant", targetId: ad.restaurantId, targetName: branch.name, details: `تعديل إعلان #${adId}` })
     .catch((err) => req.log.warn({ err }, "Ad updated; audit failed"));
@@ -2067,6 +2085,7 @@ router.get("/owner/ads", ownerSessionOnly, async (req, res): Promise<void> => {
         restaurantId: adsTable.restaurantId,
         restaurantName: restaurantsTable.name,
         restaurantNameEn: restaurantsTable.nameEn,
+        placement: adsTable.placement,
         title: adsTable.title,
         titleEn: adsTable.titleEn,
         description: adsTable.description,

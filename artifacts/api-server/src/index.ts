@@ -9,6 +9,7 @@ import { ensurePriceCurrencySchema } from "./lib/priceCurrencySchema";
 import { ensureOwnerProfileReviewsSchema } from "./lib/ownerProfileReviews";
 import { ensureBranchSetupSchema } from "./lib/branchSetup";
 import { ensureInvoiceDiscountSchema } from "./lib/invoice-discounts";
+import { ensureAdPlacementsSchema } from "./lib/ad-placements";
 
 const rawPort = process.env["PORT"];
 
@@ -32,6 +33,7 @@ async function startServer(): Promise<void> {
   await ensureSetMenuSeeded();
   await ensureBillingSchema();
   await ensureInvoiceDiscountSchema();
+  await ensureAdPlacementsSchema();
   await runDailySubscriptionMaintenance();
 
   app.listen(port, (err) => {

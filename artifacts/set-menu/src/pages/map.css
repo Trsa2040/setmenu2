@@ -1,0 +1,33 @@
+.sm-map { --sm-o: 28 92% 52%; --sm-ink: 22 30% 12%; --sm-cafe: 24 20% 27%; }
+.sm-map select { width: auto; max-width: 100%; min-width: 0; }
+.sm-map .leaflet-container { font-family: var(--app-font-sans); background: hsl(38 40% 94%); }
+.sm-map .leaflet-control-attribution { font-size: 10px; direction: ltr; background: hsl(40 33% 98% / .85); }
+.sm-map .leaflet-tile-pane { filter: saturate(.72) sepia(.08); }
+
+.sm-pin { position: relative; width: 34px; height: 42px; }
+.sm-pin__body {
+  position: absolute; inset: 0 0 8px 0; display: grid; place-items: center;
+  border-radius: 50% 50% 50% 4px; transform: rotate(-45deg);
+  border: 2px solid hsl(40 33% 98%); box-shadow: 0 3px 8px hsl(var(--sm-ink) / .28);
+  transition: transform .2s ease;
+}
+.sm-pin__body svg { transform: rotate(45deg); width: 15px; height: 15px; color: hsl(40 33% 98%); }
+.sm-pin--restaurant .sm-pin__body { background: hsl(var(--sm-o)); }
+.sm-pin--cafe .sm-pin__body { background: hsl(var(--sm-cafe)); border-radius: 50% 50% 50% 4px; }
+.sm-pin--cafe .sm-pin__body::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; border: 1px dashed hsl(40 33% 98% / .6); }
+.sm-pin--selected .sm-pin__body { transform: rotate(-45deg) scale(1.18); box-shadow: 0 0 0 3px hsl(var(--sm-ink)), 0 4px 10px hsl(var(--sm-ink) / .35); }
+.sm-pin--promo::before {
+  content: ""; position: absolute; left: 50%; top: 40%; width: 40px; height: 40px; margin: -20px 0 0 -20px;
+  border-radius: 50%; background: radial-gradient(circle, hsl(var(--sm-o) / .38), hsl(var(--sm-o) / 0) 70%);
+  pointer-events: none; animation: sm-glow 2.8s ease-in-out infinite;
+}
+.sm-pin__badge {
+  position: absolute; top: -9px; inset-inline-start: 50%; transform: translateX(-50%);
+  max-width: 44px; overflow: hidden; white-space: nowrap; font-size: 8.5px; line-height: 1; font-weight: 800;
+  padding: 2px 4px; border-radius: 4px; background: hsl(var(--sm-ink)); color: hsl(40 33% 98%); pointer-events: none;
+}
+.sm-pin:focus-visible { outline: 3px solid hsl(var(--sm-ink)); outline-offset: 3px; border-radius: 8px; }
+@keyframes sm-glow { 0%,100% { opacity: .55; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { .sm-pin--promo::before { animation: none; } }
+.sm-sheet-enter { animation: sm-up .28s cubic-bezier(.2,.8,.2,1); }
+@keyframes sm-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }

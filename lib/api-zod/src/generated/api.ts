@@ -885,6 +885,7 @@ export const GetRestaurantResponse = zod
       ads: zod
         .array(
           zod.object({
+            placement: zod.enum(["page", "map", "priority"]).optional(),
             currency: zod.string().optional(),
             titleEn: zod
               .string()
@@ -1176,6 +1177,7 @@ export const UpdateRestaurantProfileResponse = zod
       ads: zod
         .array(
           zod.object({
+            placement: zod.enum(["page", "map", "priority"]).optional(),
             currency: zod.string().optional(),
             titleEn: zod
               .string()
@@ -1428,6 +1430,7 @@ export const ReplaceRestaurantGalleryResponse = zod
       ads: zod
         .array(
           zod.object({
+            placement: zod.enum(["page", "map", "priority"]).optional(),
             currency: zod.string().optional(),
             titleEn: zod
               .string()
@@ -1670,6 +1673,7 @@ export const ReplaceMenuGalleryResponse = zod
       ads: zod
         .array(
           zod.object({
+            placement: zod.enum(["page", "map", "priority"]).optional(),
             currency: zod.string().optional(),
             titleEn: zod
               .string()
@@ -2027,6 +2031,7 @@ export const ReplaceMenuItemsResponse = zod
       ads: zod
         .array(
           zod.object({
+            placement: zod.enum(["page", "map", "priority"]).optional(),
             currency: zod.string().optional(),
             titleEn: zod
               .string()
@@ -3224,6 +3229,7 @@ export const listOwnerAdsResponseTitleEnMax = 100;
 export const listOwnerAdsResponseDescriptionEnMax = 300;
 
 export const ListOwnerAdsResponseItem = zod.object({
+  placement: zod.enum(["page", "map", "priority"]).optional(),
   restaurantNameEn: zod.string().nullish(),
   titleEn: zod.string().max(listOwnerAdsResponseTitleEnMax).nullish(),
   descriptionEn: zod
@@ -3273,6 +3279,7 @@ export const listOwnerBranchAdsResponseTitleEnMax = 100;
 export const listOwnerBranchAdsResponseDescriptionEnMax = 300;
 
 export const ListOwnerBranchAdsResponseItem = zod.object({
+  placement: zod.enum(["page", "map", "priority"]).optional(),
   currency: zod.string().optional(),
   titleEn: zod.string().max(listOwnerBranchAdsResponseTitleEnMax).nullish(),
   descriptionEn: zod
@@ -3310,6 +3317,7 @@ export const createOwnerAdBodyDescriptionEnMax = 300;
 export const createOwnerAdBodyTitleMax = 100;
 
 export const CreateOwnerAdBody = zod.object({
+  placement: zod.enum(["page", "map", "priority"]).optional(),
   titleEn: zod.string().max(createOwnerAdBodyTitleEnMax).nullish(),
   descriptionEn: zod.string().max(createOwnerAdBodyDescriptionEnMax).nullish(),
   imageUrl: zod.string(),
@@ -3355,6 +3363,7 @@ export const updateOwnerAdResponseTitleEnMax = 100;
 export const updateOwnerAdResponseDescriptionEnMax = 300;
 
 export const UpdateOwnerAdResponse = zod.object({
+  placement: zod.enum(["page", "map", "priority"]).optional(),
   restaurantNameEn: zod.string().nullish(),
   titleEn: zod.string().max(updateOwnerAdResponseTitleEnMax).nullish(),
   descriptionEn: zod
@@ -3397,6 +3406,21 @@ export const DeleteOwnerAdResponse = zod.object({
 });
 
 /**
+ * @summary Currently active map and priority placements for publicly visible venues
+ */
+export const ListPublicPromotionsResponseItem = zod.object({
+  restaurantId: zod.number(),
+  cityId: zod.number(),
+  kind: zod.enum(["restaurant", "cafe"]),
+  placement: zod.enum(["page", "map", "priority"]),
+  startDate: zod.coerce.date(),
+  endDate: zod.coerce.date(),
+});
+export const ListPublicPromotionsResponse = zod.array(
+  ListPublicPromotionsResponseItem,
+);
+
+/**
  * @summary List published ads within their inclusive Riyadh calendar date range, filtered by city, kind, and restaurant
  */
 export const ListAdsQueryParams = zod.object({
@@ -3412,6 +3436,7 @@ export const listAdsResponseTitleEnMax = 100;
 export const listAdsResponseDescriptionEnMax = 300;
 
 export const ListAdsResponseItem = zod.object({
+  placement: zod.enum(["page", "map", "priority"]).optional(),
   currency: zod.string().optional(),
   titleEn: zod.string().max(listAdsResponseTitleEnMax).nullish(),
   descriptionEn: zod.string().max(listAdsResponseDescriptionEnMax).nullish(),
@@ -3481,6 +3506,7 @@ export const listAdminAdsResponseOneDescriptionEnMax = 300;
 
 export const ListAdminAdsResponseItem = zod
   .object({
+    placement: zod.enum(["page", "map", "priority"]).optional(),
     currency: zod.string().optional(),
     titleEn: zod.string().max(listAdminAdsResponseOneTitleEnMax).nullish(),
     descriptionEn: zod
@@ -3527,6 +3553,7 @@ export const createAdBodyTitleEnMax = 100;
 export const createAdBodyDescriptionEnMax = 300;
 
 export const CreateAdBody = zod.object({
+  placement: zod.enum(["page", "map", "priority"]).optional(),
   titleEn: zod.string().max(createAdBodyTitleEnMax).nullish(),
   descriptionEn: zod.string().max(createAdBodyDescriptionEnMax).nullish(),
   restaurantId: zod.number(),
@@ -3569,6 +3596,7 @@ export const updateAdResponseTitleEnMax = 100;
 export const updateAdResponseDescriptionEnMax = 300;
 
 export const UpdateAdResponse = zod.object({
+  placement: zod.enum(["page", "map", "priority"]).optional(),
   currency: zod.string().optional(),
   titleEn: zod.string().max(updateAdResponseTitleEnMax).nullish(),
   descriptionEn: zod.string().max(updateAdResponseDescriptionEnMax).nullish(),
@@ -3633,6 +3661,8 @@ export const ListAdInvoicesQueryParams = zod.object({
 });
 
 export const ListAdInvoicesResponseItem = zod.object({
+  placement: zod.enum(["page", "map", "priority"]).optional(),
+  isComplimentary: zod.boolean().optional(),
   currency: zod.string().optional(),
   id: zod.number(),
   adId: zod.number(),
@@ -3668,10 +3698,18 @@ export const ListAdInvoicesResponse = zod.array(ListAdInvoicesResponseItem);
 /**
  * @summary Create an ad invoice
  */
+export const createAdInvoiceBodyIsComplimentaryDefault = false;
 export const createAdInvoiceBodyCurrencyRegExp = new RegExp("^[A-Z]{3}$");
 export const createAdInvoiceBodyDiscountValueMin = 0;
 
 export const CreateAdInvoiceBody = zod.object({
+  isComplimentary: zod
+    .boolean()
+    .default(createAdInvoiceBodyIsComplimentaryDefault),
+  startDate: zod.coerce
+    .date()
+    .optional()
+    .describe("Super Admin scheduling override before approval"),
   currency: zod
     .string()
     .regex(createAdInvoiceBodyCurrencyRegExp)
@@ -3799,6 +3837,8 @@ export const UpdateAdInvoiceBody = zod.object({
 });
 
 export const UpdateAdInvoiceResponse = zod.object({
+  placement: zod.enum(["page", "map", "priority"]).optional(),
+  isComplimentary: zod.boolean().optional(),
   currency: zod.string().optional(),
   id: zod.number(),
   adId: zod.number(),
@@ -5153,6 +5193,7 @@ export const AdminUpdateRestaurantProfileResponse = zod.object({
   ads: zod
     .array(
       zod.object({
+        placement: zod.enum(["page", "map", "priority"]).optional(),
         currency: zod.string().optional(),
         titleEn: zod
           .string()
@@ -5486,6 +5527,7 @@ export const GetAdminRestaurantFullResponse = zod.object({
   ads: zod
     .array(
       zod.object({
+        placement: zod.enum(["page", "map", "priority"]).optional(),
         currency: zod.string().optional(),
         titleEn: zod
           .string()
@@ -5943,6 +5985,7 @@ export const UpdateRestaurantApprovalResponse = zod
       ads: zod
         .array(
           zod.object({
+            placement: zod.enum(["page", "map", "priority"]).optional(),
             currency: zod.string().optional(),
             titleEn: zod
               .string()

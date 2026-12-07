@@ -6,10 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AdInvoiceStatus } from "./adInvoiceStatus";
+import type { AdPlacement } from "./adPlacement";
 import type { AdStatus } from "./adStatus";
 import type { RestaurantKind } from "./restaurantKind";
 
 export interface OwnerAdItem {
+  placement?: AdPlacement;
   /** @nullable */
   restaurantNameEn?: string | null;
   /** @maxLength 100 */

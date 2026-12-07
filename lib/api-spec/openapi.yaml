@@ -1328,6 +1328,18 @@ paths:
           description: Ad not found or not owned
         "409":
           description: Ad is currently running or has ended
+  /visitor/promotions:
+    get:
+      operationId: listPublicPromotions
+      summary: Currently active map and priority placements for publicly visible venues
+      responses:
+        "200":
+          description: Active promotions, using inclusive Riyadh calendar dates
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PublicPromotion" }
   /ads:
     get:
       operationId: listAds
@@ -3792,6 +3804,7 @@ components:
     OwnerAdItem:
       type: object
       properties:
+        placement: { $ref: "#/components/schemas/AdPlacement" }
         restaurantNameEn: { type: [string, "null"] }
         titleEn: { type: string, nullable: true, maxLength: 100 }
         descriptionEn: { type: string, nullable: true, maxLength: 300 }
@@ -3871,9 +3884,23 @@ components:
         isActive:
           type: boolean
       required: [id, restaurantId, mealType, title, imageUrl, price, shortDescription, isActive]
+    AdPlacement:
+      type: string
+      enum: [page, map, priority]
+    PublicPromotion:
+      type: object
+      required: [restaurantId, cityId, kind, placement, startDate, endDate]
+      properties:
+        restaurantId: { type: integer }
+        cityId: { type: integer }
+        kind: { $ref: "#/components/schemas/RestaurantKind" }
+        placement: { $ref: "#/components/schemas/AdPlacement" }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
     Ad:
       type: object
       properties:
+        placement: { $ref: "#/components/schemas/AdPlacement" }
         currency: { type: string }
         titleEn: { type: string, nullable: true, maxLength: 100 }
         descriptionEn: { type: string, nullable: true, maxLength: 300 }
@@ -3936,6 +3963,7 @@ components:
     CreateAdRequest:
       type: object
       properties:
+        placement: { $ref: "#/components/schemas/AdPlacement" }
         titleEn: { type: string, nullable: true, maxLength: 100 }
         descriptionEn: { type: string, nullable: true, maxLength: 300 }
         restaurantId:
@@ -3962,6 +3990,7 @@ components:
     CreateOwnerAdRequest:
       type: object
       properties:
+        placement: { $ref: "#/components/schemas/AdPlacement" }
         titleEn: { type: string, nullable: true, maxLength: 100 }
         descriptionEn: { type: string, nullable: true, maxLength: 300 }
         imageUrl:
@@ -4027,6 +4056,8 @@ components:
     AdInvoiceWithDetails:
       type: object
       properties:
+        placement: { $ref: "#/components/schemas/AdPlacement" }
+        isComplimentary: { type: boolean }
         currency: { type: string }
         id:
           type: integer
@@ -4071,6 +4102,8 @@ components:
     CreateAdInvoiceRequest:
       type: object
       properties:
+        isComplimentary: { type: boolean, default: false }
+        startDate: { type: string, format: date, description: Super Admin scheduling override before approval }
         currency: { type: string, pattern: '^[A-Z]{3}$', description: Currency of the new invoice quote; defaults to the configured platform currency. }
         approveAd:
           type: boolean

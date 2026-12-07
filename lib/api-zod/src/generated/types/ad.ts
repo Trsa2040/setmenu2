@@ -5,10 +5,12 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AdPlacement } from "./adPlacement";
 import type { AdStatus } from "./adStatus";
 import type { RestaurantKind } from "./restaurantKind";
 
 export interface Ad {
+  placement?: AdPlacement;
   currency?: string;
   /** @maxLength 100 */
   titleEn?: string | null;

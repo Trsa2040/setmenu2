@@ -1,6 +1,8 @@
 import { useListCities, useListRestaurants, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
 import { useVisitorCountryFilter } from "@/hooks/use-visitor-country-filter";
 import { useCurrentVisitorAds } from "@/hooks/use-current-visitor-ads";
+import { useActivePromotions } from "@/hooks/use-active-promotions";
+import { prioritizeVenues } from "@/lib/ad-placement";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
 import { Heart, Star, Check, Navigation, X, Search, ChevronLeft, ChevronUp } from "lucide-react";
@@ -72,6 +74,8 @@ export default function Home() {
   const hasMore = (pageData?.length ?? 0) === PAGE_SIZE;
   const restaurants = allRestaurants;
   const ads = useCurrentVisitorAds({ cityId, kind: "restaurant" });
+  const { data: promotions } = useActivePromotions();
+  const priorityIds = useMemo(() => new Set(promotions.filter(p => p.placement === "priority").map(p => p.restaurantId)), [promotions]);
   const { toggleFavorite, isFavorite } = useFavorites();
   const { coords, request: requestLocation } = useGeolocation();
 
@@ -85,12 +89,13 @@ export default function Home() {
         : Infinity;
       return { ...r, _distance: d };
     });
-    if (sortBy === "nearest") return [...withDistance].sort((a, b) => a._distance - b._distance);
-    if (sortBy === "rating") return [...withDistance].sort((a, b) => parseFloat(b.rating) - parseFloat(a.rating) || b.ratingCount - a.ratingCount);
+    if (sortBy === "nearest") return prioritizeVenues([...withDistance].sort((a, b) => a._distance - b._distance), priorityIds);
+    if (sortBy === "rating") return prioritizeVenues([...withDistance].sort((a, b) => parseFloat(b.rating) - parseFloat(a.rating) || b.ratingCount - a.ratingCount), priorityIds);
     // default: by nearest if coords available, else server order
-    if (coords) return [...withDistance].sort((a, b) => a._distance - b._distance);
-    return withDistance;
-  }, [coords, restaurants, sortBy]);
+    if (coords) return prioritizeVenues([...withDistance].sort((a, b) => a._distance - b._distance), priorityIds);
+    const naturalOrder = [...withDistance].sort((a, b) => b.ratingCount - a.ratingCount || parseFloat(b.rating) - parseFloat(a.rating) || a.name.localeCompare(b.name) || a.id - b.id);
+    return prioritizeVenues(naturalOrder, priorityIds);
+  }, [coords, restaurants, sortBy, priorityIds]);
 
   const selectedCity = cities?.find((c) => c.id === cityId);
   const selectedCountry = visibleCountries.find((country) => country.id === countryId);
@@ -370,7 +375,7 @@ export default function Home() {
 
               return (
                 <div key={restaurant.id} data-testid={`card-venue-${restaurant.id}`} className="block group">
-                  <div className="bg-white rounded-[1.5rem] overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300">
+                  <div data-priority-placement={priorityIds.has(restaurant.id) || undefined} className={cn("bg-white rounded-[1.5rem] overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300", priorityIds.has(restaurant.id) && "ring-1 ring-primary/35 shadow-primary/10")}>
 
                     {/* ── HEADER: Logo + Name + Description (merged) ── */}
                     <div className="flex items-start justify-between px-4 pt-4 pb-3 gap-3">

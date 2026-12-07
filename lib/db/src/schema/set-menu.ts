@@ -169,6 +169,9 @@ export const restaurantAnalyticsTable = pgTable("set_menu_restaurant_analytics",
 });
 
 export const adsTable = pgTable("set_menu_ads", {
+  placement: text("placement").notNull().default("page"),
+  approvedStartDate: date("approved_start_date"),
+  approvedEndDate: date("approved_end_date"),
   currency: text("currency").notNull().default("SAR"),
   id: serial("id").primaryKey(),
   restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
@@ -201,6 +204,8 @@ export type StoredInvoiceDiscount = {
 };
 
 export const adInvoicesTable = pgTable("set_menu_ad_invoices", {
+  placement: text("placement").notNull().default("page"),
+  isComplimentary: boolean("is_complimentary").notNull().default(false),
   currency: text("currency").notNull().default("SAR"),
   id: serial("id").primaryKey(),
   adId: integer("ad_id").notNull().references(() => adsTable.id),

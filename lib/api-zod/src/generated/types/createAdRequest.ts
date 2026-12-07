@@ -5,9 +5,11 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AdPlacement } from "./adPlacement";
 import type { RestaurantKind } from "./restaurantKind";
 
 export interface CreateAdRequest {
+  placement?: AdPlacement;
   /** @maxLength 100 */
   titleEn?: string | null;
   /** @maxLength 300 */

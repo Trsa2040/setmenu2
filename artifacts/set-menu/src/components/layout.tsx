@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Heart, UtensilsCrossed, Coffee, LifeBuoy, LayoutDashboard, Building2, ChevronDown, Home } from "lucide-react";
+import { Heart, UtensilsCrossed, Coffee, LifeBuoy, LayoutDashboard, Building2, ChevronDown, Home, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFavorites } from "@/hooks/use-favorites";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
@@ -18,7 +18,7 @@ export function VisitorLayout({ children }: LayoutProps) {
   const { favorites } = useFavorites();
   const { direction, t } = useLanguage();
   const favCount = favorites.length;
-  const showVisitorPreferences = ["/", "/cafes", "/favorites", "/contact"].includes(location);
+  const showVisitorPreferences = ["/", "/cafes", "/favorites", "/contact", "/map"].includes(location);
 
   const navItems = [
     { href: "/", icon: UtensilsCrossed, label: t("مطاعم") },
@@ -112,6 +112,10 @@ export function VisitorLayout({ children }: LayoutProps) {
       <main className="flex-1 w-full max-w-7xl mx-auto pb-24 md:pb-8 md:p-8">
         {children}
       </main>
+      {showVisitorPreferences && location !== "/map" && <Link href="/map" data-testid="link-visitor-map"
+        className="fixed bottom-24 start-4 z-30 flex h-11 items-center gap-2 rounded-full border border-primary/25 bg-white px-4 text-sm font-bold text-primary shadow-md hover:bg-primary/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary md:bottom-6">
+        <MapPin className="h-4 w-4" aria-hidden="true" />{direction === "rtl" ? "الخريطة" : "Map"}
+      </Link>}
 
       {/* Mobile bottom nav */}
       <nav data-testid="visitor-mobile-nav" aria-label={t("التنقل الرئيسي")} className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-100 shadow-[0_-4px_20px_rgba(0,0,0,0.07)]">

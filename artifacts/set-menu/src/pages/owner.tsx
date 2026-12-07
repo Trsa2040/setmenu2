@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect } from "react";
+import { AdPlacementSelect } from "@/components/ad-placement-select";
+import { adPlacementLabel } from "@/lib/ad-placement";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 import { useLocation } from "wouter";
 import {
@@ -1018,6 +1020,7 @@ function MainAccountDashboard({
                             <bdi {...noTranslate} className="text-xs text-muted-foreground truncate">{venue}</bdi>
                           </div>
                           <p className="font-bold text-sm truncate"><bdi {...noTranslate}>{title}</bdi></p>
+                          <p className="text-xs text-muted-foreground">{adPlacementLabel(ad.placement, en)}</p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <span dir="ltr" data-no-translate className="text-[10px] text-muted-foreground whitespace-nowrap tabular-nums">
@@ -1245,11 +1248,13 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
     endDate: "",
   });
   const [imageUrl, setImageUrl] = useState("");
+  const [placement, setPlacement] = useState<"page" | "map" | "priority">("page");
   const createAd = useCreateOwnerAd();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const resetForm = () => {
+    setPlacement("page");
     setForm({ title: "", titleEn: "", description: "", descriptionEn: "", startDate: "", endDate: "" });
     setImageUrl("");
   };
@@ -1284,6 +1289,7 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
       {
         branchId,
         data: {
+          placement,
           imageUrl,
           title: trimmedTitle,
           titleEn: form.titleEn.trim() || null,
@@ -1326,6 +1332,7 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
           <DialogDescription>سيتم مراجعة الإعلان من قبل الإدارة قبل ظهوره للزوار</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
+          <div className="sm:col-span-2"><AdPlacementSelect value={placement} onChange={setPlacement} /></div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label className="font-bold text-sm">صورة الإعلان <span className="text-destructive">*</span></Label>
             <ImageUploadButton

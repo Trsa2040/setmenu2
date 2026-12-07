@@ -8,6 +8,9 @@
 import type { CreateAdInvoiceRequestDiscount } from "./createAdInvoiceRequestDiscount";
 
 export interface CreateAdInvoiceRequest {
+  isComplimentary?: boolean;
+  /** Super Admin scheduling override before approval */
+  startDate?: Date;
   /**
    * Currency of the new invoice quote; defaults to the configured platform currency.
    * @pattern ^[A-Z]{3}$

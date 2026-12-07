@@ -4,6 +4,7 @@ import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { adInvoicesTable, adsTable, branchMessagesTable, citiesTable, db, monthlyBillingInvoicesTable, ownerAccountsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import { firstOfNextMonth } from "../lib/billingCron";
 import { businessDate } from "../lib/billing-calendar";
+import { priorityCapacityError } from "../lib/ad-placements";
 import { publicationStartedSql } from "../lib/venue-publication";
 import { subscriptionPlan } from "../lib/usage-billing";
 import { validatePriceCurrency } from "../lib/priceCurrency";
@@ -33,6 +34,30 @@ import {
 
 const router: IRouter = Router();
 
+router.get("/visitor/promotions", async (req, res): Promise<void> => {
+  const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("visitor_promotions", ip), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const today = businessDate();
+  const rows = await db.select({
+    restaurantId: adsTable.restaurantId, cityId: adsTable.cityId, kind: adsTable.kind,
+    placement: adsTable.placement, startDate: adsTable.startDate, endDate: adsTable.endDate,
+  }).from(adsTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, adsTable.restaurantId))
+    .innerJoin(citiesTable, eq(citiesTable.id, restaurantsTable.cityId))
+    .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
+    .where(and(
+      sql`${adsTable.placement} IN ('map', 'priority')`, eq(adsTable.status, "active"), eq(adsTable.isActive, true),
+      lte(adsTable.startDate, today), gte(adsTable.endDate, today),
+      eq(adsTable.cityId, restaurantsTable.cityId), eq(adsTable.kind, restaurantsTable.kind),
+      eq(restaurantsTable.approvalStatus, "approved"), eq(restaurantsTable.subscriptionStatus, "active"),
+      gte(restaurantsTable.subscriptionEndsAt, today),
+      isNull(restaurantsTable.deletedAt), eq(citiesTable.isActive, true), publicationStartedSql(),
+      sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.isActive} = true)`,
+    ));
+  res.setHeader("Cache-Control", "no-store");
+  res.json(rows);
+});
+
 router.get("/ads", async (req, res): Promise<void> => {
   const pubAdsRlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   if (!allowRequest(ipKey("public_ads_list", pubAdsRlIp), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
@@ -49,6 +74,7 @@ router.get("/ads", async (req, res): Promise<void> => {
 
   const today = businessDate();
   const conditions = [eq(adsTable.status, "active"), eq(adsTable.isActive, true), lte(adsTable.startDate, today), gte(adsTable.endDate, today)];
+  conditions.push(eq(adsTable.placement, "page"));
   conditions.push(sql`EXISTS (SELECT 1 FROM ${restaurantsTable}
     WHERE ${restaurantsTable.id} = ${adsTable.restaurantId}
     AND ${restaurantsTable.approvalStatus} = 'approved'
@@ -131,6 +157,7 @@ router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {
     db
       .select({
         id: adsTable.id,
+        placement: adsTable.placement,
         restaurantId: adsTable.restaurantId,
         cityId: adsTable.cityId,
         kind: adsTable.kind,
@@ -224,11 +251,14 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
   // Validate that the target restaurant exists, is not deleted, and is approved
   if (body.data.restaurantId) {
     const [targetRestaurant] = await db
-      .select({ id: restaurantsTable.id, approvalStatus: restaurantsTable.approvalStatus })
+      .select({ id: restaurantsTable.id, approvalStatus: restaurantsTable.approvalStatus, cityId: restaurantsTable.cityId, kind: restaurantsTable.kind })
       .from(restaurantsTable)
       .where(and(eq(restaurantsTable.id, body.data.restaurantId), isNull(restaurantsTable.deletedAt)))
       .limit(1);
     if (!targetRestaurant) { res.status(404).json({ error: "المنشأة المختارة غير موجودة أو محذوفة" }); return; }
+    if (targetRestaurant.cityId !== body.data.cityId || targetRestaurant.kind !== body.data.kind) {
+      res.status(400).json({ error: "مدينة الإعلان وقسمه يجب أن يطابقا بيانات المنشأة" }); return;
+    }
     if (targetRestaurant.approvalStatus !== "approved") { res.status(409).json({ error: "لا يمكن إنشاء إعلان لمنشأة غير معتمدة" }); return; }
   }
   // Validate cityId if provided
@@ -243,6 +273,7 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
       restaurantId: body.data.restaurantId,
       cityId: body.data.cityId,
       kind: body.data.kind,
+      placement: body.data.placement ?? "page",
       imageUrl: body.data.imageUrl,
       title: trimTitle,
       titleEn: body.data.titleEn?.trim() || null,
@@ -251,10 +282,10 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
       startDate: body.data.startDate.toISOString(),
       endDate: body.data.endDate.toISOString(),
       price: body.data.price,
-      currency: (await subscriptionPlan()).currency,
-      status: "active",
-      // Compute isActive from dates: only active today (not future-dated)
-      isActive: body.data.startDate.toISOString().slice(0, 10) <= today && body.data.endDate.toISOString().slice(0, 10) >= today,
+      currency: "SAR",
+      // New advertisements require explicit approval and billing, never implicit free publication.
+      status: "paused",
+      isActive: false,
     })
     .returning();
 
@@ -279,7 +310,7 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
   }
 
   // Compare against the stored range when an approval or edit omits dates.
-  const [existing] = await db.select({ id: adsTable.id, status: adsTable.status, startDate: adsTable.startDate, endDate: adsTable.endDate }).from(adsTable).where(eq(adsTable.id, params.data.adId)).limit(1);
+  const [existing] = await db.select().from(adsTable).where(eq(adsTable.id, params.data.adId)).limit(1);
   if (!existing) { res.status(404).json({ error: "الإعلان غير موجود" }); return; }
 
   // Prevent any update to an already-ended ad (treat as immutable)
@@ -325,19 +356,34 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
     updates.price = body.data.price;
   }
   if (body.data.status !== undefined) {
-    if (body.data.status === "active" && effectiveStart > today) {
-      res.status(409).json({ error: "لا يمكن تفعيل إعلان قبل تاريخ بدايته." }); return;
-    }
     updates.status = body.data.status;
   }
   if (body.data.isActive !== undefined) updates.isActive = body.data.isActive;
 
   // Recompute the public flag on schedule or status changes unless explicitly supplied.
   if (body.data.isActive === undefined && (dateChanged || body.data.status !== undefined)) {
-    updates.isActive = (body.data.status ?? existing.status) === "active" && effectiveStart <= today && effectiveEnd >= today;
+    updates.isActive = (body.data.status ?? existing.status) === "active" && effectiveEnd >= today;
   }
 
-  const [ad] = await db.update(adsTable).set(updates).where(eq(adsTable.id, params.data.adId)).returning();
+  const outcome = await db.transaction(async tx => {
+    const [current] = await tx.select().from(adsTable).where(eq(adsTable.id, existing.id)).for("update");
+    if (!current || current.updatedAt.getTime() !== existing.updatedAt.getTime()) return { error: "تغير الإعلان، حدّث القائمة وحاول مجدداً" };
+    const publishing = (body.data.status ?? current.status) === "active" && (updates.isActive ?? current.isActive);
+    if (publishing) {
+      if ((current.approvedStartDate && current.approvedStartDate !== effectiveStart) || (current.approvedEndDate && current.approvedEndDate !== effectiveEnd)) {
+        return { error: "تغيير فترة الإعلان يتطلب اعتماداً وفاتورة جديدة؛ الفاتورة القديمة تخص فترتها الأصلية" };
+      }
+      const [settled] = await tx.select({ id: adInvoicesTable.id }).from(adInvoicesTable)
+        .where(and(eq(adInvoicesTable.adId, current.id), eq(adInvoicesTable.status, "paid"))).limit(1);
+      if (!settled) return { error: "اعتمد الإعلان من إجراء إصدار الفاتورة أو التفعيل المجاني أولاً" };
+      const capacity = await priorityCapacityError(tx, { ...current, startDate: effectiveStart, endDate: effectiveEnd });
+      if (capacity) return { error: capacity };
+    }
+    const [ad] = await tx.update(adsTable).set(updates).where(eq(adsTable.id, current.id)).returning();
+    return { ad };
+  });
+  if (!outcome.ad) { res.status(409).json({ error: outcome.error }); return; }
+  const ad = outcome.ad;
 
   // Always log the update, noting which fields were changed
   const changedFields = Object.keys(updates).join(", ");
@@ -476,6 +522,8 @@ router.get("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"])
     db
       .select({
         id: adInvoicesTable.id,
+        placement: adInvoicesTable.placement,
+        isComplimentary: adInvoicesTable.isComplimentary,
         adId: adInvoicesTable.adId,
         restaurantId: adInvoicesTable.restaurantId,
         amount: effectiveInvoiceAmount(adInvoicesTable),
@@ -532,7 +580,13 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
     res.status(400).json({ error: body.error.message });
     return;
   }
-  if (!Number.isFinite(body.data.amount) || body.data.amount <= 0 || body.data.amount > 1000000) {
+  if ((body.data.isComplimentary || body.data.startDate !== undefined) && req.session.adminRole !== "super_admin") {
+    res.status(403).json({ error: "التفعيل المجاني وتحديد تاريخ الاعتماد متاحان للمشرف العام فقط" }); return;
+  }
+  if (body.data.isComplimentary && (!body.data.approveAd || body.data.discount)) {
+    res.status(400).json({ error: "التفعيل المجاني إجراء اعتماد مستقل ولا يُجمع مع خصم آخر" }); return;
+  }
+  if (!Number.isFinite(body.data.amount) || body.data.amount < 0 || (!body.data.isComplimentary && body.data.amount === 0) || body.data.amount > 1000000) {
     res.status(400).json({ error: "المبلغ يجب أن يكون أكبر من صفر ولا يتجاوز مليون ريال" }); return;
   }
   if (body.data.notes && body.data.notes.length > 500) {
@@ -542,7 +596,10 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
     res.status(403).json({ error: "الخصم متاح للإدارة العليا فقط" }); return;
   }
   const discount = body.data.discount ? calculateInvoiceDiscount(body.data.amount, body.data.discount) : null;
-  const currency = body.data.currency ?? (await subscriptionPlan()).currency;
+  const currency = "SAR";
+  if (body.data.currency && body.data.currency !== currency) {
+    res.status(400).json({ error: "تصدر فواتير الإعلانات الجديدة بالريال السعودي SAR" }); return;
+  }
   const currencyError = await validatePriceCurrency(currency);
   if (currencyError) { res.status(400).json({ error: currencyError }); return; }
   if (body.data.discount && !discount) {
@@ -575,7 +632,7 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
     res.status(400).json({ error: "الإعلان لا ينتمي لهذا المطعم" }); return;
   }
 
-  // Prevent duplicate pending ad invoices: same ad OR same restaurant+dueDate (upcoming billing period)
+  // Different placements must have independent invoices, even in the same billing period.
   // firstOfNextMonth() returns a string like "YYYY-MM-DD"
   const nextDueDateStr: string = firstOfNextMonth();
   const [existingAdPending] = await db
@@ -583,6 +640,7 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
     .from(adInvoicesTable)
     .where(and(
       eq(adInvoicesTable.restaurantId, body.data.restaurantId),
+      eq(adInvoicesTable.adId, body.data.adId),
       eq(adInvoicesTable.status, "pending"),
       sql`DATE(${adInvoicesTable.dueDate}) = ${nextDueDateStr}`,
     ))
@@ -598,17 +656,28 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
 
   const result = await db.transaction(async tx => {
     // Serialize issuance per venue, and lock the ad before approving it.
-    const [venue] = await tx.select({ name: restaurantsTable.name, approvalStatus: restaurantsTable.approvalStatus, deletedAt: restaurantsTable.deletedAt })
+    const [venue] = await tx.select({ name: restaurantsTable.name, approvalStatus: restaurantsTable.approvalStatus, deletedAt: restaurantsTable.deletedAt, latitude: restaurantsTable.latitude, longitude: restaurantsTable.longitude, cityId: restaurantsTable.cityId, kind: restaurantsTable.kind })
       .from(restaurantsTable).where(eq(restaurantsTable.id, body.data.restaurantId)).for("update");
     if (!venue || venue.deletedAt || venue.approvalStatus !== "approved") return { error: "المنشأة غير معتمدة", status: 409 as const };
     const [currentAd] = await tx.select().from(adsTable).where(eq(adsTable.id, body.data.adId)).for("update");
     if (!currentAd || currentAd.restaurantId !== body.data.restaurantId) return { error: "الإعلان غير موجود لهذه المنشأة", status: 404 as const };
     const today = businessDate();
-    if (body.data.approveAd && (currentAd.status === "active" || currentAd.status === "ended" || currentAd.startDate > today || currentAd.endDate < today || currentAd.endDate < currentAd.startDate)) {
+    const startDate = body.data.startDate?.toISOString().slice(0, 10) ?? currentAd.startDate;
+    if (body.data.startDate && startDate < today) return { error: "تاريخ البدء يجب أن يكون اليوم أو لاحقاً", status: 400 as const };
+    if (body.data.approveAd && (currentAd.status === "active" || currentAd.status === "ended" || currentAd.endDate < today || currentAd.endDate < startDate)) {
       return { error: "لا يمكن اعتماد إعلان نشط بالفعل أو خارج فترة صلاحيته", status: 409 as const };
+    }
+    if (body.data.approveAd && currentAd.placement === "map" &&
+      (venue.latitude == null || venue.longitude == null || !Number.isFinite(Number(venue.latitude)) || !Number.isFinite(Number(venue.longitude)) || Math.abs(Number(venue.latitude)) > 90 || Math.abs(Number(venue.longitude)) > 180)) {
+      return { error: "أضف إحداثيات صحيحة للمنشأة قبل اعتماد إعلان الخريطة", status: 409 as const };
+    }
+    if (body.data.approveAd) {
+      const capacity = await priorityCapacityError(tx, { ...currentAd, cityId: venue.cityId, kind: venue.kind, startDate });
+      if (capacity) return { error: capacity, status: 409 as const };
     }
     const [duplicate] = await tx.select({ id: adInvoicesTable.id }).from(adInvoicesTable).where(and(
       eq(adInvoicesTable.restaurantId, body.data.restaurantId), eq(adInvoicesTable.status, "pending"),
+      eq(adInvoicesTable.adId, body.data.adId),
       sql`DATE(${adInvoicesTable.dueDate}) = ${nextDueDateStr}`,
     )).limit(1);
     if (duplicate) return { error: "توجد فاتورة إعلان معلقة لهذه الفترة", status: 409 as const };
@@ -617,17 +686,21 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
     .values({
       adId: body.data.adId,
       restaurantId: body.data.restaurantId,
-      amount: body.data.amount,
+      amount: body.data.isComplimentary ? 0 : body.data.amount,
       currency,
       discount,
+      placement: currentAd.placement,
+      isComplimentary: body.data.isComplimentary,
       dueDate: firstOfNextMonth(),
-      notes: body.data.notes ?? "",
+      notes: [body.data.notes, `نوع الإعلان: ${currentAd.placement === "map" ? "إعلان الخريطة" : currentAd.placement === "priority" ? "إعلان الظهور الأول" : "إعلان الصفحة"}`,
+        `${startDate} → ${currentAd.endDate}`, ...(body.data.isComplimentary ? ["تفعيل مجاني معتمد من المشرف العام"] : [])].filter(Boolean).join("\n"),
       status: adInvStatus,
-      ...(adInvPaidAt ? { paidAt: adInvPaidAt } : {}),
+      ...(!body.data.isComplimentary && adInvPaidAt ? { paidAt: adInvPaidAt } : {}),
     })
     .returning();
     if (body.data.approveAd) {
-      await tx.update(adsTable).set({ status: "active", isActive: true }).where(eq(adsTable.id, currentAd.id));
+      await tx.update(adsTable).set({ status: "active", isActive: true, startDate, approvedStartDate: startDate, approvedEndDate: currentAd.endDate,
+        cityId: venue.cityId, kind: venue.kind, currency: "SAR", price: body.data.isComplimentary ? 0 : body.data.amount }).where(eq(adsTable.id, currentAd.id));
       await logAudit(req, "update_ad", { targetType: "ad", targetId: currentAd.id, targetName: currentAd.title, details: "اعتماد الإعلان وإصدار فاتورته في عملية واحدة" }, tx);
     }
     const amount = invoiceAmount(invoice);
@@ -646,6 +719,8 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
   const [row] = await db
     .select({
       id: adInvoicesTable.id,
+      placement: adInvoicesTable.placement,
+      isComplimentary: adInvoicesTable.isComplimentary,
       adId: adInvoicesTable.adId,
       restaurantId: adInvoicesTable.restaurantId,
       amount: adInvoicesTable.amount,

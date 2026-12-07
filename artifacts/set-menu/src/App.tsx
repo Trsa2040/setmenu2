@@ -24,6 +24,7 @@ const AdminDashboard = lazy(() => import("@/pages/admin"));
 const RegisterPage = lazy(() => import("@/pages/register"));
 const LoginPage = lazy(() => import("@/pages/login"));
 const VerifyEmailPage = lazy(() => import("@/pages/verify-email"));
+const MapPage = lazy(() => import("@/pages/map"));
 
 const queryClient = createQueryClient();
 
@@ -146,6 +147,11 @@ function VisitorApp() {
             <Route path="/restaurant/:id" component={RestaurantDetail} />
             <Route path="/favorites" component={Favorites} />
             <Route path="/contact" component={Contact} />
+            <Route path="/map">
+              <Suspense fallback={<PortalLoading />}>
+                <MapPage />
+              </Suspense>
+            </Route>
             <Route component={NotFound} />
           </Switch>
         </VisitorLayout>

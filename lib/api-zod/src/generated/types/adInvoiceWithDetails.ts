@@ -6,9 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AdInvoiceStatus } from "./adInvoiceStatus";
+import type { AdPlacement } from "./adPlacement";
 import type { InvoiceDiscount } from "./invoiceDiscount";
 
 export interface AdInvoiceWithDetails {
+  placement?: AdPlacement;
+  isComplimentary?: boolean;
   currency?: string;
   id: number;
   adId: number;

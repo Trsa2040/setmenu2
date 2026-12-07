@@ -260,6 +260,14 @@ export const RestaurantKind = {
   cafe: "cafe",
 } as const;
 
+export type AdPlacement = (typeof AdPlacement)[keyof typeof AdPlacement];
+
+export const AdPlacement = {
+  page: "page",
+  map: "map",
+  priority: "priority",
+} as const;
+
 export type AdStatus = (typeof AdStatus)[keyof typeof AdStatus];
 
 export const AdStatus = {
@@ -283,6 +291,7 @@ export const AdInvoiceStatus = {
 } as const;
 
 export interface OwnerAdItem {
+  placement?: AdPlacement;
   /** @nullable */
   restaurantNameEn?: string | null;
   /** @maxLength 100 */
@@ -352,7 +361,17 @@ export interface MealPackage {
   isActive: boolean;
 }
 
+export interface PublicPromotion {
+  restaurantId: number;
+  cityId: number;
+  kind: RestaurantKind;
+  placement: AdPlacement;
+  startDate: string;
+  endDate: string;
+}
+
 export interface Ad {
+  placement?: AdPlacement;
   currency?: string;
   /** @maxLength 100 */
   titleEn?: string | null;
@@ -385,6 +404,7 @@ export type AdWithRestaurant = Ad & {
 };
 
 export interface CreateAdRequest {
+  placement?: AdPlacement;
   /** @maxLength 100 */
   titleEn?: string | null;
   /** @maxLength 300 */
@@ -401,6 +421,7 @@ export interface CreateAdRequest {
 }
 
 export interface CreateOwnerAdRequest {
+  placement?: AdPlacement;
   /** @maxLength 100 */
   titleEn?: string | null;
   /** @maxLength 300 */
@@ -470,6 +491,8 @@ export interface InvoiceDiscountResult {
 }
 
 export interface AdInvoiceWithDetails {
+  placement?: AdPlacement;
+  isComplimentary?: boolean;
   currency?: string;
   id: number;
   adId: number;
@@ -507,6 +530,9 @@ export type CreateAdInvoiceRequestDiscount = {
 };
 
 export interface CreateAdInvoiceRequest {
+  isComplimentary?: boolean;
+  /** Super Admin scheduling override before approval */
+  startDate?: string;
   /**
    * Currency of the new invoice quote; defaults to the configured platform currency.
    * @pattern ^[A-Z]{3}$

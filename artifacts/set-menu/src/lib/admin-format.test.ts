@@ -27,4 +27,15 @@ describe("Central administration Western digits", () => {
     expect(adminDate("bad date")).toBe("—");
     expect(adminDate(new Date(NaN))).toBe("—");
   });
+  it("does not shift date-only advertisement schedules in a western browser timezone", () => {
+    const oldTimezone = process.env.TZ;
+    process.env.TZ = "America/Los_Angeles";
+    try {
+      expect(adminDate("2026-12-07").match(/\d+/g)).toEqual(["07", "12", "2026"]);
+      expect(adminDate("2026-12-08").match(/\d+/g)).toEqual(["08", "12", "2026"]);
+    } finally {
+      if (oldTimezone === undefined) delete process.env.TZ;
+      else process.env.TZ = oldTimezone;
+    }
+  });
 });

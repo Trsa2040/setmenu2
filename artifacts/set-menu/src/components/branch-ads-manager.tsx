@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { adPlacementLabel } from "@/lib/ad-placement";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getListOwnerAdsQueryKey, getListOwnerInvoicesQueryKey, getGetOwnerBranchBillingQueryKey, type OwnerAdItem } from "@workspace/api-client-react";
 import { CalendarDays, Loader2, Megaphone, Pause, Play, RefreshCw, Save, Trash2 } from "lucide-react";
@@ -103,6 +104,7 @@ function AdRow({ ad, branchId, today }: { ad: OwnerAdItem; branchId: number; tod
       <div className="flex gap-3 p-3 border-b border-border/50 bg-muted/20">
         <img src={ad.imageUrl} alt="" className="w-20 h-14 rounded-xl object-cover bg-muted shrink-0" />
         <div className="min-w-0 flex-1 space-y-1">
+          <p className="text-xs font-bold">{adPlacementLabel(ad.placement, en)}</p>
           <div className="flex items-center gap-2 flex-wrap">
             <span data-testid={`status-branch-ad-${ad.id}`} className={cn("text-[11px] font-black px-2.5 py-0.5 rounded-full", meta.cls)}>{meta.label}</span>
             <span className="text-[11px] text-muted-foreground flex items-center gap-1" dir="ltr" data-no-translate>
