@@ -8,9 +8,9 @@ import { useVisitorAuth } from "@/components/visitor-auth";
 type ReportType = "content_violation" | "complaint" | "suggestion";
 
 const cards: Array<{ type: ReportType; title: string; description: string; icon: typeof ShieldAlert; tone: string }> = [
-  { type: "content_violation", title: "بلاغ عن محتوى أو منشأة", description: "أبلغ عن بيانات غير دقيقة، محتوى مخالف، أو مشكلة في منشأة.", icon: ShieldAlert, tone: "bg-red-50 text-red-600" },
-  { type: "complaint", title: "شكوى أو استفسار", description: "نستمع إلى ملاحظاتك حول تجربة استخدام المنصة.", icon: MessageCircleQuestion, tone: "bg-amber-50 text-amber-600" },
-  { type: "suggestion", title: "اقتراح لتحسين سيت منيو", description: "شاركنا فكرة تساعدنا على جعل التجربة أفضل.", icon: Lightbulb, tone: "bg-emerald-50 text-emerald-600" },
+  { type: "content_violation", title: "بلاغ عن محتوى أو منشأة", description: "أبلغ عن بيانات غير دقيقة، محتوى مخالف، أو مشكلة في منشأة.", icon: ShieldAlert, tone: "bg-primary/10 text-primary" },
+  { type: "complaint", title: "شكوى أو استفسار", description: "نستمع إلى ملاحظاتك حول تجربة استخدام المنصة.", icon: MessageCircleQuestion, tone: "bg-primary/10 text-primary" },
+  { type: "suggestion", title: "اقتراح لتحسين سيت منيو", description: "شاركنا فكرة تساعدنا على جعل التجربة أفضل.", icon: Lightbulb, tone: "bg-primary/10 text-primary" },
 ];
 
 export default function Contact() {
@@ -42,7 +42,7 @@ export default function Contact() {
 
   return (
     <div className="min-h-screen bg-[#f8f8f8]" dir="rtl">
-      <section className="overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-primary via-orange-500 to-amber-400 px-5 py-10 text-white sm:px-9">
+      <section className="overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-primary via-primary/90 to-primary/80 px-5 py-10 text-white sm:px-9">
         <div className="mx-auto max-w-4xl">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold backdrop-blur"><Sparkles className="h-3.5 w-3.5" /> نسعد بتواصلك</div>
           <h1 className="max-w-xl text-3xl font-black leading-tight sm:text-4xl">كيف يمكننا مساعدتك؟</h1>

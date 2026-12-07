@@ -79,7 +79,7 @@ describe("listing rendering", () => {
     packages: [pkg({ id: 1, title: "أولى", ingredients: "مكون طويل جدا" }), pkg({ id: 2, title: "ثانية" }), pkg({ id: 3, mealType: "dinner", isActive: false })] };
   it.each([
     ["ar", "restaurant"], ["en", "restaurant"], ["ar", "cafe"], ["en", "cafe"],
-  ])("keeps %s %s detail monochrome with accessible icon-only email", (language, kind) => {
+  ])("uses the shared orange accent in %s %s details with accessible icon-only email", (language, kind) => {
     fx.language = language;
     fx.restaurants = [{ ...venue, kind, email: "contact@example.test", phone: "0500000000", googleMapsUrl: "https://maps.google.com", menuItems: [{ id: 1, name: "طبق", price: 10 }], venueGallery: [{ url: "/original.jpg" }] }];
     fx.ads = [{ id: 5, title: "عرض", imageUrl: "", description: "تفاصيل" }];
@@ -96,7 +96,9 @@ describe("listing rendering", () => {
       expect(html).toContain('data-testid="button-detail-call"');
       expect(html).toContain('data-testid="button-detail-location"');
       expect(html).toContain(`dir="${language === "en" ? "ltr" : "rtl"}"`);
-      expect(html).not.toMatch(/(?:bg|text|fill|border|from|to)-(?:primary|amber|orange|emerald|red|green|indigo|rose)/);
+      expect(html).toContain("bg-primary/10 text-primary");
+      expect(html).toContain("focus-visible:ring-primary");
+      expect(html).not.toMatch(/(?:bg|text|fill|border|from|to)-(?:amber|orange|emerald|red|green|indigo|rose)-/);
       expect(html).toContain('src="/original.jpg"');
       expect(html).not.toContain("grayscale");
       expect(html).toContain('data-testid="card-package-1"');

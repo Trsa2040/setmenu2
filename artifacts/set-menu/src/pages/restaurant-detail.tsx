@@ -73,7 +73,7 @@ export default function RestaurantDetail() {
         <UtensilsCrossed className="h-14 w-14 text-gray-400" />
         <p className="font-black text-xl">تعذّر تحميل بيانات المنشأة</p>
         <p className="text-muted-foreground text-sm">يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً</p>
-        <button onClick={() => navigate("/")} className="h-12 px-8 rounded-2xl bg-gray-900 text-white font-bold">
+        <button onClick={() => navigate("/")} className="h-12 px-8 rounded-2xl bg-primary text-primary-foreground hover:bg-primary/90 font-bold">
           العودة للرئيسية
         </button>
       </div>
@@ -85,7 +85,7 @@ export default function RestaurantDetail() {
       <div className="min-h-screen bg-[#f8f8f8] flex flex-col items-center justify-center gap-4 text-center p-8">
         <UtensilsCrossed className="h-14 w-14 text-gray-400" />
         <p className="font-black text-xl">المطعم غير موجود</p>
-        <button onClick={() => navigate("/")} className="h-12 px-8 rounded-2xl bg-gray-900 text-white font-bold">
+        <button onClick={() => navigate("/")} className="h-12 px-8 rounded-2xl bg-primary text-primary-foreground hover:bg-primary/90 font-bold">
           العودة للرئيسية
         </button>
       </div>
@@ -162,7 +162,7 @@ export default function RestaurantDetail() {
             {restaurant.logoUrl ? (
               <img src={restaurant.logoUrl} alt={displayName} loading="lazy" className="w-full h-full object-cover" />
             ) : (
-              <div className="w-full h-full flex items-center justify-center bg-gray-100 text-gray-700 font-black text-lg">
+              <div className="w-full h-full flex items-center justify-center bg-primary/10 text-primary font-black text-lg">
                 {displayName.charAt(0) || "؟"}
               </div>
             )}
@@ -184,14 +184,14 @@ export default function RestaurantDetail() {
             </div>
           </div>
 
-          {/* Matching monochrome contact actions; no long email row. */}
+          {/* Shared visitor accent; retain icon-only contacts in the logo row. */}
           <div data-testid="venue-contact-actions" className="flex shrink-0 items-center gap-1 sm:gap-2">
             {restaurant.phone ? (
               <a
                 href={`tel:${restaurant.phone}`}
                 onClick={() => handleAction("call")}
                 data-testid="button-detail-call"
-                className="h-10 w-10 rounded-xl border border-gray-200 bg-gray-50 text-gray-700 flex items-center justify-center hover:bg-gray-100 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-700"
+                className="h-10 w-10 rounded-xl border border-primary/20 bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 title={language === "en" ? "Call" : "اتصال"}
                 aria-label={language === "en" ? "Call" : "اتصال"}
               >
@@ -209,7 +209,7 @@ export default function RestaurantDetail() {
                 rel="noopener noreferrer"
                 onClick={() => handleAction("location")}
                 data-testid="button-detail-location"
-                className="h-10 w-10 rounded-xl border border-gray-200 bg-gray-50 text-gray-700 flex items-center justify-center hover:bg-gray-100 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-700"
+                className="h-10 w-10 rounded-xl border border-primary/20 bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 title={language === "en" ? "View on map" : "الموقع على الخريطة"}
                 aria-label={language === "en" ? "View on map" : "الموقع على الخريطة"}
               >
@@ -224,7 +224,7 @@ export default function RestaurantDetail() {
           <a href={`mailto:${restaurant.email}`} data-testid="link-venue-email"
             aria-label={language === "en" ? "Email venue" : "مراسلة المنشأة بالبريد الإلكتروني"}
             title={`${language === "en" ? "Email" : "البريد الإلكتروني"}: ${restaurant.email}`}
-            className="h-10 w-10 rounded-xl border border-gray-200 bg-gray-50 text-gray-700 flex items-center justify-center hover:bg-gray-100 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-700">
+            className="h-10 w-10 rounded-xl border border-primary/20 bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             <Mail aria-hidden="true" className="h-4 w-4" />
           </a>
         )}
@@ -242,8 +242,8 @@ export default function RestaurantDetail() {
         {mealsByType.length > 0 && (
         <section>
           <div className="flex items-center gap-2 mb-4">
-            <div className="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center">
-              <UtensilsCrossed className="h-4 w-4 text-gray-600" />
+            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
+              <UtensilsCrossed className="h-4 w-4 text-primary" />
             </div>
             <h2 className="font-black text-lg">{t("الوجبات والعروض")}</h2>
           </div>
@@ -254,8 +254,8 @@ export default function RestaurantDetail() {
               return (
                 <div key={mealType} data-testid={`section-meal-${mealType}`}>
                   <div className="flex items-center gap-2.5 mb-3">
-                    <div className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center">
-                      <Icon className="h-4 w-4 text-gray-600" />
+                    <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
+                      <Icon className="h-4 w-4 text-primary" />
                     </div>
                     <h3 className="font-bold text-base">{t(meta.label)}</h3>
                     <span className="text-xs text-gray-400 font-medium" dir="ltr">{packages.length}</span>
@@ -286,8 +286,8 @@ export default function RestaurantDetail() {
         {/* Menu */}
         <section>
           <div className="flex items-center gap-2 mb-4">
-            <div className="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center">
-              <BookOpen className="h-4 w-4 text-gray-600" />
+            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
+              <BookOpen className="h-4 w-4 text-primary" />
             </div>
             <h2 className="font-black text-lg">{t("المنيو والتسعيرة")}</h2>
           </div>
@@ -311,7 +311,7 @@ export default function RestaurantDetail() {
                         <div className="min-w-0 flex-1" {...noTranslate}>
                           <span className="font-bold text-sm text-gray-800 block">{localized(item.name, item.nameEn, language)}</span>
                         </div>
-                        <span className="font-black text-gray-900 text-sm whitespace-nowrap shrink-0">{formatPrice(Number(item.price), item.currencyCode)}</span>
+                        <span className="font-black text-primary text-sm whitespace-nowrap shrink-0">{formatPrice(Number(item.price), item.currencyCode)}</span>
                       </li>
                     ))}
                   </ul>
@@ -325,8 +325,8 @@ export default function RestaurantDetail() {
         {restaurantAds && restaurantAds.length > 0 && (
           <section>
             <div className="flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center">
-                <Star className="h-4 w-4 text-gray-600" />
+              <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center">
+                <Star className="h-4 w-4 text-primary" />
               </div>
               <h2 className="font-black text-lg">عروض خاصة</h2>
             </div>
@@ -448,7 +448,7 @@ export default function RestaurantDetail() {
                   <Star
                     className={cn(
                       "h-10 w-10 transition-colors",
-                      n <= (hoverStar || 0) ? "fill-gray-800 text-gray-800" : "text-gray-200 fill-gray-200"
+                      n <= (hoverStar || 0) ? "fill-primary text-primary" : "text-gray-200 fill-gray-200"
                     )}
                   />
                 </button>

@@ -9,11 +9,11 @@ Keep the existing visitor image design when adding package or advertisement info
 
 **How to apply:** Preserve existing photo dimensions, cropping, and visual treatment. A newly opened package viewer may show the full image without cropping; do not use that as a reason to redesign the original cards.
 
-Individual restaurant and cafe pages use monochrome interface elements, with email represented by a contact icon rather than a full address row.
+All visitor pages use the existing orange and white palette, including individual restaurant and cafe pages. Email remains a contact icon rather than a full address row.
 
-**Why:** The user requested «شكل البريد الالكتروني سيئ اجعله ايقونه ورتب المظهر العام وبدون الوان» and explicitly chose «الصفحة كاملة» when asked about the color-removal scope.
+**Why:** The user superseded the earlier monochrome venue-page request by selecting «واجهة الزوار فقط» and «البرتقالي الحالي مع الأبيض» for color consistency.
 
-**How to apply:** Keep detail-page controls, badges, section icons, prices, and the surrounding navigation neutral. Put phone, location, and email icons in the same row as the logo and venue name, per the follow-up «اجعلها في صف الشعار». Do not apply this preference to the Restaurants/Cafes listing pages or change the original photos.
+**How to apply:** Use the existing shared primary color for visitor actions and selected states, not route-specific monochrome overrides or a different cafe palette. Keep semantic success/error colors and original photos/logos. Put contact icons in the logo/name row. Do not restyle owner/admin dashboards.
 
 Put descriptions and components inside the images for both advertisements and packages, without a separate strip underneath.
 

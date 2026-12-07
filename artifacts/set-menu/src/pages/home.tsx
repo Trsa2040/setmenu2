@@ -388,7 +388,7 @@ export default function Home() {
                           <h3 className="font-black text-base leading-tight line-clamp-1" {...noTranslate}>{branchName(restaurant, language)}</h3>
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <div className="flex items-center gap-1">
-                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                              <Star className="h-3 w-3 fill-primary text-primary" />
                               <span className="text-xs font-bold text-gray-700">{parseFloat(restaurant.rating).toFixed(1)}</span>
                               {restaurant.ratingCount > 0 && (
                                 <span className="text-xs text-gray-400">({restaurant.ratingCount})</span>
@@ -416,7 +416,7 @@ export default function Home() {
                         onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFavorite(restaurant.id); }}
                         className="w-9 h-9 rounded-full bg-gray-50 flex items-center justify-center shrink-0 hover:scale-110 transition-transform mt-0.5"
                       >
-                        <Heart className={cn("h-4 w-4", fav ? "fill-red-500 text-red-500" : "text-gray-300")} />
+                        <Heart className={cn("h-4 w-4", fav ? "fill-primary text-primary" : "text-gray-300")} />
                       </button>
                     </div>
 

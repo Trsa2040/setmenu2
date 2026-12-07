@@ -69,8 +69,8 @@ export default function Favorites() {
           </div>
         ) : favoriteRestaurants.length === 0 ? (
           <div className="flex flex-col items-center justify-center text-center py-24 gap-4">
-            <div className="w-20 h-20 rounded-full bg-red-50 flex items-center justify-center">
-              <Heart className="w-9 h-9 text-red-300" />
+            <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center">
+              <Heart className="w-9 h-9 text-primary" />
             </div>
             <div>
               <h2 className="font-black text-xl mb-1">لا توجد مطاعم مفضلة</h2>
@@ -117,7 +117,7 @@ export default function Favorites() {
 
                       {/* Rating */}
                       <div className="absolute top-3 right-3 flex items-center gap-1 bg-white rounded-full px-2.5 py-1 shadow-sm">
-                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                        <Star className="h-3 w-3 fill-primary text-primary" />
                         <span className="text-xs font-black text-gray-800">{isNaN(parseFloat(restaurant.rating)) ? "—" : parseFloat(restaurant.rating).toFixed(1)}</span>
                       </div>
 
@@ -144,7 +144,7 @@ export default function Favorites() {
                         aria-label="إزالة من المفضلة"
                         className="absolute top-3 left-3 w-8 h-8 rounded-full bg-white/90 backdrop-blur flex items-center justify-center shadow-sm hover:scale-110 transition-transform"
                       >
-                        <Heart aria-label="إزالة من المفضلة" className="h-4 w-4 fill-red-500 text-red-500" />
+                        <Heart aria-label="إزالة من المفضلة" className="h-4 w-4 fill-primary text-primary" />
                       </button>
 
                       {/* Min price */}
@@ -159,7 +159,7 @@ export default function Favorites() {
                       <div className="absolute bottom-3 right-3">
                         <span className={cn(
                           "text-xs font-bold px-2 py-0.5 rounded-full",
-                          isCafe ? "bg-amber-600/80 text-white" : "bg-primary/80 text-white"
+                          "bg-primary/80 text-white"
                         )}>
                           {isCafe ? "كافيه" : (() => { const c = branchCuisine(restaurant, language); return c.isAuthoredEn ? <span {...noTranslate}>{c.text}</span> : (c.text || "مطعم"); })()}
                         </span>

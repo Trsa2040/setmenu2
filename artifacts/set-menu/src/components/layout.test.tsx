@@ -17,12 +17,13 @@ vi.mock("@/lib/currency", () => ({
 }));
 import { VisitorLayout } from "./layout";
 
-it("limits the monochrome visitor shell to venue details", () => {
-  state.location = "/restaurant/357";
-  expect(renderToStaticMarkup(<VisitorLayout>Venue</VisitorLayout>)).toContain("[--primary:0_0%_15%]");
-  for (const location of ["/", "/cafes", "/favorites"]) {
+it("shares the existing orange brand palette on every visitor route without a venue override", () => {
+  for (const location of ["/", "/cafes", "/restaurant/357", "/favorites", "/contact"]) {
     state.location = location;
-    expect(renderToStaticMarkup(<VisitorLayout>Listing</VisitorLayout>)).not.toContain("[--primary:0_0%_15%]");
+    const html = renderToStaticMarkup(<VisitorLayout>Visitor page</VisitorLayout>);
+    expect(html).toContain('data-testid="visitor-layout"');
+    expect(html).not.toMatch(/\[--(?:primary|ring|accent):/);
+    expect(html).toContain("bg-primary text-primary-foreground");
   }
 });
 

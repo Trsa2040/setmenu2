@@ -14,8 +14,8 @@ import { groupPackages } from "@/lib/visitor-packages";
 
 const cafeCategories = [
   { value: "all", label: "الكل", emoji: "☕", bg: "bg-primary" },
-  { value: "breakfast", label: "فطور", emoji: "🌅", bg: "bg-orange-50" },
-  { value: "evening", label: "قهوة مساء", emoji: "🌙", bg: "bg-indigo-50" },
+  { value: "breakfast", label: "فطور", emoji: "🌅", bg: "bg-primary/10" },
+  { value: "evening", label: "قهوة مساء", emoji: "🌙", bg: "bg-primary/10" },
 ] as const;
 
 const CAFE_PAGE_SIZE = 30;
@@ -118,7 +118,7 @@ export default function Cafes() {
           <input
             type="text"
             placeholder={language === "en" ? "Search" : "بحث"}
-            className="h-8 w-full rounded-2xl border border-gray-200 bg-white ps-8 pe-6 text-xs font-medium shadow-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+            className="h-8 w-full rounded-2xl border border-gray-200 bg-white ps-8 pe-6 text-xs font-medium shadow-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/30"
             aria-label={language === "en" ? "Search cafes" : "البحث عن كفيه"}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -157,7 +157,7 @@ export default function Cafes() {
             <input
               type="text"
               placeholder={t("ابحث عن كفيه...")}
-               className="w-full h-12 rounded-2xl bg-gray-100 border-0 pr-11 pl-4 text-sm font-medium placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+               className="w-full h-12 rounded-2xl bg-gray-100 border-0 pr-11 pl-4 text-sm font-medium placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/30"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -165,12 +165,12 @@ export default function Cafes() {
 
           {/* City dropdown */}
           {showCountries && <div className="relative" data-testid="country-select-desktop">
-             <button data-testid="button-country-select-desktop" onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className={cn("h-10 px-3 text-sm font-bold transition-all flex items-center gap-2 hover:text-amber-500", countryId ? "text-amber-500" : "text-gray-600")}>
+             <button data-testid="button-country-select-desktop" onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className={cn("h-10 px-3 text-sm font-bold transition-all flex items-center gap-2 hover:text-primary", countryId ? "text-primary" : "text-gray-600")}>
               {selectedCountryLabel}<ChevronLeft className={cn("h-4 w-4 transition-transform", countryOpen && "-rotate-90")} />
             </button>
             {countryOpen && (
               <div className="absolute top-full mt-2 right-0 bg-white rounded-2xl shadow-xl border z-50 min-w-[190px] overflow-hidden">
-                {countryOptions.map((country) => <button key={country.id ?? "all"} onClick={() => { setCountryId(country.id); setCityId(undefined); setCountryOpen(false); }} className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-amber-50 text-sm font-bold"><span>{country.flagEmoji} {language === "en" ? country.nameEn : country.nameAr}</span>{countryId === country.id && <Check className="h-4 w-4 text-amber-500" />}</button>)}
+                {countryOptions.map((country) => <button key={country.id ?? "all"} onClick={() => { setCountryId(country.id); setCityId(undefined); setCountryOpen(false); }} className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-primary/5 text-sm font-bold"><span>{country.flagEmoji} {language === "en" ? country.nameEn : country.nameAr}</span>{countryId === country.id && <Check className="h-4 w-4 text-primary" />}</button>)}
               </div>
             )}
           </div>}
@@ -178,9 +178,9 @@ export default function Cafes() {
             <button
               onClick={() => { setCityOpen((v) => !v); setCountryOpen(false); }}
               className={cn(
-                 "h-10 px-3 text-sm font-bold transition-all flex items-center gap-2 hover:text-amber-500",
+                 "h-10 px-3 text-sm font-bold transition-all flex items-center gap-2 hover:text-primary",
                 cityId
-                   ? "text-amber-500"
+                   ? "text-primary"
                    : "text-gray-600"
               )}
             >
@@ -195,11 +195,11 @@ export default function Cafes() {
                     <button
                       key={city.id ?? "all"}
                       onClick={() => { setCityId(city.id as number | undefined); setCityOpen(false); }}
-                      className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-amber-50 transition-colors border-b border-gray-50 last:border-0 text-sm font-bold"
+                      className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-primary/5 transition-colors border-b border-gray-50 last:border-0 text-sm font-bold"
                       data-testid={city.id ? `menu-item-city-${city.id}` : undefined}
                     >
                       <span>{language === "en" ? city.nameEn : city.nameAr}</span>
-                      {cityId === city.id && <Check className="h-4 w-4 text-amber-500 mr-2" />}
+                      {cityId === city.id && <Check className="h-4 w-4 text-primary mr-2" />}
                     </button>
                   ))}
                 </div>
@@ -219,7 +219,7 @@ export default function Cafes() {
               className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-1 -mx-4 px-4 scroll-smooth"
               style={{ scrollbarWidth: "none" }}
             >
-              {ads.map((ad) => <VisitorAdCard key={ad.id} ad={ad} accent="amber" />)}
+              {ads.map((ad) => <VisitorAdCard key={ad.id} ad={ad} accent="primary" />)}
             </div>
           </div>
         )}
@@ -245,10 +245,10 @@ export default function Cafes() {
                     <button
                       key={item.value}
                       onClick={() => { setCuisine(item.value); setFilterOpen(null); }}
-                      className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-amber-50 border-b border-gray-50 last:border-0"
+                      className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-primary/5 border-b border-gray-50 last:border-0"
                     >
                       <span>{t(item.label)}</span>
-                      {cuisine === item.value && <Check className="h-4 w-4 text-amber-500" />}
+                      {cuisine === item.value && <Check className="h-4 w-4 text-primary" />}
                     </button>
                   ))}
                 </div>
@@ -276,7 +276,7 @@ export default function Cafes() {
                   }}
                   className={cn(
                     "h-7 px-1.5 rounded-full transition-all whitespace-nowrap flex items-center gap-1 text-[10px] md:px-3 min-[390px]:text-xs",
-                    sortBy === opt.value ? "font-black text-amber-600" : "text-gray-600 hover:text-gray-800",
+                    sortBy === opt.value ? "font-black text-primary" : "text-gray-600 hover:text-gray-800",
                     "needsGeo" in opt && opt.needsGeo && !coords && "opacity-60"
                   )}
                   title={"needsGeo" in opt && opt.needsGeo && !coords ? (language === "en" ? "Requires location access" : "يتطلب تفعيل الموقع") : undefined}
@@ -355,11 +355,11 @@ export default function Cafes() {
                     {/* ── HEADER: Logo + Name ── */}
                     <div className="flex items-center justify-between px-4 pt-4 pb-3 gap-3">
                       <Link href={`/restaurant/${cafe.id}`} data-testid={`link-venue-${cafe.id}`} className="flex items-center gap-3 min-w-0 flex-1 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                        <div className="w-14 h-14 rounded-2xl overflow-hidden bg-amber-50 shrink-0 border border-amber-100">
+                        <div className="w-14 h-14 rounded-2xl overflow-hidden bg-primary/10 shrink-0 border border-primary/20">
                           {cafe.logoUrl ? (
                             <img src={cafe.logoUrl} alt={branchName(cafe, language)} loading="lazy" className="w-full h-full object-cover" />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center text-amber-600 font-black text-xl">
+                            <div className="w-full h-full flex items-center justify-center text-primary font-black text-xl">
                               {branchName(cafe, language).charAt(0)}
                             </div>
                           )}
@@ -368,14 +368,14 @@ export default function Cafes() {
                           <h3 className="font-black text-base leading-tight line-clamp-1" {...noTranslate}>{branchName(cafe, language)}</h3>
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <div className="flex items-center gap-1">
-                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                              <Star className="h-3 w-3 fill-primary text-primary" />
                               <span className="text-xs font-bold text-gray-700">{isNaN(parseFloat(cafe.rating)) ? "—" : parseFloat(cafe.rating).toFixed(1)}</span>
                               {cafe.ratingCount > 0 && (
                                 <span className="text-xs text-gray-400">({cafe.ratingCount})</span>
                               )}
                             </div>
                             {distance !== undefined && Number.isFinite(distance) && (
-                              <div className="flex items-center gap-1 text-xs text-amber-600 font-bold">
+                              <div className="flex items-center gap-1 text-xs text-primary font-bold">
                                 <Navigation className="h-3 w-3" />
                                 {distance < 1 ? `${Math.round(distance * 1000)} م` : `${distance.toFixed(1)} كم`}
                               </div>
@@ -395,7 +395,7 @@ export default function Cafes() {
                         onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleFavorite(cafe.id); }}
                         className="w-9 h-9 rounded-full bg-gray-50 flex items-center justify-center shrink-0 hover:scale-110 transition-transform mt-0.5"
                       >
-                        <Heart className={cn("h-4 w-4", fav ? "fill-red-500 text-red-500" : "text-gray-300")} />
+                        <Heart className={cn("h-4 w-4", fav ? "fill-primary text-primary" : "text-gray-300")} />
                       </button>
                     </div>
 
