@@ -43,7 +43,7 @@ Give the package-count label a translucent black background.
 
 **Why:** The user superseded the earlier bare-text preference by circling the count labels and requesting «اجعل لها شريط اسود شفاف. مثل ماهو موضح بالصوره».
 
-**How to apply:** Limit the translucent background to the count at the top of the photo; do not add strips behind the title, description, or price.
+**How to apply:** Keep the count badge at the top. A smooth bottom gradient behind package text is now explicitly requested; do not replace it with a solid information strip.
 
 Inside an individual venue's Meals and Offers section, show every package in a category side by side, not stacked.
 
@@ -56,6 +56,12 @@ Keep text on the small cards compact and neatly spaced; retain the larger text i
 **Why:** When asked whether smaller text should affect the cards or the zoomed image too, the user explicitly chose «البطاقات الصغيرة فقط».
 
 **How to apply:** Scope card typography adjustments separately from enlarged-image typography, without changing image dimensions or reducing the zoom viewer's text.
+
+Compact cards show a combined ingredient/description summary limited to two lines with ellipsis; the expanded viewer retains the full text.
+
+**Why:** The user requested cleaner compact-card density, a smooth readability gradient, and an uncropped expanded preview without faded outer framing.
+
+**How to apply:** Do not restore scrolling text inside small cards. Keep full details accessible in the viewer, preserve language-aware navigation and price alignment, and allow a wider desktop grid on venue details.
 
 Show only the authored package name as the small card's heading, and place the price below its details at the left of the image.
 

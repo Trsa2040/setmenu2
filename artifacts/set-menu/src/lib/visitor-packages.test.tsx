@@ -143,7 +143,7 @@ describe("listing rendering", () => {
     expect(html).not.toContain('data-testid="text-ad-price-6"');
     expect(html).toContain('data-testid="ad-image-overlay-5"');
   });
-  it("preserves the original listing and venue package photo framing while adding full text", () => {
+  it("preserves package photo framing with a smooth scrim and two-line compact summary", () => {
     fx.language = "ar";
     const packages = [pkg({ ingredients: "النص الكامل للمكونات", shortDescription: "وصف مفصل" })];
     const listing = renderToStaticMarkup(<PackageCardRow packages={packages} mealType="lunch" onOpen={() => {}} />);
@@ -154,10 +154,10 @@ describe("listing rendering", () => {
       expect(html).toContain("النص الكامل للمكونات");
       expect(html).toContain("وصف مفصل");
       expect(html).toContain('data-testid="package-image-overlay-1"');
-      expect(html).not.toContain("line-clamp");
+      expect(html).toContain("line-clamp-2");
+      expect(html).toContain('data-testid="package-card-summary-1"');
+      expect(html).toContain("rgba(0,0,0,0.88)");
     }
-    expect(listing).toContain("rgba(0,0,0,0.55)");
-    expect(detail).toContain("rgba(0,0,0,0.7)");
     expect(detail).toContain("rounded-[1.5rem] shadow-lg");
   });
   it("keeps venue ad photos at their original height instead of adopting listing aspect ratios", () => {

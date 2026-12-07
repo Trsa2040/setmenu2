@@ -64,9 +64,10 @@ describe("image-only zoom interactions", () => {
     const cardText = element('[data-testid="package-image-overlay-1"]');
     expect(cardText.querySelector("p")?.className).toContain("text-sm");
     expect(cardText.className).toContain("flex-col");
-    expect(cardText.className).toContain("bottom-1");
+    expect(cardText.className).toContain("bottom-0");
+    expect(cardText.className).toContain("pb-3");
     const details = element('[data-testid="package-card-details-1"]');
-    expect(details.className).toContain("overflow-y-auto");
+    expect(details.className).not.toContain("overflow-y-auto");
     expect(details.className).toContain("min-h-0");
     expect(details.contains(cardText.lastElementChild)).toBe(false);
     expect(cardText.lastElementChild?.className).toContain("shrink-0");
@@ -96,6 +97,8 @@ describe("image-only zoom interactions", () => {
     expect(element('[data-testid="zoom-image-details"] p').className).toContain("text-2xl");
     expect(element('[data-testid="zoom-image-details"] p').className).not.toContain("text-sm");
     expect(element<HTMLImageElement>('[data-testid="img-package-full-1"]').className).toContain("object-contain");
+    expect(element('[data-testid="package-viewer-frame"]').getAttribute("style")).toContain("100dvh - 24px");
+    expect(element('[data-testid="zoom-image-details"]').getAttribute("tabindex")).toBe("0");
     expect(dialog.contains(document.activeElement)).toBe(true);
     await flush(() => swipe(element('[data-testid="img-package-full-1"]'), language === "ar" ? 90 : -90));
     expect(element('[data-testid="img-package-full-2"]')).toBeTruthy();
@@ -114,6 +117,25 @@ describe("image-only zoom interactions", () => {
     expect(document.querySelector('[data-testid="package-stack-back"]')).toBeNull();
     await flush(() => root.render(<PackageCardRow packages={[packages[0], { ...packages[1], isActive: false }]} mealType="breakfast" onOpen={() => {}} />));
     expect(document.querySelector('[data-testid^="badge-package-count-"]')).toBeNull();
+  });
+  it.each(["ar", "en"])("limits compact details to one two-line summary while retaining full zoom text in %s", async (language) => {
+    state.language = language;
+    const longText = "مكونات الباقة الطازجة وصف تفصيلي طويل ".repeat(20);
+    const pkg = { ...packages[0], shortDescription: longText, ingredients: "أرز وخضار", ingredientsEn: "Rice and vegetables" };
+    await flush(() => root.render(<PackageCardRow packages={[pkg]} mealType="breakfast" onOpen={() => {}} responsive />));
+    const summary = element('[data-testid="package-card-summary-1"]');
+    expect(summary.className).toContain("line-clamp-2");
+    expect(summary.textContent).toContain(longText.trim());
+    expect(summary.textContent).toContain(language === "en" ? "Rice and vegetables" : "أرز وخضار");
+    expect(element('[data-testid="package-card-details-1"]').querySelectorAll("p")).toHaveLength(2);
+    expect(element('[data-testid="package-card-scrim-1"]').getAttribute("style")).toContain("linear-gradient");
+    expect(element('[data-testid="package-stack-breakfast"]').className).toContain("md:w-full");
+    expect(element('[data-testid="card-package-1"]').getAttribute("style")).toContain("width: 100%");
+    await flush(() => root.render(<PackageViewer selection={{ packages: [pkg], index: 0, venueId: 9, venueName: "", mealType: "breakfast" }} onClose={() => {}} />));
+    const details = element('[data-testid="zoom-image-details"]');
+    expect(details.textContent).toContain(longText.trim());
+    expect(details.textContent).toContain(language === "en" ? "Rice and vegetables" : "أرز وخضار");
+    expect(details.innerHTML).not.toContain("line-clamp");
   });
   it.each(["breakfast", "lunch", "dinner"])("stacks every package of the %s category behind its first card", async (mealType) => {
     const options = [...packages, { ...packages[0], id: 3 }].map((pkg) => ({ ...pkg, mealType: mealType as MealPackage["mealType"] }));

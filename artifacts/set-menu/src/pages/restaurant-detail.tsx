@@ -236,7 +236,7 @@ export default function RestaurantDetail() {
         ) : null}
       </div>
 
-      <div className="px-4 py-6 space-y-6 max-w-4xl mx-auto">
+      <div className="px-4 py-6 space-y-6 max-w-6xl mx-auto">
 
         {/* Meal Packages — only categories with real packages */}
         {mealsByType.length > 0 && (
@@ -257,11 +257,12 @@ export default function RestaurantDetail() {
                     <div className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center">
                       <Icon className="h-4 w-4 text-gray-600" />
                     </div>
-                    <span className="font-black text-base">{t(meta.label)}</span>
+                    <h3 className="font-bold text-base">{t(meta.label)}</h3>
                     <span className="text-xs text-gray-400 font-medium" dir="ltr">{packages.length}</span>
                   </div>
                   <div
-                    className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 scroll-smooth"
+                    data-testid={`grid-meal-${mealType}`}
+                    className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-4 px-4 scroll-smooth md:grid md:grid-cols-3 md:gap-4 md:overflow-visible md:snap-none md:mx-0 md:px-0 xl:grid-cols-4"
                     style={{ scrollbarWidth: "none" }}
                   >
                     {packages.map((pkg, index) => (
@@ -270,6 +271,7 @@ export default function RestaurantDetail() {
                         packages={[pkg]}
                         mealType={mealType}
                         labelMode="title"
+                        responsive
                         onOpen={() => setViewer({ packages, index, mealType, venueId: restaurant.id, venueName: displayName })}
                       />
                     ))}
@@ -287,7 +289,7 @@ export default function RestaurantDetail() {
             <div className="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center">
               <BookOpen className="h-4 w-4 text-gray-600" />
             </div>
-            <h2 className="font-black text-lg">المنيو والتسعيرة</h2>
+            <h2 className="font-black text-lg">{t("المنيو والتسعيرة")}</h2>
           </div>
 
           {Object.keys(groupedMenu).length === 0 ? (
@@ -301,7 +303,7 @@ export default function RestaurantDetail() {
                   className={catIndex > 0 ? "border-t border-gray-100" : ""}
                 >
                   <div className="bg-gray-50 px-5 py-3">
-                    <h3 className="font-black text-sm text-gray-700">{category}</h3>
+                    <h3 className="font-bold text-base text-gray-700">{category}</h3>
                   </div>
                   <ul className="px-5 divide-y divide-gray-50">
                     {items.map((item) => (

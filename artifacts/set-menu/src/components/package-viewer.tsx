@@ -52,7 +52,7 @@ function PhotoViewer({ images, initialIndex = 0, onClose }: { images: ViewerImag
   return (
     <DialogPrimitive.Root open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[60] bg-black/20 backdrop-blur-sm" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[60] bg-black/95" />
         <DialogPrimitive.Content
           dir={dir}
           data-testid="dialog-package-viewer"
@@ -63,8 +63,9 @@ function PhotoViewer({ images, initialIndex = 0, onClose }: { images: ViewerImag
         >
           <DialogPrimitive.Title className="sr-only" {...noTranslate}>{image.alt || (en ? "Enlarged image" : "الصورة المكبرة")}</DialogPrimitive.Title>
             <div
-              className="relative shrink-0 select-none pointer-events-auto"
-              style={{ aspectRatio, width: `min(100vw, ${aspectRatio * 100}dvh)`, maxWidth: "100%", maxHeight: "100dvh" }}
+              data-testid="package-viewer-frame"
+              className="relative shrink-0 select-none pointer-events-auto overflow-hidden rounded-xl"
+              style={{ aspectRatio, width: `min(calc(100vw - 24px), calc((100dvh - 24px) * ${aspectRatio}), 1100px)`, maxHeight: "calc(100dvh - 24px)" }}
               onTouchStart={(e) => { const p = e.touches[0]; touch.current = { x: p.clientX, y: p.clientY }; }}
               onTouchEnd={(e) => {
                 const s = touch.current; touch.current = null;
@@ -78,11 +79,12 @@ function PhotoViewer({ images, initialIndex = 0, onClose }: { images: ViewerImag
               <DialogPrimitive.Close data-testid="button-close-package-viewer" aria-label={en ? "Close" : "إغلاق"} className="absolute z-10 top-3 end-3 h-11 w-11 rounded-full bg-white/90 flex items-center justify-center hover:bg-white">
                 <X className="h-5 w-5 text-gray-800" />
               </DialogPrimitive.Close>
-              {images.length > 1 && <span data-testid="text-package-counter" className={cn("absolute z-10 top-4 text-sm font-bold text-white tabular-nums [text-shadow:0_1px_3px_black]", dir === "rtl" ? "right-4" : "left-4")} dir="ltr">{index + 1} / {images.length}</span>}
-              <div data-testid="zoom-image-details" className="absolute bottom-0 inset-x-0 max-h-[45%] overflow-y-auto overscroll-contain px-5 py-3 text-white [scrollbar-width:none] [text-shadow:0_1px_3px_black,0_0_4px_black]" dir={dir} {...noTranslate}>
-                <div className="flex items-start justify-between gap-3">
+              {images.length > 1 && <span data-testid="text-package-counter" className={cn("absolute z-10 top-4 rounded-full bg-black/60 px-3 py-1 text-sm font-bold text-white tabular-nums", dir === "rtl" ? "right-4" : "left-4")} dir="ltr">{index + 1} / {images.length}</span>}
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[65%] bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
+              <div data-testid="zoom-image-details" tabIndex={0} aria-label={en ? "Package details" : "تفاصيل الباقة"} className="absolute bottom-0 inset-x-0 max-h-[45%] overflow-y-auto overscroll-contain px-5 py-4 sm:px-7 sm:py-6 text-white [scrollbar-width:thin] [text-shadow:0_1px_3px_black] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white focus-visible:-outline-offset-2" dir={dir} {...noTranslate}>
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                   <p className="min-w-0 font-black text-2xl sm:text-3xl break-words">{image.alt}</p>
-                  {image.displayPrice && <span className="shrink-0 whitespace-nowrap text-2xl sm:text-3xl font-black">{image.displayPrice}</span>}
+                  {image.displayPrice && <span dir="ltr" className="shrink-0 whitespace-nowrap text-2xl sm:text-3xl font-black tabular-nums">{image.displayPrice}</span>}
                 </div>
                 {image.description && <p className="mt-1 whitespace-pre-line break-words text-xl sm:text-2xl leading-relaxed">{image.description}</p>}
                 {image.components && <p className="mt-1 whitespace-pre-line break-words text-xl sm:text-2xl leading-relaxed">{image.components}</p>}
@@ -107,7 +109,7 @@ function PhotoViewer({ images, initialIndex = 0, onClose }: { images: ViewerImag
 }
 
 /** Keep the original photo frame; details stay on the photo, never in a separate strip. */
-export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" }: { packages: MealPackage[]; mealType: string; onOpen: (index: number) => void; labelMode?: "meal" | "title" }) {
+export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal", responsive = false }: { packages: MealPackage[]; mealType: string; onOpen: (index: number) => void; labelMode?: "meal" | "title"; responsive?: boolean }) {
   const { language } = useLanguage();
   const { formatPrice } = useCurrency();
   const categoryPackages = packages.filter((pkg) => pkg.mealType === mealType && isPopulatedPackage(pkg));
@@ -116,11 +118,12 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
   const pkg = categoryPackages[0];
   if (!pkg) return null;
   const text = packageText(pkg, language);
+  const summary = [text.description, text.components].filter(Boolean).join(" · ");
   const overlayLabel = text.title;
   const backCards = categoryPackages.slice(1, 3);
   const stackOffset = backCards.length * 6;
   return (
-    <div data-testid={`package-stack-${mealType}`} dir={language === "en" ? "ltr" : "rtl"} className="relative snap-start shrink-0 self-start" style={{ width: 200 + stackOffset, height: 200 * 4 / 3 + stackOffset }}>
+    <div data-testid={`package-stack-${mealType}`} dir={language === "en" ? "ltr" : "rtl"} className={cn("relative snap-start shrink-0 self-start", responsive && "w-[200px] aspect-[3/4] md:w-full")} style={responsive ? undefined : { width: 200 + stackOffset, height: 200 * 4 / 3 + stackOffset }}>
       {backCards.map((back, index) => (
         <div key={back.id} data-testid="package-stack-back" aria-hidden="true" className={cn("absolute overflow-hidden border border-gray-200 bg-white shadow-sm pointer-events-none", labelMode === "title" ? "rounded-[1.5rem]" : "rounded-[1.25rem]")} style={{ width: 200, aspectRatio: "3/4", insetInlineStart: (index + 1) * 6, top: (index + 1) * 6, zIndex: 2 - index }}>
           <img src={back.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover opacity-70" />
@@ -134,7 +137,7 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
             aria-label={`${text.title}${packageCount > 1 ? ` — ${countLabel}` : ""}`}
             aria-haspopup="dialog"
             className={cn("absolute top-0 start-0 z-10 overflow-hidden text-start align-top focus:outline-none focus-visible:ring-2 focus-visible:ring-primary", labelMode === "title" ? "rounded-[1.5rem] shadow-lg" : "rounded-[1.25rem]")}
-            style={{ width: 200, aspectRatio: "3/4" }}
+            style={{ width: responsive ? "100%" : 200, aspectRatio: "3/4" }}
           >
               <img src={pkg.imageUrl} alt={overlayLabel} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
               {packageCount > 1 && (
@@ -149,13 +152,13 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal" 
               )}
               <div
                 className="absolute inset-0 pointer-events-none"
-                style={{ background: labelMode === "title" ? "linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.2) 50%, transparent 75%)" : "linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 45%, transparent 70%)" }}
+                data-testid={`package-card-scrim-${pkg.id}`}
+                style={{ background: "linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.65) 22%, rgba(0,0,0,0.25) 48%, transparent 72%)" }}
               />
-              <div data-testid={`package-image-overlay-${pkg.id}`} className="absolute bottom-1 left-0 right-0 flex max-h-[70%] flex-col gap-1 px-4 [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]" dir={language === "en" ? "ltr" : "rtl"}>
-                <div data-testid={`package-card-details-${pkg.id}`} className="min-h-0 space-y-1 overflow-y-auto overscroll-contain [scrollbar-width:none]">
-                  <p className="font-bold text-white text-sm leading-snug drop-shadow-md break-words" {...noTranslate}>{overlayLabel}</p>
-                  {text.description && <p className="text-white/95 text-[11px] leading-relaxed whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.description}</p>}
-                  {text.components && <p className="text-white/90 text-[11px] leading-relaxed whitespace-pre-line break-words drop-shadow" {...noTranslate}>{text.components}</p>}
+              <div data-testid={`package-image-overlay-${pkg.id}`} className="absolute bottom-0 left-0 right-0 flex flex-col gap-1 px-4 pb-3 pt-2 [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]" dir={language === "en" ? "ltr" : "rtl"}>
+                <div data-testid={`package-card-details-${pkg.id}`} className="min-h-0 space-y-1">
+                  <p className="font-bold text-white text-sm leading-snug drop-shadow-md break-words line-clamp-2" {...noTranslate}>{overlayLabel}</p>
+                  {summary && <p data-testid={`package-card-summary-${pkg.id}`} className="text-white/95 text-[11px] leading-relaxed break-words line-clamp-2" {...noTranslate}>{summary}</p>}
                 </div>
                 <p data-testid={`text-package-card-price-${pkg.id}`} dir="ltr" className={cn("shrink-0 pt-1 font-bold text-white text-sm leading-snug drop-shadow whitespace-nowrap", language === "en" ? "text-right" : "text-left")}>{formatPrice(Number(pkg.price), pkg.currencyCode)}</p>
               </div>
