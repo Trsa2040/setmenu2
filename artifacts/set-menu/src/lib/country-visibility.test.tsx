@@ -10,9 +10,11 @@ const fixtures = vi.hoisted(() => ({
 }));
 vi.mock("@workspace/api-client-react", () => ({
   getListCountriesQueryKey: () => ["/api/countries"],
+  getListPublicPromotionsQueryKey: () => ["/api/visitor/promotions"],
   useListCountries: () => ({ data: fixtures.countries }),
   useListCities: () => ({ data: [] }),
   useListRestaurants: () => ({ data: [], isLoading: false }),
+  useListPublicPromotions: () => ({ data: [] }),
 }));
 vi.mock("@/hooks/use-current-visitor-ads", () => ({ useCurrentVisitorAds: () => [] }));
 vi.mock("@/hooks/use-favorites", () => ({ useFavorites: () => ({ isFavorite: () => false, toggleFavorite: () => {} }) }));
@@ -92,8 +94,8 @@ describe("compact mobile visitor layouts", () => {
       headerClasses.push(bar.className);
       expect(bar.classList.contains("h-16")).toBe(true);
       const headerRow = bar.querySelector('[data-testid="visitor-mobile-header-row"]')!;
-      expect(headerRow.children).toHaveLength(2);
-      expect(bar.classList.contains("top-16")).toBe(true);
+      expect(headerRow.children).toHaveLength(3);
+      expect(bar.classList.contains("top-0")).toBe(true);
       expect(headerRow.children[0].contains(bar.querySelector('[data-testid="button-city-select-mobile"]'))).toBe(true);
       expect(headerRow.children[1].querySelector("input")).not.toBeNull();
       const row = host.querySelector<HTMLElement>('[data-testid="visitor-filter-sort-row"]')!;

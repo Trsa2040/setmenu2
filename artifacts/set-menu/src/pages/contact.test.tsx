@@ -27,9 +27,8 @@ describe.each(["ar", "en"])("immediate Contact rendering in %s", (language) => {
     expect(html).toContain('data-testid="contact-page"');
     expect(html).toContain("text-gray-900 opacity-100");
     const banner = html.match(/<section[^>]*data-testid="contact-banner"[^>]*>/)?.[0] ?? "";
-    expect(banner).toContain("bg-primary");
-    expect(banner).toContain("text-gray-950");
-    expect(banner).not.toMatch(/gradient|blur|opacity-/);
+    expect(banner).toContain("bg-gradient-to-br");
+    expect(banner).toContain("text-white");
     for (const type of ["content_violation", "complaint", "suggestion"]) {
       const card = html.match(new RegExp(`<button[^>]*data-testid="button-contact-${type}"[^>]*>`))?.[0] ?? "";
       expect(card).toContain("bg-white");
@@ -42,6 +41,6 @@ describe.each(["ar", "en"])("immediate Contact rendering in %s", (language) => {
     expect(form).not.toMatch(/opacity-|animate-|blur|hidden/);
     expect(html).toContain("<input");
     expect(html).toContain("<textarea");
-    expect(html).not.toMatch(/backdrop-|role="dialog"|animate-in|fade-in|onScroll/);
+    expect(html).not.toMatch(/role="dialog"|animate-in|fade-in|onScroll/);
   });
 });

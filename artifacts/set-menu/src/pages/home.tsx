@@ -117,8 +117,8 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-[#f8f8f8]" dir={direction}>
       {/* Mobile Top Bar */}
-      <div data-testid="visitor-mobile-top-bar" className="relative md:hidden sticky top-16 z-40 mx-3 h-16 rounded-2xl bg-white px-4 shadow-sm">
-        <div data-testid="visitor-mobile-header-row" className="grid h-full grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-center gap-2">
+      <div data-testid="visitor-mobile-top-bar" className="relative md:hidden sticky top-0 z-40 mx-3 h-16 rounded-2xl bg-white px-4 shadow-sm">
+        <div data-testid="visitor-mobile-header-row" className="grid h-full grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] items-center gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                {showCountries && <button data-testid="button-country-select-mobile" onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className="max-w-full truncate font-black text-xs leading-5 text-foreground" title={selectedCountryLabel}>
                 {selectedCountryLabel}
@@ -145,6 +145,7 @@ export default function Home() {
             </button>
           )}
         </div>
+        <div aria-hidden="true" />
         </div>
 
         {(countryOpen || cityOpen) && (

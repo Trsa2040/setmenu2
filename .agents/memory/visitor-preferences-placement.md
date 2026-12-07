@@ -3,11 +3,11 @@ name: Visitor language and currency controls
 description: User-specified scope for language and currency controls in visitor pages.
 ---
 
-Show visitor language and currency selectors in one shared header on Restaurants, Cafes, Favorites and Contact Us, not on an individual venue page.
+Show visitor language and currency selectors on both the Restaurants (`/`) and Cafes (`/cafes`) listings, not on Favorites, Contact Us, or an individual venue page.
 
-**Why:** The user extended the original listing-only scope by requesting the exact same header and consistently positioned controls across Restaurants/Cafes and Favorites/Contact Us, in RTL and LTR.
+**Why:** The user asked to restore the previous header and mobile layout (floating controls on Restaurants and Cafes, desktop-only top header) while keeping the unified orange palette and crisp typography.
 
-**How to apply:** Keep one responsive control pair on all four pages with stable brand, navigation and control slots. Do not let active styling, favorite counts or a short page without a scrollbar shift the header. Keep selectors off individual venue pages and preserve owner/admin controls.
+**How to apply:** Render the floating compact controls on mobile and the desktop header controls on `/` and `/cafes` only; keep Favorites, Contact Us, and venue details free of those controls, and preserve owner/admin controls.
 
 The Super Admin controls currency-selector visibility and the visitor currency list independently of country-filter visibility. When the selector is hidden, visitor prices use SAR, overriding any previously saved visitor selection without rewriting stored price or invoice currencies.
 
