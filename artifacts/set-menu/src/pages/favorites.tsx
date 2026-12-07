@@ -16,17 +16,17 @@ export default function Favorites() {
   const { favorites, toggleFavorite, clearFavorites } = useFavorites();
   const { data: restaurants, isLoading, isError } = useListRestaurants(undefined, { request: { cache: "no-cache" } });
   const { toast } = useToast();
-  const { language } = useLanguage();
+  const { language, direction } = useLanguage();
   const { formatPrice, countries } = useCurrency();
   const [viewer, setViewer] = useState<PackageGroupSelection | null>(null);
 
   const favoriteRestaurants = restaurants?.filter((r) => favorites.includes(r.id)) || [];
 
   return (
-    <div className="min-h-screen bg-[#f8f8f8]" dir="rtl">
+    <div className="min-h-screen bg-[#f8f8f8]" dir={direction}>
 
       {/* Header */}
-      <div className="bg-white px-4 pt-5 pb-4 shadow-sm sticky top-0 z-40">
+      <div className="bg-white px-4 pt-5 pb-4 shadow-sm sticky top-16 z-40">
         <div className="flex items-center justify-between">
           <div>
             <h1 className="font-black text-2xl tracking-tight">المفضلة</h1>

@@ -16,9 +16,9 @@ interface LayoutProps {
 export function VisitorLayout({ children }: LayoutProps) {
   const [location] = useLocation();
   const { favorites } = useFavorites();
-  const { language, direction, t } = useLanguage();
+  const { direction, t } = useLanguage();
   const favCount = favorites.length;
-  const showVisitorPreferences = location === "/" || location === "/cafes";
+  const showVisitorPreferences = ["/", "/cafes", "/favorites", "/contact"].includes(location);
 
   const navItems = [
     { href: "/", icon: UtensilsCrossed, label: t("مطاعم") },
@@ -31,26 +31,11 @@ export function VisitorLayout({ children }: LayoutProps) {
     href === "/" ? location === "/" : location.startsWith(href);
 
   return (
-    <div data-testid="visitor-layout" className="relative min-h-[100dvh] flex flex-col bg-[#f8f8f8] text-foreground font-sans" dir={direction}>
-      {showVisitorPreferences && <LanguageToggle
-        compact
-        className={cn(
-          "fixed top-4 z-[70] md:hidden",
-          language === "ar" ? "left-16" : "right-16",
-        )}
-      />}
-      {showVisitorPreferences && <CurrencySwitcher
-        compact
-        className={cn(
-          "fixed top-4 z-[70] md:hidden",
-          language === "ar" ? "left-3" : "right-3",
-        )}
-      />}
-
-      {/* Desktop header */}
-      <header className="hidden md:flex sticky top-0 z-50 w-full bg-white border-b border-gray-100 shadow-sm">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4 lg:px-6">
-          <details className="relative group">
+    <div data-testid="visitor-layout" data-visitor-shell className="relative min-h-[100dvh] flex flex-col bg-[#f8f8f8] text-foreground font-sans" dir={direction}>
+      {/* One shared header; venue details retain the existing desktop-only shell. */}
+      <header data-testid="visitor-header" className={cn("sticky top-0 z-50 w-full bg-white border-b border-gray-100 shadow-sm", showVisitorPreferences ? "flex" : "hidden md:flex")}>
+        <div data-testid="visitor-header-inner" className="w-full max-w-7xl mx-auto grid h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4 lg:gap-6 lg:px-6">
+          <details data-testid="visitor-brand" className="relative group shrink-0">
             <summary
               className="list-none appearance-none cursor-pointer flex items-center gap-2.5 rounded-xl [&::-webkit-details-marker]:hidden [&::marker]:hidden"
               aria-label={t("روابط الإدارة")}
@@ -58,7 +43,7 @@ export function VisitorLayout({ children }: LayoutProps) {
               <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center text-sm font-black shadow-sm group-hover:scale-105 transition-transform">
                 SM
               </div>
-              <span className="font-black text-xl tracking-tight">{t("سيت منيو")}</span>
+              <span className="font-black text-lg lg:text-xl tracking-tight whitespace-nowrap md:hidden lg:inline">{t("سيت منيو")}</span>
               <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
             </summary>
             <div className="absolute start-0 top-full z-[90] mt-2 w-56 rounded-2xl border border-gray-100 bg-white p-2 shadow-xl">
@@ -86,7 +71,7 @@ export function VisitorLayout({ children }: LayoutProps) {
             </div>
           </details>
 
-          <nav aria-label="التنقل الرئيسي" className="flex items-center gap-1">
+          <nav aria-label={t("التنقل الرئيسي")} data-testid="visitor-desktop-nav" className="hidden md:grid grid-cols-4 items-center gap-1 justify-self-center">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href);
@@ -95,8 +80,9 @@ export function VisitorLayout({ children }: LayoutProps) {
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
-                    "text-sm font-bold px-4 py-2 rounded-xl transition-all flex items-center gap-2",
+                    "relative h-10 min-w-[5rem] lg:min-w-[7rem] whitespace-nowrap border border-transparent text-sm font-bold px-2 lg:px-4 py-2 rounded-xl transition-colors flex items-center justify-center gap-2",
                      active
                        ? "text-primary"
                       : "text-muted-foreground hover:text-foreground hover:bg-gray-100"
@@ -105,8 +91,8 @@ export function VisitorLayout({ children }: LayoutProps) {
                   <Icon className="h-4 w-4" />
                   {item.label}
                   {isFav && favCount > 0 && (
-                    <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-black flex items-center justify-center">
-                      {favCount}
+                    <span dir="ltr" className="absolute -top-1 -end-1 min-w-5 h-5 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-black tabular-nums flex items-center justify-center">
+                      {favCount > 99 ? "99+" : favCount}
                     </span>
                   )}
                 </Link>
@@ -114,10 +100,12 @@ export function VisitorLayout({ children }: LayoutProps) {
             })}
           </nav>
 
-          {showVisitorPreferences && <div className="flex items-center gap-2">
-            <CurrencySwitcher />
-            <LanguageToggle />
-          </div>}
+          <div data-testid="visitor-header-controls" className="col-start-3 flex w-28 shrink-0 items-center justify-end gap-1 lg:gap-2">
+            {showVisitorPreferences && <>
+              <CurrencySwitcher compact className="w-14 shrink-0" />
+              <LanguageToggle compact className="w-12 shrink-0" />
+            </>}
+          </div>
         </div>
       </header>
 
@@ -136,6 +124,7 @@ export function VisitorLayout({ children }: LayoutProps) {
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 className="flex flex-col items-center justify-center w-full h-full gap-1"
               >
                 <div className={cn(
@@ -152,7 +141,7 @@ export function VisitorLayout({ children }: LayoutProps) {
                     </span>
                   )}
                 </div>
-                <span className={cn("text-[10px] min-[390px]:text-[11px] transition-colors", active ? "font-black text-primary" : "font-bold text-gray-600")}>
+                <span className={cn("text-[10px] min-[390px]:text-[11px] font-bold transition-colors", active ? "text-primary" : "text-gray-600")}>
                   {item.label}
                 </span>
               </Link>

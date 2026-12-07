@@ -2,12 +2,12 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ location: "/", language: "ar" }));
+const state = vi.hoisted(() => ({ location: "/", language: "ar", favorites: [] as number[] }));
 vi.mock("wouter", () => ({
   useLocation: () => [state.location],
-  Link: ({ href, className, children }: { href: string; className?: string; children: React.ReactNode }) => <a href={href} className={className}>{children}</a>,
+  Link: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props}>{children}</a>,
 }));
-vi.mock("@/hooks/use-favorites", () => ({ useFavorites: () => ({ favorites: [] }) }));
+vi.mock("@/hooks/use-favorites", () => ({ useFavorites: () => ({ favorites: state.favorites }) }));
 vi.mock("@/lib/i18n", () => ({
   useLanguage: () => ({ language: state.language, direction: state.language === "ar" ? "rtl" : "ltr", t: (text: string) => text }),
   LanguageToggle: ({ compact, className }: { compact?: boolean; className?: string }) => <button data-testid="language-toggle" data-compact={String(!!compact)} className={className}>Language</button>,
@@ -28,24 +28,50 @@ it("shares the existing orange brand palette on every visitor route without a ve
 });
 
 describe.each(["ar", "en"])("visitor preference placement in %s", (language) => {
-  it.each(["/", "/cafes"])("shows one mobile and one desktop control pair on %s", (location) => {
+  it.each(["/", "/cafes", "/favorites", "/contact"])("keeps one shared preference pair in the same responsive header on %s", (location) => {
     state.location = location;
     state.language = language;
     const html = renderToStaticMarkup(<VisitorLayout>Listing</VisitorLayout>);
     for (const id of ["language-toggle", "currency-switcher"]) {
-      expect(html.match(new RegExp(`data-testid="${id}"`, "g"))).toHaveLength(2);
+      expect(html.match(new RegExp(`data-testid="${id}"`, "g"))).toHaveLength(1);
       expect(html).toContain(`data-testid="${id}" data-compact="true"`);
-      expect(html).toContain(`data-testid="${id}" data-compact="false"`);
     }
-    expect(html).toContain(language === "ar" ? "left-16" : "right-16");
-    expect(html).toContain(language === "ar" ? "left-3" : "right-3");
-    expect(html).toContain("container mx-auto flex h-16 items-center justify-between px-4 lg:px-6");
+    expect(html).toContain(`dir="${language === "ar" ? "rtl" : "ltr"}"`);
+    expect(html).toContain('data-testid="visitor-header-inner"');
+    expect(html).toContain("max-w-7xl mx-auto grid h-16 grid-cols-[auto_minmax(0,1fr)_auto]");
+    expect(html).toContain("items-center gap-2 px-4 lg:gap-6 lg:px-6");
+    expect(html).toContain("col-start-3 flex w-28 shrink-0");
+    expect(html).not.toContain("fixed top-4");
+    expect(html).toContain('aria-current="page"');
   });
-  it.each(["/restaurant/151", "/favorites", "/contact"])("keeps preference controls off %s", (location) => {
+  it.each(["/restaurant/151"])("keeps preference controls off venue details at %s", (location) => {
     state.location = location;
     state.language = language;
     const html = renderToStaticMarkup(<VisitorLayout>Other visitor page</VisitorLayout>);
     expect(html).not.toContain('data-testid="language-toggle"');
     expect(html).not.toContain('data-testid="currency-switcher"');
+  });
+  it("keeps desktop tab geometry stable across active tabs and favorite counts", () => {
+    state.language = language;
+    const geometries: string[] = [];
+    for (const location of ["/", "/cafes", "/favorites", "/contact"]) {
+      for (const favorites of [[], [1], Array.from({ length: 100 }, (_, i) => i)]) {
+        state.location = location;
+        state.favorites = favorites;
+        const html = renderToStaticMarkup(<VisitorLayout>Content</VisitorLayout>);
+        const nav = html.match(/<nav[\s\S]*?<\/nav>/)?.[0] ?? "";
+        const classes = [...nav.matchAll(/<a[^>]*class="([^"]+)"/g)].map(match =>
+          match[1].replace(/text-primary|text-muted-foreground hover:text-foreground hover:bg-gray-100/g, "").trim());
+        expect(classes).toHaveLength(4);
+        expect(classes.every(value => value.includes("h-10") && value.includes("border border-transparent") && value.includes("font-bold"))).toBe(true);
+        geometries.push(JSON.stringify(classes));
+        if (favorites.length) {
+          expect(nav).toContain("absolute -top-1 -end-1");
+          expect(nav).toContain(favorites.length > 99 ? "99+" : "1");
+        }
+      }
+    }
+    expect(new Set(geometries).size).toBe(1);
+    state.favorites = [];
   });
 });
