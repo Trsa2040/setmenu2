@@ -53,11 +53,15 @@ describe("Super Admin visitor currency settings", () => {
   it("publishes visibility separately from country visibility and retains hidden source rates", async () => {
     const response = await fetch(`${base}/visitor/currency-options`);
     expect(response.status).toBe(200);
-    const data = await response.json();
-    expect(data.selectorVisible).toBe(true);
-    expect(data.defaultCurrencyCode).toBe("SAR");
-    expect(data.availableCurrencyCodes).toEqual(["SAR"]);
-    expect(data.countries.map((c: any) => c.currencyCode)).toEqual(["SAR", "USD"]);
+    expect(await response.json()).toMatchObject({
+      selectorVisible: true,
+      defaultCurrencyCode: "SAR",
+      availableCurrencyCodes: ["SAR"],
+      countries: [
+        expect.objectContaining({ currencyCode: "SAR" }),
+        expect.objectContaining({ currencyCode: "USD" }),
+      ],
+    });
   });
   it.each([undefined, "finance_manager", "verifier"])("denies edits by %s", async role => {
     const response = await fetch(`${base}/admin/visitor-currencies`, {

@@ -46,3 +46,4 @@
 - [Owner profile review](owner-profile-review-policy.md) — stage core account edits for Super Admin review; protect approved identity and ad invoice history.
 - [Admin CSV spreadsheet compatibility](admin-csv-spreadsheet-compatibility.md) — keep download bytes intact, and distinguish numbers from identifiers and formula-like text.
 - [Invoice discount accounting](invoice-discount-accounting.md) — retain original subtotals, use final totals in every financial read, and confirm the current total at settlement.
+- [Storage dependency compatibility](storage-dependency-compatibility.md) — keep sidecar-compatible SDK v7; security upgrades must verify actual stored-image delivery, not just startup.
