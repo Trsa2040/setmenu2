@@ -11,6 +11,7 @@ import { branchCuisine, branchName, branchSummary, noTranslate } from "@/lib/bra
 import { useLanguage } from "@/lib/i18n";
 import { PackageCardRow, PackageViewer, VisitorAdCard, type PackageGroupSelection } from "@/components/package-viewer";
 import { groupPackages } from "@/lib/visitor-packages";
+import { VisitorImage } from "@/components/visitor-image";
 
 const cuisineCategories = [
   { value: "all", label: "الكل" },
@@ -376,7 +377,7 @@ export default function Home() {
                       <Link href={`/restaurant/${restaurant.id}`} data-testid={`link-venue-${restaurant.id}`} className="flex items-start gap-3 min-w-0 flex-1 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                         <div className="w-14 h-14 rounded-2xl overflow-hidden bg-gray-100 shrink-0 border border-gray-100">
                           {restaurant.logoUrl ? (
-                            <img src={restaurant.logoUrl} alt={branchName(restaurant, language)} loading="lazy" className="w-full h-full object-cover" />
+                            <VisitorImage src={restaurant.logoUrl} alt={branchName(restaurant, language)} compact className="object-cover" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center bg-primary/10 text-primary font-black text-xl">
                               {branchName(restaurant, language).charAt(0)}

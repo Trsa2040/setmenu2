@@ -70,3 +70,9 @@ Show only the authored package name as the small card's heading, and place the p
 **How to apply:** Do not add a separate category-name heading on the photo or duplicate its package name. Retain category grouping and put the package price on its own final line inside the image, left-aligned in Arabic and right-aligned in English. Keep the description in a separate non-overlapping area above it.
 
 **Why for language alignment:** The user subsequently requested changing the price side in the English page while fixing overlapping package descriptions and prices.
+
+Do not show a photo's readability gradient over an empty image while it is still loading. Show a clear localized loading/error state without fading the whole page; retain the approved photo treatment after load.
+
+**Why:** The user reported faded first-open visitor pages. Before/after browser evidence showed blank package photos under dark gradients that filled in later without any scrolling; no page-wide opacity overlay was present.
+
+**How to apply:** Check image readiness, cached completion, failure and source changes rather than darkening/brightening entire pages or forcing scroll-based repaints. Preserve normal lazy loading and photo dimensions.

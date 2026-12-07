@@ -158,7 +158,8 @@ describe("listing rendering", () => {
       expect(html).toContain('data-testid="package-image-overlay-1"');
       expect(html).toContain("line-clamp-2");
       expect(html).toContain('data-testid="package-card-summary-1"');
-      expect(html).toContain("rgba(0,0,0,0.88)");
+      expect(html).toContain('data-visitor-image-state="loading"');
+      expect(html).not.toContain('data-testid="package-card-scrim-1"');
     }
     expect(detail).toContain("rounded-[1.5rem] shadow-lg");
   });

@@ -128,6 +128,9 @@ describe("image-only zoom interactions", () => {
     expect(summary.textContent).toContain(longText.trim());
     expect(summary.textContent).toContain(language === "en" ? "Rice and vegetables" : "أرز وخضار");
     expect(element('[data-testid="package-card-details-1"]').querySelectorAll("p")).toHaveLength(2);
+    expect(document.querySelector('[data-testid="package-card-scrim-1"]')).toBeNull();
+    expect(element('[data-testid="card-package-1"]').textContent).toContain("25 SAR");
+    await flush(() => element('[data-testid="card-package-1"] img').dispatchEvent(new Event("load")));
     expect(element('[data-testid="package-card-scrim-1"]').getAttribute("style")).toContain("linear-gradient");
     expect(element('[data-testid="package-stack-breakfast"]').className).toContain("md:w-full");
     expect(element('[data-testid="card-package-1"]').getAttribute("style")).toContain("width: 100%");

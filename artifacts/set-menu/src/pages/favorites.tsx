@@ -11,6 +11,7 @@ import { useCurrency } from "@/lib/currency-context";
 import { useState } from "react";
 import { PackageCardRow, PackageViewer, type PackageGroupSelection } from "@/components/package-viewer";
 import { groupPackages, isPopulatedPackage } from "@/lib/visitor-packages";
+import { VisitorImage } from "@/components/visitor-image";
 
 export default function Favorites() {
   const { favorites, toggleFavorite, clearFavorites } = useFavorites();
@@ -101,18 +102,18 @@ export default function Favorites() {
                     <div className="relative h-44 bg-gray-100 overflow-hidden">
                       <Link href={`/restaurant/${restaurant.id}`} data-testid={`link-favorite-venue-${restaurant.id}`} aria-label={branchName(restaurant, language)} className="absolute inset-0 block">
                       {restaurant.logoUrl ? (
-                        <img
+                        <VisitorImage
                           src={restaurant.logoUrl}
                           alt={branchName(restaurant, language)}
                           loading="lazy"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          overlay={<div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />}
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
                           <Store className="h-12 w-12 text-gray-300" />
                         </div>
                       )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
                       </Link>
 
                       {/* Rating */}

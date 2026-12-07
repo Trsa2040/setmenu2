@@ -12,6 +12,7 @@ import { useVisitorAuth } from "@/components/visitor-auth";
 import { useCurrency } from "@/lib/currency-context";
 import { useCurrentVisitorAds } from "@/hooks/use-current-visitor-ads";
 import { PackageCardRow, PackageViewer, VisitorAdCard, type PackageGroupSelection } from "@/components/package-viewer";
+import { VisitorImage } from "@/components/visitor-image";
 import { groupPackages } from "@/lib/visitor-packages";
 
 const MEAL_META: Record<string, { label: string; icon: typeof Sun }> = {
@@ -160,7 +161,7 @@ export default function RestaurantDetail() {
           {/* Logo */}
           <div className="w-12 h-12 rounded-xl overflow-hidden border border-gray-100 shadow-sm shrink-0 bg-gray-100">
             {restaurant.logoUrl ? (
-              <img src={restaurant.logoUrl} alt={displayName} loading="lazy" className="w-full h-full object-cover" />
+              <VisitorImage src={restaurant.logoUrl} alt={displayName} compact className="object-cover" />
             ) : (
               <div className="w-full h-full flex items-center justify-center bg-primary/10 text-primary font-black text-lg">
                 {displayName.charAt(0) || "؟"}
@@ -506,13 +507,13 @@ function HeroCover({
       >
         {slides.length > 0 ? slides.map((img, slideIdx) => (
           <div key={slideIdx} className="snap-start shrink-0 w-full h-full relative group/slide">
-            <img
+            <VisitorImage
               src={img.url}
               alt={img.alt || `صورة ${slideIdx + 1}`}
               loading="lazy"
-              className="w-full h-full object-cover object-center"
+              className="object-cover object-center"
               data-testid={`venue-slide-${slideIdx}`}
-              onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+              overlay={<div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-black/20 pointer-events-none" />}
             />
           </div>
         )) : (
@@ -521,7 +522,7 @@ function HeroCover({
       </div>
 
       {/* Gradient overlay */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-black/20 pointer-events-none" />
+      {slides.length === 0 && <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-black/20 pointer-events-none" />}
 
       {/* Cover actions only; language and currency controls belong on the visitor homepage. */}
       <div data-testid="cover-top-controls" dir="ltr"

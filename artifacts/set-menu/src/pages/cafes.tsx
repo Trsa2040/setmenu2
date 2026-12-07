@@ -11,6 +11,7 @@ import { branchName, branchSummary, noTranslate } from "@/lib/branch-locale";
 import { useLanguage } from "@/lib/i18n";
 import { PackageCardRow, PackageViewer, VisitorAdCard, type PackageGroupSelection } from "@/components/package-viewer";
 import { groupPackages } from "@/lib/visitor-packages";
+import { VisitorImage } from "@/components/visitor-image";
 
 const cafeCategories = [
   { value: "all", label: "الكل", emoji: "☕", bg: "bg-primary" },
@@ -356,7 +357,7 @@ export default function Cafes() {
                       <Link href={`/restaurant/${cafe.id}`} data-testid={`link-venue-${cafe.id}`} className="flex items-center gap-3 min-w-0 flex-1 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                         <div className="w-14 h-14 rounded-2xl overflow-hidden bg-primary/10 shrink-0 border border-primary/20">
                           {cafe.logoUrl ? (
-                            <img src={cafe.logoUrl} alt={branchName(cafe, language)} loading="lazy" className="w-full h-full object-cover" />
+                            <VisitorImage src={cafe.logoUrl} alt={branchName(cafe, language)} compact className="object-cover" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-primary font-black text-xl">
                               {branchName(cafe, language).charAt(0)}

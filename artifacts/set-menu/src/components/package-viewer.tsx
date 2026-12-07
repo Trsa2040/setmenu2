@@ -7,6 +7,7 @@ import { useCurrency } from "@/lib/currency-context";
 import { noTranslate } from "@/lib/branch-locale";
 import { clampIndex, isPopulatedPackage, keyStep, packageText, swipeStep, visitorText } from "@/lib/visitor-packages";
 import { cn } from "@/lib/utils";
+import { VisitorImage } from "@/components/visitor-image";
 
 export type PackageGroupSelection = {
   packages: MealPackage[];
@@ -75,12 +76,11 @@ function PhotoViewer({ images, initialIndex = 0, onClose }: { images: ViewerImag
                 if (step) go(step);
               }}
             >
-              <img data-testid={`img-package-full-${image.id}`} src={image.url} alt={image.alt} onLoad={(event) => { const img = event.currentTarget; if (img.naturalWidth > 0 && img.naturalHeight > 0) setAspectRatio(img.naturalWidth / img.naturalHeight); }} className="absolute inset-0 h-full w-full object-contain" />
+              <VisitorImage data-testid={`img-package-full-${image.id}`} src={image.url} alt={image.alt} frameClassName="absolute inset-0" onLoad={(event) => { const img = event.currentTarget; if (img.naturalWidth > 0 && img.naturalHeight > 0) setAspectRatio(img.naturalWidth / img.naturalHeight); }} className="object-contain" overlay={<div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[65%] bg-gradient-to-t from-black/90 via-black/45 to-transparent" />} />
               <DialogPrimitive.Close data-testid="button-close-package-viewer" aria-label={en ? "Close" : "إغلاق"} className="absolute z-10 top-3 end-3 h-11 w-11 rounded-full bg-white/90 flex items-center justify-center hover:bg-white">
                 <X className="h-5 w-5 text-gray-800" />
               </DialogPrimitive.Close>
               {images.length > 1 && <span data-testid="text-package-counter" className={cn("absolute z-10 top-4 rounded-full bg-black/60 px-3 py-1 text-sm font-bold text-white tabular-nums", dir === "rtl" ? "right-4" : "left-4")} dir="ltr">{index + 1} / {images.length}</span>}
-              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[65%] bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
               <div data-testid="zoom-image-details" tabIndex={0} aria-label={en ? "Package details" : "تفاصيل الباقة"} className="absolute bottom-0 inset-x-0 max-h-[45%] overflow-y-auto overscroll-contain px-5 py-4 sm:px-7 sm:py-6 text-white [scrollbar-width:thin] [text-shadow:0_1px_3px_black] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white focus-visible:-outline-offset-2" dir={dir} {...noTranslate}>
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                   <p className="min-w-0 font-black text-2xl sm:text-3xl break-words">{image.alt}</p>
@@ -139,7 +139,18 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal",
             className={cn("absolute top-0 start-0 z-10 overflow-hidden text-start align-top focus:outline-none focus-visible:ring-2 focus-visible:ring-primary", labelMode === "title" ? "rounded-[1.5rem] shadow-lg" : "rounded-[1.25rem]")}
             style={{ width: responsive ? "100%" : 200, aspectRatio: "3/4" }}
           >
-              <img src={pkg.imageUrl} alt={overlayLabel} loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+              <VisitorImage
+                src={pkg.imageUrl}
+                alt={overlayLabel}
+                frameClassName="absolute inset-0"
+                className="object-cover"
+                overlay={<div
+                  aria-hidden="true"
+                  className="absolute inset-0 pointer-events-none"
+                  data-testid={`package-card-scrim-${pkg.id}`}
+                  style={{ background: "linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.65) 22%, rgba(0,0,0,0.25) 48%, transparent 72%)" }}
+                />}
+              />
               {packageCount > 1 && (
                 <span
                   data-testid={`badge-package-count-${pkg.id}`}
@@ -150,11 +161,6 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal",
                   <span className="whitespace-nowrap"><bdi dir="ltr" className="tabular-nums">{packageCount}</bdi> {language === "en" ? "packages" : "باقات"}</span>
                 </span>
               )}
-              <div
-                className="absolute inset-0 pointer-events-none"
-                data-testid={`package-card-scrim-${pkg.id}`}
-                style={{ background: "linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.65) 22%, rgba(0,0,0,0.25) 48%, transparent 72%)" }}
-              />
               <div data-testid={`package-image-overlay-${pkg.id}`} className="absolute bottom-0 left-0 right-0 flex flex-col gap-1 px-4 pb-3 pt-2 [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]" dir={language === "en" ? "ltr" : "rtl"}>
                 <div data-testid={`package-card-details-${pkg.id}`} className="min-h-0 space-y-1">
                   <p className="font-bold text-white text-sm leading-snug drop-shadow-md break-words line-clamp-2" {...noTranslate}>{overlayLabel}</p>
@@ -179,12 +185,12 @@ export function VisitorAdCard({ ad, accent = "primary", venueDetail = false }: {
     >
       <div className={cn("relative w-full overflow-hidden", venueDetail ? "h-40" : "aspect-[16/7] md:aspect-[406/136]")}>
         {ad.imageUrl ? (
-          <img src={ad.imageUrl} alt={title} loading="lazy" className="w-full h-full object-cover" />
+          <VisitorImage src={ad.imageUrl} alt={title} className="object-cover" overlay={<div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />} />
         ) : (
           <div className={cn("w-full h-full flex items-center px-5", accent === "amber" ? "bg-gradient-to-l from-primary/90 to-primary/70" : "bg-gradient-to-l from-primary/80 to-primary/60")}>
           </div>
         )}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+        {!ad.imageUrl && <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />}
       <div data-testid={`ad-image-overlay-${ad.id}`} className="absolute bottom-0 inset-x-0 max-h-[85%] overflow-y-auto overscroll-contain flex flex-col gap-1 px-4 py-3 text-white [scrollbar-width:none] [text-shadow:0_1px_3px_rgba(0,0,0,0.95)]" dir={language === "en" ? "ltr" : "rtl"} {...noTranslate}>
         <div className="flex items-start justify-between gap-3">
           <p data-testid={`text-ad-title-${ad.id}`} className="min-w-0 font-bold text-base leading-snug break-words">{title}</p>
