@@ -5,7 +5,7 @@ import { useActivePromotions } from "@/hooks/use-active-promotions";
 import { prioritizeVenues } from "@/lib/ad-placement";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
-import { Heart, Star, Check, Navigation, X, Search, ChevronLeft, ChevronUp } from "lucide-react";
+import { Heart, Star, Check, Navigation, X, Search, ChevronLeft } from "lucide-react";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
@@ -444,16 +444,6 @@ export default function Cafes() {
       </div>
 
       <PackageViewer selection={viewer} onClose={() => setViewer(null)} />
-
-      {/* Back to top */}
-      <button
-        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-        className="fixed bottom-24 left-4 z-40 w-10 h-10 rounded-full bg-white shadow-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50 active:scale-95 transition-all"
-        title="العودة للأعلى"
-        aria-label="العودة للأعلى"
-      >
-        <ChevronUp className="h-5 w-5 text-gray-500" />
-      </button>
     </div>
   );
 }
