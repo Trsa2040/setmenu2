@@ -233,7 +233,7 @@ export default function RestaurantDetail() {
         </div>
 
         {displaySummary ? (
-          <p className="text-gray-500 text-xs leading-relaxed mt-3" {...noTranslate}>{displaySummary}</p>
+          <p className="text-gray-600 text-xs leading-relaxed mt-3" {...noTranslate}>{displaySummary}</p>
         ) : null}
       </div>
 
@@ -259,7 +259,7 @@ export default function RestaurantDetail() {
                       <Icon className="h-4 w-4 text-primary" />
                     </div>
                     <h3 className="font-bold text-base">{t(meta.label)}</h3>
-                    <span className="text-xs text-gray-400 font-medium" dir="ltr">{packages.length}</span>
+                    <span className="text-xs text-gray-600 font-medium" dir="ltr">{packages.length}</span>
                   </div>
                   <div
                     data-testid={`grid-meal-${mealType}`}
@@ -294,7 +294,7 @@ export default function RestaurantDetail() {
           </div>
 
           {Object.keys(groupedMenu).length === 0 ? (
-            <div className="bg-gray-50 rounded-2xl p-8 text-center text-gray-400 border border-dashed border-gray-200">
+            <div className="bg-gray-50 rounded-2xl p-8 text-center text-gray-600 border border-dashed border-gray-200">
               لم يضف المطعم منيو تفصيلي حالياً
             </div>
           ) : (
@@ -411,7 +411,7 @@ export default function RestaurantDetail() {
           >
             <div className="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-6" />
             <h3 className="font-black text-lg text-center mb-1">قيّم المطعم</h3>
-            <p className="text-gray-400 text-sm text-center mb-6">اختر عدد النجوم</p>
+            <p className="text-gray-600 text-sm text-center mb-6">اختر عدد النجوم</p>
             <div className="flex justify-center gap-3 mb-8" dir="ltr">
               {[1, 2, 3, 4, 5].map((n) => (
                 <button

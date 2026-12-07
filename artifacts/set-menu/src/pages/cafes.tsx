@@ -317,8 +317,8 @@ export default function Cafes() {
           ) : isError ? (
             <div className="py-20 text-center space-y-3">
               <div className="text-5xl">⚠️</div>
-              <p className="text-gray-500 font-bold text-lg">تعذّر تحميل البيانات</p>
-              <p className="text-gray-400 text-sm">يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً</p>
+              <p className="text-gray-700 font-bold text-lg">تعذّر تحميل البيانات</p>
+              <p className="text-gray-600 text-sm">يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً</p>
               <button
                 onClick={() => refetch()}
                 className="mt-2 px-5 py-2 rounded-full bg-primary text-white text-sm font-bold active:scale-95 transition-transform"
@@ -374,9 +374,9 @@ export default function Cafes() {
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <div className="flex items-center gap-1">
                               <Star className="h-3 w-3 fill-primary text-primary" />
-                              <span className="text-xs font-bold text-gray-700">{isNaN(parseFloat(cafe.rating)) ? "—" : parseFloat(cafe.rating).toFixed(1)}</span>
+                              <span className="text-xs font-bold text-gray-800">{isNaN(parseFloat(cafe.rating)) ? "—" : parseFloat(cafe.rating).toFixed(1)}</span>
                               {cafe.ratingCount > 0 && (
-                                <span className="text-xs text-gray-400">({cafe.ratingCount})</span>
+                                <span className="text-xs text-gray-600">({cafe.ratingCount})</span>
                               )}
                             </div>
                             {distance !== undefined && Number.isFinite(distance) && (
@@ -386,12 +386,12 @@ export default function Cafes() {
                               </div>
                             )}
                             {cafe.cityNameAr && (
-                              <span className="text-xs text-gray-400 font-medium" {...noTranslate}>{(language === "en" && cafe.cityNameEn?.trim()) || cafe.cityNameAr}</span>
+                              <span className="text-xs text-gray-600 font-medium" {...noTranslate}>{(language === "en" && cafe.cityNameEn?.trim()) || cafe.cityNameAr}</span>
                             )}
-                            <span className="text-xs text-gray-400 font-medium">كفيه</span>
+                            <span className="text-xs text-gray-600 font-medium">كفيه</span>
                           </div>
                           {/* Description merged into header */}
-                          <p className="text-xs text-gray-500 leading-relaxed line-clamp-2 mt-1" {...noTranslate}>{branchSummary(cafe, language)}</p>
+                          <p className="text-xs text-gray-600 leading-relaxed line-clamp-2 mt-1" {...noTranslate}>{branchSummary(cafe, language)}</p>
                         </div>
                       </Link>
 

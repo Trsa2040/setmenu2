@@ -337,8 +337,8 @@ export default function Home() {
           ) : isError ? (
             <div className="py-20 text-center space-y-3">
               <div className="text-5xl">⚠️</div>
-              <p className="text-gray-500 font-bold text-lg">تعذّر تحميل البيانات</p>
-              <p className="text-gray-400 text-sm">يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً</p>
+              <p className="text-gray-700 font-bold text-lg">تعذّر تحميل البيانات</p>
+              <p className="text-gray-600 text-sm">يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً</p>
               <button
                 onClick={() => refetch()}
                 className="mt-2 px-5 py-2 rounded-full bg-primary text-white text-sm font-bold active:scale-95 transition-transform"
@@ -394,9 +394,9 @@ export default function Home() {
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <div className="flex items-center gap-1">
                               <Star className="h-3 w-3 fill-primary text-primary" />
-                              <span className="text-xs font-bold text-gray-700">{parseFloat(restaurant.rating).toFixed(1)}</span>
+                              <span className="text-xs font-bold text-gray-800">{parseFloat(restaurant.rating).toFixed(1)}</span>
                               {restaurant.ratingCount > 0 && (
-                                <span className="text-xs text-gray-400">({restaurant.ratingCount})</span>
+                                <span className="text-xs text-gray-600">({restaurant.ratingCount})</span>
                               )}
                             </div>
                             {distance !== undefined && Number.isFinite(distance) && (
@@ -406,14 +406,14 @@ export default function Home() {
                               </div>
                             )}
                             {restaurant.cityNameAr && (
-                              <span className="text-xs text-gray-400 font-medium" {...noTranslate}>{(language === "en" && restaurant.cityNameEn?.trim()) || restaurant.cityNameAr}</span>
+                              <span className="text-xs text-gray-600 font-medium" {...noTranslate}>{(language === "en" && restaurant.cityNameEn?.trim()) || restaurant.cityNameAr}</span>
                             )}
                             {restaurant.cuisineType && (
-                              (() => { const c = branchCuisine(restaurant, language); return c.isAuthoredEn ? <span className="text-xs text-gray-400 font-medium" {...noTranslate}>{c.text}</span> : <span className="text-xs text-gray-400 font-medium">{t(c.text)}</span>; })()
+                              (() => { const c = branchCuisine(restaurant, language); return c.isAuthoredEn ? <span className="text-xs text-gray-600 font-medium" {...noTranslate}>{c.text}</span> : <span className="text-xs text-gray-600 font-medium">{t(c.text)}</span>; })()
                             )}
                           </div>
                           {/* Description merged here */}
-                          <p className="text-xs text-gray-500 leading-relaxed line-clamp-2 mt-1" {...noTranslate}>{branchSummary(restaurant, language)}</p>
+                          <p className="text-xs text-gray-600 leading-relaxed line-clamp-2 mt-1" {...noTranslate}>{branchSummary(restaurant, language)}</p>
                         </div>
                       </Link>
                       <button

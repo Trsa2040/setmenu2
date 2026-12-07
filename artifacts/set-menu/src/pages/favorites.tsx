@@ -31,7 +31,7 @@ export default function Favorites() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="font-black text-2xl tracking-tight">المفضلة</h1>
-            <p className="text-gray-400 text-sm mt-0.5">مطاعمك وكفيهاتك المحفوظة</p>
+            <p className="text-gray-600 text-sm mt-0.5">مطاعمك وكفيهاتك المحفوظة</p>
           </div>
           {favorites.length > 0 && (
             <button
@@ -65,7 +65,7 @@ export default function Favorites() {
             </div>
             <div>
               <h2 className="font-black text-xl mb-1">تعذّر تحميل المفضلة</h2>
-              <p className="text-gray-400 text-sm">تحقق من اتصالك بالإنترنت وأعد المحاولة</p>
+              <p className="text-gray-600 text-sm">تحقق من اتصالك بالإنترنت وأعد المحاولة</p>
             </div>
           </div>
         ) : favoriteRestaurants.length === 0 ? (
@@ -75,7 +75,7 @@ export default function Favorites() {
             </div>
             <div>
               <h2 className="font-black text-xl mb-1">لا توجد مطاعم مفضلة</h2>
-              <p className="text-gray-400 text-sm leading-relaxed max-w-xs mx-auto">
+              <p className="text-gray-600 text-sm leading-relaxed max-w-xs mx-auto">
                 تصفح المطاعم واضغط على قلب أي مطعم لحفظه هنا
               </p>
             </div>
@@ -151,7 +151,7 @@ export default function Favorites() {
                       {/* Min price */}
                       {cheapestPackage && (
                         <div className="absolute bottom-3 left-3 bg-white/95 rounded-xl px-2.5 py-1 shadow-sm">
-                          <span className="text-xs text-gray-500">يبدأ من</span>
+                          <span className="text-xs text-gray-600">يبدأ من</span>
                           <span className="font-black text-primary text-sm">{formatPrice(cheapestPackage.price, cheapestPackage.currencyCode)}</span>
                         </div>
                       )}
@@ -169,7 +169,7 @@ export default function Favorites() {
 
                     <Link href={`/restaurant/${restaurant.id}`} className="block p-4">
                       <h3 className="font-black text-base line-clamp-1 tracking-tight" {...noTranslate}>{branchName(restaurant, language)}</h3>
-                      <p className="text-xs text-gray-500 line-clamp-2 mt-1 leading-relaxed" {...noTranslate}>{branchSummary(restaurant, language)}</p>
+                      <p className="text-xs text-gray-600 line-clamp-2 mt-1 leading-relaxed" {...noTranslate}>{branchSummary(restaurant, language)}</p>
                     </Link>
                     {packageGroups.length > 0 && (
                       <div className="flex gap-2.5 px-4 pb-4 overflow-x-auto snap-x snap-mandatory" style={{ scrollbarWidth: "none" }}>
