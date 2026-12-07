@@ -39,7 +39,8 @@ describe.each(["ar", "en"])("visitor preference placement in %s", (language) => 
     }
     expect(html).toContain(language === "ar" ? "left-16" : "right-16");
     expect(html).toContain(language === "ar" ? "left-3" : "right-3");
-    expect(html).toContain("container mx-auto flex h-16 items-center justify-between px-4 lg:px-6");
+    expect(html).toContain("container mx-auto grid h-16 grid-cols-[1fr_auto_1fr] items-center px-4 lg:px-6");
+    expect(html).toContain('data-testid="link-visitor-map"');
   });
   it.each(["/restaurant/151", "/favorites", "/contact"])("keeps preference controls off %s", (location) => {
     state.location = location;
@@ -47,5 +48,9 @@ describe.each(["ar", "en"])("visitor preference placement in %s", (language) => 
     const html = renderToStaticMarkup(<VisitorLayout>Other visitor page</VisitorLayout>);
     expect(html).not.toContain('data-testid="language-toggle"');
     expect(html).not.toContain('data-testid="currency-switcher"');
+    expect(html).toContain("container mx-auto grid h-16 grid-cols-[1fr_auto_1fr] items-center px-4 lg:px-6");
+    if (location === "/contact") {
+      expect(html).not.toContain('data-testid="link-visitor-map"');
+    }
   });
 });

@@ -19,7 +19,7 @@ export function VisitorLayout({ children }: LayoutProps) {
   const { language, direction, t } = useLanguage();
   const favCount = favorites.length;
   const showVisitorPreferences = location === "/" || location === "/cafes";
-  const showMapButton = ["/", "/cafes", "/favorites", "/contact"].includes(location);
+  const showMapButton = ["/", "/cafes", "/favorites"].includes(location);
 
   const navItems = [
     { href: "/", icon: UtensilsCrossed, label: t("مطاعم") },
@@ -50,8 +50,8 @@ export function VisitorLayout({ children }: LayoutProps) {
 
       {/* Desktop header */}
       <header className="hidden md:flex sticky top-0 z-50 w-full bg-white border-b border-gray-100 shadow-sm">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4 lg:px-6">
-          <details className="relative group">
+        <div className="container mx-auto grid h-16 grid-cols-[1fr_auto_1fr] items-center px-4 lg:px-6">
+          <details className="relative group justify-self-start">
             <summary
               className="list-none appearance-none cursor-pointer flex items-center gap-2.5 rounded-xl [&::-webkit-details-marker]:hidden [&::marker]:hidden"
               aria-label={t("روابط الإدارة")}
@@ -87,7 +87,7 @@ export function VisitorLayout({ children }: LayoutProps) {
             </div>
           </details>
 
-          <nav aria-label="التنقل الرئيسي" className="flex items-center gap-1">
+          <nav aria-label="التنقل الرئيسي" className="flex items-center gap-1 justify-self-center">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href);
@@ -97,7 +97,7 @@ export function VisitorLayout({ children }: LayoutProps) {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "text-sm font-bold px-4 py-2 rounded-xl transition-all flex items-center gap-2",
+                    "relative text-sm font-bold px-4 py-2 rounded-xl transition-all flex items-center gap-2 whitespace-nowrap",
                      active
                        ? "text-primary"
                       : "text-muted-foreground hover:text-foreground hover:bg-gray-100"
@@ -106,8 +106,8 @@ export function VisitorLayout({ children }: LayoutProps) {
                   <Icon className="h-4 w-4" />
                   {item.label}
                   {isFav && favCount > 0 && (
-                    <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-black flex items-center justify-center">
-                      {favCount}
+                    <span dir="ltr" className="absolute -top-1 -end-1 min-w-5 h-5 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-black tabular-nums flex items-center justify-center">
+                      {favCount > 99 ? "99+" : favCount}
                     </span>
                   )}
                 </Link>
@@ -115,10 +115,12 @@ export function VisitorLayout({ children }: LayoutProps) {
             })}
           </nav>
 
-          {showVisitorPreferences && <div className="flex items-center gap-2">
-            <CurrencySwitcher />
-            <LanguageToggle />
-          </div>}
+          <div className="flex items-center justify-end gap-2 justify-self-end">
+            {showVisitorPreferences && <>
+              <CurrencySwitcher />
+              <LanguageToggle />
+            </>}
+          </div>
         </div>
       </header>
 

@@ -4,6 +4,11 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Keep the desktop header aligned when switching between short and scrolling pages. */
+html:has([data-testid="visitor-layout"]) {
+  scrollbar-gutter: stable;
+}
+
 /* Keep dashboard save bars above the connection notice, at either breakpoint. */
 html[data-network-notice] .sticky.bottom-4 {
   bottom: calc(var(--network-notice-height, 0px) + 96px);
