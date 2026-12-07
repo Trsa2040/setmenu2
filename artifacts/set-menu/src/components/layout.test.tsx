@@ -74,4 +74,22 @@ describe.each(["ar", "en"])("visitor preference placement in %s", (language) => 
     expect(new Set(geometries).size).toBe(1);
     state.favorites = [];
   });
+  it.each(["/", "/cafes", "/favorites", "/contact"])("keeps mobile active tabs borderless with an accessible focus ring on %s", (location) => {
+    state.language = language;
+    state.location = location;
+    const html = renderToStaticMarkup(<VisitorLayout>Content</VisitorLayout>);
+    const mobileNav = html.match(/<nav[^>]*data-testid="visitor-mobile-nav"[\s\S]*?<\/nav>/)?.[0] ?? "";
+    expect(mobileNav).toBeTruthy();
+    const tabs = [...mobileNav.matchAll(/<a[^>]*class="([^"]+)"[^>]*>/g)];
+    expect(tabs).toHaveLength(4);
+    for (const [, classes] of tabs) {
+      expect(classes).toContain("border-0");
+      expect(classes).toContain("outline-none");
+      expect(classes).toContain("[-webkit-tap-highlight-color:transparent]");
+      expect(classes).toContain("focus-visible:ring-primary/70");
+      expect(classes).toContain("focus-visible:ring-inset");
+    }
+    expect(mobileNav.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(mobileNav.match(/bg-primary\/10/g)).toHaveLength(1);
+  });
 });

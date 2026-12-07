@@ -4,6 +4,7 @@ import { CheckCircle2, Lightbulb, MessageCircleQuestion, Send, ShieldAlert, Spar
 import { ImageUploadButton } from "@/components/image-upload";
 import { useToast } from "@/hooks/use-toast";
 import { useVisitorAuth } from "@/components/visitor-auth";
+import { useLanguage } from "@/lib/i18n";
 
 type ReportType = "content_violation" | "complaint" | "suggestion";
 
@@ -14,6 +15,7 @@ const cards: Array<{ type: ReportType; title: string; description: string; icon:
 ];
 
 export default function Contact() {
+  const { direction } = useLanguage();
   const { requireVerification, isVerified } = useVisitorAuth();
   const { toast } = useToast();
   const createReport = useCreateVisitorReport();
@@ -41,12 +43,12 @@ export default function Contact() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8f8f8]" dir="rtl">
-      <section className="overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-primary via-primary/90 to-primary/80 px-5 py-10 text-white sm:px-9">
+    <div data-testid="contact-page" className="min-h-screen bg-[#f8f8f8] text-gray-900 opacity-100" dir={direction}>
+      <section data-testid="contact-banner" className="overflow-hidden rounded-b-[2rem] bg-primary px-5 py-10 text-gray-950 sm:px-9">
         <div className="mx-auto max-w-4xl">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold backdrop-blur"><Sparkles className="h-3.5 w-3.5" /> نسعد بتواصلك</div>
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-bold"><Sparkles className="h-3.5 w-3.5 text-primary" /> نسعد بتواصلك</div>
           <h1 className="max-w-xl text-3xl font-black leading-tight sm:text-4xl">كيف يمكننا مساعدتك؟</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-7 text-white/85">يمكنك إرسال بلاغ أو شكوى أو اقتراح مباشرة لفريق سيت منيو. نطلب التحقق من رقم الجوال لحماية المنصة ومتابعة الطلبات بشكل موثوق.</p>
+          <p className="mt-3 max-w-2xl text-sm font-medium leading-7">يمكنك إرسال بلاغ أو شكوى أو اقتراح مباشرة لفريق سيت منيو. نطلب التحقق من رقم الجوال لحماية المنصة ومتابعة الطلبات بشكل موثوق.</p>
         </div>
       </section>
 
@@ -55,10 +57,10 @@ export default function Contact() {
           {cards.map((card) => {
             const Icon = card.icon;
             const selected = reportType === card.type;
-            return <button key={card.type} type="button" onClick={() => { setReportType(card.type); setSent(false); }} className={`rounded-2xl border bg-white p-4 text-right shadow-sm transition ${selected ? "border-primary ring-2 ring-primary/15" : "border-gray-100 hover:border-primary/30"}`}>
+            return <button key={card.type} data-testid={`button-contact-${card.type}`} aria-pressed={selected} type="button" onClick={() => { setReportType(card.type); setSent(false); }} className={`rounded-2xl border bg-white p-4 text-start text-gray-900 shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${selected ? "border-primary ring-2 ring-primary/15" : "border-gray-200 hover:border-primary/30"}`}>
               <span className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${card.tone}`}><Icon className="h-5 w-5" /></span>
               <h2 className="font-black text-sm">{card.title}</h2>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">{card.description}</p>
+              <p className="mt-1 text-xs leading-5 text-gray-700">{card.description}</p>
             </button>;
           })}
         </div>
@@ -71,10 +73,10 @@ export default function Contact() {
             <button onClick={() => setSent(false)} className="mt-5 h-11 rounded-xl bg-primary px-6 text-sm font-black text-white">إرسال طلب آخر</button>
           </div>
         ) : (
-          <form className="mt-6 rounded-[1.5rem] bg-white p-5 shadow-sm sm:p-7" onSubmit={(event) => { event.preventDefault(); requireVerification(submit, "تحقق من رقم جوالك لإرسال البلاغات والاقتراحات."); }}>
+          <form data-testid="contact-form" className="mt-6 rounded-[1.5rem] bg-white p-5 text-gray-900 shadow-sm sm:p-7" onSubmit={(event) => { event.preventDefault(); requireVerification(submit, "تحقق من رقم جوالك لإرسال البلاغات والاقتراحات."); }}>
             <div className="mb-5 flex items-center gap-3 border-b pb-4">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><Send className="h-5 w-5" /></div>
-              <div><h2 className="font-black">أرسل لنا التفاصيل</h2><p className="text-xs text-muted-foreground">{isVerified ? "رقم جوالك موثّق ويمكنك الإرسال." : "سيُطلب منك التحقق برقم الجوال قبل الإرسال."}</p></div>
+              <div><h2 className="font-black">أرسل لنا التفاصيل</h2><p className="text-xs text-gray-700">{isVerified ? "رقم جوالك موثّق ويمكنك الإرسال." : "سيُطلب منك التحقق برقم الجوال قبل الإرسال."}</p></div>
             </div>
             <div className="space-y-4">
               <label className="block"><span className="mb-1.5 block text-sm font-bold">الموضوع</span><input value={subject} onChange={(event) => setSubject(event.target.value)} maxLength={120} placeholder="اكتب عنوانًا مختصرًا" className="h-11 w-full rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>

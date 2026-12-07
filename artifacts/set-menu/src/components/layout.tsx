@@ -114,7 +114,7 @@ export function VisitorLayout({ children }: LayoutProps) {
       </main>
 
       {/* Mobile bottom nav */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-100 shadow-[0_-4px_20px_rgba(0,0,0,0.07)]">
+      <nav data-testid="visitor-mobile-nav" aria-label={t("التنقل الرئيسي")} className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-100 shadow-[0_-4px_20px_rgba(0,0,0,0.07)]">
         <div className="flex items-center justify-around h-[68px] px-1">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -125,11 +125,12 @@ export function VisitorLayout({ children }: LayoutProps) {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className="flex flex-col items-center justify-center w-full h-full gap-1"
+                data-testid={`mobile-tab-${item.href === "/" ? "restaurants" : item.href.slice(1)}`}
+                className="flex flex-col items-center justify-center w-full min-w-0 h-full gap-1 rounded-xl border-0 bg-transparent shadow-none outline-none [-webkit-tap-highlight-color:transparent] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/70"
               >
                 <div className={cn(
-                  "w-11 h-7 flex items-center justify-center rounded-full transition-all relative",
-                   ""
+                  "w-11 h-7 flex items-center justify-center rounded-full transition-colors relative",
+                  active && "bg-primary/10"
                 )}>
                   <Icon
                     className={cn("h-5 w-5 transition-colors", active ? "text-primary" : "text-gray-600")}
@@ -148,7 +149,7 @@ export function VisitorLayout({ children }: LayoutProps) {
             );
           })}
         </div>
-      </div>
+      </nav>
     </div>
   );
 }
