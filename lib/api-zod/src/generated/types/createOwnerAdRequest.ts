@@ -19,9 +19,9 @@ export interface CreateOwnerAdRequest {
    * @nullable
    */
   descriptionEn?: string | null;
-  imageUrl: string;
+  imageUrl?: string;
   /** @maxLength 100 */
-  title: string;
+  title?: string;
   description?: string;
   /** Must be today or a future date. Must be ≤ endDate. */
   startDate: Date;

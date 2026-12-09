@@ -220,9 +220,12 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
   }
 
   // Business-rule validation
-  const trimTitle = body.data.title.trim();
-  const trimDesc  = (body.data.description ?? "").trim();
-  if (!trimTitle) { res.status(400).json({ error: "عنوان الإعلان مطلوب" }); return; }
+  const placement = body.data.placement ?? "page";
+  const isPriority = placement === "priority";
+  const trimTitle = isPriority ? "إعلان الظهور الأول" : (body.data.title ?? "").trim();
+  const trimDesc  = isPriority ? "" : (body.data.description ?? "").trim();
+  const resolvedImageUrl = isPriority ? "" : (body.data.imageUrl ?? "").trim();
+  if (!isPriority && !trimTitle) { res.status(400).json({ error: "عنوان الإعلان مطلوب" }); return; }
   if (!Number.isFinite(body.data.price) || body.data.price < 0) { res.status(400).json({ error: "السعر يجب أن يكون رقماً موجباً أو صفراً" }); return; }
   const startMs = body.data.startDate.getTime();
   const endMs   = body.data.endDate.getTime();
@@ -230,10 +233,13 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
   if (endMs < startMs) { res.status(400).json({ error: "تاريخ انتهاء الإعلان يجب أن يكون بعد تاريخ البداية" }); return; }
   const todayAdMs = new Date().setHours(0, 0, 0, 0);
   if (startMs < todayAdMs) { res.status(400).json({ error: "تاريخ بداية الإعلان لا يمكن أن يكون في الماضي" }); return; }
-  if (trimTitle.length > 100) { res.status(400).json({ error: "عنوان الإعلان لا يتجاوز 100 حرف" }); return; }
-  if (trimDesc.length > 300) { res.status(400).json({ error: "وصف الإعلان لا يتجاوز 300 حرف" }); return; }
-  if (body.data.imageUrl && body.data.imageUrl.length > 1000) { res.status(400).json({ error: "رابط صورة الإعلان طويل جداً" }); return; }
-  if (body.data.imageUrl && !isAllowedImageUrl(body.data.imageUrl)) { res.status(400).json({ error: "رابط صورة الإعلان غير صالح" }); return; }
+  if (!isPriority) {
+    if (trimTitle.length > 100) { res.status(400).json({ error: "عنوان الإعلان لا يتجاوز 100 حرف" }); return; }
+    if (trimDesc.length > 300) { res.status(400).json({ error: "وصف الإعلان لا يتجاوز 300 حرف" }); return; }
+    if (!resolvedImageUrl) { res.status(400).json({ error: "صورة الإعلان مطلوبة" }); return; }
+    if (resolvedImageUrl.length > 1000) { res.status(400).json({ error: "رابط صورة الإعلان طويل جداً" }); return; }
+    if (!isAllowedImageUrl(resolvedImageUrl)) { res.status(400).json({ error: "رابط صورة الإعلان غير صالح" }); return; }
+  }
 
   const today = businessDate();
   // Enforce per-restaurant active ad cap (max 10 active ads per restaurant)
@@ -273,10 +279,10 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
       restaurantId: body.data.restaurantId,
       cityId: body.data.cityId,
       kind: body.data.kind,
-      placement: body.data.placement ?? "page",
-      imageUrl: body.data.imageUrl,
+      placement,
+      imageUrl: resolvedImageUrl,
       title: trimTitle,
-      titleEn: body.data.titleEn?.trim() || null,
+      titleEn: isPriority ? "Top listing ad" : (body.data.titleEn?.trim() || null),
       description: trimDesc,
       descriptionEn: body.data.descriptionEn?.trim() || null,
       startDate: body.data.startDate.toISOString(),

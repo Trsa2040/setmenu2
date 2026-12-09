@@ -3808,8 +3808,8 @@ export const CreateOwnerAdBody = zod.object({
   placement: zod.enum(["page", "map", "priority"]).optional(),
   titleEn: zod.string().max(createOwnerAdBodyTitleEnMax).nullish(),
   descriptionEn: zod.string().max(createOwnerAdBodyDescriptionEnMax).nullish(),
-  imageUrl: zod.string(),
-  title: zod.string().max(createOwnerAdBodyTitleMax),
+  imageUrl: zod.string().optional(),
+  title: zod.string().max(createOwnerAdBodyTitleMax).optional(),
   description: zod.string().optional(),
   startDate: zod.coerce
     .date()
@@ -4085,8 +4085,8 @@ export const CreateAdBody = zod.object({
   restaurantId: zod.int(),
   cityId: zod.int(),
   kind: zod.enum(["restaurant", "cafe"]),
-  imageUrl: zod.string(),
-  title: zod.string(),
+  imageUrl: zod.string().optional(),
+  title: zod.string().optional(),
   description: zod.string().optional(),
   startDate: zod.coerce.date(),
   endDate: zod.coerce.date(),

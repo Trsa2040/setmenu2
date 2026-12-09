@@ -23,8 +23,8 @@ export interface CreateAdRequest {
   restaurantId: number;
   cityId: number;
   kind: RestaurantKind;
-  imageUrl: string;
-  title: string;
+  imageUrl?: string;
+  title?: string;
   description?: string;
   startDate: Date;
   endDate: Date;

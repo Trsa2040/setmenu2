@@ -2068,12 +2068,13 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   };
 
   const handleCreateAd = () => {
+    const isPriority = adForm.placement === "priority";
     const trimmedTitle = adForm.title.trim();
     const price = Number(adForm.price);
     const startTs = adForm.startDate ? new Date(adForm.startDate).getTime() : NaN;
     const endTs = adForm.endDate ? new Date(adForm.endDate).getTime() : NaN;
 
-    if (!adForm.restaurantId || !adForm.cityId || !adForm.imageUrl || !trimmedTitle || !adForm.startDate || !adForm.endDate || !adForm.price) {
+    if (!adForm.restaurantId || !adForm.cityId || (!isPriority && (!adForm.imageUrl || !trimmedTitle)) || !adForm.startDate || !adForm.endDate || !adForm.price) {
       toast({ title: "يرجى ملء جميع الحقول المطلوبة", variant: "destructive" });
       return;
     }
@@ -2101,9 +2102,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           cityId: Number(adForm.cityId),
           kind: adForm.kind,
           placement: adForm.placement,
-          imageUrl: adForm.imageUrl,
-          title: trimmedTitle,
-          description: adForm.description,
+          ...(isPriority ? {} : {
+            imageUrl: adForm.imageUrl,
+            title: trimmedTitle,
+            description: adForm.description,
+          }),
           startDate: new Date(adForm.startDate).toISOString(),
           endDate: new Date(adForm.endDate).toISOString(),
           price,
@@ -3639,38 +3642,42 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-1 md:col-span-2">
-                    <label className="text-xs font-bold text-muted-foreground">صورة الإعلان *</label>
-                    <ImageUploadButton
-                      existingUrl={adForm.imageUrl}
-                      onUploaded={(url) => setAdForm((p) => ({ ...p, imageUrl: url }))}
-                      onRemove={() => setAdForm((p) => ({ ...p, imageUrl: "" }))}
-                      label="رفع صورة الإعلان"
-                      aspectRatio={3}
-                      maxWidth={1200}
-                      maxHeight={400}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-muted-foreground">عنوان الإعلان *</label>
-                    <input
-                      className="w-full h-10 rounded-xl border bg-background px-3 text-sm"
-                      placeholder="عنوان الإعلان"
-                      value={adForm.title}
-                      onChange={(e) => setAdForm((p) => ({ ...p, title: e.target.value }))}
-                      maxLength={100}
-                    />
-                  </div>
-                  <div className="space-y-1 md:col-span-2">
-                    <label className="text-xs font-bold text-muted-foreground">وصف الإعلان</label>
-                    <input
-                      className="w-full h-10 rounded-xl border bg-background px-3 text-sm"
-                      placeholder="وصف مختصر للإعلان"
-                      value={adForm.description}
-                      onChange={(e) => setAdForm((p) => ({ ...p, description: e.target.value }))}
-                      maxLength={300}
-                    />
-                  </div>
+                  {adForm.placement !== "priority" && (
+                    <>
+                      <div className="space-y-1 md:col-span-2">
+                        <label className="text-xs font-bold text-muted-foreground">صورة الإعلان *</label>
+                        <ImageUploadButton
+                          existingUrl={adForm.imageUrl}
+                          onUploaded={(url) => setAdForm((p) => ({ ...p, imageUrl: url }))}
+                          onRemove={() => setAdForm((p) => ({ ...p, imageUrl: "" }))}
+                          label="رفع صورة الإعلان"
+                          aspectRatio={3}
+                          maxWidth={1200}
+                          maxHeight={400}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-muted-foreground">عنوان الإعلان *</label>
+                        <input
+                          className="w-full h-10 rounded-xl border bg-background px-3 text-sm"
+                          placeholder="عنوان الإعلان"
+                          value={adForm.title}
+                          onChange={(e) => setAdForm((p) => ({ ...p, title: e.target.value }))}
+                          maxLength={100}
+                        />
+                      </div>
+                      <div className="space-y-1 md:col-span-2">
+                        <label className="text-xs font-bold text-muted-foreground">وصف الإعلان</label>
+                        <input
+                          className="w-full h-10 rounded-xl border bg-background px-3 text-sm"
+                          placeholder="وصف مختصر للإعلان"
+                          value={adForm.description}
+                          onChange={(e) => setAdForm((p) => ({ ...p, description: e.target.value }))}
+                          maxLength={300}
+                        />
+                      </div>
+                    </>
+                  )}
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-muted-foreground">تاريخ البداية *</label>
                     <input

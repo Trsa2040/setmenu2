@@ -1745,24 +1745,32 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
   }
 
   // Business-rule validation
-  const trimTitle = body.data.title.trim();
-  const trimDesc  = (body.data.description ?? "").trim();
-  const titleEn = body.data.titleEn?.trim() || null;
-  const descriptionEn = body.data.descriptionEn?.trim() || null;
-  if (!trimTitle) {
-    res.status(400).json({ error: "عنوان الإعلان مطلوب" }); return;
-  }
-  if (trimTitle.length > 100) {
-    res.status(400).json({ error: "عنوان الإعلان لا يتجاوز 100 حرف" }); return;
-  }
-  if (trimDesc.length > 300) {
-    res.status(400).json({ error: "وصف الإعلان لا يتجاوز 300 حرف" }); return;
-  }
-  if (body.data.imageUrl && body.data.imageUrl.length > 1000) {
-    res.status(400).json({ error: "رابط صورة الإعلان طويل جداً" }); return;
-  }
-  if (body.data.imageUrl && !isAllowedImageUrl(body.data.imageUrl)) {
-    res.status(400).json({ error: "رابط صورة الإعلان غير صالح" }); return;
+  const placement = body.data.placement ?? "page";
+  const isPriority = placement === "priority";
+  const trimTitle = isPriority ? "إعلان الظهور الأول" : (body.data.title ?? "").trim();
+  const trimDesc  = isPriority ? "" : (body.data.description ?? "").trim();
+  const titleEn = isPriority ? "Top listing ad" : (body.data.titleEn?.trim() || null);
+  const descriptionEn = isPriority ? null : (body.data.descriptionEn?.trim() || null);
+  const resolvedImageUrl = isPriority ? "" : (body.data.imageUrl ?? "").trim();
+  if (!isPriority) {
+    if (!trimTitle) {
+      res.status(400).json({ error: "عنوان الإعلان مطلوب" }); return;
+    }
+    if (trimTitle.length > 100) {
+      res.status(400).json({ error: "عنوان الإعلان لا يتجاوز 100 حرف" }); return;
+    }
+    if (trimDesc.length > 300) {
+      res.status(400).json({ error: "وصف الإعلان لا يتجاوز 300 حرف" }); return;
+    }
+    if (!resolvedImageUrl) {
+      res.status(400).json({ error: "صورة الإعلان مطلوبة" }); return;
+    }
+    if (resolvedImageUrl.length > 1000) {
+      res.status(400).json({ error: "رابط صورة الإعلان طويل جداً" }); return;
+    }
+    if (!isAllowedImageUrl(resolvedImageUrl)) {
+      res.status(400).json({ error: "رابط صورة الإعلان غير صالح" }); return;
+    }
   }
   const startDay = body.data.startDate.toISOString().slice(0, 10);
   const endDay = body.data.endDate.toISOString().slice(0, 10);
@@ -1818,8 +1826,8 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
         restaurantId: branch.id,
         cityId: branch.cityId,
         kind: branch.kind,
-        placement: body.data.placement ?? "page",
-        imageUrl: body.data.imageUrl,
+        placement,
+        imageUrl: resolvedImageUrl,
         title: trimTitle,
         titleEn,
         description: trimDesc,

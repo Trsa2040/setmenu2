@@ -1262,13 +1262,14 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
   const handleSubmit = () => {
     const trimmedTitle = form.title.trim();
     const startTs = form.startDate ? new Date(form.startDate).getTime() : NaN;
+    const isPriority = placement === "priority";
     const endTs = form.endDate ? new Date(form.endDate).getTime() : NaN;
 
-    if (!trimmedTitle || !form.startDate || !form.endDate) {
-      toast({ variant: "destructive", title: "خطأ", description: "عنوان الإعلان وتاريخي البداية والنهاية مطلوبة" });
+    if ((!isPriority && !trimmedTitle) || !form.startDate || !form.endDate) {
+      toast({ variant: "destructive", title: "خطأ", description: isPriority ? "تاريخا البداية والنهاية مطلوبان" : "عنوان الإعلان وتاريخي البداية والنهاية مطلوبة" });
       return;
     }
-    if (!imageUrl) {
+    if (!isPriority && !imageUrl) {
       toast({ variant: "destructive", title: "خطأ", description: "يرجى رفع صورة الإعلان" });
       return;
     }
@@ -1290,11 +1291,13 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
         branchId,
         data: {
           placement,
-          imageUrl,
-          title: trimmedTitle,
-          titleEn: form.titleEn.trim() || null,
-          description: form.description.trim() || undefined,
-          descriptionEn: form.descriptionEn.trim() || null,
+          ...(isPriority ? {} : {
+            imageUrl,
+            title: trimmedTitle,
+            titleEn: form.titleEn.trim() || null,
+            description: form.description.trim() || undefined,
+            descriptionEn: form.descriptionEn.trim() || null,
+          }),
           startDate: new Date(form.startDate).toISOString(),
           endDate: new Date(form.endDate).toISOString(),
         },
@@ -1333,54 +1336,58 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
         </DialogHeader>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
           <div className="sm:col-span-2"><AdPlacementSelect value={placement} onChange={setPlacement} /></div>
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label className="font-bold text-sm">صورة الإعلان <span className="text-destructive">*</span></Label>
-            <ImageUploadButton
-              onUploaded={setImageUrl}
-              existingUrl={imageUrl}
-              onRemove={() => setImageUrl("")}
-              label="ارفع صورة الإعلان"
-              required
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm">عنوان الإعلان <span className="text-destructive">*</span></Label>
-            <Input
-              placeholder="مثال: عرض خاص لهذا الأسبوع"
-              dir="rtl"
-              lang="ar"
-              value={form.title}
-              maxLength={100}
-              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value.slice(0, 100) }))}
-              className="rounded-xl h-11 border-2 focus-visible:ring-primary"
-            />
-            {form.title.length > 70 && (
-              <p className="text-[10px] text-muted-foreground text-left">{form.title.length}/100</p>
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ad-title-en" className="font-bold text-sm">{t("عنوان الإعلان بالإنجليزية")}</Label>
-            <Input id="ad-title-en" data-testid="input-ad-title-en" dir="ltr" lang="en" value={form.titleEn} maxLength={100} onChange={(e) => setForm((f) => ({ ...f, titleEn: e.target.value }))} placeholder="Ad title (English)" className="rounded-xl h-11 border-2" />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm">وصف الإعلان</Label>
-            <Textarea
-              placeholder="تفاصيل إضافية عن الإعلان"
-              dir="rtl"
-              lang="ar"
-              value={form.description}
-              maxLength={300}
-              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value.slice(0, 300) }))}
-              className="rounded-xl min-h-24 border-2 focus-visible:ring-primary"
-            />
-            {form.description.length > 200 && (
-              <p className="text-[10px] text-muted-foreground text-left">{form.description.length}/300</p>
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ad-description-en" className="font-bold text-sm">{t("وصف الإعلان بالإنجليزية")}</Label>
-            <Textarea id="ad-description-en" data-testid="input-ad-description-en" dir="ltr" lang="en" value={form.descriptionEn} maxLength={300} onChange={(e) => setForm((f) => ({ ...f, descriptionEn: e.target.value }))} placeholder="Ad description (English)" className="rounded-xl min-h-24 border-2" />
-          </div>
+          {placement !== "priority" && (
+            <>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label className="font-bold text-sm">صورة الإعلان <span className="text-destructive">*</span></Label>
+                <ImageUploadButton
+                  onUploaded={setImageUrl}
+                  existingUrl={imageUrl}
+                  onRemove={() => setImageUrl("")}
+                  label="ارفع صورة الإعلان"
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="font-bold text-sm">عنوان الإعلان <span className="text-destructive">*</span></Label>
+                <Input
+                  placeholder="مثال: عرض خاص لهذا الأسبوع"
+                  dir="rtl"
+                  lang="ar"
+                  value={form.title}
+                  maxLength={100}
+                  onChange={(e) => setForm((f) => ({ ...f, title: e.target.value.slice(0, 100) }))}
+                  className="rounded-xl h-11 border-2 focus-visible:ring-primary"
+                />
+                {form.title.length > 70 && (
+                  <p className="text-[10px] text-muted-foreground text-left">{form.title.length}/100</p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ad-title-en" className="font-bold text-sm">{t("عنوان الإعلان بالإنجليزية")}</Label>
+                <Input id="ad-title-en" data-testid="input-ad-title-en" dir="ltr" lang="en" value={form.titleEn} maxLength={100} onChange={(e) => setForm((f) => ({ ...f, titleEn: e.target.value }))} placeholder="Ad title (English)" className="rounded-xl h-11 border-2" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="font-bold text-sm">وصف الإعلان</Label>
+                <Textarea
+                  placeholder="تفاصيل إضافية عن الإعلان"
+                  dir="rtl"
+                  lang="ar"
+                  value={form.description}
+                  maxLength={300}
+                  onChange={(e) => setForm((f) => ({ ...f, description: e.target.value.slice(0, 300) }))}
+                  className="rounded-xl min-h-24 border-2 focus-visible:ring-primary"
+                />
+                {form.description.length > 200 && (
+                  <p className="text-[10px] text-muted-foreground text-left">{form.description.length}/300</p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ad-description-en" className="font-bold text-sm">{t("وصف الإعلان بالإنجليزية")}</Label>
+                <Textarea id="ad-description-en" data-testid="input-ad-description-en" dir="ltr" lang="en" value={form.descriptionEn} maxLength={300} onChange={(e) => setForm((f) => ({ ...f, descriptionEn: e.target.value }))} placeholder="Ad description (English)" className="rounded-xl min-h-24 border-2" />
+              </div>
+            </>
+          )}
           <div className="grid grid-cols-1 items-start gap-4 sm:col-span-2 sm:grid-cols-2">
             <div className="min-w-0 space-y-1.5">
               <Label htmlFor="input-ad-start-date" className="font-bold text-sm">{language === "en" ? "Start date" : "تاريخ البداية"} <span className="text-destructive">*</span></Label>

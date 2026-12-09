@@ -3986,7 +3986,7 @@ components:
           format: date
         price:
           type: integer
-      required: [restaurantId, cityId, kind, imageUrl, title, startDate, endDate, price]
+      required: [restaurantId, cityId, kind, startDate, endDate, price]
     CreateOwnerAdRequest:
       type: object
       properties:
@@ -4008,7 +4008,7 @@ components:
           type: string
           format: date
           description: Must be ≥ startDate.
-      required: [imageUrl, title, startDate, endDate]
+      required: [startDate, endDate]
     UpdateAdRequest:
       type: object
       properties:

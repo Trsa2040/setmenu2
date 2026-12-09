@@ -48,9 +48,10 @@ function AdRow({ ad, branchId, today }: { ad: OwnerAdItem; branchId: number; tod
     setForm((current) => mergeAdDraft(current, previous, next));
   }, [ad.id, ad.title, ad.titleEn, ad.description, ad.descriptionEn]);
 
+  const isPriority = ad.placement === "priority";
   const status = adStatusAt(ad, today);
   const expired = status === "ended";
-  const canSave = expired ? validAdRenewal(renewal, today) : Object.keys(adTextPatch(form, ad)).length > 0;
+  const canSave = expired ? validAdRenewal(renewal, today) : (!isPriority && Object.keys(adTextPatch(form, ad)).length > 0);
   const canToggle = status === "active" || status === "paused";
   const meta = adStatusMeta(status, en);
 
@@ -75,14 +76,14 @@ function AdRow({ ad, branchId, today }: { ad: OwnerAdItem; branchId: number; tod
 
   const save = () => {
     if (!canSave) return;
-    if (!form.title.trim()) {
+    if (!isPriority && !form.title.trim()) {
       toast({ variant: "destructive", title: en ? "Error" : "خطأ", description: en ? "Arabic title is required" : "العنوان بالعربية مطلوب" });
       return;
     }
     void run("save", async () => {
       const saved = await api<OwnerAdItem>(`/api/owner/ads/${ad.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ ...adTextPatch(form, ad), ...(expired ? adDatePayload(renewal) : {}) }),
+        body: JSON.stringify({ ...(isPriority ? {} : adTextPatch(form, ad)), ...(expired ? adDatePayload(renewal) : {}) }),
       });
       setForm(adDraft(saved));
       setRenewal({ startDate: "", endDate: "" });
@@ -102,7 +103,13 @@ function AdRow({ ad, branchId, today }: { ad: OwnerAdItem; branchId: number; tod
   return (
     <div data-testid={`card-branch-ad-${ad.id}`} className="rounded-2xl border-2 border-border/60 bg-background overflow-hidden">
       <div className="flex gap-3 p-3 border-b border-border/50 bg-muted/20">
-        <img src={ad.imageUrl} alt="" className="w-20 h-14 rounded-xl object-cover bg-muted shrink-0" />
+        {ad.imageUrl ? (
+          <img src={ad.imageUrl} alt="" className="w-20 h-14 rounded-xl object-cover bg-muted shrink-0" />
+        ) : (
+          <div className="w-20 h-14 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <Megaphone className="h-5 w-5" />
+          </div>
+        )}
         <div className="min-w-0 flex-1 space-y-1">
           <p className="text-xs font-bold">{adPlacementLabel(ad.placement, en)}</p>
           <div className="flex items-center gap-2 flex-wrap">
@@ -116,24 +123,26 @@ function AdRow({ ad, branchId, today }: { ad: OwnerAdItem; branchId: number; tod
           )}
         </div>
       </div>
-      <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="space-y-1">
-          <Label className="text-[11px] font-bold text-muted-foreground">{en ? "Title (Arabic)" : "العنوان بالعربية"} <span className="text-destructive">*</span></Label>
-          <Input data-testid={`input-ad-title-${ad.id}`} dir="rtl" lang="ar" maxLength={100} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="rounded-xl h-10 border-2" />
+      {!isPriority && (
+        <div className="p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <Label className="text-[11px] font-bold text-muted-foreground">{en ? "Title (Arabic)" : "العنوان بالعربية"} <span className="text-destructive">*</span></Label>
+            <Input data-testid={`input-ad-title-${ad.id}`} dir="rtl" lang="ar" maxLength={100} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="rounded-xl h-10 border-2" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-[11px] font-bold text-muted-foreground">{en ? "Title (English)" : "العنوان بالإنجليزية"}</Label>
+            <Input data-testid={`input-ad-title-en-${ad.id}`} dir="ltr" lang="en" maxLength={100} value={form.titleEn} onChange={(e) => setForm((f) => ({ ...f, titleEn: e.target.value }))} className="rounded-xl h-10 border-2" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-[11px] font-bold text-muted-foreground">{en ? "Description (Arabic)" : "الوصف بالعربية"}</Label>
+            <Textarea data-testid={`input-ad-desc-${ad.id}`} dir="rtl" lang="ar" maxLength={300} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className="rounded-xl min-h-[64px] border-2 resize-none" />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-[11px] font-bold text-muted-foreground">{en ? "Description (English)" : "الوصف بالإنجليزية"}</Label>
+            <Textarea data-testid={`input-ad-desc-en-${ad.id}`} dir="ltr" lang="en" maxLength={300} value={form.descriptionEn} onChange={(e) => setForm((f) => ({ ...f, descriptionEn: e.target.value }))} className="rounded-xl min-h-[64px] border-2 resize-none" />
+          </div>
         </div>
-        <div className="space-y-1">
-          <Label className="text-[11px] font-bold text-muted-foreground">{en ? "Title (English)" : "العنوان بالإنجليزية"}</Label>
-          <Input data-testid={`input-ad-title-en-${ad.id}`} dir="ltr" lang="en" maxLength={100} value={form.titleEn} onChange={(e) => setForm((f) => ({ ...f, titleEn: e.target.value }))} className="rounded-xl h-10 border-2" />
-        </div>
-        <div className="space-y-1">
-          <Label className="text-[11px] font-bold text-muted-foreground">{en ? "Description (Arabic)" : "الوصف بالعربية"}</Label>
-          <Textarea data-testid={`input-ad-desc-${ad.id}`} dir="rtl" lang="ar" maxLength={300} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className="rounded-xl min-h-[64px] border-2 resize-none" />
-        </div>
-        <div className="space-y-1">
-          <Label className="text-[11px] font-bold text-muted-foreground">{en ? "Description (English)" : "الوصف بالإنجليزية"}</Label>
-          <Textarea data-testid={`input-ad-desc-en-${ad.id}`} dir="ltr" lang="en" maxLength={300} value={form.descriptionEn} onChange={(e) => setForm((f) => ({ ...f, descriptionEn: e.target.value }))} className="rounded-xl min-h-[64px] border-2 resize-none" />
-        </div>
-      </div>
+      )}
       {expired && <div className="px-3 pb-3"><AdRenewalDates range={renewal} today={today} id={`renew-branch-ad-${ad.id}`} onChange={setRenewal} /></div>}
       <div className="px-3 pb-3 flex flex-wrap items-center gap-2">
         <Button size="sm" data-testid={`button-save-ad-${ad.id}`} disabled={!canSave || busy !== null} onClick={save} className="rounded-xl gap-1.5 font-bold">
