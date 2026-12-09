@@ -21,6 +21,67 @@ const objectStorageService = new ObjectStorageService();
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
 const MAX_STAGED_COMMERCIAL_REGISTER_UPLOADS = 20;
 
+interface CachedPublicImage {
+  buffer: Buffer;
+  contentType: string;
+  etag: string;
+  expiresAt: number;
+}
+
+const PUBLIC_IMAGE_CACHE_TTL_MS = 10 * 60 * 1000;
+const PUBLIC_IMAGE_CACHE_MAX_ITEM_BYTES = 2 * 1024 * 1024;
+const PUBLIC_IMAGE_CACHE_MAX_TOTAL_BYTES = 32 * 1024 * 1024;
+const PUBLIC_IMAGE_EXT_RE = /\.(?:webp|jpe?g|png|gif)$/i;
+const publicImageCache = new Map<string, CachedPublicImage>();
+const inflightPublicImageFetches = new Map<string, Promise<CachedPublicImage | null>>();
+let publicImageCacheBytes = 0;
+
+function getCachedPublicImage(apiPath: string): CachedPublicImage | null {
+  const entry = publicImageCache.get(apiPath);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    publicImageCache.delete(apiPath);
+    publicImageCacheBytes -= entry.buffer.length;
+    return null;
+  }
+  // Refresh LRU recency.
+  publicImageCache.delete(apiPath);
+  publicImageCache.set(apiPath, entry);
+  return entry;
+}
+
+function setCachedPublicImage(apiPath: string, entry: CachedPublicImage): void {
+  if (entry.buffer.length > PUBLIC_IMAGE_CACHE_MAX_ITEM_BYTES) return;
+  const existing = publicImageCache.get(apiPath);
+  if (existing) {
+    publicImageCache.delete(apiPath);
+    publicImageCacheBytes -= existing.buffer.length;
+  }
+  while (publicImageCacheBytes + entry.buffer.length > PUBLIC_IMAGE_CACHE_MAX_TOTAL_BYTES && publicImageCache.size > 0) {
+    const oldestKey = publicImageCache.keys().next().value;
+    if (!oldestKey) break;
+    const oldest = publicImageCache.get(oldestKey);
+    publicImageCache.delete(oldestKey);
+    if (oldest) publicImageCacheBytes -= oldest.buffer.length;
+  }
+  publicImageCache.set(apiPath, entry);
+  publicImageCacheBytes += entry.buffer.length;
+}
+
+function sendCachedPublicImage(req: Request, res: Response, entry: CachedPublicImage): void {
+  res.setHeader("Content-Type", entry.contentType);
+  res.setHeader("Cache-Control", "public, max-age=86400, immutable");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+  res.setHeader("ETag", entry.etag);
+  if (req.headers["if-none-match"] === entry.etag) {
+    res.status(304).end();
+    return;
+  }
+  res.setHeader("Content-Length", String(entry.buffer.length));
+  res.status(200).send(entry.buffer);
+}
+
 router.post(
   "/storage/uploads/document",
   rawBody({ type: "application/pdf", limit: MAX_PDF_UPLOAD_BYTES }),
@@ -190,13 +251,34 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
     const raw = req.params.path;
     const wildcardPath = Array.isArray(raw) ? raw.join("/") : raw;
     const objectPath = `/objects/${wildcardPath}`;
-    const objectFile = await objectStorageService.getObjectEntityFile(objectPath);
     const apiPath = `/api/storage/objects/${wildcardPath}`;
-    const [objectMetadata] = await objectFile.getMetadata();
-    const privateCommercialRegisterUpload = isPrivateCommercialRegisterUpload(
-      objectMetadata.metadata,
-    );
-    const [[reportReference], [sensitiveRestaurantReference], [sensitiveOwnerReference], [reviewReference]] = await Promise.all([
+    const canUsePublicImageCache = PUBLIC_IMAGE_EXT_RE.test(wildcardPath);
+
+    if (canUsePublicImageCache) {
+      const cached = getCachedPublicImage(apiPath);
+      if (cached) {
+        sendCachedPublicImage(req, res, cached);
+        return;
+      }
+      const inflight = inflightPublicImageFetches.get(apiPath);
+      if (inflight) {
+        const entry = await inflight;
+        if (entry) {
+          sendCachedPublicImage(req, res, entry);
+          return;
+        }
+      }
+    }
+
+    // Fetch GCS metadata and sensitive-reference checks in parallel (single GCS round-trip).
+    const [
+      { file: objectFile, metadata: objectMetadata },
+      [reportReference],
+      [sensitiveRestaurantReference],
+      [sensitiveOwnerReference],
+      [reviewReference],
+    ] = await Promise.all([
+      objectStorageService.getObjectEntityFileWithMetadata(objectPath),
       db.select({ id: visitorReportsTable.id })
         .from(visitorReportsTable)
         .where(eq(visitorReportsTable.imageUrl, apiPath))
@@ -223,6 +305,10 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
         ))
         .limit(1),
     ]);
+
+    const privateCommercialRegisterUpload = isPrivateCommercialRegisterUpload(
+      objectMetadata.metadata,
+    );
 
     const isBoundSensitiveObject = Boolean(
       reportReference || sensitiveRestaurantReference || sensitiveOwnerReference || reviewReference,
@@ -270,7 +356,36 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
       }
     }
 
-    const response = await objectStorageService.downloadObject(objectFile);
+    if (canUsePublicImageCache && !isBoundSensitiveObject && !privateCommercialRegisterUpload) {
+      const fetchPromise = (async (): Promise<CachedPublicImage | null> => {
+        const response = await objectStorageService.downloadObject(objectFile, 86400, false, objectMetadata);
+        const contentType = response.headers.get("content-type") || "application/octet-stream";
+        if (!contentType.startsWith("image/")) return null;
+        const buffer = Buffer.from(await response.arrayBuffer());
+        if (buffer.length > PUBLIC_IMAGE_CACHE_MAX_ITEM_BYTES) return null;
+        const etag = response.headers.get("etag") || `"${wildcardPath}-${buffer.length}"`;
+        const entry: CachedPublicImage = {
+          buffer,
+          contentType,
+          etag,
+          expiresAt: Date.now() + PUBLIC_IMAGE_CACHE_TTL_MS,
+        };
+        setCachedPublicImage(apiPath, entry);
+        return entry;
+      })();
+      inflightPublicImageFetches.set(apiPath, fetchPromise);
+      try {
+        const entry = await fetchPromise;
+        if (entry) {
+          sendCachedPublicImage(req, res, entry);
+          return;
+        }
+      } finally {
+        inflightPublicImageFetches.delete(apiPath);
+      }
+    }
+
+    const response = await objectStorageService.downloadObject(objectFile, 3600, false, objectMetadata);
 
     res.status(response.status);
     response.headers.forEach((value, key) => res.setHeader(key, value));

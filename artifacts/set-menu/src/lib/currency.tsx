@@ -28,10 +28,10 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const { data } = useGetVisitorCurrencyOptions({
     query: {
       queryKey: getGetVisitorCurrencyOptionsQueryKey(),
-      staleTime: 0,
+      staleTime: 15_000,
       refetchOnMount: "always",
       refetchOnWindowFocus: true,
-      refetchInterval: 5000,
+      refetchInterval: 30_000,
       retry: 1,
     },
   });

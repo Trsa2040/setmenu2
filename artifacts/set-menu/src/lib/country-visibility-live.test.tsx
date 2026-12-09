@@ -16,12 +16,14 @@ vi.mock("@workspace/api-client-react", async () => {
   const { useQuery } = await import("@tanstack/react-query");
   return {
     getListCountriesQueryKey: () => ["/api/countries"],
+    getListPublicPromotionsQueryKey: () => ["/api/visitor/promotions"],
     useListCountries: (options: { query: Record<string, unknown>; request?: { cache?: string } }) => {
       fixtures.requestCache = options.request?.cache;
       fixtures.refreshInterval = options.query.refetchInterval;
       return useQuery({ ...options.query, queryKey: ["/api/countries"], queryFn: async () => structuredClone(fixtures.countries) });
     },
     useListCities: () => ({ data: fixtures.empty }),
+    useListPublicPromotions: () => ({ data: fixtures.empty }),
     useListRestaurants: (params?: { countryId?: number }) => {
       fixtures.lastCountryId = params?.countryId;
       return { data: fixtures.empty, isLoading: false };
@@ -67,7 +69,7 @@ describe.each([["restaurants", Home], ["cafes", Cafes]] as const)("%s live count
     await settle(() => root.render(<QueryClientProvider client={client}><Page /></QueryClientProvider>));
     expect(mobile()).not.toBeNull();
     expect(fixtures.requestCache).toBe("no-store");
-    expect(fixtures.refreshInterval).toBe(5_000);
+    expect(fixtures.refreshInterval).toBe(30_000);
     await settle(() => mobile()!.click());
     const countryName = language === "en" ? "Test country" : "بلد الاختبار";
     const option = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.trim() === countryName);

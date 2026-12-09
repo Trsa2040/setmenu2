@@ -150,11 +150,48 @@ export class ObjectStorageService {
     file: File,
     cacheTtlSec: number = 3600,
     trustedPublicObject: boolean = false,
+    prefetchedMetadata?: { contentType?: string; size?: string | number; etag?: string; metadata?: Record<string, string | number | boolean | null> },
   ): Promise<Response> {
-    const [metadata] = await file.getMetadata();
-    const aclPolicy = await getObjectAclPolicy(file);
+    const metadata = prefetchedMetadata ?? (await file.getMetadata())[0];
+    const rawAcl = metadata.metadata?.["custom:aclPolicy"];
+    let aclPolicy: ObjectAclPolicy | null = null;
+    if (typeof rawAcl === "string") {
+      try {
+        aclPolicy = JSON.parse(rawAcl) as ObjectAclPolicy;
+      } catch {
+        aclPolicy = null;
+      }
+    }
     const isPublic = aclPolicy?.visibility === "public";
     const declaredContentType = (metadata.contentType as string) || "application/octet-stream";
+    const numericSize = Number(metadata.size ?? 0);
+
+    // For normal-sized uploads (<= 2 MB), read once instead of opening two sequential GCS streams.
+    if (!trustedPublicObject && numericSize > 0 && numericSize <= 2 * 1024 * 1024) {
+      const [buffer] = await file.download();
+      const safeInlineType = detectSafeImageType(buffer.subarray(0, 32), declaredContentType);
+      const isPrivatePdf = declaredContentType === "application/pdf"
+        && buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+      const responseContentType = safeInlineType ?? (isPrivatePdf ? "application/pdf" : "application/octet-stream");
+      const headers: Record<string, string> = {
+        "Content-Type": responseContentType,
+        "Cache-Control": `${isPublic ? "public" : "private"}, max-age=${cacheTtlSec}`,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Content-Length": String(buffer.length),
+      };
+      if (metadata.etag) {
+        headers["ETag"] = String(metadata.etag);
+      }
+      if (!safeInlineType) {
+        headers["Content-Disposition"] = isPrivatePdf
+          ? 'attachment; filename="commercial-register.pdf"'
+          : 'attachment; filename="download"';
+        headers["Cache-Control"] = "private, no-store";
+      }
+      return new Response(new Uint8Array(buffer), { headers });
+    }
+
     const prefix = trustedPublicObject ? null : await readObjectPrefix(file, 32);
     const safeInlineType = prefix ? detectSafeImageType(prefix, declaredContentType) : null;
     const isPrivatePdf = !trustedPublicObject && declaredContentType === "application/pdf"
@@ -172,6 +209,9 @@ export class ObjectStorageService {
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
     };
+    if (metadata.etag) {
+      headers["ETag"] = String(metadata.etag);
+    }
     if (!trustedPublicObject && !safeInlineType) {
       headers["Content-Disposition"] = isPrivatePdf
         ? 'attachment; filename="commercial-register.pdf"'
@@ -205,6 +245,40 @@ export class ObjectStorageService {
       method: "PUT",
       ttlSec: 900,
     });
+  }
+
+  async getObjectEntityFileWithMetadata(objectPath: string): Promise<{
+    file: File;
+    metadata: { contentType?: string; size?: string | number; etag?: string; metadata?: Record<string, string | number | boolean | null> };
+  }> {
+    if (!objectPath.startsWith("/objects/")) {
+      throw new ObjectNotFoundError();
+    }
+
+    const parts = objectPath.slice(1).split("/");
+    if (parts.length < 2) {
+      throw new ObjectNotFoundError();
+    }
+
+    const entityId = parts.slice(1).join("/");
+    let entityDir = this.getPrivateObjectDir();
+    if (!entityDir.endsWith("/")) {
+      entityDir = `${entityDir}/`;
+    }
+    const objectEntityPath = `${entityDir}${entityId}`;
+    const { bucketName, objectName } = parseObjectPath(objectEntityPath);
+    const bucket = objectStorageClient.bucket(bucketName);
+    const objectFile = bucket.file(objectName);
+    try {
+      const [metadata] = await objectFile.getMetadata();
+      return { file: objectFile, metadata: metadata as { contentType?: string; size?: string | number; etag?: string; metadata?: Record<string, string | number | boolean | null> } };
+    } catch (error) {
+      const code = (error as { code?: number | string })?.code;
+      if (code === 404 || code === "404") {
+        throw new ObjectNotFoundError();
+      }
+      throw error;
+    }
   }
 
   async getObjectEntityFile(objectPath: string): Promise<File> {
