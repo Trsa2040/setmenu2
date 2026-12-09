@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, asc, count, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNull, lte, ne, sql } from "drizzle-orm";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { adInvoicesTable, adsTable, branchMessagesTable, citiesTable, db, monthlyBillingInvoicesTable, ownerAccountsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
 import { firstOfNextMonth } from "../lib/billingCron";
@@ -186,7 +186,7 @@ router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {
       .innerJoin(restaurantsTable, eq(restaurantsTable.id, adsTable.restaurantId))
       .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
       .innerJoin(citiesTable, eq(citiesTable.id, adsTable.cityId))
-      .leftJoin(adInvoicesTable, eq(adInvoicesTable.adId, adsTable.id))
+      .leftJoin(adInvoicesTable, and(eq(adInvoicesTable.adId, adsTable.id), ne(adInvoicesTable.status, "deleted")))
       .where(whereClause)
       .orderBy(adListOrderBy)
       .limit(adLimit)
@@ -447,19 +447,146 @@ router.delete("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"]
     return;
   }
 
-  const [deletedAd] = await db.select({ id: adsTable.id, title: adsTable.title, restaurantId: adsTable.restaurantId }).from(adsTable).where(eq(adsTable.id, params.data.adId)).limit(1);
-  if (!deletedAd) { res.status(404).json({ error: "الإعلان غير موجود" }); return; }
+  const [existingAd] = await db
+    .select({ id: adsTable.id, title: adsTable.title, restaurantId: adsTable.restaurantId, status: adsTable.status })
+    .from(adsTable)
+    .where(eq(adsTable.id, params.data.adId))
+    .limit(1);
+  if (!existingAd || existingAd.status === "deleted") { res.status(404).json({ error: "الإعلان غير موجود" }); return; }
 
-  await db.delete(adsTable).where(eq(adsTable.id, params.data.adId));
+  await db.transaction(async (tx) => {
+    await tx
+      .update(adInvoicesTable)
+      .set({ status: "cancelled" })
+      .where(and(eq(adInvoicesTable.adId, params.data.adId), eq(adInvoicesTable.status, "pending")));
+    await tx
+      .update(adsTable)
+      .set({ status: "deleted", isActive: false, updatedAt: new Date() })
+      .where(eq(adsTable.id, params.data.adId));
+  });
 
-  await logAudit(req, "delete_ad", {
+  await logAudit(req, "archive_ad", {
     targetType: "ad",
     targetId: params.data.adId,
-    targetName: deletedAd?.title ?? `#${params.data.adId}`,
-    details: `حذف إعلان — المنشأة #${deletedAd?.restaurantId ?? "?"}`,
+    targetName: existingAd.title ?? `#${params.data.adId}`,
+    details: `نقل إعلان إلى الأرشيف — المنشأة #${existingAd.restaurantId}`,
   });
 
   res.json(DeleteAdResponse.parse({ success: true }));
+});
+
+router.get("/admin/ads/archived", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
+  const rlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_ads_archived_list", rlIp), 60, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+
+  const rows = await db
+    .select({
+      id: adsTable.id,
+      restaurantId: adsTable.restaurantId,
+      cityId: adsTable.cityId,
+      kind: adsTable.kind,
+      placement: adsTable.placement,
+      imageUrl: adsTable.imageUrl,
+      title: adsTable.title,
+      titleEn: adsTable.titleEn,
+      description: adsTable.description,
+      startDate: adsTable.startDate,
+      endDate: adsTable.endDate,
+      price: adsTable.price,
+      currency: adsTable.currency,
+      status: adsTable.status,
+      createdAt: adsTable.createdAt,
+      archivedAt: adsTable.updatedAt,
+      restaurantName: restaurantsTable.name,
+      restaurantDeletedAt: restaurantsTable.deletedAt,
+      cityNameAr: citiesTable.nameAr,
+    })
+    .from(adsTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, adsTable.restaurantId))
+    .innerJoin(citiesTable, eq(citiesTable.id, adsTable.cityId))
+    .where(eq(adsTable.status, "deleted"))
+    .orderBy(desc(adsTable.updatedAt), desc(adsTable.id))
+    .limit(200);
+
+  res.json(rows.map((r) => ({
+    ...r,
+    createdAt: r.createdAt.toISOString(),
+    archivedAt: r.archivedAt.toISOString(),
+    restaurantArchived: Boolean(r.restaurantDeletedAt),
+  })));
+});
+
+router.post("/admin/ads/:adId/restore", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
+  const rlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_ads_restore", rlIp), 20, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const params = DeleteAdParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
+
+  const [ad] = await db
+    .select({ id: adsTable.id, title: adsTable.title, restaurantId: adsTable.restaurantId, status: adsTable.status, endDate: adsTable.endDate })
+    .from(adsTable)
+    .where(eq(adsTable.id, params.data.adId))
+    .limit(1);
+  if (!ad) { res.status(404).json({ error: "الإعلان غير موجود" }); return; }
+  if (ad.status !== "deleted") { res.status(409).json({ error: "الإعلان غير مؤرشف" }); return; }
+
+  const [restaurant] = await db
+    .select({ id: restaurantsTable.id, name: restaurantsTable.name, deletedAt: restaurantsTable.deletedAt })
+    .from(restaurantsTable)
+    .where(eq(restaurantsTable.id, ad.restaurantId))
+    .limit(1);
+  if (!restaurant || restaurant.deletedAt) {
+    res.status(409).json({ error: "المنشأة المرتبطة بهذا الإعلان مؤرشفة. يرجى استعادة المنشأة أولاً." });
+    return;
+  }
+
+  const restoredStatus = ad.endDate < businessDate() ? "ended" : "paused";
+  const [restored] = await db
+    .update(adsTable)
+    .set({ status: restoredStatus, isActive: false, updatedAt: new Date() })
+    .where(eq(adsTable.id, ad.id))
+    .returning();
+
+  await logAudit(req, "restore_ad", {
+    targetType: "ad",
+    targetId: ad.id,
+    targetName: ad.title,
+    details: `استعادة إعلان من الأرشيف (${restoredStatus}) — المنشأة: ${restaurant.name}`,
+  });
+
+  res.json(UpdateAdResponse.parse(restored));
+});
+
+router.delete("/admin/ads/:adId/permanent", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const rlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_ads_perm_delete", rlIp), 10, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const params = DeleteAdParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
+
+  const [ad] = await db
+    .select({ id: adsTable.id, title: adsTable.title, restaurantId: adsTable.restaurantId, status: adsTable.status })
+    .from(adsTable)
+    .where(eq(adsTable.id, params.data.adId))
+    .limit(1);
+  if (!ad) { res.status(404).json({ error: "الإعلان غير موجود" }); return; }
+  if (ad.status !== "deleted") {
+    res.status(409).json({ error: "يجب أرشفة الإعلان أولاً قبل الحذف النهائي." });
+    return;
+  }
+
+  await db.transaction(async (tx) => {
+    await tx.delete(adInvoicesTable).where(eq(adInvoicesTable.adId, ad.id));
+    await tx.delete(adsTable).where(eq(adsTable.id, ad.id));
+  });
+
+  await logAudit(req, "permanent_delete_ad", {
+    targetType: "ad",
+    targetId: ad.id,
+    targetName: ad.title,
+    details: `حذف نهائي لإعلان مؤرشف — المنشأة #${ad.restaurantId}`,
+  });
+
+  res.json({ ok: true });
 });
 
 router.get("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
@@ -505,14 +632,14 @@ router.get("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"])
   const filterAdOwnerName  = typeof req.query.ownerName  === "string" && req.query.ownerName.trim()  ? req.query.ownerName.trim()  : null;
   const filterAdOwnerEmail = typeof req.query.ownerEmail === "string" && req.query.ownerEmail.trim() ? req.query.ownerEmail.trim() : null;
 
-  const conditions = [];
+  const conditions = [ne(adInvoicesTable.status, "deleted")];
   if (filterRestaurantId !== null) conditions.push(eq(adInvoicesTable.restaurantId, filterRestaurantId));
   if (filterStatus === "overdue") {
     const overdueToday = new Date().toISOString().slice(0, 10);
-    conditions.push(and(
+    conditions.push(
       eq(adInvoicesTable.status, "pending"),
       sql`${adInvoicesTable.dueDate} < ${overdueToday}::date`,
-    ));
+    );
   } else if (filterStatus) {
     conditions.push(eq(adInvoicesTable.status, filterStatus as "pending" | "paid" | "cancelled"));
   }
@@ -847,7 +974,7 @@ router.get("/admin/subscription-invoices", requireAdmin(["super_admin", "finance
   const subFromDateValid = rawSubFromDate && /^\d{4}-\d{2}-\d{2}$/.test(rawSubFromDate) ? rawSubFromDate : null;
   const subToDateValid   = rawSubToDate   && /^\d{4}-\d{2}-\d{2}$/.test(rawSubToDate)   ? rawSubToDate   : null;
 
-  const subConditions = [];
+  const subConditions = [ne(subscriptionInvoicesTable.status, "deleted")];
   if (filterRestaurantId !== null) subConditions.push(eq(subscriptionInvoicesTable.restaurantId, filterRestaurantId));
   if (filterStatus === "overdue") {
     subConditions.push(eq(subscriptionInvoicesTable.status, "pending"), sql`${subscriptionInvoicesTable.dueDate} < ${businessDate()}::date`);
@@ -994,16 +1121,99 @@ router.delete("/admin/ad-invoices/:invoiceId", requireAdmin(["super_admin", "ads
   const params = UpdateAdInvoiceParams.safeParse(req.params);
   if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
 
-  const [existing] = await db.select({ id: adInvoicesTable.id })
+  const [existing] = await db.select({ id: adInvoicesTable.id, status: adInvoicesTable.status })
     .from(adInvoicesTable).where(eq(adInvoicesTable.id, params.data.invoiceId)).limit(1);
-  if (!existing) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
+  if (!existing || existing.status === "deleted") { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
 
-  await db.delete(adInvoicesTable).where(eq(adInvoicesTable.id, params.data.invoiceId));
-  await logAudit(req, "delete_ad_invoice", {
+  await db.update(adInvoicesTable).set({ status: "deleted" }).where(eq(adInvoicesTable.id, params.data.invoiceId));
+  await logAudit(req, "archive_ad_invoice", {
     targetType: "invoice",
     targetId: params.data.invoiceId,
     targetName: `فاتورة إعلان #${params.data.invoiceId}`,
-    details: "حذف فاتورة إعلان",
+    details: "نقل فاتورة إعلان إلى الأرشيف",
+  });
+  res.json({ ok: true });
+});
+
+router.get("/admin/ad-invoices/archived", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
+  const rlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_ad_invoices_archived", rlIp), 60, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+
+  const rows = await db
+    .select({
+      id: adInvoicesTable.id,
+      adId: adInvoicesTable.adId,
+      restaurantId: adInvoicesTable.restaurantId,
+      amount: effectiveInvoiceAmount(adInvoicesTable),
+      currency: adInvoicesTable.currency,
+      dueDate: adInvoicesTable.dueDate,
+      paidAt: adInvoicesTable.paidAt,
+      notes: adInvoicesTable.notes,
+      createdAt: adInvoicesTable.createdAt,
+      restaurantName: restaurantsTable.name,
+      adTitle: adsTable.title,
+      placement: adInvoicesTable.placement,
+    })
+    .from(adInvoicesTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, adInvoicesTable.restaurantId))
+    .innerJoin(adsTable, eq(adsTable.id, adInvoicesTable.adId))
+    .where(eq(adInvoicesTable.status, "deleted"))
+    .orderBy(desc(adInvoicesTable.id))
+    .limit(200);
+
+  res.json(rows.map((r) => ({
+    ...r,
+    amount: Number(r.amount),
+    paidAt: r.paidAt ? r.paidAt.toISOString() : null,
+    createdAt: r.createdAt.toISOString(),
+  })));
+});
+
+router.post("/admin/ad-invoices/:invoiceId/restore", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {
+  const rlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_ad_invoices_restore", rlIp), 20, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const params = UpdateAdInvoiceParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
+
+  const [existing] = await db
+    .select({ id: adInvoicesTable.id, status: adInvoicesTable.status, paidAt: adInvoicesTable.paidAt })
+    .from(adInvoicesTable)
+    .where(eq(adInvoicesTable.id, params.data.invoiceId))
+    .limit(1);
+  if (!existing) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
+  if (existing.status !== "deleted") { res.status(409).json({ error: "الفاتورة غير مؤرشفة" }); return; }
+
+  const nextStatus = existing.paidAt ? "paid" : "pending";
+  await db.update(adInvoicesTable).set({ status: nextStatus }).where(eq(adInvoicesTable.id, existing.id));
+  await logAudit(req, "restore_ad_invoice", {
+    targetType: "invoice",
+    targetId: existing.id,
+    targetName: `فاتورة إعلان #${existing.id}`,
+    details: `استعادة فاتورة إعلان من الأرشيف (${nextStatus})`,
+  });
+  res.json({ ok: true, status: nextStatus });
+});
+
+router.delete("/admin/ad-invoices/:invoiceId/permanent", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const rlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_ad_invoices_perm_delete", rlIp), 10, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const params = UpdateAdInvoiceParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
+
+  const [existing] = await db
+    .select({ id: adInvoicesTable.id, status: adInvoicesTable.status })
+    .from(adInvoicesTable)
+    .where(eq(adInvoicesTable.id, params.data.invoiceId))
+    .limit(1);
+  if (!existing) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
+  if (existing.status !== "deleted") { res.status(409).json({ error: "يجب أرشفة الفاتورة أولاً قبل الحذف النهائي." }); return; }
+
+  await db.delete(adInvoicesTable).where(eq(adInvoicesTable.id, existing.id));
+  await logAudit(req, "permanent_delete_ad_invoice", {
+    targetType: "invoice",
+    targetId: existing.id,
+    targetName: `فاتورة إعلان #${existing.id}`,
+    details: "حذف نهائي لفاتورة إعلان مؤرشفة",
   });
   res.json({ ok: true });
 });

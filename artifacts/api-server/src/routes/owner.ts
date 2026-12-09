@@ -2376,10 +2376,10 @@ router.get("/owner/invoices", ownerSessionOnly, async (req, res): Promise<void> 
   // Filter before merging so deep pagination and status filters never lose older invoices.
   const perTypeCap = invOffset + invLimit;
   const filterToday = businessDate();
-  const subWhere = and(inArray(subscriptionInvoicesTable.restaurantId, branchIds),
+  const subWhere = and(inArray(subscriptionInvoicesTable.restaurantId, branchIds), ne(subscriptionInvoicesTable.status, "deleted"),
     statusFilter === "overdue" ? and(eq(subscriptionInvoicesTable.status, "pending"), sql`${subscriptionInvoicesTable.dueDate} < ${filterToday}`)
       : statusFilter ? eq(subscriptionInvoicesTable.status, statusFilter) : undefined);
-  const adWhere = and(inArray(adInvoicesTable.restaurantId, branchIds),
+  const adWhere = and(inArray(adInvoicesTable.restaurantId, branchIds), ne(adInvoicesTable.status, "deleted"),
     statusFilter === "overdue" ? and(eq(adInvoicesTable.status, "pending"), sql`${adInvoicesTable.dueDate} < ${filterToday}`)
       : statusFilter ? eq(adInvoicesTable.status, statusFilter) : undefined);
   const [subInvoices, adInvs] = await Promise.all([

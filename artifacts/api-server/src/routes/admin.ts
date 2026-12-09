@@ -2247,15 +2247,84 @@ router.delete("/admin/subscription-invoices/:invoiceId", requireAdmin(["super_ad
     .from(subscriptionInvoicesTable)
     .where(eq(subscriptionInvoicesTable.id, invoiceId))
     .limit(1);
-  if (!inv) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
+  if (!inv || inv.status === "deleted") { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
   if (inv.status === "paid") { res.status(409).json({ error: "لا يمكن حذف فاتورة مدفوعة" }); return; }
   const [usage] = await db.select({ id: monthlyBillingInvoicesTable.invoiceId }).from(monthlyBillingInvoicesTable)
     .where(eq(monthlyBillingInvoicesTable.invoiceId, invoiceId));
   if (usage) { res.status(409).json({ error: "يمكن إلغاء فاتورة الاستخدام، لكن لا يمكن حذف سجلّها / Cancel the usage invoice instead of deleting its record." }); return; }
   const [restaurant] = await db.select({ name: restaurantsTable.name }).from(restaurantsTable).where(eq(restaurantsTable.id, inv.restaurantId)).limit(1);
-  await db.delete(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.id, invoiceId));
-  await logAudit(req, "delete_subscription_invoice", { targetType: "invoice", targetId: invoiceId, targetName: restaurant?.name ?? String(inv.restaurantId), details: `حذف فاتورة اشتراك (${inv.status})` });
+  await db.update(subscriptionInvoicesTable).set({ status: "deleted" }).where(eq(subscriptionInvoicesTable.id, invoiceId));
+  await logAudit(req, "archive_subscription_invoice", { targetType: "invoice", targetId: invoiceId, targetName: restaurant?.name ?? String(inv.restaurantId), details: `نقل فاتورة اشتراك إلى الأرشيف (${inv.status})` });
   res.status(204).end();
+});
+
+router.get("/admin/subscription-invoices/archived", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
+  const rlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_sub_invoices_archived", rlIp), 60, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+
+  const rows = await db
+    .select({
+      id: subscriptionInvoicesTable.id,
+      restaurantId: subscriptionInvoicesTable.restaurantId,
+      amount: effectiveInvoiceAmount(subscriptionInvoicesTable),
+      currency: subscriptionInvoicesTable.currency,
+      dueDate: subscriptionInvoicesTable.dueDate,
+      paidAt: subscriptionInvoicesTable.paidAt,
+      notes: subscriptionInvoicesTable.notes,
+      createdAt: subscriptionInvoicesTable.createdAt,
+      restaurantName: restaurantsTable.name,
+    })
+    .from(subscriptionInvoicesTable)
+    .innerJoin(restaurantsTable, eq(restaurantsTable.id, subscriptionInvoicesTable.restaurantId))
+    .where(eq(subscriptionInvoicesTable.status, "deleted"))
+    .orderBy(desc(subscriptionInvoicesTable.id))
+    .limit(200);
+
+  res.json(rows.map((r) => ({
+    ...r,
+    amount: Number(r.amount),
+    paidAt: r.paidAt ? r.paidAt.toISOString() : null,
+    createdAt: r.createdAt.toISOString(),
+  })));
+});
+
+router.post("/admin/subscription-invoices/:invoiceId/restore", requireAdmin(["super_admin", "finance_manager"]), async (req, res): Promise<void> => {
+  const rlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_sub_invoice_restore", rlIp), 20, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const invoiceId = parseInt(String(req.params.invoiceId), 10);
+  if (isNaN(invoiceId) || invoiceId <= 0) { res.status(400).json({ error: "معرّف الفاتورة غير صالح" }); return; }
+
+  const [inv] = await db
+    .select({ id: subscriptionInvoicesTable.id, status: subscriptionInvoicesTable.status, paidAt: subscriptionInvoicesTable.paidAt, restaurantId: subscriptionInvoicesTable.restaurantId })
+    .from(subscriptionInvoicesTable)
+    .where(eq(subscriptionInvoicesTable.id, invoiceId))
+    .limit(1);
+  if (!inv) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
+  if (inv.status !== "deleted") { res.status(409).json({ error: "الفاتورة غير مؤرشفة" }); return; }
+
+  const nextStatus = inv.paidAt ? "paid" : "pending";
+  await db.update(subscriptionInvoicesTable).set({ status: nextStatus }).where(eq(subscriptionInvoicesTable.id, invoiceId));
+  await logAudit(req, "restore_subscription_invoice", { targetType: "invoice", targetId: invoiceId, targetName: `فاتورة اشتراك #${invoiceId}`, details: `استعادة فاتورة اشتراك من الأرشيف (${nextStatus})` });
+  res.json({ ok: true, status: nextStatus });
+});
+
+router.delete("/admin/subscription-invoices/:invoiceId/permanent", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const rlIp = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_sub_invoice_perm_delete", rlIp), 10, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const invoiceId = parseInt(String(req.params.invoiceId), 10);
+  if (isNaN(invoiceId) || invoiceId <= 0) { res.status(400).json({ error: "معرّف الفاتورة غير صالح" }); return; }
+
+  const [inv] = await db
+    .select({ id: subscriptionInvoicesTable.id, status: subscriptionInvoicesTable.status })
+    .from(subscriptionInvoicesTable)
+    .where(eq(subscriptionInvoicesTable.id, invoiceId))
+    .limit(1);
+  if (!inv) { res.status(404).json({ error: "الفاتورة غير موجودة" }); return; }
+  if (inv.status !== "deleted") { res.status(409).json({ error: "يجب أرشفة الفاتورة أولاً قبل الحذف النهائي." }); return; }
+
+  await db.delete(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.id, invoiceId));
+  await logAudit(req, "permanent_delete_subscription_invoice", { targetType: "invoice", targetId: invoiceId, targetName: `فاتورة اشتراك #${invoiceId}`, details: "حذف نهائي لفاتورة اشتراك مؤرشفة" });
+  res.json({ ok: true });
 });
 
 /* ── Monthly statistics (signups + revenue) for past 12 months or a specific year ── */

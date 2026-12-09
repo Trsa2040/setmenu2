@@ -1,5 +1,6 @@
 import React from "react";
 import { AdPlacementSelect } from "@/components/ad-placement-select";
+import { AdminArchivePanel } from "@/components/admin-archive-panel";
 import { adPlacementLabel } from "@/lib/ad-placement";
 import { adminDate } from "@/lib/admin-format";
 import { applyConfirmedInboxReads } from "@/lib/admin-inbox-cache";
@@ -1752,7 +1753,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const deleteAdInvoiceMutation = useDeleteAdInvoice();
   const updateSubscriptionInvoice = useUpdateSubscriptionInvoice();
   const deleteSubscriptionInvoiceMutation = useDeleteSubscriptionInvoice();
-  const { data: archivedRestaurants, isLoading: archivedLoading } = useGetArchivedRestaurants();
+  const { data: archivedRestaurants, isLoading: archivedLoading } = useGetArchivedRestaurants(undefined, {
+    query: { enabled: me.role === "super_admin", queryKey: getGetArchivedRestaurantsQueryKey() },
+  });
   const { data: adminMessages = [], refetch: refetchAdminMessages } = useListAdminMessages();
   const { data: adminInbox = [], refetch: refetchAdminInbox } = useListAdminInbox(
     {},
@@ -1960,6 +1963,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     queryClient.invalidateQueries({ queryKey: getGetAdminMonthlyStatisticsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListOwnerInvoicesQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetArchivedRestaurantsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: ["admin-archived-ads"] });
+    queryClient.invalidateQueries({ queryKey: ["admin-archived-ad-invoices"] });
+    queryClient.invalidateQueries({ queryKey: ["admin-archived-sub-invoices"] });
     queryClient.invalidateQueries({ queryKey: getListAdminMessagesQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListAdminOwnerAccountsQueryKey() });
     queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).includes("/admin/owner-accounts/") });
@@ -2144,8 +2150,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     deleteAd.mutate(
       { adId: deleteAdConfirm.adId },
       {
-        onSuccess: () => { invalidateAll(); toast({ title: "تم حذف الإعلان" }); setDeleteAdConfirm(null); },
-        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر حذف الإعلان" }),
+        onSuccess: () => { invalidateAll(); toast({ title: "تم النقل إلى الأرشيف", description: "يمكنك استعادة الإعلان أو حذفه نهائياً من الأرشيف والمحذوفات" }); setDeleteAdConfirm(null); },
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر أرشفة الإعلان" }),
       }
     );
   };
@@ -2191,10 +2197,10 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {
         onSuccess: () => {
           invalidateAll();
-          toast({ title: "تم حذف الفاتورة" });
+          toast({ title: "تم النقل إلى الأرشيف", description: "يمكنك استعادة الفاتورة أو حذفها نهائياً من الأرشيف والمحذوفات" });
           setConfirmDeleteInvoiceId(null);
         },
-        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر حذف الفاتورة" }),
+        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر أرشفة الفاتورة" }),
       }
     );
   };
@@ -2307,8 +2313,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     ...(canAccessSubscriptions ? [
       { key: "subscription-invoices" as const, label: "فواتير الاشتراكات", icon: FileText },
     ] : []),
-    ...(["super_admin"].includes(me.role) ? [
-      { key: "archive" as const, label: "الأرشيف", icon: Archive },
+    ...(["super_admin", "ads_specialist", "finance_manager"].includes(me.role) ? [
+      { key: "archive" as const, label: "الأرشيف والمحذوفات", icon: Archive },
     ] : []),
     ...(canAccessMessages ? [
       { key: "messages" as const, label: "المراسلات", icon: MessageSquare },
@@ -4326,103 +4332,15 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
       {/* ── TAB: Archive ── */}
       {tab === "archive" && (
-        <Card id="admin-archive-panel" tabIndex={-1} className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden scroll-mt-20">
-          <CardHeader className="bg-muted/30 border-b px-6 py-4">
-            <CardTitle className="font-black text-xl flex items-center gap-2">
-              <Archive className="h-5 w-5 text-muted-foreground" />
-              أرشيف المنشآت المحذوفة
-              <Badge variant="outline" className="rounded-full text-xs mr-2">{(archivedRestaurants ?? []).length}</Badge>
-            </CardTitle>
-            <p className="text-xs text-muted-foreground mt-1">المنشآت المحفوظة هنا للأغراض القانونية فقط — لا تظهر للمستخدمين</p>
-          </CardHeader>
-          <div className="overflow-x-auto">
-            {archivedLoading ? (
-              <div className="p-8 text-center text-muted-foreground">جاري التحميل...</div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-muted/20">
-                    <TableHead className="text-right font-bold">#</TableHead>
-                    <TableHead className="text-right font-bold">المنشأة</TableHead>
-                    <TableHead className="text-right font-bold">المدينة</TableHead>
-                    <TableHead className="text-right font-bold">النوع</TableHead>
-                    <TableHead className="text-right font-bold">البريد</TableHead>
-                    <TableHead className="text-right font-bold">التقييم</TableHead>
-                    <TableHead className="text-right font-bold">تاريخ الأرشفة</TableHead>
-                    <TableHead className="text-right font-bold">الإجراءات</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(archivedRestaurants ?? []).map((r) => (
-                    <TableRow key={r.id} className="hover:bg-muted/20 transition-colors opacity-80">
-                      <TableCell className="text-muted-foreground text-xs font-mono">{r.id}</TableCell>
-                      <TableCell className="font-bold">
-                        <div>
-                          {r.name}
-                          {r.ownerName && (
-                            <p className="text-xs text-primary/70 font-normal mt-0.5">👤 {r.ownerName}</p>
-                          )}
-                          {r.ownerEmail && (
-                            <p className="text-xs text-muted-foreground font-normal">✉️ {r.ownerEmail}</p>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{r.cityNameAr}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="rounded-full text-xs">
-                          {r.kind === "cafe" ? "كفيه" : "مطعم"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground text-xs">{r.email ?? "—"}</TableCell>
-                      <TableCell className="whitespace-nowrap text-sm">
-                        {(r.ratingCount ?? 0) > 0 ? (
-                          <span className="flex items-center gap-1">
-                            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                            <span className="font-bold">{parseFloat(String(r.rating ?? "0")).toFixed(1)}</span>
-                            <span className="text-muted-foreground text-xs">({r.ratingCount ?? 0})</span>
-                          </span>
-                        ) : <span className="text-muted-foreground text-xs">—</span>}
-                      </TableCell>
-                      <TableCell className="text-xs text-red-500 font-bold whitespace-nowrap">
-                        {new Date(r.deletedAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "short", day: "numeric" })}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => setAdminDetailId(r.id)}
-                            className="h-7 px-2 w-fit bg-primary hover:bg-primary/90 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors whitespace-nowrap"
-                          >
-                            <Eye className="h-3 w-3" /> الملف الكامل
-                          </button>
-                          <button
-                            onClick={() => { setRestoreId(r.id); setRestoreName(r.name); }}
-                            className="h-8 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                          >
-                            <CheckCircle className="h-3.5 w-3.5" /> استعادة
-                          </button>
-                          <button
-                            onClick={() => { setPermanentDeleteId(r.id); setPermanentDeleteName(r.name); }}
-                            className="h-8 px-3 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" /> حذف نهائي
-                          </button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {(archivedRestaurants ?? []).length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
-                        <Archive className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                        لا توجد منشآت مؤرشفة
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            )}
-          </div>
-        </Card>
+        <AdminArchivePanel
+          role={me.role}
+          archivedRestaurants={archivedRestaurants ?? []}
+          archivedRestaurantsLoading={archivedLoading}
+          onViewRestaurant={(id) => setAdminDetailId(id)}
+          onRestoreRestaurant={(id, name) => { setRestoreId(id); setRestoreName(name); }}
+          onPermanentDeleteRestaurant={(id, name) => { setPermanentDeleteId(id); setPermanentDeleteName(name); }}
+          onChanged={invalidateAll}
+        />
       )}
 
       {/* ── Messages Section ── */}
@@ -4709,12 +4627,12 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 <Trash2 className="h-6 w-6 text-red-600" />
               </div>
               <div>
-                <h3 className="font-black text-lg">حذف الفاتورة</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">سيتم الحذف بشكل نهائي</p>
+                <h3 className="font-black text-lg">نقل الفاتورة إلى الأرشيف</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">يمكنك استعادتها لاحقاً أو حذفها نهائياً</p>
               </div>
             </div>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              هل أنت متأكد من حذف هذه الفاتورة نهائياً؟ لا يمكن التراجع عن هذا الإجراء.
+              سيتم نقل هذه الفاتورة إلى «الأرشيف والمحذوفات» وإخفاؤها من القائمة النشطة. يمكنك استعادتها أو حذفها نهائياً في أي وقت.
             </p>
             <div className="flex gap-3">
               <button
@@ -4722,7 +4640,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 disabled={deleteAdInvoiceMutation.isPending || deleteSubscriptionInvoiceMutation.isPending}
                 className="flex-1 h-11 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
               >
-                <Trash2 className="h-4 w-4" /> تأكيد الحذف
+                <Archive className="h-4 w-4" /> نقل إلى الأرشيف
               </button>
               <button
                 onClick={() => setConfirmDeleteInvoiceId(null)}
@@ -4835,8 +4753,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 <Trash2 className="h-6 w-6 text-red-600" />
               </div>
               <div>
-                <h3 className="font-black text-lg text-red-700">حذف الإعلان</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">لا يمكن التراجع عن هذا الإجراء</p>
+                <h3 className="font-black text-lg text-red-700">نقل الإعلان إلى الأرشيف</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">يمكنك استعادته لاحقاً أو حذفه نهائياً</p>
               </div>
             </div>
             <div className="bg-red-50 border border-red-200 rounded-xl p-4 space-y-2">
@@ -4858,8 +4776,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 className="flex-1 h-11 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
               >
                 {deleteAd.isPending
-                  ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الحذف...</>
-                  : <><Trash2 className="h-4 w-4" /> حذف الإعلان</>}
+                  ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الأرشفة...</>
+                  : <><Archive className="h-4 w-4" /> نقل إلى الأرشيف</>}
               </button>
               <button
                 onClick={() => setDeleteAdConfirm(null)}
