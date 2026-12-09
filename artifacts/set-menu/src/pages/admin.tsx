@@ -1822,6 +1822,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [adPayConfirm, setAdPayConfirm] = useState<{ invoiceId: number; restaurantName: string; amount: number; currency: string } | null>(null);
   const [adsListSearch, setAdsListSearch] = useState("");
   const [adsListFilter, setAdsListFilter] = useState<"all" | "active" | "paused" | "expired">("all");
+  const [adsPlacementTab, setAdsPlacementTab] = useState<"priority" | "map" | "page" | "all">("priority");
   const [adsListSort, setAdsListSort] = useState<"newest" | "oldest" | "price_desc" | "price_asc">("newest");
   const [deleteAdConfirm, setDeleteAdConfirm] = useState<{ adId: number; title: string; restaurantName: string } | null>(null);
   const [messagesSearch, setMessagesSearch] = useState("");
@@ -3598,13 +3599,67 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     </button>
                   </div>
                   <button
-                    onClick={() => setShowAdForm(!showAdForm)}
+                    onClick={() => {
+                      if (!showAdForm && adsPlacementTab !== "all") {
+                        setAdForm((f) => ({ ...f, placement: adsPlacementTab }));
+                      }
+                      setShowAdForm(!showAdForm);
+                    }}
                     className="flex items-center gap-2 h-9 px-4 bg-primary text-white rounded-xl text-sm font-bold hover:bg-primary/90 transition-all"
                   >
                     <Plus className="h-4 w-4" />
                     إعلان جديد
                   </button>
                 </div>
+              </div>
+              {/* Placement sections: إعلان الظهور الأول / إعلان الخريطة / إعلان الصفحة */}
+              <div className="flex items-center gap-2 flex-wrap pt-3">
+                {(
+                  [
+                    { key: "priority" as const, label: "إعلان الظهور الأول", icon: Star },
+                    { key: "map" as const, label: "إعلان الخريطة", icon: MapPin },
+                    { key: "page" as const, label: "إعلان الصفحة", icon: Megaphone },
+                    { key: "all" as const, label: "الكل", icon: ClipboardList },
+                  ]
+                ).map((section) => {
+                  const Icon = section.icon;
+                  const sectionAds = (allAds ?? []).filter((a) =>
+                    section.key === "all" ? true : (a.placement ?? "page") === section.key
+                  );
+                  const pendingCnt = sectionAds.filter((a) => a.status === "paused").length;
+                  const active = adsPlacementTab === section.key;
+                  return (
+                    <button
+                      key={section.key}
+                      type="button"
+                      onClick={() => {
+                        setAdsPlacementTab(section.key);
+                        if (section.key !== "all") {
+                          setAdForm((f) => ({ ...f, placement: section.key }));
+                        }
+                      }}
+                      className={`h-9 px-3.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-colors border ${
+                        active
+                          ? "bg-primary text-white border-primary shadow-sm"
+                          : "bg-background text-foreground border-border/70 hover:bg-muted/60"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      <span>{section.label}</span>
+                      <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${active ? "bg-white/20 text-white" : "bg-muted text-muted-foreground"}`}>
+                        {sectionAds.length}
+                      </span>
+                      {pendingCnt > 0 && (
+                        <span
+                          title="بانتظار المراجعة / موقوف"
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${active ? "bg-amber-300 text-amber-950" : "bg-amber-100 text-amber-800"}`}
+                        >
+                          {pendingCnt} معلق
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </CardHeader>
 
@@ -3770,12 +3825,13 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   dir="rtl"
                 />
               </div>
-              {(adsListFilter !== "all" || adsListSearch.trim()) && (
+              {(adsListFilter !== "all" || adsListSearch.trim() || adsPlacementTab !== "all") && (
                 <span className="text-xs text-muted-foreground">
                   {(allAds ?? [])
+                    .filter((a) => adsPlacementTab === "all" || (a.placement ?? "page") === adsPlacementTab)
                     .filter((a) => adsListFilter === "all" || a.status === adsListFilter)
                     .filter((a) => !adsListSearch.trim() || a.title.toLowerCase().includes(adsListSearch.trim().toLowerCase()) || a.restaurantName.toLowerCase().includes(adsListSearch.trim().toLowerCase()))
-                    .length} / {(allAds ?? []).length}
+                    .length} / {(allAds ?? []).filter((a) => adsPlacementTab === "all" || (a.placement ?? "page") === adsPlacementTab).length}
                 </span>
               )}
             </div>
@@ -3800,13 +3856,14 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   </TableHeader>
                   <TableBody>
                     {(allAds ?? [])
+                      .filter((a) => adsPlacementTab === "all" || (a.placement ?? "page") === adsPlacementTab)
                       .filter((a) => adsListFilter === "all" || a.status === adsListFilter)
                       .filter((a) => !adsListSearch.trim() || a.title.toLowerCase().includes(adsListSearch.trim().toLowerCase()) || a.restaurantName.toLowerCase().includes(adsListSearch.trim().toLowerCase()))
                       .slice().sort((a, b) => { if (adsListSort === "oldest") return new Date(a.startDate).getTime() - new Date(b.startDate).getTime(); if (adsListSort === "price_desc") return Number(b.price ?? 0) - Number(a.price ?? 0); if (adsListSort === "price_asc") return Number(a.price ?? 0) - Number(b.price ?? 0); return new Date(b.startDate).getTime() - new Date(a.startDate).getTime(); })
                       .map((ad) => (
                       <TableRow key={ad.id} className="hover:bg-muted/20 transition-colors">
                         <TableCell>
-                          {ad.imageUrl && (
+                          {ad.imageUrl ? (
                             <button
                               type="button"
                               onClick={() => { setPreviewAdDiscount(null); setPreviewAd(ad); setPreviewAdAmount(defaultAdPrice || ((ad.currency ?? "SAR") === "SAR" ? String(ad.price) : "")); }}
@@ -3817,6 +3874,15 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                               <span className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center">
                                 <Eye className="h-4 w-4 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
                               </span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => { setPreviewAdDiscount(null); setPreviewAd(ad); setPreviewAdAmount(defaultAdPrice || ((ad.currency ?? "SAR") === "SAR" ? String(ad.price) : "")); }}
+                              className="w-12 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/15 transition-colors"
+                              title="معاينة الإعلان"
+                            >
+                              <Star className="h-4 w-4" />
                             </button>
                           )}
                         </TableCell>
@@ -3893,12 +3959,13 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     ))}
                     {(() => {
                       const filtered = (allAds ?? [])
+                        .filter((a) => adsPlacementTab === "all" || (a.placement ?? "page") === adsPlacementTab)
                         .filter((a) => adsListFilter === "all" || a.status === adsListFilter)
                         .filter((a) => !adsListSearch.trim() || a.title.toLowerCase().includes(adsListSearch.trim().toLowerCase()) || a.restaurantName.toLowerCase().includes(adsListSearch.trim().toLowerCase()));
                       if (filtered.length === 0) return (
                         <TableRow>
                           <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
-                            {(allAds ?? []).length === 0 ? "لا توجد إعلانات — أنشئ إعلانك الأول" : "لا توجد نتائج تطابق الفلتر الحالي"}
+                            {(allAds ?? []).length === 0 ? "لا توجد إعلانات — أنشئ إعلانك الأول" : "لا توجد إعلانات في هذا القسم تطابق الفلتر الحالي"}
                           </TableCell>
                         </TableRow>
                       );
