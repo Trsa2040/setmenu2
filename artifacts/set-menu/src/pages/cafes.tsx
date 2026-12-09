@@ -6,6 +6,7 @@ import { prioritizeVenues } from "@/lib/ad-placement";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
 import { Heart, Star, Check, Navigation, X, Search, ChevronLeft } from "lucide-react";
+import { trackEvent } from "@/lib/analytics";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
@@ -279,6 +280,7 @@ export default function Cafes() {
                   onClick={() => {
                     if ("needsGeo" in opt && opt.needsGeo && !coords) requestLocation();
                     setSortBy(opt.value);
+                    trackEvent("venue_sort_changed", { sort_by: opt.value, listing: "cafes" });
                   }}
                   className={cn(
                     "h-7 px-1.5 rounded-full transition-all whitespace-nowrap flex items-center gap-1 text-[10px] md:px-3 min-[390px]:text-xs",
@@ -415,7 +417,10 @@ export default function Cafes() {
                             key={g.mealType}
                             packages={g.packages}
                             mealType={g.mealType}
-                            onOpen={(index) => setViewer({ packages: g.packages, index, mealType: g.mealType, venueId: cafe.id, venueName: branchName(cafe, language) })}
+                            onOpen={(index) => {
+                              trackEvent("package_viewer_opened", { venue_id: cafe.id, meal_type: g.mealType, source: "cafes" });
+                              setViewer({ packages: g.packages, index, mealType: g.mealType, venueId: cafe.id, venueName: branchName(cafe, language) });
+                            }}
                           />
                         ))}
                       </div>

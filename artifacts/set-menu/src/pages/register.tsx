@@ -14,6 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 import { DocumentUploadButton } from "@/components/document-upload";
 import { useAuth } from "@/lib/auth";
+import { trackEvent } from "@/lib/analytics";
 
 const inputCls =
   "w-full h-11 rounded-xl border-2 border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/60 transition-colors";
@@ -122,6 +123,7 @@ export default function RegisterPage() {
       },
       {
         onSuccess: (result) => {
+          trackEvent("owner_registered", { verification_sent: Boolean(result.verificationSent) });
           const delivery = result.verificationSent ? "sent" : "pending";
           navigate(`/vendor/verify-email?email=${encodeURIComponent(result.email)}&registration=${delivery}`);
         },

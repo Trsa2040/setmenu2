@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
 import { CurrencyContext, type CurrencyContextValue } from "@/lib/currency-context";
 import { convertPriceInput, formatCurrencyPrice } from "@/lib/price-currency";
+import { trackEvent } from "@/lib/analytics";
 
 const STORAGE_KEY = "set-menu-currency-country";
 const DEFAULT_COUNTRY: VisitorCurrencyCountry = {
@@ -66,7 +67,9 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
     selectorVisible,
     availableCurrencyCodes,
     setCountry: (isoCode) => {
-      if (!countries.some((item) => item.isoCode === isoCode)) return;
+      const target = countries.find((item) => item.isoCode === isoCode);
+      if (!target) return;
+      trackEvent("currency_switched", { currency: target.currencyCode, country_iso: target.isoCode });
       localStorage.setItem(STORAGE_KEY, isoCode);
       setSelectedIsoCode(isoCode);
     },

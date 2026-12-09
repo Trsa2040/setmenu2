@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { dictionary, translateLabel } from "./locale-dictionary";
+import { trackEvent } from "./analytics";
 import { cn } from "@/lib/utils";
 import { westernDisplayText, normalizeDigits, numericInputValue } from "./locale-format";
 
@@ -145,6 +146,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   });
 
   const setLanguage = useCallback((nextLanguage: AppLanguage) => {
+    trackEvent("language_switched", { language: nextLanguage });
     localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLanguage);
     const url = new URL(window.location.href);
     if (url.searchParams.has("lang")) {

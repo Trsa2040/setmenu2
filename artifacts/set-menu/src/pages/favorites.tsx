@@ -12,6 +12,7 @@ import { useState } from "react";
 import { PackageCardRow, PackageViewer, type PackageGroupSelection } from "@/components/package-viewer";
 import { groupPackages, isPopulatedPackage } from "@/lib/visitor-packages";
 import { VisitorImage } from "@/components/visitor-image";
+import { trackEvent } from "@/lib/analytics";
 
 export default function Favorites() {
   const { favorites, toggleFavorite, clearFavorites } = useFavorites();
@@ -178,7 +179,10 @@ export default function Favorites() {
                             key={g.mealType}
                             packages={g.packages}
                             mealType={g.mealType}
-                            onOpen={(index) => setViewer({ packages: g.packages, index, mealType: g.mealType, venueId: restaurant.id, venueName: branchName(restaurant, language) })}
+                            onOpen={(index) => {
+                              trackEvent("package_viewer_opened", { venue_id: restaurant.id, meal_type: g.mealType, source: "favorites" });
+                              setViewer({ packages: g.packages, index, mealType: g.mealType, venueId: restaurant.id, venueName: branchName(restaurant, language) });
+                            }}
                           />
                         ))}
                       </div>

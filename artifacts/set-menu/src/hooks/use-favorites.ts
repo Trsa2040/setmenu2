@@ -6,6 +6,7 @@ import {
   useRemoveVisitorFavorite,
 } from "@workspace/api-client-react";
 import { useVisitorAuth } from "@/components/visitor-auth";
+import { trackEvent } from "@/lib/analytics";
 
 export function useFavorites() {
   const { isVerified, requireVerification } = useVisitorAuth();
@@ -18,8 +19,10 @@ export function useFavorites() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: getListVisitorFavoritesQueryKey() });
   const toggleFavorite = (id: number) => {
     const run = async () => {
-      if (favorites.includes(id)) await removeFavorite.mutateAsync({ restaurantId: id });
+      const wasFav = favorites.includes(id);
+      if (wasFav) await removeFavorite.mutateAsync({ restaurantId: id });
       else await addFavorite.mutateAsync({ restaurantId: id });
+      trackEvent("venue_favorite_toggled", { action: wasFav ? "removed" : "added", venue_id: id });
       await refresh();
     };
     if (!isVerified) requireVerification(run, "تحقق من رقم جوالك لحفظ المنشآت في مفضلتك.");

@@ -9,6 +9,7 @@ import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
 import { PasswordWhitespaceHint } from "@/components/password-whitespace-hint";
+import { trackEvent } from "@/lib/analytics";
 
 const inputCls = "w-full h-11 rounded-xl border bg-background px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30";
 
@@ -44,6 +45,7 @@ export default function LoginPage() {
         toast({ title: result.error, variant: "destructive" });
         return;
       }
+      trackEvent("owner_logged_in", { source: "login_page" });
       navigate("/vendor");
     } catch {
       toast({ title: language === "en" ? "Could not connect to the server" : "تعذر الاتصال بالخادم", description: language === "en" ? "Check your connection before retrying." : "تحقق من الاتصال قبل المحاولة مجددًا.", variant: "destructive" });

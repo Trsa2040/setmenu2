@@ -1,4 +1,5 @@
 import { useGetRestaurant, useRecordRestaurantEvent, useRateRestaurant, getGetRestaurantQueryKey } from "@workspace/api-client-react";
+import { trackEvent } from "@/lib/analytics";
 import { useQueryClient } from "@tanstack/react-query";
 import { useParams, useLocation } from "wouter";
 import { useRef, useState, useEffect } from "react";
@@ -102,6 +103,7 @@ export default function RestaurantDetail() {
 
   const handleAction = (type: "call" | "location" | "share") => {
     recordEvent.mutate({ restaurantId: restaurant.id, data: { eventType: type } });
+    trackEvent("venue_action_clicked", { action: type, venue_id: restaurant.id, venue_kind: restaurant.kind || "restaurant" });
     if (type === "call" && restaurant.phone) {
       window.location.href = `tel:${restaurant.phone}`;
     } else if (type === "location" && restaurant.googleMapsUrl) {
@@ -273,7 +275,10 @@ export default function RestaurantDetail() {
                         mealType={mealType}
                         labelMode="title"
                         responsive
-                        onOpen={() => setViewer({ packages, index, mealType, venueId: restaurant.id, venueName: displayName })}
+                        onOpen={() => {
+                          trackEvent("package_viewer_opened", { venue_id: restaurant.id, meal_type: mealType, source: "venue_detail" });
+                          setViewer({ packages, index, mealType, venueId: restaurant.id, venueName: displayName });
+                        }}
                       />
                     ))}
                   </div>
@@ -428,6 +433,7 @@ export default function RestaurantDetail() {
                           sessionStorage.setItem(`rated-${restaurantId}`, "1");
                           setHasRated(true);
                           setRatingOpen(false);
+                          trackEvent("venue_rated", { venue_id: restaurantId, venue_kind: restaurant.kind || "restaurant", stars: n });
                           void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
                           toast({ title: "شكراً على تقييمك!", description: "تم إرسال تقييمك بنجاح" });
                         },

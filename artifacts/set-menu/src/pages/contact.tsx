@@ -5,6 +5,7 @@ import { ImageUploadButton } from "@/components/image-upload";
 import { useToast } from "@/hooks/use-toast";
 import { useVisitorAuth } from "@/components/visitor-auth";
 import { useLanguage } from "@/lib/i18n";
+import { trackEvent } from "@/lib/analytics";
 
 type ReportType = "content_violation" | "complaint" | "suggestion";
 
@@ -32,6 +33,7 @@ export default function Contact() {
     }
     try {
       await createReport.mutateAsync({ data: { reportType, subject: subject.trim(), details: details.trim(), imageUrl } });
+      trackEvent("contact_report_submitted", { report_type: reportType, has_image: Boolean(imageUrl) });
       setSent(true);
       setSubject("");
       setDetails("");

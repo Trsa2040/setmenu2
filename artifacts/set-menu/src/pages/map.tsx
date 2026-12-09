@@ -7,6 +7,7 @@ import "./map.css";
 import { getListRestaurantsQueryKey, listRestaurants, useListCities, type RestaurantCard } from "@workspace/api-client-react";
 import { Coffee, Crosshair, LocateFixed, MapPin, Minus, Plus, RefreshCw, Star, UtensilsCrossed, WifiOff, X } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
+import { trackEvent } from "@/lib/analytics";
 import { useCurrency } from "@/lib/currency-context";
 import { formatCurrencyPrice } from "@/lib/price-currency";
 import { normalizeDigits } from "@/lib/billing-format";
@@ -130,7 +131,10 @@ export default function MapPage() {
         zIndexOffset: v.id === selectedId ? 1000 : promo ? 200 : 0,
         riseOnHover: true,
       });
-      m.on("click", () => setSelectedId(v.id));
+      m.on("click", () => {
+        setSelectedId(v.id);
+        trackEvent("map_venue_selected", { venue_id: v.id, venue_kind: v.kind || "restaurant", promoted: promo, source: "pin" });
+      });
       m.addTo(layer);
       const el = m.getElement();
       if (el) {
@@ -330,7 +334,10 @@ export default function MapPage() {
               const price = pkg ? sarPrice(Number(pkg.price), pkg.currencyCode) : null;
               return (
                 <li key={v.id}>
-                  <button type="button" onClick={() => setSelectedId(v.id)} data-testid={`button-venue-${v.id}`} aria-current={v.id === selectedId}
+                  <button type="button" onClick={() => {
+                    setSelectedId(v.id);
+                    trackEvent("map_venue_selected", { venue_id: v.id, venue_kind: v.kind || "restaurant", promoted: promoted.has(v.id), source: "list" });
+                  }} data-testid={`button-venue-${v.id}`} aria-current={v.id === selectedId}
                     className={`flex w-full items-center gap-3 border-b border-border px-4 py-3 text-start hover:bg-muted/60 ${v.id === selectedId ? "bg-primary/10" : ""}`}>
                     <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${v.kind === "cafe" ? "bg-[hsl(24_20%_27%)]" : "bg-[hsl(28_92%_52%)]"}`} />
                     <span className="min-w-0 flex-1">
