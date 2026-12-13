@@ -23,6 +23,7 @@ import {
   restaurantsTable,
   billingSessionsTable,
   subscriptionInvoicesTable,
+  visitorReportsTable,
 } from "@workspace/db";
 import { DAILY_SUBSCRIPTION_PRICE_USD } from "../lib/billingCron";
 import { businessDate } from "../lib/billing-calendar";
@@ -374,7 +375,7 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
 
   const startOfMonthStr = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
 
-  const [[deletedRow], [ownerAccountsCountRow], [activeOwnerAccountsCountRow], [deletedOwnerAccountsRow], [citiesCountRow], [pendingApprovalsRow], [pendingReApprovalsRow], [activeSubsRow], [expiredSubsRow], [expiredOnlyRow], [hiddenRow], [expiringThisMonthRow], [newRestaurantsThisMonthRow], [newOwnersThisMonthRow], [revSubThisMonthRow], [revAdThisMonthRow], [todayEventsRow], [expiring7DaysRow], [churnedThisMonthRow]] = await Promise.all([
+  const [[deletedRow], [ownerAccountsCountRow], [activeOwnerAccountsCountRow], [deletedOwnerAccountsRow], [citiesCountRow], [pendingApprovalsRow], [pendingReApprovalsRow], [activeSubsRow], [expiredSubsRow], [expiredOnlyRow], [hiddenRow], [expiringThisMonthRow], [newRestaurantsThisMonthRow], [newOwnersThisMonthRow], [revSubThisMonthRow], [revAdThisMonthRow], [todayEventsRow], [expiring7DaysRow], [churnedThisMonthRow], [openVisitorReportsRow]] = await Promise.all([
     db.select({ cnt: count() }).from(restaurantsTable).where(isNotNull(restaurantsTable.deletedAt)),
     db.select({ cnt: count() }).from(ownerAccountsTable),
     db.select({ cnt: count() }).from(ownerAccountsTable).where(eq(ownerAccountsTable.isActive, true as unknown as boolean)),
@@ -463,6 +464,10 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
       sql`${restaurantsTable.subscriptionEndsAt}::date >= ${startOfMonthStr}::date`,
       sql`${restaurantsTable.subscriptionEndsAt}::date <= ${todayDateStr}::date`,
     )),
+    // Open visitor complaints and reports (pending or in_review)
+    db.select({ cnt: count() }).from(visitorReportsTable).where(
+      inArray(visitorReportsTable.status, ["pending", "in_review"]),
+    ),
   ]);
 
   const overview = {
@@ -481,6 +486,7 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
     expiringThisMonth: Number(expiringThisMonthRow?.cnt ?? 0),
     pendingApprovals: Number(pendingApprovalsRow?.cnt ?? 0),
     pendingReApprovals: Number(pendingReApprovalsRow?.cnt ?? 0),
+    openVisitorReportsCount: Number(openVisitorReportsRow?.cnt ?? 0),
     pendingSubscriptionRequests: Number(pendingSubRow?.cnt ?? 0),
     pendingAdInvoices: Number(pendingAdInvRow?.cnt ?? 0),
     overdueSubscriptionInvoicesCount: Number(overdueSubRow?.cnt ?? 0),

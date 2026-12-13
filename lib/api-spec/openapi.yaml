@@ -5724,6 +5724,10 @@ components:
         pendingReApprovals:
           type: integer
           default: 0
+        openVisitorReportsCount:
+          type: integer
+          default: 0
+          description: Open visitor complaints and reports (status pending or in_review)
         totalVisitClicks:
           type: integer
         totalCallClicks:

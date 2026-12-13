@@ -1,6 +1,7 @@
 import React from "react";
 import { AdPlacementSelect } from "@/components/ad-placement-select";
 import { AdminArchivePanel } from "@/components/admin-archive-panel";
+import { AdminVisitorReportsPanel } from "@/components/admin-visitor-reports-panel";
 import { adPlacementLabel } from "@/lib/ad-placement";
 import { adminDate } from "@/lib/admin-format";
 import { applyConfirmedInboxReads } from "@/lib/admin-inbox-cache";
@@ -1700,7 +1701,7 @@ function AdminRestaurantDetailPanel({
   );
 }
 
-type AdminTab = "overview" | "restaurants" | "cafes" | "ads" | "invoices" | "subscription-invoices" | "archive" | "messages" | "staff" | "owners" | "audit" | "cities" | "company";
+type AdminTab = "overview" | "restaurants" | "cafes" | "ads" | "invoices" | "subscription-invoices" | "archive" | "reports" | "messages" | "staff" | "owners" | "audit" | "cities" | "company";
 
 function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const { language: invoiceLanguage } = useLanguage();
@@ -2298,6 +2299,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const canManageApproval = ["super_admin", "verifier"].includes(me.role);
   const canAccessSubscriptions = ["super_admin", "finance_manager"].includes(me.role);
   const canAccessAds = ["super_admin", "ads_specialist"].includes(me.role);
+  const canAccessReports = ["super_admin", "verifier", "support_agent"].includes(me.role);
   const canAccessMessages = ["super_admin", "support_agent"].includes(me.role);
   const canAccessStaff = ["super_admin"].includes(me.role);
 
@@ -2316,6 +2318,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     ] : []),
     ...(["super_admin", "ads_specialist", "finance_manager"].includes(me.role) ? [
       { key: "archive" as const, label: "الأرشيف والمحذوفات", icon: Archive },
+    ] : []),
+    ...(canAccessReports ? [
+      { key: "reports" as const, label: "الشكاوى والبلاغات", icon: AlertTriangle },
     ] : []),
     ...(canAccessMessages ? [
       { key: "messages" as const, label: "المراسلات", icon: MessageSquare },
@@ -2482,6 +2487,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     ].includes(action)) return canAccessRestaurants;
     if (["ads-active", "ad-invoices", "ad-invoices-pending", "ad-invoices-overdue"].includes(action)) return canAccessAds;
     if (["subscription-invoices", "subscription-invoices-pending", "subscription-invoices-overdue"].includes(action)) return canAccessSubscriptions;
+    if (action === "reports") return canAccessReports;
     if (action === "archive" || action === "owners" || action === "new-owners") return canAccessStaff;
     return false;
   };
@@ -2502,6 +2508,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         break;
       case "archive":
         if (canAccessStaff) setTab("archive");
+        break;
+      case "reports":
+        if (canAccessReports) setTab("reports");
         break;
       case "subscription-invoices":
         openSubscriptionInvoices();
@@ -2710,6 +2719,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 {(overview.pendingSubscriptionRequests ?? 0) > 99 ? "99+" : overview.pendingSubscriptionRequests}
               </span>
             )}
+            {key === "reports" && (overview.openVisitorReportsCount ?? 0) > 0 && (
+              <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center px-1 shadow">
+                {(overview.openVisitorReportsCount ?? 0) > 99 ? "99+" : overview.openVisitorReportsCount}
+              </span>
+            )}
             {key === "messages" && (overview.unreadMessages ?? inboxUnread) > 0 && (
               <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center px-1 shadow">
                 {(overview.unreadMessages ?? inboxUnread) > 99 ? "99+" : (overview.unreadMessages ?? inboxUnread)}
@@ -2730,7 +2744,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         <div className="mx-auto w-full max-w-[1400px] space-y-8" data-testid="panel-overview">
           {canSeeCoreKpis && (
             <div className="grid grid-cols-1 min-[402px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-              <AdminKpiCard testId="kpi-total-venues" label="إجمالي المنشآت" value={fmtN(overview.totalRestaurants)} hint="مطاعم وكفيهات" icon={Store} tone="bg-primary/10 text-primary" onOpen={canUseKpiAction("restaurants") ? () => openKpiAction("restaurants") : undefined} />
+              <AdminKpiCard testId="kpi-open-complaints" label="الشكاوى" value={fmtN(overview.openVisitorReportsCount ?? 0)} hint="شكاوى وبلاغات مفتوحة" icon={AlertTriangle} tone="bg-red-100 text-red-600" onOpen={canUseKpiAction("reports") ? () => openKpiAction("reports") : undefined} />
               <AdminKpiCard testId="kpi-active-subscriptions" label="الاشتراكات النشطة" value={fmtN(overview.activeSubscriptions)} icon={ShieldCheck} tone="bg-emerald-100 text-emerald-700" onOpen={canUseKpiAction("active-subscriptions") ? () => openKpiAction("active-subscriptions") : undefined} />
               <AdminKpiCard testId="kpi-pending-joining" label="طلبات انضمام جديدة" value={overviewIsError ? "—" : fmtN(pendingOwnerApprovals ?? 0)} hint="حسابات ملاك بانتظار الموافقة" icon={Bell} tone="bg-amber-100 text-amber-700" onOpen={canAccessStaff ? openPendingOwners : undefined} />
               <AdminKpiCard testId="kpi-active-ads" label="الإعلانات النشطة" value={fmtN(overview.totalActiveAds)} icon={Megaphone} tone="bg-rose-100 text-rose-600" onOpen={canUseKpiAction("ads-active") ? () => openKpiAction("ads-active") : undefined} />
@@ -2800,6 +2814,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           { label: "اشتراكات مُلغاة هذا الشهر", value: (overview as { churnedThisMonth?: number }).churnedThisMonth ?? 0, icon: TrendingUp, action: "expired-this-month", color: "bg-orange-100 text-orange-700", numColor: "text-orange-700", format: "number" as const },
         ];
         const venuesAndOwnersKpis = [
+          { label: "إجمالي المنشآت", value: overview.totalRestaurants, icon: Store, action: "restaurants", color: "bg-primary/10 text-primary", numColor: "text-primary", format: "number" as const },
+          { label: "إجمالي المطاعم", value: (overview.restaurants ?? []).filter((r) => r.kind !== "cafe").length, icon: Store, action: "restaurants", color: "bg-emerald-100 text-emerald-700", numColor: "text-emerald-700", format: "number" as const },
           { label: "إجمالي الكفيهات", value: (overview.restaurants ?? []).filter((r) => r.kind === "cafe").length, icon: Store, action: "cafes", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "number" as const },
           { label: "منشآت جديدة هذا الشهر", value: (overview as { newRestaurantsThisMonth?: number }).newRestaurantsThisMonth ?? 0, icon: Store, action: "new-restaurants", color: "bg-lime-100 text-lime-700", numColor: "text-lime-700", format: "number" as const },
           { label: "منشآت مخفية", value: (overview as { hiddenRestaurantsCount?: number }).hiddenRestaurantsCount ?? 0, icon: EyeOff, action: "hidden-restaurants", color: "bg-slate-100 text-slate-600", numColor: "text-slate-600", format: "number" as const },
@@ -4458,6 +4474,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           onPermanentDeleteRestaurant={(id, name) => { setPermanentDeleteId(id); setPermanentDeleteName(name); }}
           onChanged={invalidateAll}
         />
+      )}
+
+      {/* ── TAB: Visitor Reports & Complaints ── */}
+      {tab === "reports" && canAccessReports && (
+        <AdminVisitorReportsPanel onUpdated={() => void refetchOverview()} />
       )}
 
       {/* ── Messages Section ── */}

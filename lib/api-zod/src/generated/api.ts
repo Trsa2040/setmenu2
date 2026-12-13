@@ -5103,6 +5103,7 @@ export const getAdminOverviewResponseExpiredRestaurantsCountDefault = 0;
 export const getAdminOverviewResponseHiddenRestaurantsCountDefault = 0;
 export const getAdminOverviewResponseExpiringThisMonthDefault = 0;
 export const getAdminOverviewResponsePendingReApprovalsDefault = 0;
+export const getAdminOverviewResponseOpenVisitorReportsCountDefault = 0;
 export const getAdminOverviewResponseTotalShareClicksDefault = 0;
 export const getAdminOverviewResponsePendingSubscriptionRequestsDefault = 0;
 export const getAdminOverviewResponsePendingAdInvoicesDefault = 0;
@@ -5197,6 +5198,12 @@ export const GetAdminOverviewResponse = zod.object({
   pendingReApprovals: zod
     .int()
     .default(getAdminOverviewResponsePendingReApprovalsDefault),
+  openVisitorReportsCount: zod
+    .int()
+    .default(getAdminOverviewResponseOpenVisitorReportsCountDefault)
+    .describe(
+      "Open visitor complaints and reports (status pending or in_review)",
+    ),
   totalVisitClicks: zod.int(),
   totalCallClicks: zod.int(),
   totalLocationClicks: zod.int(),

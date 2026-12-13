@@ -43,6 +43,8 @@ export interface AdminOverview {
   expiringThisMonth: number;
   pendingApprovals: number;
   pendingReApprovals?: number;
+  /** Open visitor complaints and reports (status pending or in_review) */
+  openVisitorReportsCount?: number;
   totalVisitClicks: number;
   totalCallClicks: number;
   totalLocationClicks: number;
