@@ -2802,8 +2802,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         const venuesAndOwnersKpis = [
           { label: "إجمالي الكفيهات", value: (overview.restaurants ?? []).filter((r) => r.kind === "cafe").length, icon: Store, action: "cafes", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "number" as const },
           { label: "منشآت جديدة هذا الشهر", value: (overview as { newRestaurantsThisMonth?: number }).newRestaurantsThisMonth ?? 0, icon: Store, action: "new-restaurants", color: "bg-lime-100 text-lime-700", numColor: "text-lime-700", format: "number" as const },
-          { label: "طلبات اعتماد فروع معلقة", value: overview.pendingApprovals, icon: Calendar, action: "pending-approvals", color: "bg-amber-100 text-amber-600", numColor: "text-amber-600", format: "number" as const },
-          { label: "تحتاج مراجعة", value: overview.pendingReApprovals ?? 0, icon: AlertTriangle, action: "needs-review", color: "bg-orange-100 text-orange-600", numColor: "text-orange-600", format: "number" as const },
           { label: "منشآت مخفية", value: (overview as { hiddenRestaurantsCount?: number }).hiddenRestaurantsCount ?? 0, icon: EyeOff, action: "hidden-restaurants", color: "bg-slate-100 text-slate-600", numColor: "text-slate-600", format: "number" as const },
           { label: "منشآت محذوفة", value: overview.deletedRestaurants ?? 0, icon: Trash2, action: "archive", color: "bg-zinc-100 text-zinc-600", numColor: "text-zinc-500", format: "number" as const },
           { label: "إجمالي الملاك", value: (overview as { ownerAccountsCount?: number; totalOwnerAccounts?: number }).ownerAccountsCount ?? (overview as { ownerAccountsCount?: number; totalOwnerAccounts?: number }).totalOwnerAccounts ?? 0, icon: User, action: "owners", color: "bg-sky-100 text-sky-700", numColor: "text-sky-700", format: "number" as const },
@@ -2811,6 +2809,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         ];
         const engagementKpis = [
           { label: "نسبة القبول", value: overview.totalRestaurants > 0 ? Math.round(((overview.restaurants ?? []).filter((r) => r.approvalStatus === "approved").length / Math.max(overview.totalRestaurants, 1)) * 100) : 0, icon: TrendingUp, action: "approved-restaurants", color: "bg-green-100 text-green-700", numColor: "text-green-700", format: "percent" as const },
+          { label: "طلبات اعتماد فروع معلقة", value: overview.pendingApprovals, icon: Calendar, action: "pending-approvals", color: "bg-amber-100 text-amber-600", numColor: "text-amber-600", format: "number" as const },
+          { label: "تحتاج مراجعة", value: overview.pendingReApprovals ?? 0, icon: AlertTriangle, action: "needs-review", color: "bg-orange-100 text-orange-600", numColor: "text-orange-600", format: "number" as const },
           { label: "نقرات التفاعل", value: overview.totalCallClicks + overview.totalLocationClicks + (overview.totalShareClicks ?? 0), icon: Activity, action: "interactions", color: "bg-blue-100 text-blue-600", numColor: "text-blue-600", format: "number" as const },
           { label: "تفاعلات اليوم", value: (overview as { todayEvents?: number }).todayEvents ?? 0, icon: TrendingUp, action: "interactions", color: "bg-cyan-100 text-cyan-600", numColor: "text-cyan-600", format: "number" as const },
         ];
