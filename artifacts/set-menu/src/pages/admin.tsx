@@ -2815,49 +2815,40 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           )}
 
           <AdminAnalyticsDisclosure title="التحليلات المتقدمة" description="مؤشرات ثانوية، الإيرادات التاريخية، المدن، وأفضل المنشآت">
-      {/* Secondary KPI Cards */}
-      {(me.role === "super_admin" || me.role === "finance_manager") && (
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
-        {([
-          { label: "نسبة القبول", value: overview.totalRestaurants > 0 ? Math.round(((overview.restaurants ?? []).filter((r) => r.approvalStatus === "approved").length / Math.max(overview.totalRestaurants, 1)) * 100) : 0, icon: TrendingUp, action: "approved-restaurants", color: "bg-green-100 text-green-700", numColor: "text-green-700", format: "percent" },
-         { label: "اشتراكات منتهية/غير نشطة", value: overview.expiredOrInactiveSubscriptions ?? 0, icon: EyeOff, action: "expired-subscriptions", color: "bg-red-100 text-red-600", numColor: "text-red-600", format: "number" },
-         { label: "منشآت محذوفة", value: overview.deletedRestaurants ?? 0, icon: Trash2, action: "archive", color: "bg-zinc-100 text-zinc-600", numColor: "text-zinc-500", format: "number" },
-          { label: pick(invoiceLanguage, `إجمالي الإيرادات (${platformCurrency})`, `Total revenue (${platformCurrency})`), value: overview.revenueByCurrency?.find(total => total.currency === platformCurrency)?.amount ?? 0, icon: Banknote, action: "subscription-invoices", color: "bg-teal-100 text-teal-600", numColor: "text-teal-600", format: "sar" },
-          { label: "نقرات التفاعل", value: overview.totalCallClicks + overview.totalLocationClicks + (overview.totalShareClicks ?? 0), icon: Activity, action: "interactions", color: "bg-blue-100 text-blue-600", numColor: "text-blue-600", format: "number" },
-          { label: "تفاعلات اليوم", value: (overview as { todayEvents?: number }).todayEvents ?? 0, icon: TrendingUp, action: "interactions", color: "bg-cyan-100 text-cyan-600", numColor: "text-cyan-600", format: "number" },
-          { label: pick(invoiceLanguage, `سعر اليوم شامل الضريبة (${platformCurrency})`, `Daily rate including tax (${platformCurrency})`), value: overview.subscriptionDailyRate ?? 0, icon: Banknote, action: "subscription-invoices", color: "bg-indigo-100 text-indigo-600", numColor: "text-indigo-600", format: "sar" },
-          { label: "طلبات اعتماد فروع معلقة", value: overview.pendingApprovals, icon: Calendar, action: "pending-approvals", color: "bg-amber-100 text-amber-600", numColor: "text-amber-600", format: "number" },
-          { label: "تحتاج مراجعة", value: overview.pendingReApprovals ?? 0, icon: AlertTriangle, action: "needs-review", color: "bg-orange-100 text-orange-600", numColor: "text-orange-600", format: "number" },
-          { label: "إجمالي الكفيهات", value: (overview.restaurants ?? []).filter((r) => r.kind === "cafe").length, icon: Store, action: "cafes", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "number" },
-          { label: "إجمالي الملاك", value: (overview as { ownerAccountsCount?: number; totalOwnerAccounts?: number }).ownerAccountsCount ?? (overview as { ownerAccountsCount?: number; totalOwnerAccounts?: number }).totalOwnerAccounts ?? 0, icon: User, action: "owners", color: "bg-sky-100 text-sky-700", numColor: "text-sky-700", format: "number" },
-          { label: "منشآت جديدة هذا الشهر", value: (overview as { newRestaurantsThisMonth?: number }).newRestaurantsThisMonth ?? 0, icon: Store, action: "new-restaurants", color: "bg-lime-100 text-lime-700", numColor: "text-lime-700", format: "number" },
-          { label: "اشتراكات تنتهي هذا الشهر", value: (overview as { expiringThisMonth?: number }).expiringThisMonth ?? 0, icon: AlertTriangle, action: "expiring-this-month", color: "bg-yellow-100 text-yellow-700", numColor: "text-yellow-700", format: "number" },
-          { label: "منشآت مخفية", value: (overview as { hiddenRestaurantsCount?: number }).hiddenRestaurantsCount ?? 0, icon: EyeOff, action: "hidden-restaurants", color: "bg-slate-100 text-slate-600", numColor: "text-slate-600", format: "number" },
-          { label: "ملاك جدد هذا الشهر", value: (overview as { newOwnersThisMonth?: number }).newOwnersThisMonth ?? 0, icon: User, action: "new-owners", color: "bg-blue-100 text-blue-700", numColor: "text-blue-700", format: "number" },
-          { label: "فواتير اشتراك معلقة", value: overview.pendingSubscriptionRequests, icon: FileText, action: "subscription-invoices-pending", color: "bg-purple-100 text-purple-600", numColor: "text-purple-600", format: "number" },
-          { label: "اشتراكات تنتهي قريباً", value: (overview as { expiring7DaysCount?: number }).expiring7DaysCount ?? 0, icon: AlertTriangle, action: "expiring-soon", color: "bg-yellow-100 text-yellow-600", numColor: "text-yellow-600", format: "number" },
-          { label: "فواتير اشتراك متأخرة", value: (overview as { overdueSubscriptionInvoicesCount?: number }).overdueSubscriptionInvoicesCount ?? 0, icon: AlertTriangle, action: "subscription-invoices-overdue", color: "bg-red-100 text-red-600", numColor: "text-red-700", format: "number" },
-          { label: "فواتير إعلانات معلقة", value: (overview as { pendingAdInvoices?: number }).pendingAdInvoices ?? 0, icon: Megaphone, action: "ad-invoices-pending", color: "bg-rose-50 text-rose-700", numColor: "text-rose-700", format: "number" },
-          { label: "فواتير إعلانات متأخرة", value: (overview as { overdueAdInvoicesCount?: number }).overdueAdInvoicesCount ?? 0, icon: AlertTriangle, action: "ad-invoices-overdue", color: "bg-red-50 text-red-700", numColor: "text-red-700", format: "number" },
-          { label: "اشتراكات مُلغاة هذا الشهر", value: (overview as { churnedThisMonth?: number }).churnedThisMonth ?? 0, icon: TrendingUp, action: "expired-this-month", color: "bg-orange-100 text-orange-700", numColor: "text-orange-700", format: "number" },
-          { label: pick(invoiceLanguage, `إيرادات اشتراك معلقة (${platformCurrency})`, `Pending subscription revenue (${platformCurrency})`), value: overview.pendingSubscriptionRevenueByCurrency?.find(total => total.currency === platformCurrency)?.amount ?? 0, icon: Banknote, action: "subscription-invoices-pending", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "sar" },
-        ] as const).map((kpi) => {
+      {/* Secondary KPI Cards — Dedicated Invoice Indicators Column + Operational Grid */}
+      {(me.role === "super_admin" || me.role === "finance_manager") && (() => {
+        const invoiceKpis = [
+          { label: "فواتير اشتراك معلقة", value: overview.pendingSubscriptionRequests, icon: FileText, action: "subscription-invoices-pending", color: "bg-purple-100 text-purple-600", numColor: "text-purple-600", format: "number" as const },
+          { label: "فواتير اشتراك متأخرة", value: (overview as { overdueSubscriptionInvoicesCount?: number }).overdueSubscriptionInvoicesCount ?? 0, icon: AlertTriangle, action: "subscription-invoices-overdue", color: "bg-red-100 text-red-600", numColor: "text-red-700", format: "number" as const },
+          { label: "فواتير إعلانات معلقة", value: (overview as { pendingAdInvoices?: number }).pendingAdInvoices ?? 0, icon: Megaphone, action: "ad-invoices-pending", color: "bg-rose-50 text-rose-700", numColor: "text-rose-700", format: "number" as const },
+          { label: "فواتير إعلانات متأخرة", value: (overview as { overdueAdInvoicesCount?: number }).overdueAdInvoicesCount ?? 0, icon: AlertTriangle, action: "ad-invoices-overdue", color: "bg-red-50 text-red-700", numColor: "text-red-700", format: "number" as const },
+          { label: pick(invoiceLanguage, `إيرادات اشتراك معلقة (${platformCurrency})`, `Pending subscription revenue (${platformCurrency})`), value: overview.pendingSubscriptionRevenueByCurrency?.find(total => total.currency === platformCurrency)?.amount ?? 0, icon: Banknote, action: "subscription-invoices-pending", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "sar" as const },
+          { label: pick(invoiceLanguage, `إجمالي الإيرادات (${platformCurrency})`, `Total revenue (${platformCurrency})`), value: overview.revenueByCurrency?.find(total => total.currency === platformCurrency)?.amount ?? 0, icon: Banknote, action: "subscription-invoices", color: "bg-teal-100 text-teal-600", numColor: "text-teal-600", format: "sar" as const },
+          { label: pick(invoiceLanguage, `سعر اليوم شامل الضريبة (${platformCurrency})`, `Daily rate including tax (${platformCurrency})`), value: overview.subscriptionDailyRate ?? 0, icon: Banknote, action: "subscription-invoices", color: "bg-indigo-100 text-indigo-600", numColor: "text-indigo-600", format: "sar" as const },
+        ];
+        const operationalKpis = [
+          { label: "نسبة القبول", value: overview.totalRestaurants > 0 ? Math.round(((overview.restaurants ?? []).filter((r) => r.approvalStatus === "approved").length / Math.max(overview.totalRestaurants, 1)) * 100) : 0, icon: TrendingUp, action: "approved-restaurants", color: "bg-green-100 text-green-700", numColor: "text-green-700", format: "percent" as const },
+          { label: "اشتراكات منتهية/غير نشطة", value: overview.expiredOrInactiveSubscriptions ?? 0, icon: EyeOff, action: "expired-subscriptions", color: "bg-red-100 text-red-600", numColor: "text-red-600", format: "number" as const },
+          { label: "منشآت محذوفة", value: overview.deletedRestaurants ?? 0, icon: Trash2, action: "archive", color: "bg-zinc-100 text-zinc-600", numColor: "text-zinc-500", format: "number" as const },
+          { label: "نقرات التفاعل", value: overview.totalCallClicks + overview.totalLocationClicks + (overview.totalShareClicks ?? 0), icon: Activity, action: "interactions", color: "bg-blue-100 text-blue-600", numColor: "text-blue-600", format: "number" as const },
+          { label: "تفاعلات اليوم", value: (overview as { todayEvents?: number }).todayEvents ?? 0, icon: TrendingUp, action: "interactions", color: "bg-cyan-100 text-cyan-600", numColor: "text-cyan-600", format: "number" as const },
+          { label: "طلبات اعتماد فروع معلقة", value: overview.pendingApprovals, icon: Calendar, action: "pending-approvals", color: "bg-amber-100 text-amber-600", numColor: "text-amber-600", format: "number" as const },
+          { label: "تحتاج مراجعة", value: overview.pendingReApprovals ?? 0, icon: AlertTriangle, action: "needs-review", color: "bg-orange-100 text-orange-600", numColor: "text-orange-600", format: "number" as const },
+          { label: "إجمالي الكفيهات", value: (overview.restaurants ?? []).filter((r) => r.kind === "cafe").length, icon: Store, action: "cafes", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "number" as const },
+          { label: "إجمالي الملاك", value: (overview as { ownerAccountsCount?: number; totalOwnerAccounts?: number }).ownerAccountsCount ?? (overview as { ownerAccountsCount?: number; totalOwnerAccounts?: number }).totalOwnerAccounts ?? 0, icon: User, action: "owners", color: "bg-sky-100 text-sky-700", numColor: "text-sky-700", format: "number" as const },
+          { label: "منشآت جديدة هذا الشهر", value: (overview as { newRestaurantsThisMonth?: number }).newRestaurantsThisMonth ?? 0, icon: Store, action: "new-restaurants", color: "bg-lime-100 text-lime-700", numColor: "text-lime-700", format: "number" as const },
+          { label: "اشتراكات تنتهي هذا الشهر", value: (overview as { expiringThisMonth?: number }).expiringThisMonth ?? 0, icon: AlertTriangle, action: "expiring-this-month", color: "bg-yellow-100 text-yellow-700", numColor: "text-yellow-700", format: "number" as const },
+          { label: "منشآت مخفية", value: (overview as { hiddenRestaurantsCount?: number }).hiddenRestaurantsCount ?? 0, icon: EyeOff, action: "hidden-restaurants", color: "bg-slate-100 text-slate-600", numColor: "text-slate-600", format: "number" as const },
+          { label: "ملاك جدد هذا الشهر", value: (overview as { newOwnersThisMonth?: number }).newOwnersThisMonth ?? 0, icon: User, action: "new-owners", color: "bg-blue-100 text-blue-700", numColor: "text-blue-700", format: "number" as const },
+          { label: "اشتراكات تنتهي قريباً", value: (overview as { expiring7DaysCount?: number }).expiring7DaysCount ?? 0, icon: AlertTriangle, action: "expiring-soon", color: "bg-yellow-100 text-yellow-600", numColor: "text-yellow-600", format: "number" as const },
+          { label: "اشتراكات مُلغاة هذا الشهر", value: (overview as { churnedThisMonth?: number }).churnedThisMonth ?? 0, icon: TrendingUp, action: "expired-this-month", color: "bg-orange-100 text-orange-700", numColor: "text-orange-700", format: "number" as const },
+        ];
+        const renderKpiCard = (kpi: (typeof invoiceKpis)[number] | (typeof operationalKpis)[number]) => {
           const Icon = kpi.icon;
           const displayValue = kpi.format === "sar" ? usd(kpi.value, platformCurrency)
             : kpi.format === "percent"
             ? `${Number(kpi.value).toLocaleString("en-US")}%`
             : Number(kpi.value).toLocaleString("en-US");
-          const cardContent = (
-            <CardContent className="p-4 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground mb-0.5 truncate">{kpi.label}</p>
-                <h3 className={`text-xl font-black truncate ${kpi.numColor}`}>{displayValue}</h3>
-              </div>
-              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${kpi.color}`}>
-                <Icon className="h-4 w-4" />
-              </div>
-            </CardContent>
-          );
           const isClickable = canUseKpiAction(kpi.action);
           return (
             <Card
@@ -2874,12 +2865,37 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 }
               } : undefined}
             >
-              {cardContent}
+              <CardContent className="p-4 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-muted-foreground mb-0.5 truncate">{kpi.label}</p>
+                  <h3 className={`text-xl font-black truncate ${kpi.numColor}`}>{displayValue}</h3>
+                </div>
+                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${kpi.color}`}>
+                  <Icon className="h-4 w-4" />
+                </div>
+              </CardContent>
             </Card>
           );
-        })}
-      </div>
-      )}
+        };
+        return (
+          <div className="grid grid-cols-1 xl:grid-cols-4 gap-4 items-start">
+            {/* Dedicated Invoice Indicators Column */}
+            <div className="xl:col-span-1 rounded-2xl border border-border/60 bg-muted/20 p-3 space-y-2.5">
+              <div className="flex items-center gap-2 px-1 pb-1 border-b border-border/50">
+                <FileText className="h-4 w-4 text-primary shrink-0" />
+                <h4 className="text-xs font-black text-foreground">مؤشرات الفواتير والإيرادات</h4>
+              </div>
+              <div className="flex flex-col gap-2.5">
+                {invoiceKpis.map(renderKpiCard)}
+              </div>
+            </div>
+            {/* Operational KPIs Grid */}
+            <div className="xl:col-span-3 grid grid-cols-2 md:grid-cols-3 gap-3">
+              {operationalKpis.map(renderKpiCard)}
+            </div>
+          </div>
+        );
+      })()}
 
 
       {/* City Breakdown Chart */}
