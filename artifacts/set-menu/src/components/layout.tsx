@@ -128,8 +128,8 @@ export function VisitorLayout({ children }: LayoutProps) {
         {children}
       </main>
       {showMapButton && <Link href="/map" data-testid="link-visitor-map"
-        className="fixed bottom-24 start-4 z-30 flex h-11 items-center gap-2 rounded-full border border-primary/25 bg-white px-4 text-sm font-bold text-primary shadow-md hover:bg-primary/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary md:bottom-6">
-        <MapPin className="h-4 w-4" aria-hidden="true" />{direction === "rtl" ? "الخريطة" : "Map"}
+        className="fixed bottom-24 right-4 z-30 flex h-11 min-w-[104px] items-center justify-center gap-2 rounded-full border border-primary/35 bg-white px-4 text-sm font-bold text-primary shadow-lg shadow-black/10 hover:bg-primary/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary md:bottom-6">
+        <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />{direction === "rtl" ? "الخريطة" : "Map"}
       </Link>}
 
       {/* Mobile bottom nav */}

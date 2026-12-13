@@ -122,11 +122,13 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal",
   const overlayLabel = text.title;
   const backCards = categoryPackages.slice(1, 3);
   const stackOffset = backCards.length * 6;
+  const cardScrim = "linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.65) 22%, rgba(0,0,0,0.25) 48%, transparent 72%)";
   return (
     <div data-testid={`package-stack-${mealType}`} dir={language === "en" ? "ltr" : "rtl"} className={cn("relative snap-start shrink-0 self-start", responsive && "w-[200px] aspect-[3/4] md:w-full")} style={responsive ? undefined : { width: 200 + stackOffset, height: 200 * 4 / 3 + stackOffset }}>
       {backCards.map((back, index) => (
-        <div key={back.id} data-testid="package-stack-back" aria-hidden="true" className={cn("absolute overflow-hidden border border-gray-200 bg-white shadow-sm pointer-events-none", labelMode === "title" ? "rounded-[1.5rem]" : "rounded-[1.25rem]")} style={{ width: 200, aspectRatio: "3/4", insetInlineStart: (index + 1) * 6, top: (index + 1) * 6, zIndex: 2 - index }}>
-          <img src={back.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover opacity-70" />
+        <div key={back.id} data-testid="package-stack-back" aria-hidden="true" className={cn("absolute overflow-hidden border border-black/15 bg-neutral-900 shadow-sm pointer-events-none", labelMode === "title" ? "rounded-[1.5rem]" : "rounded-[1.25rem]")} style={{ width: 200, aspectRatio: "3/4", insetInlineStart: (index + 1) * 6, top: (index + 1) * 6, zIndex: 2 - index }}>
+          <img src={back.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover brightness-90" />
+          <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ background: cardScrim }} />
         </div>
       ))}
           <button
@@ -148,7 +150,7 @@ export function PackageCardRow({ packages, mealType, onOpen, labelMode = "meal",
                   aria-hidden="true"
                   className="absolute inset-0 pointer-events-none"
                   data-testid={`package-card-scrim-${pkg.id}`}
-                  style={{ background: "linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.65) 22%, rgba(0,0,0,0.25) 48%, transparent 72%)" }}
+                  style={{ background: cardScrim }}
                 />}
               />
               {packageCount > 1 && (
