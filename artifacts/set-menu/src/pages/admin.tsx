@@ -2779,44 +2779,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         </div>
       )}
 
-
-          {(showSignup || showDaily) && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {showSignup && (
-                <AdminChartCard title="التسجيلات — آخر 30 يوم" subtitle="منشآت جديدة وملاك جدد يومياً" icon={TrendingUp}>
-                  <ResponsiveContainer width="100%" height={290}>
-                    <BarChart data={overview.signupTrend} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                      <XAxis dataKey="day" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} tickFormatter={(v: string) => v.slice(5)} minTickGap={12} />
-                      <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} allowDecimals={false} />
-                      <Tooltip contentStyle={tooltipStyle} labelFormatter={(v: string) => v} formatter={(v: number, name: string) => [fmtN(v), name === "owners" ? "ملاك جدد" : "منشآت جديدة"]} />
-                      <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} formatter={(v: string) => v === "owners" ? "ملاك جدد" : "منشآت جديدة"} />
-                      <Bar dataKey="count" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} maxBarSize={22} name="count" />
-                      <Bar dataKey="owners" fill="#0ea5e9" radius={[6, 6, 0, 0]} maxBarSize={22} name="owners" />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </AdminChartCard>
-              )}
-              {showDaily && (
-                <AdminChartCard title="التفاعل اليومي — آخر 30 يوم" subtitle="زيارات واتصالات وخرائط ومشاركات" icon={Activity}>
-                  <ResponsiveContainer width="100%" height={290}>
-                    <LineChart data={platformAnalytics!.daily} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                      <XAxis dataKey="day" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} tickFormatter={(v: string) => v.slice(5)} minTickGap={12} />
-                      <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} allowDecimals={false} />
-                      <Tooltip contentStyle={tooltipStyle} labelFormatter={(v: string) => v} formatter={(v: number, name: string) => [fmtN(v), ({ visitClicks: "زيارات", callClicks: "اتصالات", locationClicks: "خرائط", shareClicks: "مشاركات" } as Record<string, string>)[name] ?? name]} />
-                      <Legend formatter={(v: string) => ({ visitClicks: "زيارات", callClicks: "اتصالات", locationClicks: "خرائط", shareClicks: "مشاركات" } as Record<string, string>)[v] ?? v} wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
-                      <Line type="monotone" dataKey="visitClicks" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} />
-                      <Line type="monotone" dataKey="callClicks" stroke="hsl(142 76% 36%)" strokeWidth={2} dot={false} />
-                      <Line type="monotone" dataKey="locationClicks" stroke="hsl(200 80% 45%)" strokeWidth={2} dot={false} />
-                      <Line type="monotone" dataKey="shareClicks" stroke="hsl(30 80% 50%)" strokeWidth={2} dot={false} />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </AdminChartCard>
-              )}
-            </div>
-          )}
-
           <AdminAnalyticsDisclosure title="التحليلات المتقدمة" description="مؤشرات ثانوية، الإيرادات التاريخية، المدن، وأفضل المنشآت">
       {/* Secondary KPI Cards — Dedicated Invoice Indicators Column + Operational Grid */}
       {(me.role === "super_admin" || me.role === "finance_manager") && (() => {
@@ -3083,6 +3045,43 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
             </div>
           </AdminAnalyticsDisclosure>
+
+          {(showSignup || showDaily) && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {showSignup && (
+                <AdminChartCard title="التسجيلات — آخر 30 يوم" subtitle="منشآت جديدة وملاك جدد يومياً" icon={TrendingUp}>
+                  <ResponsiveContainer width="100%" height={290}>
+                    <BarChart data={overview.signupTrend} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                      <XAxis dataKey="day" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} tickFormatter={(v: string) => v.slice(5)} minTickGap={12} />
+                      <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} allowDecimals={false} />
+                      <Tooltip contentStyle={tooltipStyle} labelFormatter={(v: string) => v} formatter={(v: number, name: string) => [fmtN(v), name === "owners" ? "ملاك جدد" : "منشآت جديدة"]} />
+                      <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} formatter={(v: string) => v === "owners" ? "ملاك جدد" : "منشآت جديدة"} />
+                      <Bar dataKey="count" fill="hsl(var(--primary))" radius={[6, 6, 0, 0]} maxBarSize={22} name="count" />
+                      <Bar dataKey="owners" fill="#0ea5e9" radius={[6, 6, 0, 0]} maxBarSize={22} name="owners" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </AdminChartCard>
+              )}
+              {showDaily && (
+                <AdminChartCard title="التفاعل اليومي — آخر 30 يوم" subtitle="زيارات واتصالات وخرائط ومشاركات" icon={Activity}>
+                  <ResponsiveContainer width="100%" height={290}>
+                    <LineChart data={platformAnalytics!.daily} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                      <XAxis dataKey="day" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} tickFormatter={(v: string) => v.slice(5)} minTickGap={12} />
+                      <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} allowDecimals={false} />
+                      <Tooltip contentStyle={tooltipStyle} labelFormatter={(v: string) => v} formatter={(v: number, name: string) => [fmtN(v), ({ visitClicks: "زيارات", callClicks: "اتصالات", locationClicks: "خرائط", shareClicks: "مشاركات" } as Record<string, string>)[name] ?? name]} />
+                      <Legend formatter={(v: string) => ({ visitClicks: "زيارات", callClicks: "اتصالات", locationClicks: "خرائط", shareClicks: "مشاركات" } as Record<string, string>)[v] ?? v} wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
+                      <Line type="monotone" dataKey="visitClicks" stroke="hsl(var(--primary))" strokeWidth={2} dot={false} />
+                      <Line type="monotone" dataKey="callClicks" stroke="hsl(142 76% 36%)" strokeWidth={2} dot={false} />
+                      <Line type="monotone" dataKey="locationClicks" stroke="hsl(200 80% 45%)" strokeWidth={2} dot={false} />
+                      <Line type="monotone" dataKey="shareClicks" stroke="hsl(30 80% 50%)" strokeWidth={2} dot={false} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </AdminChartCard>
+              )}
+            </div>
+          )}
         </div>
         );
       })()}
