@@ -2860,16 +2860,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 {invoiceKpis.map(renderKpiCard)}
               </div>
             </div>
-            {/* Dedicated Subscriptions Indicators Column */}
-            <div className="xl:col-span-1 rounded-2xl border border-border/60 bg-muted/20 p-3 space-y-2.5">
-              <div className="flex items-center gap-2 px-1 pb-1 border-b border-border/50">
-                <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                <h4 className="text-xs font-black text-foreground">مؤشرات الاشتراكات</h4>
-              </div>
-              <div className="flex flex-col gap-2.5">
-                {subscriptionKpis.map(renderKpiCard)}
-              </div>
-            </div>
             {/* Dedicated Venues & Owners Indicators Column */}
             <div className="xl:col-span-1 rounded-2xl border border-border/60 bg-muted/20 p-3 space-y-2.5">
               <div className="flex items-center gap-2 px-1 pb-1 border-b border-border/50">
@@ -2888,6 +2878,16 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               </div>
               <div className="flex flex-col gap-2.5">
                 {engagementKpis.map(renderKpiCard)}
+              </div>
+            </div>
+            {/* Dedicated Subscriptions Indicators Column */}
+            <div className="xl:col-span-1 rounded-2xl border border-border/60 bg-muted/20 p-3 space-y-2.5">
+              <div className="flex items-center gap-2 px-1 pb-1 border-b border-border/50">
+                <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                <h4 className="text-xs font-black text-foreground">مؤشرات الاشتراكات</h4>
+              </div>
+              <div className="flex flex-col gap-2.5">
+                {subscriptionKpis.map(renderKpiCard)}
               </div>
             </div>
           </div>
