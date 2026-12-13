@@ -2480,7 +2480,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       "interactions", "pending-approvals", "needs-review", "cafes", "new-restaurants",
       "expiring-this-month", "expiring-soon", "hidden-restaurants", "expired-this-month",
     ].includes(action)) return canAccessRestaurants;
-    if (["ads-active", "ad-invoices-pending", "ad-invoices-overdue"].includes(action)) return canAccessAds;
+    if (["ads-active", "ad-invoices", "ad-invoices-pending", "ad-invoices-overdue"].includes(action)) return canAccessAds;
     if (["subscription-invoices", "subscription-invoices-pending", "subscription-invoices-overdue"].includes(action)) return canAccessSubscriptions;
     if (action === "archive" || action === "owners" || action === "new-owners") return canAccessStaff;
     return false;
@@ -2511,6 +2511,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         break;
       case "subscription-invoices-overdue":
         openSubscriptionInvoices("overdue");
+        break;
+      case "ad-invoices":
+        openAdInvoices();
         break;
       case "ad-invoices-pending":
         openAdInvoices("pending");
@@ -2823,6 +2826,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           { label: "فواتير إعلانات معلقة", value: (overview as { pendingAdInvoices?: number }).pendingAdInvoices ?? 0, icon: Megaphone, action: "ad-invoices-pending", color: "bg-rose-50 text-rose-700", numColor: "text-rose-700", format: "number" as const },
           { label: "فواتير إعلانات متأخرة", value: (overview as { overdueAdInvoicesCount?: number }).overdueAdInvoicesCount ?? 0, icon: AlertTriangle, action: "ad-invoices-overdue", color: "bg-red-50 text-red-700", numColor: "text-red-700", format: "number" as const },
           { label: pick(invoiceLanguage, `إيرادات اشتراك معلقة (${platformCurrency})`, `Pending subscription revenue (${platformCurrency})`), value: overview.pendingSubscriptionRevenueByCurrency?.find(total => total.currency === platformCurrency)?.amount ?? 0, icon: Banknote, action: "subscription-invoices-pending", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "sar" as const },
+          { label: pick(invoiceLanguage, `إجمالي الإيرادات اليومية للاشتراك (${platformCurrency})`, `Daily subscription revenue (${platformCurrency})`), value: overview.dailySubscriptionRevenueByCurrency?.find(total => total.currency === platformCurrency)?.amount ?? 0, icon: Banknote, action: "subscription-invoices", color: "bg-emerald-100 text-emerald-700", numColor: "text-emerald-700", format: "sar" as const },
+          { label: pick(invoiceLanguage, `إجمالي الإيرادات اليومية للإعلانات (${platformCurrency})`, `Daily ad revenue (${platformCurrency})`), value: overview.dailyAdRevenueByCurrency?.find(total => total.currency === platformCurrency)?.amount ?? 0, icon: Megaphone, action: "ad-invoices", color: "bg-sky-100 text-sky-700", numColor: "text-sky-700", format: "sar" as const },
           { label: pick(invoiceLanguage, `إجمالي الإيرادات (${platformCurrency})`, `Total revenue (${platformCurrency})`), value: overview.revenueByCurrency?.find(total => total.currency === platformCurrency)?.amount ?? 0, icon: Banknote, action: "subscription-invoices", color: "bg-teal-100 text-teal-600", numColor: "text-teal-600", format: "sar" as const },
           { label: pick(invoiceLanguage, `سعر اليوم شامل الضريبة (${platformCurrency})`, `Daily rate including tax (${platformCurrency})`), value: overview.subscriptionDailyRate ?? 0, icon: Banknote, action: "subscription-invoices", color: "bg-indigo-100 text-indigo-600", numColor: "text-indigo-600", format: "sar" as const },
         ];

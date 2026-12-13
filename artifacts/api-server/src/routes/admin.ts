@@ -495,6 +495,20 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
       currency: subscriptionInvoicesTable.currency,
       amount: sql<number>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)`.mapWith(Number),
     }).from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.status, "paid")).groupBy(subscriptionInvoicesTable.currency),
+    dailySubscriptionRevenueByCurrency: await db.select({
+      currency: subscriptionInvoicesTable.currency,
+      amount: sql<number>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)`.mapWith(Number),
+    }).from(subscriptionInvoicesTable).where(and(
+      eq(subscriptionInvoicesTable.status, "paid"),
+      sql`(${subscriptionInvoicesTable.paidAt} AT TIME ZONE 'Asia/Riyadh')::date = ${todayDateStr}::date`,
+    )).groupBy(subscriptionInvoicesTable.currency),
+    dailyAdRevenueByCurrency: await db.select({
+      currency: adInvoicesTable.currency,
+      amount: sql<number>`COALESCE(SUM(${effectiveInvoiceAmount(adInvoicesTable)}), 0)`.mapWith(Number),
+    }).from(adInvoicesTable).where(and(
+      eq(adInvoicesTable.status, "paid"),
+      sql`(${adInvoicesTable.paidAt} AT TIME ZONE 'Asia/Riyadh')::date = ${todayDateStr}::date`,
+    )).groupBy(adInvoicesTable.currency),
     totalRevenue: Number(revenueRow?.total ?? 0) + Number(adRevenueRow?.total ?? 0),
     revenueByCurrency: await paidInvoiceCurrencyTotals(),
     revenueBreakdown: {

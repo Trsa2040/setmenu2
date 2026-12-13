@@ -2003,6 +2003,16 @@ export interface ArchivedRestaurantItem {
   ratingCount: number;
 }
 
+export type AdminOverviewDailySubscriptionRevenueByCurrencyItem = {
+  currency: string;
+  amount: number;
+};
+
+export type AdminOverviewDailyAdRevenueByCurrencyItem = {
+  currency: string;
+  amount: number;
+};
+
 export type AdminOverviewPendingSubscriptionRevenueByCurrencyItem = {
   currency: string;
   amount: number;
@@ -2052,6 +2062,8 @@ export type AdminOverviewRecentlyRegisteredItem = {
 };
 
 export interface AdminOverview {
+  dailySubscriptionRevenueByCurrency?: AdminOverviewDailySubscriptionRevenueByCurrencyItem[];
+  dailyAdRevenueByCurrency?: AdminOverviewDailyAdRevenueByCurrencyItem[];
   pendingSubscriptionRevenueByCurrency?: AdminOverviewPendingSubscriptionRevenueByCurrencyItem[];
   revenueByCurrency?: AdminOverviewRevenueByCurrencyItem[];
   /** Verified active owner registrations awaiting approval, including accounts with no branches */

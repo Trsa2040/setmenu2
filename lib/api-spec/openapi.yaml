@@ -5651,6 +5651,22 @@ components:
     AdminOverview:
       type: object
       properties:
+        dailySubscriptionRevenueByCurrency:
+          type: array
+          items:
+            type: object
+            required: [currency, amount]
+            properties:
+              currency: { type: string }
+              amount: { type: number }
+        dailyAdRevenueByCurrency:
+          type: array
+          items:
+            type: object
+            required: [currency, amount]
+            properties:
+              currency: { type: string }
+              amount: { type: number }
         pendingSubscriptionRevenueByCurrency:
           type: array
           items:

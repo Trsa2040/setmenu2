@@ -13,6 +13,8 @@ export * from "./adminAccount";
 export * from "./adminAuditLogEntry";
 export * from "./adminLoginRequest";
 export * from "./adminOverview";
+export * from "./adminOverviewDailyAdRevenueByCurrencyItem";
+export * from "./adminOverviewDailySubscriptionRevenueByCurrencyItem";
 export * from "./adminOverviewPendingSubscriptionRevenueByCurrencyItem";
 export * from "./adminOverviewRecentlyRegisteredItem";
 export * from "./adminOverviewRestaurantsByCityItem";
