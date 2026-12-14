@@ -14,10 +14,10 @@ export function Logo({ variant = "full", subtitle, className }: LogoProps) {
         className={cn("flex flex-col items-center justify-center text-center select-none leading-tight", className)}
       >
         <div className="flex items-baseline justify-center gap-2" data-no-translate>
-          <span className="text-xl sm:text-2xl font-black text-[#F59E2D] tracking-normal leading-none font-sans">
+          <span className="text-[22px] sm:text-[26px] font-black text-[#F59E2D] tracking-normal leading-none font-sans">
             سيت منيو
           </span>
-          <span className="text-xl sm:text-2xl font-black text-[#3B2414] tracking-tight leading-none font-sans" dir="ltr">
+          <span className="text-[17px] sm:text-[20px] font-black text-[#3B2414] tracking-tight leading-none font-sans" dir="ltr">
             Set Menu
           </span>
         </div>
