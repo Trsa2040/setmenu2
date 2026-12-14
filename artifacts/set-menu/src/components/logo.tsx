@@ -13,7 +13,7 @@ export function Logo({ variant = "full", subtitle, className }: LogoProps) {
         data-testid="brand-logo"
         className={cn("flex flex-col items-center justify-center text-center select-none leading-tight", className)}
       >
-        <div className="flex items-baseline justify-center gap-2" data-no-translate>
+        <div className="flex items-baseline justify-center gap-2" dir="rtl" data-no-translate>
           <span className="text-[22px] sm:text-[26px] font-black text-[#F59E2D] tracking-normal leading-none font-sans">
             سيت منيو
           </span>
@@ -27,7 +27,7 @@ export function Logo({ variant = "full", subtitle, className }: LogoProps) {
           </span>
         ) : (
           <>
-            <span className="text-[12px] sm:text-[13px] font-semibold text-[#3B2414]/85 mt-1 leading-tight" data-no-translate>
+            <span dir="rtl" className="text-[12px] sm:text-[13px] font-semibold text-[#3B2414]/85 mt-1 leading-tight" data-no-translate>
               باقاتك وقائمتك.. في مكان واحد
             </span>
             <span
