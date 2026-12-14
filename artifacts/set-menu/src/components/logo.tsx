@@ -11,9 +11,9 @@ export function Logo({ variant = "full", subtitle, className }: LogoProps) {
     return (
       <div
         data-testid="brand-logo"
-        className={cn("flex flex-col items-start justify-center text-start select-none leading-tight", className)}
+        className={cn("flex flex-col items-center justify-center text-center select-none leading-tight", className)}
       >
-        <div className="flex items-baseline gap-2">
+        <div className="flex items-baseline justify-center gap-2">
           <span className="text-xl sm:text-2xl font-black text-[#F59E2D] tracking-normal leading-none font-sans">
             سيت منيو
           </span>
@@ -21,13 +21,13 @@ export function Logo({ variant = "full", subtitle, className }: LogoProps) {
             Set Menu
           </span>
         </div>
-        <span className="text-[11px] sm:text-xs font-semibold text-[#3B2414]/85 mt-1 leading-tight">
+        <span className="text-[12px] sm:text-[13px] font-semibold text-[#3B2414]/85 mt-1 leading-tight">
           {subtitle ?? "باقاتك وقائمتك.. في مكان واحد"}
         </span>
         {!subtitle && (
           <span
             dir="ltr"
-            className="hidden md:block text-[10px] font-medium text-[#3B2414]/70 mt-0.5 tracking-wide leading-tight"
+            className="hidden md:block text-[9.5px] font-medium text-[#3B2414]/70 mt-0.5 tracking-normal leading-tight"
           >
             Your Packages &amp; Menu, All in One Place
           </span>
