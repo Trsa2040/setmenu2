@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import horizontalLogo from "@/assets/set-menu-logo-horizontal.png";
 
 interface LogoProps {
   variant?: "full" | "header" | "invoice";
@@ -11,45 +12,23 @@ export function Logo({ variant = "full", subtitle, className }: LogoProps) {
     return (
       <div
         data-testid="brand-logo"
-        style={{ fontFamily: "'Tajawal', sans-serif" }}
-        className={cn("flex flex-col items-center justify-center text-center select-none leading-tight", className)}
+        className={cn("flex flex-col items-center justify-center text-center select-none leading-none", className)}
       >
-        <div
-          className="flex items-baseline justify-center gap-2.5"
-          dir="rtl"
-          style={{ direction: "rtl" }}
-          data-no-translate
-        >
-          <span className="text-[22px] sm:text-[26px] font-black text-[#F59E2D] tracking-normal leading-none">
-            سيت منيو
-          </span>
-          <span className="text-[17px] sm:text-[20px] font-black text-[#3B2414] tracking-tight leading-none" dir="ltr" style={{ direction: "ltr" }}>
-            Set Menu
-          </span>
-        </div>
-        {subtitle ? (
-          <span className="text-xs sm:text-[13px] font-bold text-[#2A170B] mt-1 leading-tight">
+        <img
+          src={horizontalLogo}
+          alt="سيت منيو - Set Menu"
+          width={1647}
+          height={442}
+          draggable={false}
+          className={cn(
+            "w-auto object-contain select-none mix-blend-multiply",
+            subtitle ? "h-9 sm:h-10" : "h-11 sm:h-12",
+          )}
+        />
+        {subtitle && (
+          <span className="text-[10px] font-bold text-[#3B2414]/80 mt-0.5 leading-tight">
             {subtitle}
           </span>
-        ) : (
-          <>
-            <span
-              dir="rtl"
-              style={{ direction: "rtl" }}
-              className="text-xs sm:text-[13px] font-bold text-[#2A170B] mt-1 leading-tight"
-              data-no-translate
-            >
-              باقاتك وقائمتك.. في مكان واحد
-            </span>
-            <span
-              dir="ltr"
-              style={{ direction: "ltr" }}
-              data-no-translate
-              className="hidden md:block text-[9.5px] font-medium text-[#3B2414]/75 mt-0.5 tracking-normal leading-tight"
-            >
-              Your Packages &amp; Menu, All in One Place
-            </span>
-          </>
         )}
       </div>
     );

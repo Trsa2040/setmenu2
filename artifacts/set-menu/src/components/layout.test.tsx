@@ -24,8 +24,7 @@ it("shares the existing orange brand palette on every visitor route without a ve
     expect(html).toContain('data-testid="visitor-layout"');
     expect(html).not.toMatch(/\[--(?:primary|ring|accent):/);
     expect(html).toContain('data-testid="brand-logo"');
-    expect(html).toContain("text-[#F59E2D]");
-    expect(html).toContain("text-[#3B2414]");
+    expect(html).toContain('alt="سيت منيو - Set Menu"');
   }
 });
 
