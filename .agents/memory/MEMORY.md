@@ -47,3 +47,4 @@
 - [Admin CSV spreadsheet compatibility](admin-csv-spreadsheet-compatibility.md) — keep download bytes intact, and distinguish numbers from identifiers and formula-like text.
 - [Invoice discount accounting](invoice-discount-accounting.md) — retain original subtotals, use final totals in every financial read, and confirm the current total at settlement.
 - [Storage dependency compatibility](storage-dependency-compatibility.md) — keep sidecar-compatible SDK v7; security upgrades must verify actual stored-image delivery, not just startup.
+- [Brand logo placement](brand-logo-placement.md) — keep the bilingual Set Menu logo fixed on the right of the visitor header with Tajawal + inline RTL + data-no-translate across AR and EN.
