@@ -15,7 +15,7 @@ export function Logo({ variant = "full", subtitle, className }: LogoProps) {
         className={cn("flex flex-col items-center justify-center text-center select-none leading-tight", className)}
       >
         <div
-          className="flex items-baseline justify-center gap-2"
+          className="flex items-baseline justify-center gap-2.5"
           dir="rtl"
           style={{ direction: "rtl" }}
           data-no-translate
@@ -28,7 +28,7 @@ export function Logo({ variant = "full", subtitle, className }: LogoProps) {
           </span>
         </div>
         {subtitle ? (
-          <span className="text-[12px] sm:text-[13px] font-semibold text-[#3B2414]/85 mt-1 leading-tight">
+          <span className="text-xs sm:text-[13px] font-bold text-[#2A170B] mt-1 leading-tight">
             {subtitle}
           </span>
         ) : (
@@ -36,7 +36,7 @@ export function Logo({ variant = "full", subtitle, className }: LogoProps) {
             <span
               dir="rtl"
               style={{ direction: "rtl" }}
-              className="text-[12px] sm:text-[13px] font-semibold text-[#3B2414]/85 mt-1 leading-tight"
+              className="text-xs sm:text-[13px] font-bold text-[#2A170B] mt-1 leading-tight"
               data-no-translate
             >
               باقاتك وقائمتك.. في مكان واحد
@@ -45,7 +45,7 @@ export function Logo({ variant = "full", subtitle, className }: LogoProps) {
               dir="ltr"
               style={{ direction: "ltr" }}
               data-no-translate
-              className="hidden md:block text-[9.5px] font-medium text-[#3B2414]/70 mt-0.5 tracking-normal leading-tight"
+              className="hidden md:block text-[9.5px] font-medium text-[#3B2414]/75 mt-0.5 tracking-normal leading-tight"
             >
               Your Packages &amp; Menu, All in One Place
             </span>

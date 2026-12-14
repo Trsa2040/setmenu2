@@ -57,7 +57,7 @@ export function VisitorLayout({ children }: LayoutProps) {
         >
           <details className="relative group justify-self-start">
             <summary
-              className="list-none appearance-none cursor-pointer flex items-center gap-3 rounded-xl focus:outline-none [&::-webkit-details-marker]:hidden [&::marker]:hidden"
+              className="list-none appearance-none cursor-pointer flex items-center gap-3.5 rounded-xl focus:outline-none [&::-webkit-details-marker]:hidden [&::marker]:hidden"
               aria-label={t("روابط الإدارة")}
             >
               <Logo variant="header" />
