@@ -1,4 +1,5 @@
 import { ReplitConnectors } from "@replit/connectors-sdk";
+import { wrapBrandedEmail } from "./email-brand";
 
 export type RegistrationDecision = "approved" | "rejected";
 
@@ -36,12 +37,12 @@ export async function sendOwnerRegistrationDecisionEmail(input: {
       to: [input.email],
       subject,
       text: `مرحبًا ${input.ownerName}،\n\n${message}\n\nفريق سيت منيو`,
-      html: `<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.8;color:#1f2937">
-        <h2>${subject}</h2>
-        <p>مرحبًا ${safeOwnerName}،</p>
-        <p>${message}</p>
-        <p>فريق سيت منيو</p>
-      </div>`,
+      html: wrapBrandedEmail({
+        heading: subject,
+        bodyHtml: `<p style="margin:0 0 12px">مرحبًا ${safeOwnerName}،</p>
+        <p style="margin:0 0 16px">${message}</p>
+        <p style="margin:0;font-weight:700;color:#3B2414">فريق سيت منيو</p>`,
+      }),
     }),
   });
 

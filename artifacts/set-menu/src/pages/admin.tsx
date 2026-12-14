@@ -279,6 +279,7 @@ function buildInvoiceHTML(invoice: InvoicePDFData, lang: Lang): string {
     { label: tr("تاريخ الدفع", "Paid on"), val: invoice.paidAt ? fmt(invoice.paidAt) : "—" },
   ];
 
+  const logoUrl = `${window.location.origin}${import.meta.env.BASE_URL}set-menu-logo.png`;
   return `<!DOCTYPE html>
 <html dir="${en ? "ltr" : "rtl"}" lang="${lang}">
 <head>
@@ -291,12 +292,9 @@ function buildInvoiceHTML(invoice: InvoicePDFData, lang: Lang): string {
 </style>
 </head>
 <body>
-<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:20px;border-bottom:2px solid #F59E2D;margin-bottom:24px">
-  <div style="text-align:start;line-height:1.2">
-    <p dir="rtl" style="font-size:30px;font-weight:900;color:#F59E2D;margin:0;line-height:1.1">سيت منيو</p>
-    <p dir="ltr" style="font-size:22px;font-weight:800;color:#3B2414;margin:2px 0 6px 0;letter-spacing:-0.4px;line-height:1.1">Set Menu</p>
-    <p dir="rtl" style="font-size:11.5px;font-weight:600;color:#3B2414;margin:0">باقاتك وقائمتك.. في مكان واحد</p>
-    <p dir="ltr" style="font-size:9.5px;font-weight:500;color:#3B2414;opacity:0.85;margin:2px 0 0 0">Your Packages &amp; Menu, All in One Place</p>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:20px;border-bottom:2px solid #F59E2D;margin-bottom:24px">
+  <div>
+    <img src="${logoUrl}" alt="سيت منيو - Set Menu" style="height:62px;width:auto;display:block;object-fit:contain" />
   </div>
   <div style="text-align:left">
     <p style="font-size:11px;color:#94a3b8;margin:0">${tr("رقم الفاتورة", "Invoice number")}</p>

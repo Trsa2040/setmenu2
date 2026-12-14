@@ -13,11 +13,16 @@ export interface InvoicePdfData {
   ad?: { title: string; titleEn: string | null; description: string; descriptionEn: string | null };
 }
 let fontBytes: Promise<Buffer> | undefined;
+let logoBytes: Promise<Buffer> | undefined;
 export async function createInvoicePdf(data: InvoicePdfData, language: "ar" | "en"): Promise<Uint8Array> {
   const ar = language === "ar";
   const currency = data.currency ?? "USD";
   const pdf = new jsPDF({ unit: "pt", format: "a4", compress: true });
-  pdf.addFileToVFS("Amiri.ttf", (await (fontBytes ??= billingAsset("fonts/Amiri-Regular.ttf"))).toString("base64"));
+  const [fontBuf, logoBuf] = await Promise.all([
+    fontBytes ??= billingAsset("fonts/Amiri-Regular.ttf"),
+    logoBytes ??= billingAsset("set-menu-logo.png"),
+  ]);
+  pdf.addFileToVFS("Amiri.ttf", fontBuf.toString("base64"));
   pdf.addFont("Amiri.ttf", "Amiri", "normal");
   pdf.setFont("Amiri");
   pdf.setProperties({ title: `${data.number} — Set Menu`, author: "Set Menu" });
@@ -30,20 +35,20 @@ export async function createInvoicePdf(data: InvoicePdfData, language: "ar" | "e
     pdf.text(value, x, 842 - y, { align: right ? "right" : "left" });
     pdf.setR2L(false);
   };
-  // Clean print-friendly header with Set Menu text brand mark (#F59E2D & #3B2414)
-  text("سيت منيو", 796, 26, ar, orange);
-  text("Set Menu", 772, 20, ar, dark);
-  text("باقاتك وقائمتك.. في مكان واحد", 752, 10.5, ar, dark);
-  text("Your Packages & Menu, All in One Place", 737, 8.5, ar, muted);
+  // High-resolution official Set Menu brand logo (1000x268 -> 194x52pt, ~371 DPI)
+  const logoW = 194;
+  const logoH = 52;
+  const logoX = ar ? 559 - logoW : 36;
+  pdf.addImage(`data:image/png;base64,${logoBuf.toString("base64")}`, "PNG", logoX, 28, logoW, logoH, "set-menu-logo", "FAST");
   // Invoice label and number on the opposite side of the header
-  text(ar ? "فاتورة" : "INVOICE", 794, 20, !ar, dark);
-  text(data.number, 771, 13, !ar, muted);
+  text(ar ? "فاتورة" : "INVOICE", 792, 22, !ar, dark);
+  text(data.number, 768, 13, !ar, muted);
   pdf.setDrawColor(orange);
   pdf.setLineWidth(2);
-  pdf.line(36, 842 - 722, 559, 842 - 722);
+  pdf.line(36, 94, 559, 94);
   pdf.setLineWidth(0.75);
   const type = data.type ?? "subscription";
-  let y = 694;
+  let y = 716;
   const paragraph = (value: string, size: number, color = dark) => {
     pdf.setFontSize(size);
     for (const line of pdf.splitTextToSize(value, 523) as string[]) {

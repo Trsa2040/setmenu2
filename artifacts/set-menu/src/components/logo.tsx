@@ -39,20 +39,16 @@ export function Logo({ variant = "full", subtitle, className }: LogoProps) {
       <div
         data-testid="invoice-brand-logo"
         data-no-translate
-        className={cn("flex flex-col items-start justify-center select-none font-sans leading-tight [print-color-adjust:exact] [-webkit-print-color-adjust:exact]", className)}
+        className={cn("flex items-center justify-start select-none [print-color-adjust:exact] [-webkit-print-color-adjust:exact]", className)}
       >
-        <span className="text-3xl font-black text-[#F59E2D] leading-tight">
-          سيت منيو
-        </span>
-        <span className="text-2xl font-extrabold text-[#3B2414] tracking-tight leading-none mt-0.5 mb-1.5" dir="ltr">
-          Set Menu
-        </span>
-        <span className="text-xs font-semibold text-[#3B2414] leading-snug">
-          باقاتك وقائمتك.. في مكان واحد
-        </span>
-        <span className="text-[10px] font-medium text-[#3B2414]/85 mt-0.5 leading-snug" dir="ltr">
-          Your Packages &amp; Menu, All in One Place
-        </span>
+        <img
+          src={`${import.meta.env.BASE_URL}set-menu-logo.png`}
+          alt="سيت منيو - Set Menu"
+          width={1000}
+          height={268}
+          draggable={false}
+          className="h-14 sm:h-16 w-auto object-contain select-none mix-blend-multiply"
+        />
       </div>
     );
   }

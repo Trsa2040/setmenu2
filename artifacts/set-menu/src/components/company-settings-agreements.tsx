@@ -230,6 +230,7 @@ function printAgreement(agreement: Agreement): void {
     ["نص شروط التسجيل المقبول", agreement.acceptedTermsText],
   ].filter(([, value]) => value);
 
+  const logoUrl = `${window.location.origin}${import.meta.env.BASE_URL}set-menu-logo.png`;
   printWindow.document.write(`<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -237,31 +238,41 @@ function printAgreement(agreement: Agreement): void {
   <title>${escapeHtml(agreement.agreementNumber)}</title>
   <style>
     @page { size: A4; margin: 16mm; }
-    * { box-sizing: border-box; }
-    body { font-family: Tahoma, Arial, sans-serif; color: #172033; margin: 0; line-height: 1.7; }
-    header { border-bottom: 3px solid #6d28d9; padding-bottom: 16px; margin-bottom: 22px; }
-    h1 { font-size: 24px; margin: 0 0 4px; }
-    .number { color: #6d28d9; font-weight: 700; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-family: 'Tajawal', Tahoma, Arial, sans-serif; color: #2b2118; margin: 0; line-height: 1.75; background: #fff; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 2.5px solid #F59E2D; padding-bottom: 16px; margin-bottom: 24px; }
+    .brand img { height: 58px; width: auto; display: block; object-fit: contain; }
+    .doc-meta { text-align: left; }
+    h1 { font-size: 22px; color: #3B2414; margin: 0 0 4px; font-weight: 900; }
+    .number { color: #F59E2D; font-weight: 800; font-size: 13px; direction: ltr; display: inline-block; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 22px; }
-    th, td { border: 1px solid #d8deea; padding: 8px 10px; text-align: right; vertical-align: top; }
-    th { width: 32%; background: #f4f1ff; }
+    th, td { border: 1px solid #eadfce; padding: 9px 12px; text-align: right; vertical-align: top; }
+    th { width: 32%; background: #fffaf2; color: #3B2414; font-weight: 700; }
     section { page-break-inside: avoid; margin: 18px 0; }
-    h2 { font-size: 16px; color: #5b21b6; margin: 0 0 6px; }
+    h2 { font-size: 15px; color: #3B2414; border-right: 3px solid #F59E2D; padding-right: 8px; margin: 0 0 8px; }
     p { white-space: pre-wrap; margin: 0; }
-    footer { margin-top: 30px; border-top: 1px solid #d8deea; padding-top: 10px; color: #667085; font-size: 11px; }
+    footer { margin-top: 32px; border-top: 1px solid #eadfce; padding-top: 12px; color: #6b5d4f; font-size: 11px; display: flex; justify-content: space-between; align-items: center; }
     @media print { button { display: none; } }
   </style>
 </head>
 <body>
   <header>
-    <h1>${isRegistration ? "موافقة شروط التسجيل" : "اتفاقية"}</h1>
-    <div class="number">${escapeHtml(agreement.agreementNumber)}</div>
+    <div class="brand">
+      <img src="${logoUrl}" alt="سيت منيو - Set Menu" />
+    </div>
+    <div class="doc-meta">
+      <h1>${isRegistration ? "موافقة شروط التسجيل" : "اتفاقية رسمية"}</h1>
+      <div class="number">${escapeHtml(agreement.agreementNumber)}</div>
+    </div>
   </header>
   <table><tbody>${rows.map(([label, value]) => `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join("")}</tbody></table>
   ${sections.map(([title, value]) => `<section><h2>${escapeHtml(title)}</h2><p>${escapeHtml(value)}</p></section>`).join("")}
   ${agreement.documentUrl ? `<section><h2>مرجع المستند</h2><p>${escapeHtml(agreement.documentUrl)}</p></section>` : ""}
-  <footer>طُبع من لوحة إدارة Set Menu في ${escapeHtml(adminDateTime(new Date()))}</footer>
-  <script>window.addEventListener("load", () => { window.print(); });</script>
+  <footer>
+    <span>سيت منيو — Set Menu · باقاتك وقائمتك.. في مكان واحد</span>
+    <span>تاريخ الطباعة: ${escapeHtml(adminDateTime(new Date()))}</span>
+  </footer>
+  <script>window.addEventListener("load", () => { setTimeout(() => window.print(), 200); });</script>
 </body>
 </html>`);
   printWindow.document.close();

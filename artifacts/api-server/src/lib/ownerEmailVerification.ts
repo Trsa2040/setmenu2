@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { ReplitConnectors } from "@replit/connectors-sdk";
+import { wrapBrandedEmail } from "./email-brand";
 import { db, ownerAccountsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
@@ -167,12 +168,12 @@ async function sendVerificationEmail(email: string, verificationUrl: string, sen
         to: [email],
         subject: "تأكيد بريدك الإلكتروني في سيت منيو",
         text: `مرحبًا، أكّد بريدك الإلكتروني لإكمال تفعيل حسابك في سيت منيو: ${verificationUrl}\n\nينتهي الرابط خلال 24 ساعة. إذا لم تنشئ هذا الحساب، يمكنك تجاهل الرسالة.`,
-        html: `<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.8;color:#1f2937">
-          <h2>تأكيد بريدك الإلكتروني</h2>
-          <p>مرحبًا، أكّد بريدك الإلكتروني لإكمال تفعيل حسابك في سيت منيو.</p>
-          <p><a href="${verificationUrl}" style="display:inline-block;background:#2563eb;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:700">تأكيد البريد الإلكتروني</a></p>
-          <p>ينتهي الرابط خلال 24 ساعة. إذا لم تنشئ هذا الحساب، يمكنك تجاهل الرسالة.</p>
-        </div>`,
+        html: wrapBrandedEmail({
+          heading: "تأكيد بريدك الإلكتروني",
+          bodyHtml: `<p style="margin:0 0 16px">مرحبًا، أكّد بريدك الإلكتروني لإكمال تفعيل حسابك في سيت منيو.</p>
+          <p style="margin:22px 0;text-align:center"><a href="${verificationUrl}" style="display:inline-block;background:#F59E2D;color:#ffffff;padding:12px 28px;border-radius:10px;text-decoration:none;font-weight:800;font-size:15px">تأكيد البريد الإلكتروني</a></p>
+          <p style="margin:0;font-size:13px;color:#6b5d4f">ينتهي الرابط خلال 24 ساعة. إذا لم تنشئ هذا الحساب، يمكنك تجاهل الرسالة.</p>`,
+        }),
       }),
     });
 
