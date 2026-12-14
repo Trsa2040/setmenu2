@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { useFavorites } from "@/hooks/use-favorites";
 import { LanguageToggle, useLanguage } from "@/lib/i18n";
 import { CurrencySwitcher } from "@/lib/currency";
+import { Logo } from "@/components/logo";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -56,10 +57,7 @@ export function VisitorLayout({ children }: LayoutProps) {
               className="list-none appearance-none cursor-pointer flex items-center gap-2.5 rounded-xl [&::-webkit-details-marker]:hidden [&::marker]:hidden"
               aria-label={t("روابط الإدارة")}
             >
-              <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center text-sm font-black shadow-sm group-hover:scale-105 transition-transform">
-                SM
-              </div>
-              <span className="font-black text-xl tracking-tight">{t("سيت منيو")}</span>
+              <Logo variant="header" />
               <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
             </summary>
             <div className="absolute start-0 top-full z-[90] mt-2 w-56 rounded-2xl border border-gray-100 bg-white p-2 shadow-xl">
@@ -189,15 +187,10 @@ export function DashboardLayout({ children }: LayoutProps) {
 
           {/* Brand */}
           <Link href={isAdmin ? "/admin" : "/vendor"} className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center text-sm font-black shadow-sm group-hover:scale-105 transition-transform">
-              SM
-            </div>
-            <div className="flex flex-col leading-tight">
-              <span className="font-black text-base tracking-tight">{t("سيت منيو")}</span>
-              <span className="text-[10px] font-semibold text-muted-foreground leading-none">
-                {isAdmin ? t("لوحة الإدارة الكبرى") : t("لوحة تحكم المنشأة")}
-              </span>
-            </div>
+            <Logo
+              variant="header"
+              subtitle={isAdmin ? t("لوحة الإدارة الكبرى") : t("لوحة تحكم المنشأة")}
+            />
           </Link>
 
           {/* Actions */}

@@ -4,11 +4,12 @@ import { useAuth } from "@/lib/auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Eye, EyeOff, Store } from "lucide-react";
+import { Loader2, Eye, EyeOff } from "lucide-react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
 import { PasswordWhitespaceHint } from "@/components/password-whitespace-hint";
+import { Logo } from "@/components/logo";
 import { trackEvent } from "@/lib/analytics";
 
 const inputCls = "w-full h-11 rounded-xl border bg-background px-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30";
@@ -59,11 +60,9 @@ export default function LoginPage() {
       <div className="w-full max-w-sm space-y-6">
 
         {/* Logo / Brand */}
-        <div className="text-center space-y-2">
-          <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto">
-            <Store className="h-7 w-7 text-primary" />
-          </div>
-          <h1 className="text-2xl font-black">{t("لوحة تحكم المنشأة")}</h1>
+        <div className="text-center space-y-1">
+          <Logo className="py-2" />
+          <h1 className="text-lg font-black text-[#3B2414]">{t("لوحة تحكم المنشأة")}</h1>
           <p className="text-sm text-muted-foreground">{t("سجّل دخولك لإدارة منشأتك على سيت منيو")}</p>
         </div>
 

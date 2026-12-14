@@ -16,6 +16,7 @@ import { ACTION_LABELS, ROLE_LABELS, apiErrorMsg, syncApiErrorMsg, checkPassword
 import { cn } from "@/lib/utils";
 import { adminDate, adminDateTime } from "@/lib/admin-format";
 import { useLanguage } from "@/lib/i18n";
+import { Logo } from "@/components/logo";
 import {
   useAdminLogin,
   useListAdminStaff,
@@ -104,10 +105,12 @@ export function AdminLoginScreen({ onLoginSuccess }: { onLoginSuccess: () => voi
   return (
     <div className="min-h-screen bg-muted/30 flex flex-col justify-center items-center p-4" dir="rtl">
       <div className="w-full max-w-md bg-background rounded-3xl shadow-xl overflow-hidden border">
-        <div className="bg-primary p-8 text-center text-primary-foreground">
-          <ShieldCheck className="w-12 h-12 mx-auto mb-4 opacity-90" />
-          <h1 className="text-2xl font-black">تسجيل دخول الإدارة</h1>
-          <p className="text-sm opacity-80 mt-2">منصة سيت منيو</p>
+        <div className="bg-white border-b border-border/60 p-6 text-center">
+          <Logo className="py-1" />
+          <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#F59E2D]/10 px-3 py-1 text-xs font-black text-[#3B2414]">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#F59E2D]" />
+            <span>تسجيل دخول الإدارة</span>
+          </div>
         </div>
         <div className="p-8">
           <form onSubmit={handleSubmit} className="space-y-4">

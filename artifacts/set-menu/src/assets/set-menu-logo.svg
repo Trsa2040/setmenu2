@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 170" width="360" height="170" role="img" aria-label="سيت منيو - Set Menu">
+  <rect width="360" height="170" fill="none" />
+  <text
+    x="180"
+    y="56"
+    text-anchor="middle"
+    direction="rtl"
+    font-family="Cairo, Tajawal, system-ui, -apple-system, sans-serif"
+    font-size="52"
+    font-weight="900"
+    fill="#F59E2D"
+  >سيت منيو</text>
+  <text
+    x="180"
+    y="102"
+    text-anchor="middle"
+    font-family="Cairo, system-ui, -apple-system, sans-serif"
+    font-size="44"
+    font-weight="800"
+    letter-spacing="-0.8"
+    fill="#3B2414"
+  >Set Menu</text>
+  <text
+    x="180"
+    y="133"
+    text-anchor="middle"
+    direction="rtl"
+    font-family="Cairo, Tajawal, system-ui, -apple-system, sans-serif"
+    font-size="16"
+    font-weight="600"
+    fill="#3B2414"
+  >باقاتك وقائمتك.. في مكان واحد</text>
+  <text
+    x="180"
+    y="154"
+    text-anchor="middle"
+    font-family="Cairo, system-ui, -apple-system, sans-serif"
+    font-size="12"
+    font-weight="500"
+    fill="#3B2414"
+  >Your Packages &amp; Menu, All in One Place</text>
+</svg>
