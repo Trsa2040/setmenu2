@@ -17,12 +17,12 @@ export function Logo({ variant = "full", subtitle, className }: LogoProps) {
         <img
           src={horizontalLogo}
           alt="سيت منيو - Set Menu"
-          width={1647}
-          height={442}
+          width={604}
+          height={162}
           draggable={false}
           className={cn(
             "w-auto object-contain select-none mix-blend-multiply",
-            subtitle ? "h-9 sm:h-10" : "h-11 sm:h-12",
+            subtitle ? "h-10 sm:h-11" : "h-12 sm:h-[54px]",
           )}
         />
         {subtitle && (
