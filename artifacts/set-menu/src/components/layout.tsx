@@ -50,15 +50,20 @@ export function VisitorLayout({ children }: LayoutProps) {
       />}
 
       {/* Desktop header */}
-      <header className="hidden md:flex sticky top-0 z-50 w-full bg-white border-b border-gray-100 shadow-sm">
+      <header className="hidden md:flex sticky top-0 z-50 w-full bg-white border-b border-[#3B2414]/10 shadow-sm">
         <div className="container mx-auto grid h-16 grid-cols-[1fr_auto_1fr] items-center px-4 lg:px-6">
           <details className="relative group justify-self-start">
             <summary
-              className="list-none appearance-none cursor-pointer flex items-center gap-2.5 rounded-xl [&::-webkit-details-marker]:hidden [&::marker]:hidden"
+              className="list-none appearance-none cursor-pointer flex items-center gap-3 rounded-xl focus:outline-none [&::-webkit-details-marker]:hidden [&::marker]:hidden"
               aria-label={t("روابط الإدارة")}
             >
               <Logo variant="header" />
-              <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
+              <span
+                className="flex items-center justify-center w-7 h-7 rounded-full text-[#3B2414] bg-[#3B2414]/5 group-hover:bg-[#F59E2D]/15 transition-all duration-200 group-open:rotate-180 shrink-0"
+                aria-hidden="true"
+              >
+                <ChevronDown className="h-4 w-4" />
+              </span>
             </summary>
             <div className="absolute start-0 top-full z-[90] mt-2 w-56 rounded-2xl border border-gray-100 bg-white p-2 shadow-xl">
               <Link
@@ -182,8 +187,8 @@ export function DashboardLayout({ children }: LayoutProps) {
     <div className="min-h-[100dvh] flex flex-col bg-[#f5f5f7] text-foreground font-sans" dir={direction}>
 
       {/* Top bar */}
-      <header className="sticky top-0 z-50 w-full bg-white border-b border-gray-100 shadow-sm">
-        <div className="flex h-16 items-center justify-between px-6 md:px-10">
+      <header className="sticky top-0 z-50 w-full bg-white border-b border-[#3B2414]/10 shadow-sm">
+        <div className="flex min-h-16 py-2 items-center justify-between px-4 sm:px-6 md:px-10">
 
           {/* Brand */}
           <Link href={isAdmin ? "/admin" : "/vendor"} className="flex items-center gap-2.5 group">
