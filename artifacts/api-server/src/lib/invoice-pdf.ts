@@ -21,7 +21,7 @@ export async function createInvoicePdf(data: InvoicePdfData, language: "ar" | "e
   pdf.addFont("Amiri.ttf", "Amiri", "normal");
   pdf.setFont("Amiri");
   pdf.setProperties({ title: `${data.number} — Set Menu`, author: "Set Menu" });
-  const dark = "#26292e", muted = "#666b73", orange = "#ef921f";
+  const dark = "#3B2414", muted = "#666b73", orange = "#F59E2D";
   const text = (value: string, y: number, size = 13, right = ar, color = dark, x = right ? 559 : 36) => {
     pdf.setFontSize(size);
     pdf.setTextColor(color);
@@ -30,12 +30,20 @@ export async function createInvoicePdf(data: InvoicePdfData, language: "ar" | "e
     pdf.text(value, x, 842 - y, { align: right ? "right" : "left" });
     pdf.setR2L(false);
   };
-  pdf.setFillColor(orange);
-  pdf.rect(0, 0, 595, 76, "F");
-  text(ar ? "سيت منيو — فاتورة" : "SET MENU — INVOICE", 793, 23, ar, "#ffffff");
-  text(data.number, 732, 17, false);
+  // Clean print-friendly header with Set Menu text brand mark (#F59E2D & #3B2414)
+  text("سيت منيو", 796, 26, ar, orange);
+  text("Set Menu", 772, 20, ar, dark);
+  text("باقاتك وقائمتك.. في مكان واحد", 752, 10.5, ar, dark);
+  text("Your Packages & Menu, All in One Place", 737, 8.5, ar, muted);
+  // Invoice label and number on the opposite side of the header
+  text(ar ? "فاتورة" : "INVOICE", 794, 20, !ar, dark);
+  text(data.number, 771, 13, !ar, muted);
+  pdf.setDrawColor(orange);
+  pdf.setLineWidth(2);
+  pdf.line(36, 842 - 722, 559, 842 - 722);
+  pdf.setLineWidth(0.75);
   const type = data.type ?? "subscription";
-  let y = 697;
+  let y = 694;
   const paragraph = (value: string, size: number, color = dark) => {
     pdf.setFontSize(size);
     for (const line of pdf.splitTextToSize(value, 523) as string[]) {

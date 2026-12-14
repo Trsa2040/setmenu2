@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 interface LogoProps {
-  variant?: "full" | "header";
+  variant?: "full" | "header" | "invoice";
   subtitle?: string;
   className?: string;
 }
@@ -23,6 +23,28 @@ export function Logo({ variant = "full", subtitle, className }: LogoProps) {
         </div>
         <span className="text-[10px] font-semibold text-[#3B2414]/85 mt-0.5 leading-tight truncate max-w-[210px]">
           {subtitle ?? "باقاتك وقائمتك.. في مكان واحد"}
+        </span>
+      </div>
+    );
+  }
+
+  if (variant === "invoice") {
+    return (
+      <div
+        data-testid="invoice-brand-logo"
+        className={cn("flex flex-col items-start justify-center select-none font-sans leading-tight [print-color-adjust:exact] [-webkit-print-color-adjust:exact]", className)}
+      >
+        <span className="text-3xl font-black text-[#F59E2D] leading-tight">
+          سيت منيو
+        </span>
+        <span className="text-2xl font-extrabold text-[#3B2414] tracking-tight leading-none mt-0.5 mb-1.5" dir="ltr">
+          Set Menu
+        </span>
+        <span className="text-xs font-semibold text-[#3B2414] leading-snug">
+          باقاتك وقائمتك.. في مكان واحد
+        </span>
+        <span className="text-[10px] font-medium text-[#3B2414]/85 mt-0.5 leading-snug" dir="ltr">
+          Your Packages &amp; Menu, All in One Place
         </span>
       </div>
     );

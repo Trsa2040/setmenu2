@@ -2,6 +2,7 @@ import React from "react";
 import { AdPlacementSelect } from "@/components/ad-placement-select";
 import { AdminArchivePanel } from "@/components/admin-archive-panel";
 import { AdminVisitorReportsPanel } from "@/components/admin-visitor-reports-panel";
+import { Logo } from "@/components/logo";
 import { adPlacementLabel } from "@/lib/ad-placement";
 import { adminDate } from "@/lib/admin-format";
 import { applyConfirmedInboxReads } from "@/lib/admin-inbox-cache";
@@ -284,15 +285,18 @@ function buildInvoiceHTML(invoice: InvoicePDFData, lang: Lang): string {
 <meta charset="UTF-8">
 <title>${tr("فاتورة", "Invoice")} #${invoiceNo}</title>
 <style>
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:'Tahoma','Arial',sans-serif;color:#1e293b;background:#fff;padding:32px}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{font-family:'Cairo','Tajawal','Tahoma','Arial',sans-serif;color:#1e293b;background:#fff;padding:32px}
   @media print{@page{margin:15mm;size:A4}body{padding:0}}
 </style>
 </head>
 <body>
-<div style="display:flex;justify-content:space-between;align-items:flex-start;padding-bottom:24px;border-bottom:2px solid #e2e8f0;margin-bottom:24px">
-  <div>
-    <p style="font-size:28px;font-weight:900;color:#f97316;margin:0">${tr("سيت منيو", "Set Menu")}</p>
+<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:20px;border-bottom:2px solid #F59E2D;margin-bottom:24px">
+  <div style="text-align:start;line-height:1.2">
+    <p dir="rtl" style="font-size:30px;font-weight:900;color:#F59E2D;margin:0;line-height:1.1">سيت منيو</p>
+    <p dir="ltr" style="font-size:22px;font-weight:800;color:#3B2414;margin:2px 0 6px 0;letter-spacing:-0.4px;line-height:1.1">Set Menu</p>
+    <p dir="rtl" style="font-size:11.5px;font-weight:600;color:#3B2414;margin:0">باقاتك وقائمتك.. في مكان واحد</p>
+    <p dir="ltr" style="font-size:9.5px;font-weight:500;color:#3B2414;opacity:0.85;margin:2px 0 0 0">Your Packages &amp; Menu, All in One Place</p>
   </div>
   <div style="text-align:left">
     <p style="font-size:11px;color:#94a3b8;margin:0">${tr("رقم الفاتورة", "Invoice number")}</p>
@@ -397,14 +401,11 @@ function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: 
           <div className="p-8 space-y-6" id="invoice-body">
 
             {/* header */}
-            <div className="flex justify-between items-start pb-6 border-b-2">
-              <div>
-                <p className="text-3xl font-black text-primary tracking-tight">سيت منيو</p>
-                <p className="text-xs text-muted-foreground mt-1">Set Menu — منصة اكتشاف المطاعم والمقاهي</p>
-              </div>
+            <div className="flex justify-between items-start gap-4 pb-6 border-b-2 border-[#F59E2D]">
+              <Logo variant="invoice" />
               <div className="text-left">
                 <p className="text-xs text-muted-foreground">رقم الفاتورة</p>
-                <p className="text-2xl font-black">#{invoiceNo}</p>
+                <p className="text-2xl font-black text-[#3B2414]">#{invoiceNo}</p>
                 <span className="inline-block mt-1 px-3 py-0.5 rounded-full text-xs font-black" style={{ background: `${statusColor}18`, color: statusColor }}>{statusLabel}</span>
               </div>
             </div>
@@ -463,8 +464,8 @@ function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: 
 
             {/* footer */}
             <div className="border-t pt-5 text-center text-xs text-muted-foreground space-y-1">
-              <p className="font-bold text-foreground">سيت منيو — Set Menu</p>
-              <p>منصة اكتشاف المطاعم والمقاهي في المملكة العربية السعودية</p>
+              <p className="font-bold text-[#3B2414]">سيت منيو — Set Menu</p>
+              <p>باقاتك وقائمتك.. في مكان واحد</p>
               <p className="text-[10px] mt-2 text-muted-foreground/60">هذه الفاتورة صادرة إلكترونياً ولا تحتاج إلى توقيع</p>
             </div>
           </div>
