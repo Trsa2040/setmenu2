@@ -11,13 +11,19 @@ export function Logo({ variant = "full", subtitle, className }: LogoProps) {
     return (
       <div
         data-testid="brand-logo"
+        style={{ fontFamily: "'Tajawal', sans-serif" }}
         className={cn("flex flex-col items-center justify-center text-center select-none leading-tight", className)}
       >
-        <div className="flex items-baseline justify-center gap-2" dir="rtl" data-no-translate>
-          <span className="text-[22px] sm:text-[26px] font-black text-[#F59E2D] tracking-normal leading-none font-sans">
+        <div
+          className="flex items-baseline justify-center gap-2"
+          dir="rtl"
+          style={{ direction: "rtl" }}
+          data-no-translate
+        >
+          <span className="text-[22px] sm:text-[26px] font-black text-[#F59E2D] tracking-normal leading-none">
             سيت منيو
           </span>
-          <span className="text-[17px] sm:text-[20px] font-black text-[#3B2414] tracking-tight leading-none font-sans" dir="ltr">
+          <span className="text-[17px] sm:text-[20px] font-black text-[#3B2414] tracking-tight leading-none" dir="ltr" style={{ direction: "ltr" }}>
             Set Menu
           </span>
         </div>
@@ -27,11 +33,17 @@ export function Logo({ variant = "full", subtitle, className }: LogoProps) {
           </span>
         ) : (
           <>
-            <span dir="rtl" className="text-[12px] sm:text-[13px] font-semibold text-[#3B2414]/85 mt-1 leading-tight" data-no-translate>
+            <span
+              dir="rtl"
+              style={{ direction: "rtl" }}
+              className="text-[12px] sm:text-[13px] font-semibold text-[#3B2414]/85 mt-1 leading-tight"
+              data-no-translate
+            >
               باقاتك وقائمتك.. في مكان واحد
             </span>
             <span
               dir="ltr"
+              style={{ direction: "ltr" }}
               data-no-translate
               className="hidden md:block text-[9.5px] font-medium text-[#3B2414]/70 mt-0.5 tracking-normal leading-tight"
             >
