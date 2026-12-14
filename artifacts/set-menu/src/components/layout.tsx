@@ -51,7 +51,10 @@ export function VisitorLayout({ children }: LayoutProps) {
 
       {/* Desktop header */}
       <header className="hidden md:flex sticky top-0 z-50 w-full bg-white border-b border-[#3B2414]/10 shadow-sm">
-        <div className="w-full grid h-16 grid-cols-[1fr_auto_1fr] items-center px-4 lg:px-6">
+        <div
+          style={{ direction: "rtl" }}
+          className="w-full grid h-16 grid-cols-[1fr_auto_1fr] items-center px-4 lg:px-6"
+        >
           <details className="relative group justify-self-start">
             <summary
               className="list-none appearance-none cursor-pointer flex items-center gap-3 rounded-xl focus:outline-none [&::-webkit-details-marker]:hidden [&::marker]:hidden"
@@ -65,7 +68,7 @@ export function VisitorLayout({ children }: LayoutProps) {
                 <ChevronDown className="h-4 w-4" />
               </span>
             </summary>
-            <div className="absolute start-0 top-full z-[90] mt-2 w-56 rounded-2xl border border-gray-100 bg-white p-2 shadow-xl">
+            <div style={{ direction }} className="absolute right-0 top-full z-[90] mt-2 w-56 rounded-2xl border border-gray-100 bg-white p-2 shadow-xl">
               <Link
                 href="/"
                 className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-foreground hover:bg-gray-50"
@@ -90,7 +93,7 @@ export function VisitorLayout({ children }: LayoutProps) {
             </div>
           </details>
 
-          <nav aria-label="التنقل الرئيسي" className="flex items-center gap-1 justify-self-center">
+          <nav aria-label="التنقل الرئيسي" style={{ direction }} className="flex items-center gap-1 justify-self-center">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href);
