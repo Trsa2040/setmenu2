@@ -2216,7 +2216,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
         </TabsContent>
 
         {/* ── Packages ── */}
-        <TabsContent value="packages" className="space-y-8">
+        <TabsContent value="packages" forceMount className="data-[state=inactive]:hidden space-y-8">
           <PackagesTab key={restaurantId} restaurantId={restaurantId} packages={restaurant.packages ?? []} kind={restaurant.kind} />
         </TabsContent>
 
