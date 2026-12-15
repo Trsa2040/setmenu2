@@ -2406,7 +2406,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const openRestaurants = (filters: RestaurantNavigationFilters = {}) => {
     if (!canAccessRestaurants) return;
     setTab("restaurants");
-    setRestaurantStatusFilter(filters.status ?? (filters.requiresReApproval ? "pending" : "approved"));
+    setRestaurantStatusFilter(filters.status ?? (filters.requiresReApproval ? "all" : "approved"));
     setRestaurantSubStatusFilter(filters.subStatus ?? "all");
     setRestaurantCityFilter("");
     setRestaurantCuisineFilter("");
@@ -3105,8 +3105,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {(tab === "restaurants" || tab === "cafes") && (() => {
         const q = normalizeArabicSearch(restaurantSearch);
         const byKind = overview.restaurants.filter((r) => tab === "restaurants" ? r.kind !== "cafe" : r.kind === "cafe");
+        const managementRows = requiresReApprovalFilter ? byKind : byKind.filter((r) => r.approvalStatus !== "pending");
         const byStatus = restaurantStatusFilter === "all"
-          ? byKind.filter((r) => r.approvalStatus !== "pending")
+          ? managementRows
           : byKind.filter((r) => r.approvalStatus === restaurantStatusFilter);
         const bySubStatus = restaurantSubStatusFilter === "all" ? byStatus : byStatus.filter((r) => r.subscriptionStatus === restaurantSubStatusFilter);
         const byCity = restaurantCityFilter ? bySubStatus.filter((r) => String(r.cityId) === restaurantCityFilter) : bySubStatus;
@@ -3162,9 +3163,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           return (b.updatedAt ?? b.createdAt ?? "").localeCompare(a.updatedAt ?? a.createdAt ?? "");
         });
         const allRows = restaurantStatusFilter === "all"
-          ? byKind.filter((r) => r.approvalStatus !== "pending")
+          ? managementRows
           : byKind.filter((r) => r.approvalStatus === restaurantStatusFilter);
-        const emptyLabel = restaurantStatusFilter === "pending"
+        const emptyLabel = requiresReApprovalFilter
+          ? "لا توجد فروع تحتاج مراجعة"
+          : restaurantStatusFilter === "pending"
           ? "لا توجد طلبات اعتماد بانتظار المراجعة"
           : tab === "restaurants" ? "لا يوجد مطاعم معتمدة حالياً" : "لا يوجد كفيهات معتمدة حالياً";
         return (
@@ -3195,7 +3198,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
                       <CardTitle className="font-black text-xl flex items-center gap-2">
                         <Store className="h-5 w-5 text-primary" />
-                        {restaurantStatusFilter === "pending" ? "طلبات اعتماد الفروع" : tab === "restaurants" ? "إدارة المطاعم" : "إدارة الكفيهات"}
+                        {requiresReApprovalFilter ? "فروع تحتاج مراجعة" : restaurantStatusFilter === "pending" ? "طلبات اعتماد الفروع" : tab === "restaurants" ? "إدارة المطاعم" : "إدارة الكفيهات"}
                         <Badge variant="outline" className="rounded-full text-xs tabular-nums" data-testid="badge-venue-count">
                           {rows.length !== allRows.length ? <>{rows.length} <span className="opacity-60">/ {allRows.length}</span></> : allRows.length}
                         </Badge>
@@ -3259,7 +3262,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     className="h-10 w-full pr-3 pl-2 rounded-xl border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                     dir="rtl"
                   >
-                    <option value="all">كل المنشآت دون طلبات الاعتماد</option>
+                    <option value="all">{requiresReApprovalFilter ? "كل الحالات المطابقة" : "كل المنشآت دون طلبات الاعتماد"}</option>
                     <option value="pending">طلبات بانتظار الاعتماد</option>
                     <option value="approved">معتمد</option>
                     <option value="rejected">مرفوض</option>

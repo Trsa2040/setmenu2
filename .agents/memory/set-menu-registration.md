@@ -32,3 +32,9 @@ Registration acceptance review is not a commercial-contract editor. Omit the dup
 **Why:** The user explicitly requested a simpler registration-review form. Shared commercial-agreement fields and historical acceptance evidence must not be deleted as a side effect.
 
 **How to apply:** Leave retired historical values untouched rather than clearing hidden fields on save. Preserve accepted terms, version, and acceptance metadata; keep unrelated commercial agreements and company settings intact.
+
+Branch setup has three distinct states for central administration: draft means the owner has not submitted the branch; pending means the owner requested approval; approved means the branch is accepted for normal restaurant management. Keep drafts out of management lists and approval counts. Show submitted pending branches only in the approval queue, then include them in the normal management list after approval.
+
+**Why:** The user clarified that an unfinished branch must not appear in restaurant management and should appear there only after the owner submits it and central administration approves it.
+
+**How to apply:** Keep draft, review-queue, and approved-management visibility separate across dashboard lists, counts, filters, and exports.

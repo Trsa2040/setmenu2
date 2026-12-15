@@ -2530,19 +2530,60 @@ function AnalyticsOverviewTab({ restaurantId, analytics }: { restaurantId: numbe
 function AddPackageForm({ restaurantId, mealType, label, kind, onDone }: { restaurantId: number; mealType: string; label: string; kind: string; onDone: () => void }) {
   const { t, language } = useLanguage();
   const en = language === "en";
-  const { country } = useCurrency();
+  const { country, formatPrice } = useCurrency();
   const queryClient = useQueryClient();
   const createPackage = useCreateMealPackage();
   const { toast } = useToast();
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const { uploadFile, isUploading: isImageUploading } = useSecureImageUpload();
   const [title, setTitle] = useState("");
   const [titleEn, setTitleEn] = useState("");
   const [price, setPrice] = useState("");
   const [currency, setCurrency] = useState(country.currencyCode);
   const [ingredients, setIngredients] = useState("");
   const [ingredientsEn, setIngredientsEn] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [isActive, setIsActive] = useState(false);
+  const [previewFile, setPreviewFile] = useState<File | null>(null);
+  const [previewObjUrl, setPreviewObjUrl] = useState("");
   const [tried, setTried] = useState(false);
   const parsed = Number(price);
   const priceOk = price !== "" && Number.isFinite(parsed) && parsed > 0 && parsed <= 99999;
+  const meta = MEAL_TYPE_META[mealType] || { label, color: "bg-muted text-foreground" };
+
+  useEffect(() => () => {
+    if (previewObjUrl) URL.revokeObjectURL(previewObjUrl);
+  }, [previewObjUrl]);
+
+  const handleImageFile = (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      toast({ title: en ? "Choose an image file" : "يرجى رفع صورة فقط", variant: "destructive" });
+      return;
+    }
+    setPreviewFile(file);
+    setPreviewObjUrl(URL.createObjectURL(file));
+  };
+
+  const handleConfirmPreview = async () => {
+    if (!previewFile) return;
+    const processed = await processImageForUpload(previewFile, { maxWidth: 900, maxHeight: 1200, aspectRatio: 3 / 4 }).catch(() => previewFile);
+    const uploaded = await uploadFile(processed);
+    if (uploaded) {
+      setImageUrl(`/api/storage/objects${uploaded.objectPath.replace(/^\/objects/, "")}`);
+      toast({ title: en ? "Image uploaded" : "تم رفع الصورة ✓" });
+    } else {
+      toast({ title: en ? "Image upload failed. Try again." : "فشل رفع الصورة، حاول مرة أخرى", variant: "destructive" });
+    }
+    if (previewObjUrl) URL.revokeObjectURL(previewObjUrl);
+    setPreviewFile(null);
+    setPreviewObjUrl("");
+  };
+
+  const handleCancelPreview = () => {
+    if (previewObjUrl) URL.revokeObjectURL(previewObjUrl);
+    setPreviewFile(null);
+    setPreviewObjUrl("");
+  };
 
   const submit = () => {
     setTried(true);
@@ -2551,16 +2592,17 @@ function AddPackageForm({ restaurantId, mealType, label, kind, onDone }: { resta
     if (!priceOk) missing.push(`${t("menu.price")} (0 – 99999 ${currency})`);
     const minIng = minIngredientsFor(kind);
     if (splitIngredients(ingredients).length < minIng) missing.push(en ? `Ingredients (at least ${minIng})` : `المكونات (${minIng} على الأقل)`);
+    if (isActive && !imageUrl) missing.push(en ? "Package image" : "صورة الباقة");
     if (missing.length) {
       toast({ variant: "destructive", title: t("يرجى إكمال الحقول الإلزامية"), description: missing.join(" • ") });
       return;
     }
     createPackage.mutate(
-      { restaurantId, data: { mealType: mealType as MealType, title: title.trim(), titleEn: emptyToNull(titleEn), price: parsed, currencyCode: currency, shortDescription: "", ingredients: ingredients.trim(), ingredientsEn: emptyToNull(ingredientsEn), imageUrl: "", isActive: false } },
+      { restaurantId, data: { mealType: mealType as MealType, title: title.trim(), titleEn: emptyToNull(titleEn), price: parsed, currencyCode: currency, shortDescription: "", ingredients: ingredients.trim(), ingredientsEn: emptyToNull(ingredientsEn), imageUrl, isActive } },
       {
         onSuccess: () => {
           void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
-          toast({ title: en ? "Package added" : "تمت إضافة الباقة", description: en ? "Upload an image, then make it available." : "ارفع صورة ثم فعّل الباقة لتظهر للزوار." });
+          toast({ title: en ? "Package added" : "تمت إضافة الباقة", description: isActive ? undefined : en ? "The package was saved as unavailable." : "حُفظت الباقة كغير متاحة." });
           onDone();
         },
         onError: (err) => toast({ variant: "destructive", title: t("خطأ"), description: apiErrorMessage(err, en ? "Could not create package" : "تعذّر إنشاء الباقة") }),
@@ -2569,46 +2611,124 @@ function AddPackageForm({ restaurantId, mealType, label, kind, onDone }: { resta
   };
 
   return (
-    <div className="flex justify-center" data-testid={`form-add-package-${mealType}`}>
-      <Card className="w-full max-w-xl rounded-[1.5rem] border-2 border-primary/25 shadow-md animate-in fade-in slide-in-from-top-2 duration-200">
-        <CardContent className="p-5 space-y-4">
-          <p className="font-black text-base text-center">{t("packages.add")} <span className="text-muted-foreground font-bold">· {label}</span></p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label className="font-bold text-xs text-muted-foreground">{t("packages.name")} <span className="text-destructive">*</span></Label>
-              <Input required dir="rtl" lang="ar" data-testid={`input-new-package-title-${mealType}`} value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} placeholder={label}
-                className={cn("rounded-xl h-10 border-2 font-bold", tried && !title.trim() && "border-destructive/60")} />
-            </div>
-            <div className="space-y-1">
-              <Label className="font-bold text-xs text-muted-foreground" {...noTranslate}>{en ? "Name (English, optional)" : "الاسم بالإنجليزية (اختياري)"}</Label>
-              <Input data-testid={`input-new-package-title-en-${mealType}`} dir="ltr" value={titleEn} maxLength={100} onChange={(e) => setTitleEn(e.target.value)} className="rounded-xl h-10 border-2" {...noTranslate} />
-            </div>
-            <div className="space-y-1 sm:col-span-2">
-              <Label className="font-bold text-xs text-muted-foreground">{t("menu.price")} <span className="text-destructive">*</span></Label>
-              <CurrencyPriceInput required data-testid={`input-new-package-price-${mealType}`} value={price} currencyCode={currency}
-                onValueChange={(v, c) => { setPrice(v); setCurrency(c); }}
-                className={cn("rounded-xl h-10 border-2 font-bold", tried && !priceOk && "border-destructive/60")} placeholder="0" />
-            </div>
-            <div className="space-y-1">
-              <Label className="font-bold text-xs text-muted-foreground">{t("packages.ingredients")} <span className="text-destructive">*</span></Label>
-              <Textarea required dir="rtl" lang="ar" data-testid={`input-new-package-ingredients-${mealType}`} value={ingredients} maxLength={1000} onChange={(e) => setIngredients(e.target.value)} placeholder={ingredientsPlaceholder(kind, language)}
-                className={cn("rounded-xl min-h-[72px] border-2 resize-none text-sm", tried && splitIngredients(ingredients).length < minIngredientsFor(kind) && "border-destructive/60")} />
-              <p className="text-[11px] text-muted-foreground" data-testid={`hint-ingredients-${mealType}`}>{ingredientsHint(kind, language)} <span dir="ltr" className="font-bold tabular-nums">({splitIngredients(ingredients).length}/{minIngredientsFor(kind)})</span></p>
-            </div>
-            <div className="space-y-1">
-              <Label className="font-bold text-xs text-muted-foreground" {...noTranslate}>{en ? "Ingredients (English, optional)" : "المكونات بالإنجليزية (اختياري)"}</Label>
-              <Textarea data-testid={`input-new-package-ingredients-en-${mealType}`} dir="ltr" value={ingredientsEn} maxLength={1000} onChange={(e) => setIngredientsEn(e.target.value)} placeholder={ingredientsPlaceholderEn(kind)} className="rounded-xl min-h-[72px] border-2 resize-none text-sm" {...noTranslate} />
-            </div>
+    <>
+      <Dialog open={!!previewFile} onOpenChange={(open) => { if (!open) handleCancelPreview(); }}>
+        <DialogContent className="max-w-sm rounded-3xl" dir={en ? "ltr" : "rtl"}>
+          <DialogHeader>
+            <DialogTitle className={cn("font-black", en ? "text-left" : "text-right")}>{en ? "Preview package image" : "معاينة صورة الباقة"}</DialogTitle>
+            <DialogDescription>{en ? "Check the image before uploading it." : "تحقق من الصورة قبل رفعها."}</DialogDescription>
+          </DialogHeader>
+          <div className="rounded-2xl bg-muted overflow-hidden h-64 flex items-center justify-center relative">
+            {previewObjUrl && <img src={previewObjUrl} alt="" className="max-w-full max-h-full object-contain" />}
           </div>
-          <div className="flex justify-center gap-2">
-            <Button data-testid={`button-submit-package-${mealType}`} onClick={submit} disabled={createPackage.isPending} className="rounded-xl h-10 px-6 font-bold gap-1.5">
-              {createPackage.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{t("packages.add")}
+          <div className="flex gap-2">
+            <Button onClick={handleConfirmPreview} disabled={isImageUploading} className="flex-1 rounded-2xl h-11 font-bold">
+              {isImageUploading ? <><Loader2 className="h-4 w-4 animate-spin me-2" />{en ? "Uploading…" : "جاري الرفع…"}</> : en ? "Upload" : "رفع الصورة"}
             </Button>
-            <Button variant="outline" onClick={onDone} disabled={createPackage.isPending} className="rounded-xl h-10 px-6 font-bold">{en ? "Cancel" : "إلغاء"}</Button>
+            <Button variant="outline" onClick={handleCancelPreview} disabled={isImageUploading} className="flex-1 rounded-2xl h-11 font-bold">{en ? "Cancel" : "إلغاء"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden flex flex-col hover:shadow-lg transition-all duration-300 animate-in fade-in slide-in-from-top-2" data-testid={`form-add-package-${mealType}`}>
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) handleImageFile(file);
+            event.target.value = "";
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => imageInputRef.current?.click()}
+          disabled={isImageUploading}
+          className="h-36 bg-muted relative shrink-0 overflow-hidden group cursor-pointer w-full text-right"
+        >
+          {imageUrl ? (
+            <>
+              <img src={imageUrl} aria-hidden className="absolute inset-0 w-full h-full object-cover scale-110 blur-md opacity-60" />
+              <img src={imageUrl} alt={title || label} className="relative w-full h-full object-contain" />
+            </>
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-muted-foreground">
+              {isImageUploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <Upload className="h-7 w-7" />}
+              <span className="text-xs font-bold">{en ? "Upload package image" : "رفع صورة الباقة"}</span>
+              <span className="text-[10px] px-3 text-center">{en ? "Portrait 3:4 · recommended 900×1200 px" : "طولية 3:4 · يُنصح بـ 900×1200 بكسل"}</span>
+            </div>
+          )}
+          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+            {isImageUploading ? <Loader2 className="w-7 h-7 text-white animate-spin" /> : <Camera className="w-7 h-7 text-white" />}
+          </div>
+          <div className={cn("absolute top-3 right-3 text-xs font-bold px-3 py-1 rounded-full", meta.color)}>{meta.label}</div>
+          {!isActive && (
+            <div className="absolute bottom-3 left-3">
+              <Badge variant="secondary" className="font-bold text-xs opacity-80">{en ? "Unavailable" : "غير نشط"}</Badge>
+            </div>
+          )}
+        </button>
+
+        <CardContent className="p-5 flex-1 flex flex-col gap-4">
+          <div className="space-y-1.5">
+            <Label className="font-bold text-xs text-muted-foreground">{t("packages.name")} <span className="text-destructive">*</span></Label>
+            <Input required dir="rtl" lang="ar" data-testid={`input-new-package-title-${mealType}`} value={title} maxLength={100} onChange={(event) => setTitle(event.target.value.slice(0, 100))} placeholder={label}
+              className={cn("rounded-xl h-10 border-2 font-bold", tried && !title.trim() && "border-destructive/60")} />
+            <Input dir="ltr" data-testid={`input-new-package-title-en-${mealType}`} value={titleEn} maxLength={100} onChange={(event) => setTitleEn(event.target.value.slice(0, 100))} placeholder={en ? "Package name in English (optional)" : "Package name in English (optional)"} className="rounded-xl h-10 border-2 text-sm" {...noTranslate} />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="font-bold text-xs text-muted-foreground">{t("packages.ingredients")} <span className="text-destructive">*</span></Label>
+            <Textarea required dir="rtl" lang="ar" data-testid={`input-new-package-ingredients-${mealType}`} value={ingredients} maxLength={1000} onChange={(event) => setIngredients(event.target.value.slice(0, 1000))}
+              className={cn("rounded-xl resize-none text-sm border-2 min-h-[64px]", tried && splitIngredients(ingredients).length < minIngredientsFor(kind) && "border-destructive/50")} placeholder={ingredientsPlaceholder(kind, language)} />
+            <p className="text-[11px] text-muted-foreground" data-testid={`hint-ingredients-${mealType}`}>{ingredientsHint(kind, language)} <span dir="ltr" className="font-bold tabular-nums">({splitIngredients(ingredients).length}/{minIngredientsFor(kind)})</span></p>
+            <Textarea dir="ltr" data-testid={`input-new-package-ingredients-en-${mealType}`} value={ingredientsEn} maxLength={1000} onChange={(event) => setIngredientsEn(event.target.value.slice(0, 1000))}
+              className="rounded-xl resize-none text-sm border-2 min-h-[64px]" placeholder={ingredientsPlaceholderEn(kind)} {...noTranslate} />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="font-bold text-sm">{t("menu.price")} <span className="text-destructive">*</span></Label>
+            <CurrencyPriceInput required value={price} currencyCode={currency}
+              onValueChange={(amount, code) => { setPrice(amount); setCurrency(code); }}
+              data-testid={`input-new-package-price-${mealType}`}
+              className={cn("rounded-xl font-bold border-2 h-11", tried && !priceOk && "border-destructive/50")} placeholder="0" />
+            <p className="text-xs font-bold text-primary" dir="ltr" data-no-translate>{price !== "" && Number.isFinite(parsed) ? formatPrice(parsed, currency) : "—"}</p>
+          </div>
+
+          <div className="flex items-center justify-between py-1">
+            <Label htmlFor={`new-package-active-${mealType}`} className="cursor-pointer font-bold text-sm">{en ? "Package available today" : "الباقة متاح اليوم"}</Label>
+            <Switch
+              id={`new-package-active-${mealType}`}
+              checked={isActive}
+              disabled={createPackage.isPending}
+              onCheckedChange={(value) => {
+                if (value) {
+                  const missing = [];
+                  if (!title.trim()) missing.push(t("packages.name"));
+                  if (splitIngredients(ingredients).length < minIngredientsFor(kind)) missing.push(en ? `Ingredients (at least ${minIngredientsFor(kind)})` : `المكونات (${minIngredientsFor(kind)} على الأقل)`);
+                  if (!priceOk) missing.push(`${t("menu.price")} (0 – 99999 ${currency})`);
+                  if (!imageUrl) missing.push(en ? "Package image" : "صورة الباقة");
+                  if (missing.length) {
+                    toast({ variant: "destructive", title: en ? "Complete required fields" : "يرجى إكمال الحقول الإلزامية", description: missing.join(" • ") });
+                    return;
+                  }
+                }
+                setIsActive(value);
+              }}
+            />
+          </div>
+
+          <div className="mt-auto flex gap-2 border-t border-border/60 pt-3">
+            <Button data-testid={`button-submit-package-${mealType}`} onClick={submit} disabled={createPackage.isPending || isImageUploading} className="flex-1 rounded-xl h-10 font-bold gap-1.5">
+              {createPackage.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{createPackage.isPending ? en ? "Saving…" : "جارٍ الحفظ…" : t("packages.add")}
+            </Button>
+            <Button variant="outline" onClick={onDone} disabled={createPackage.isPending || isImageUploading} className="rounded-xl h-10 px-4 font-bold">{en ? "Cancel" : "إلغاء"}</Button>
           </div>
         </CardContent>
       </Card>
-    </div>
+    </>
   );
 }
 
@@ -2642,10 +2762,7 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
               )}
             </div>
 
-            {adding && <AddPackageForm restaurantId={restaurantId} mealType={mealType} label={t(meta.label)} kind={kind} onDone={() => setAddingType(null)} />}
-
-            {group.length === 0 ? (
-              !adding && (
+            {group.length === 0 && !adding ? (
                 <button onClick={() => setAddingType(mealType)}
                   className="w-full rounded-2xl border-2 border-dashed border-primary/20 py-10 flex flex-col items-center gap-3 text-muted-foreground hover:bg-primary/5 hover:border-primary/40 transition-all">
                   <div className="w-12 h-12 rounded-2xl bg-primary/8 flex items-center justify-center">
@@ -2654,9 +2771,9 @@ function PackagesTab({ restaurantId, packages, kind }: { restaurantId: number; p
                   <p className="font-bold text-sm">{language === "en" ? `No ${t(meta.label)} packages yet` : `لا توجد باقة ${meta.label} بعد`}</p>
                   <p className="text-xs opacity-60">{language === "en" ? "Click to add the first package" : "اضغط لإضافة أول باقة"}</p>
                 </button>
-              )
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {adding && <AddPackageForm restaurantId={restaurantId} mealType={mealType} label={t(meta.label)} kind={kind} onDone={() => setAddingType(null)} />}
                 {group.map((pkg) => (
                   <PackageEditor key={pkg.id} pkg={pkg} restaurantId={restaurantId} kind={kind} />
                 ))}
