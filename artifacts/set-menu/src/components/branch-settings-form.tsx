@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { LockKeyhole } from "lucide-react";
 import type { City } from "@workspace/api-client-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -80,23 +81,16 @@ function Err({ msg }: { msg?: string }) {
   return msg ? <p role="alert" className="text-xs text-red-600 font-bold">{msg}</p> : null;
 }
 
-/**
- * Shared Branch Settings fields (general, contact, documents).
- * Used by /vendor/branches/new (create) and the branch management profile tab (edit).
- */
-export function BranchSettingsFields({
-  mode, values, onChange, errors, cities, citiesLoading, onBusyChange,
+export function BranchLegalDocumentsFields({
+  values, onChange, errors, onBusyChange, index = "03",
 }: {
-  mode: "create" | "edit";
   values: BranchSettingsValues;
   onChange: (patch: Partial<BranchSettingsValues>) => void;
   errors: BranchSettingsErrors;
-  cities: City[] | undefined;
-  citiesLoading?: boolean;
   onBusyChange: (busy: boolean) => void;
-  onLogoRemoved?: (removed: boolean) => void;
+  index?: string;
 }) {
-  const { language, direction } = useLanguage();
+  const { language } = useLanguage();
   const l = (language === "en" ? "en" : "ar") as Lang;
   const [uploading, setUploading] = useState<Record<string, boolean>>({});
   const busyRef = useRef(onBusyChange);
@@ -106,11 +100,74 @@ export function BranchSettingsFields({
   const track = (k: string) => (b: boolean) => setUploading((u) => ({ ...u, [k]: b }));
   const bad = (k: BranchSettingsField) => !!errors[k] && "border-red-500";
   const star = <span className="text-destructive">*</span>;
+
+  return (
+    <FormSection
+      index={index}
+      title={pick(l, "المرفقات النظامية", "Legal documents")}
+      description={pick(
+        l,
+        "ملفات خاصة لا تظهر للعامة؛ يطّلع عليها صاحب الفرع والإدارة فقط. السجل التجاري ورخصة المحل بصيغة PDF حتى 5 ميجابايت. استبدال الملفات يعيد الفرع للمراجعة.",
+        "Private files hidden from the public and visible only to the branch owner and administration. Commercial registration and shop license must be PDFs up to 5 MB. Replacing files sends the branch back for review.",
+      )}
+      id="branch-legal-documents"
+    >
+      <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900">
+        <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+        <p>{pick(l, "هذه المستندات محمية ولا تُعرض للزوار. يسمح بالوصول إليها لصاحب الفرع النشط والإدارة فقط.", "These documents are protected and never shown to visitors. Access is limited to the active branch owner and administration.")}</p>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="space-y-1.5">
+          <Label className="font-bold text-sm">{pick(l, "الاسم في السجل التجاري", "Name on commercial registration")} {star}</Label>
+          <Input data-testid="input-cr-name" value={values.commercialRegName} onChange={(e) => onChange({ commercialRegName: e.target.value })} maxLength={200} className={cn(inputCls, bad("commercialRegName"))} {...{ "data-no-translate": "" }} />
+          <Err msg={errors.commercialRegName} />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="font-bold text-sm">{pick(l, "رقم رخصة المحل", "Shop license number")} {star}</Label>
+          <Input data-testid="input-shop-license-number" dir="ltr" value={values.shopLicenseNumber} onChange={(e) => onChange({ shopLicenseNumber: e.target.value.slice(0, 50) })} maxLength={50} className={cn(inputCls, "text-left", bad("shopLicenseNumber"))} />
+          <Err msg={errors.shopLicenseNumber} />
+        </div>
+        <div className="space-y-1.5 md:col-start-1">
+          <Label className="font-bold text-sm">{pick(l, "السجل التجاري (PDF)", "Commercial registration (PDF)")} {star}</Label>
+          <DocumentUploadButton purpose="commercial_register" testId="upload-cr-pdf" existingUrl={values.commercialRegImageUrl} onUploaded={(u) => onChange({ commercialRegImageUrl: u })} onRemove={() => onChange({ commercialRegImageUrl: "" })} onUploadingChange={track("cr")} />
+          <Err msg={errors.commercialRegImageUrl} />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="font-bold text-sm">{pick(l, "رخصة المحل (PDF)", "Shop license (PDF)")} {star}</Label>
+          <DocumentUploadButton purpose="shop_license" testId="upload-license-pdf" existingUrl={values.shopLicenseImageUrl} onUploaded={(u) => onChange({ shopLicenseImageUrl: u })} onRemove={() => onChange({ shopLicenseImageUrl: "" })} onUploadingChange={track("license")} />
+          <Err msg={errors.shopLicenseImageUrl} />
+        </div>
+      </div>
+    </FormSection>
+  );
+}
+
+/**
+ * Shared Branch Settings fields (general, contact, documents).
+ * Used by /vendor/branches/new (create) and the branch management profile tab (edit).
+ */
+export function BranchSettingsFields({
+  mode, values, onChange, errors, cities, citiesLoading, onBusyChange, includeLegalDocuments = true,
+}: {
+  mode: "create" | "edit";
+  values: BranchSettingsValues;
+  onChange: (patch: Partial<BranchSettingsValues>) => void;
+  errors: BranchSettingsErrors;
+  cities: City[] | undefined;
+  citiesLoading?: boolean;
+  onBusyChange: (busy: boolean) => void;
+  includeLegalDocuments?: boolean;
+  onLogoRemoved?: (removed: boolean) => void;
+}) {
+  const { language, direction } = useLanguage();
+  const l = (language === "en" ? "en" : "ar") as Lang;
+  const bad = (k: BranchSettingsField) => !!errors[k] && "border-red-500";
+  const star = <span className="text-destructive">*</span>;
   const selectedCity = cities?.find((c) => c.id === values.cityId);
 
   return (
     <>
-      <FormSection index="01" title={pick(l, "المعلومات العامة", "General information")} description={pick(l, "الاسم والوصف ونوع المطبخ كما يراها الزوار، بالعربية والإنجليزية", "Name, summary and cuisine exactly as visitors see them, in Arabic and English")}>
+      <FormSection index={mode === "edit" ? "02" : "01"} title={pick(l, "المعلومات العامة", "General information")} description={pick(l, "الاسم والوصف ونوع المطبخ كما يراها الزوار، بالعربية والإنجليزية", "Name, summary and cuisine exactly as visitors see them, in Arabic and English")}>
         <BilingualRow
           label={pick(l, "اسم الفرع", "Branch name")} required testId="row-name"
           hint={mode === "edit" ? <span className="text-amber-600">{pick(l, "تغيير الاسم قد يستلزم إعادة مراجعة الإدارة.", "Changing the name may require admin re-review.")}</span> : undefined}
@@ -146,7 +203,7 @@ export function BranchSettingsFields({
         )}
       </FormSection>
 
-      <FormSection index="02" title={pick(l, "التواصل والموقع", "Contact and location")}>
+      <FormSection index={mode === "edit" ? "03" : "02"} title={pick(l, "التواصل والموقع", "Contact and location")}>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label className="font-bold text-sm">{pick(l, "المدينة", "City")} {star}</Label>
@@ -203,32 +260,15 @@ export function BranchSettingsFields({
         </div>
       </FormSection>
 
-      <FormSection index="03" title={pick(l, "المرفقات النظامية", "Legal documents")} description={pick(l, "السجل التجاري ورخصة المحل إلزاميان بصيغة PDF (حتى 5 ميجابايت). تحديثهما يُعيد الفرع للمراجعة.", "Commercial registration and shop license are required as PDF (up to 5 MB). Updating them sends the branch back for review.")}>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {(
-            <div className="space-y-1.5">
-              <Label className="font-bold text-sm">{pick(l, "الاسم في السجل التجاري", "Name on commercial registration")} {star}</Label>
-              <Input data-testid="input-cr-name" value={values.commercialRegName} onChange={(e) => onChange({ commercialRegName: e.target.value })} maxLength={200} className={cn(inputCls, bad("commercialRegName"))} {...{ "data-no-translate": "" }} />
-              <Err msg={errors.commercialRegName} />
-            </div>
-          )}
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm">{pick(l, "رقم رخصة المحل", "Shop license number")} {star}</Label>
-            <Input data-testid="input-shop-license-number" dir="ltr" value={values.shopLicenseNumber} onChange={(e) => onChange({ shopLicenseNumber: e.target.value.slice(0, 50) })} maxLength={50} className={cn(inputCls, "text-left", bad("shopLicenseNumber"))} />
-            <Err msg={errors.shopLicenseNumber} />
-          </div>
-          <div className="space-y-1.5 md:col-start-1">
-            <Label className="font-bold text-sm">{pick(l, "السجل التجاري (PDF)", "Commercial registration (PDF)")} {star}</Label>
-            <DocumentUploadButton purpose="commercial_register" testId="upload-cr-pdf" existingUrl={values.commercialRegImageUrl} onUploaded={(u) => onChange({ commercialRegImageUrl: u })} onRemove={() => onChange({ commercialRegImageUrl: "" })} onUploadingChange={track("cr")} />
-            <Err msg={errors.commercialRegImageUrl} />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="font-bold text-sm">{pick(l, "رخصة المحل (PDF)", "Shop license (PDF)")} {star}</Label>
-            <DocumentUploadButton purpose="shop_license" testId="upload-license-pdf" existingUrl={values.shopLicenseImageUrl} onUploaded={(u) => onChange({ shopLicenseImageUrl: u })} onRemove={() => onChange({ shopLicenseImageUrl: "" })} onUploadingChange={track("license")} />
-            <Err msg={errors.shopLicenseImageUrl} />
-          </div>
-        </div>
-      </FormSection>
+      {includeLegalDocuments && (
+        <BranchLegalDocumentsFields
+          values={values}
+          onChange={onChange}
+          errors={errors}
+          onBusyChange={onBusyChange}
+          index={mode === "edit" ? "01" : "03"}
+        />
+      )}
     </>
   );
 }

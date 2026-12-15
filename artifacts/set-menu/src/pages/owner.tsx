@@ -90,7 +90,6 @@ import { ImageUploadButton } from "@/components/image-upload";
 import { processImageForUpload } from "@/lib/image-process";
 import { cn } from "@/lib/utils";
 import { DocumentUploadButton } from "@/components/document-upload";
-import { RegulatoryDocPreview } from "@/components/regulatory-doc-preview";
 import { BilingualRow, CuisineEnPicker, CuisinePicker, FormSection, MAPS_RE, PHONE_RE, inputCls } from "@/components/branch-fields";
 import { apiErrorMessage, branchName, emptyToNull, localized, noTranslate, type LocalizableBranch } from "@/lib/branch-locale";
 import { vendorBillingDate, vendorDate, subscriptionDaysLeft, remainingDaysLabel } from "@/lib/vendor-format";
@@ -98,7 +97,7 @@ import { syncSubscriptionCache, type SubscriptionSnapshot } from "@/lib/subscrip
 import { useLanguage } from "@/lib/i18n";
 import { pick } from "@/lib/billing-format";
 import { InvoicesCenter, DaysInput } from "@/components/vendor-billing";
-import { BranchSettingsFields, EMPTY_BRANCH_SETTINGS, VenuePhotoHint, validateBranchSettings, type BranchSettingsErrors, type BranchSettingsValues } from "@/components/branch-settings-form";
+import { BranchLegalDocumentsFields, BranchSettingsFields, EMPTY_BRANCH_SETTINGS, VenuePhotoHint, validateBranchSettings, type BranchSettingsErrors, type BranchSettingsValues } from "@/components/branch-settings-form";
 import { IsoDateInput } from "@/components/iso-date-input";
 import { ingredientsHint, ingredientsPlaceholder, ingredientsPlaceholderEn, minIngredientsFor, splitIngredients } from "@/lib/ingredients";
 import { FIRST_SUBSCRIPTION_INVOICE_PAGE, normalizeDigits, parseDays } from "@/lib/billing-format";
@@ -2267,21 +2266,16 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                 <LockedField label="نوع المنشأة" value={kindLabel[restaurant.kind] ?? restaurant.kind} />
                 <LockedField label="المدينة" value={language === "en" ? restaurant.cityEn || restaurant.cityNameEn || restaurant.cityNameAr : restaurant.cityNameAr} />
               </div>
-              {/* Commercial reg image — read-only, viewable by owner */}
-              <div className="rounded-xl border border-amber-200 bg-white/60 p-3 space-y-2">
-                <div className="flex items-center gap-2">
-                  <Lock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                  <span className="text-xs font-bold text-amber-700">{t("ملف السجل التجاري (PDF)")}</span>
-                  <span className="text-[10px] text-amber-500 mr-auto">لا يُعدَّل إلا بطلب رسمي</span>
-                </div>
-                {(ownerBranchDetail?.commercialRegImageUrl || restaurant.commercialRegImageUrl) ? (
-                  <RegulatoryDocPreview url={(ownerBranchDetail?.commercialRegImageUrl || restaurant.commercialRegImageUrl)!} label="السجل التجاري" testId="link-cr-document" />
-                ) : (
-                  <p className="text-sm text-amber-900/50 italic">{t("لم يتم رفع ملف السجل التجاري بعد")}</p>
-                )}
-              </div>
             </CardContent>
           </Card>
+
+          <BranchLegalDocumentsFields
+            values={profileForm}
+            onChange={patchProfile}
+            errors={profileErrors}
+            onBusyChange={setRegDocsUploading}
+            index="01"
+          />
 
           <div className="space-y-6" data-testid="section-branch-data">
             <Card id="branch-visual-identity" className="rounded-[1.5rem] border-border/60 shadow-sm scroll-mt-24">
@@ -2311,7 +2305,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
               </CardContent>
             </Card>
             <BranchSettingsFields mode="edit" values={profileForm} onChange={patchProfile} errors={profileErrors} cities={cities}
-              onBusyChange={setRegDocsUploading} onLogoRemoved={(r) => { logoRemovedRef.current = r; }} />
+              onBusyChange={setRegDocsUploading} includeLegalDocuments={false} onLogoRemoved={(r) => { logoRemovedRef.current = r; }} />
 
             <div className="sticky bottom-4 z-20 rounded-2xl border bg-background/95 backdrop-blur shadow-lg p-3 pe-24 flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground hidden sm:block">احفظ الأقسام أعلاه معاً. صور المكان تُحفظ من قسمها مباشرة.</p>
