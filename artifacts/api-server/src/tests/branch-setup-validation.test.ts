@@ -8,6 +8,7 @@ const complete = {
   googleMapsUrl: "https://maps.google.com", commercialRegName: "شركة",
   commercialRegNumber: "1234567890", logoUrl: "/api/storage/objects/uploads/1.png",
   commercialRegImageUrl: "/api/storage/objects/uploads/1.pdf",
+  shopLicenseNumber: "LIC-2026-1234",
   shopLicenseImageUrl: "/api/storage/objects/uploads/2.pdf",
   agreementFileUrl: "/api/storage/objects/uploads/3.pdf", imageUrls: ["/api/storage/objects/uploads/4.png"],
 };

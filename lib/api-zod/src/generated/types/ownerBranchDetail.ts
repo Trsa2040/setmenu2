@@ -72,6 +72,8 @@ export interface OwnerBranchDetail {
   /** @nullable */
   commercialRegName?: string | null;
   /** @nullable */
+  shopLicenseNumber?: string | null;
+  /** @nullable */
   shopLicenseImageUrl?: string | null;
   requiresReApproval?: boolean;
   updatedAt?: string;

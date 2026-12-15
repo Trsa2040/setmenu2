@@ -914,6 +914,7 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
         googleMapsUrl: branchGoogleMapsUrl,
         commercialRegName: branchRegName || null,
         commercialRegNumber: branchCR || null,
+        shopLicenseNumber: body.data.shopLicenseNumber.trim(),
         commercialRegImageUrl: body.data.commercialRegImageUrl ?? null,
         shopLicenseImageUrl: body.data.shopLicenseImageUrl ?? null,
         agreementFileUrl: body.data.agreementFileUrl?.trim() || null,
@@ -1047,6 +1048,7 @@ router.get("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Prom
       commercialRegImageUrl: restaurantsTable.commercialRegImageUrl,
       commercialRegNumber: restaurantsTable.commercialRegNumber,
       commercialRegName: restaurantsTable.commercialRegName,
+        shopLicenseNumber: restaurantsTable.shopLicenseNumber,
       shopLicenseImageUrl: restaurantsTable.shopLicenseImageUrl,
       agreementFileUrl: restaurantsTable.agreementFileUrl,
       ownerAccountId: restaurantsTable.ownerAccountId,
@@ -1124,6 +1126,7 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
       logoUrl: restaurantsTable.logoUrl,
       commercialRegNumber: restaurantsTable.commercialRegNumber,
       commercialRegName: restaurantsTable.commercialRegName,
+        shopLicenseNumber: restaurantsTable.shopLicenseNumber,
       email: restaurantsTable.email,
       commercialRegImageUrl: restaurantsTable.commercialRegImageUrl,
       shopLicenseImageUrl: restaurantsTable.shopLicenseImageUrl,
@@ -1136,7 +1139,7 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
   if (!branch) { res.status(404).json({ error: "الفرع غير موجود" }); return; }
   if (branch.ownerAccountId !== req.session.ownerAccountId) { res.status(403).json({ error: "لا تملك صلاحية تعديل هذا الفرع" }); return; }
 
-  const { name, kind, summary, phone, email: branchEmail, googleMapsUrl, latitude, longitude, cuisineType, logoUrl, cityId, commercialRegImageUrl, shopLicenseImageUrl, commercialRegNumber: newCRNumber } = req.body as Record<string, unknown>;
+  const { name, kind, summary, phone, email: branchEmail, googleMapsUrl, latitude, longitude, cuisineType, logoUrl, cityId, commercialRegImageUrl, shopLicenseImageUrl, commercialRegNumber: newCRNumber, shopLicenseNumber: newShopLicenseNumber } = req.body as Record<string, unknown>;
   const emptyFields = REQUIRED_BRANCH_TEXT_FIELDS.filter((field) =>
     field in req.body && (typeof req.body[field] !== "string" || !req.body[field].trim()));
   if (emptyFields.length) {
@@ -1304,6 +1307,16 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
         .limit(1);
       if (dupCR) { res.status(409).json({ error: "رقم السجل التجاري مسجّل مسبقاً لفرع آخر" }); return; }
       updates.commercialRegNumber = crTrim;
+      requiresReApproval = true;
+    }
+  }
+  if (typeof newShopLicenseNumber === "string") {
+    const licenseNumber = newShopLicenseNumber.trim();
+    if (!licenseNumber || licenseNumber.length > 50) {
+      res.status(400).json({ error: "رقم رخصة المحل مطلوب ولا يتجاوز 50 حرفاً / Shop license number is required and must be 50 characters or fewer" }); return;
+    }
+    if (licenseNumber !== (branch.shopLicenseNumber ?? "")) {
+      updates.shopLicenseNumber = licenseNumber;
       requiresReApproval = true;
     }
   }

@@ -49,7 +49,9 @@ export interface CreateBranchRequest {
   phone: string;
   googleMapsUrl: string;
   commercialRegName: string;
-  commercialRegNumber: string;
+  commercialRegNumber?: string;
+  /** @maxLength 50 */
+  shopLicenseNumber: string;
   commercialRegImageUrl: string;
   shopLicenseImageUrl: string;
   /**

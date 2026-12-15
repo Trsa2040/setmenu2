@@ -870,6 +870,8 @@ export interface OwnerBranchDetail {
   /** @nullable */
   commercialRegName?: string | null;
   /** @nullable */
+  shopLicenseNumber?: string | null;
+  /** @nullable */
   shopLicenseImageUrl?: string | null;
   requiresReApproval?: boolean;
   updatedAt?: string;
@@ -941,6 +943,8 @@ export interface UpdateOwnerBranchProfileRequest {
    * @nullable
    */
   shopLicenseImageUrl?: string | null;
+  /** @maxLength 50 */
+  shopLicenseNumber?: string;
   /** 10-digit Saudi commercial registration number */
   commercialRegNumber?: string;
 }
@@ -1323,7 +1327,9 @@ export interface CreateBranchRequest {
   phone: string;
   googleMapsUrl: string;
   commercialRegName: string;
-  commercialRegNumber: string;
+  commercialRegNumber?: string;
+  /** @maxLength 50 */
+  shopLicenseNumber: string;
   commercialRegImageUrl: string;
   shopLicenseImageUrl: string;
   /**

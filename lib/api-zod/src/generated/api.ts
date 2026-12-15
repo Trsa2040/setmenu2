@@ -2969,6 +2969,8 @@ export const createOwnerBranchBodyCuisineTypeMax = 100;
 
 export const createOwnerBranchBodyNameMax = 100;
 
+export const createOwnerBranchBodyShopLicenseNumberMax = 50;
+
 export const createOwnerBranchBodyEmailMax = 254;
 
 export const CreateOwnerBranchBody = zod.object({
@@ -2997,7 +2999,10 @@ export const CreateOwnerBranchBody = zod.object({
   phone: zod.string(),
   googleMapsUrl: zod.string(),
   commercialRegName: zod.string(),
-  commercialRegNumber: zod.string(),
+  commercialRegNumber: zod.string().optional(),
+  shopLicenseNumber: zod
+    .string()
+    .max(createOwnerBranchBodyShopLicenseNumberMax),
   commercialRegImageUrl: zod.string(),
   shopLicenseImageUrl: zod.string(),
   email: zod.email().max(createOwnerBranchBodyEmailMax).nullable(),
@@ -3167,6 +3172,7 @@ export const GetOwnerBranchResponse = zod.object({
   commercialRegImageUrl: zod.string().nullish(),
   commercialRegNumber: zod.string().nullish(),
   commercialRegName: zod.string().nullish(),
+  shopLicenseNumber: zod.string().nullish(),
   shopLicenseImageUrl: zod.string().nullish(),
   requiresReApproval: zod
     .boolean()
@@ -3255,6 +3261,8 @@ export const updateOwnerBranchProfileBodyCommercialRegImageUrlMax = 1000;
 
 export const updateOwnerBranchProfileBodyShopLicenseImageUrlMax = 1000;
 
+export const updateOwnerBranchProfileBodyShopLicenseNumberMax = 50;
+
 export const UpdateOwnerBranchProfileBody = zod.object({
   agreementFileUrl: zod
     .string()
@@ -3301,6 +3309,10 @@ export const UpdateOwnerBranchProfileBody = zod.object({
     .string()
     .max(updateOwnerBranchProfileBodyShopLicenseImageUrlMax)
     .nullish(),
+  shopLicenseNumber: zod
+    .string()
+    .max(updateOwnerBranchProfileBodyShopLicenseNumberMax)
+    .optional(),
   commercialRegNumber: zod
     .string()
     .optional()

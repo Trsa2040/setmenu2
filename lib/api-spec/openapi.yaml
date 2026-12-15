@@ -4433,6 +4433,9 @@ components:
         commercialRegName:
           type: string
           nullable: true
+        shopLicenseNumber:
+          type: string
+          nullable: true
         shopLicenseImageUrl:
           type: string
           nullable: true
@@ -4531,6 +4534,9 @@ components:
           type: string
           maxLength: 1000
           nullable: true
+        shopLicenseNumber:
+          type: string
+          maxLength: 50
         commercialRegNumber:
           type: string
           description: 10-digit Saudi commercial registration number
@@ -4878,6 +4884,9 @@ components:
           type: string
         commercialRegNumber:
           type: string
+        shopLicenseNumber:
+          type: string
+          maxLength: 50
         commercialRegImageUrl:
           type: string
         shopLicenseImageUrl:
@@ -4887,7 +4896,7 @@ components:
           format: email
           maxLength: 254
           nullable: true
-      required: [name, nameEn, summary, summaryEn, cuisineType, cuisineTypeEn, cityId, cityEn, kind, phone, email, googleMapsUrl, commercialRegName, commercialRegNumber, commercialRegImageUrl, shopLicenseImageUrl]
+      required: [name, nameEn, summary, summaryEn, cuisineType, cuisineTypeEn, cityId, cityEn, kind, phone, email, googleMapsUrl, commercialRegName, shopLicenseNumber, commercialRegImageUrl, shopLicenseImageUrl]
     UploadUrlRequest:
       type: object
       required: [name, size, contentType]

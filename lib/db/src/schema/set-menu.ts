@@ -88,6 +88,7 @@ export const restaurantsTable = pgTable("set_menu_restaurants", {
   commercialRegImageUrl: text("commercial_reg_image_url"),
   commercialRegName: text("commercial_reg_name"),
   commercialRegNumber: text("commercial_reg_number").unique(),
+  shopLicenseNumber: text("shop_license_number"),
   shopLicenseImageUrl: text("shop_license_image_url"),
   agreementFileUrl: text("agreement_file_url"),
   rejectionReason: text("rejection_reason"),

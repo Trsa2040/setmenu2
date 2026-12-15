@@ -690,7 +690,7 @@ router.get("/restaurants/:restaurantId", async (req, res): Promise<void> => {
           return ownerView;
         })()
       : (() => {
-          const { rejectionReason: _rj, agreementFileUrl: _af, commercialRegImageUrl: _ci, shopLicenseImageUrl: _sl, commercialRegNumber: _cn, commercialRegName: _cm, subscriptionEndsAt: _sea, subscriptionStatus: _ss, adminNotes: _an, approvalStatus: _as, analytics: _analytics, ...pub } = detail as typeof detail & { rejectionReason?: unknown; shopLicenseImageUrl?: unknown; commercialRegNumber?: unknown; commercialRegName?: unknown; subscriptionEndsAt?: unknown; subscriptionStatus?: unknown; adminNotes?: unknown; approvalStatus?: unknown; analytics?: unknown };
+          const { rejectionReason: _rj, agreementFileUrl: _af, commercialRegImageUrl: _ci, shopLicenseImageUrl: _sl, commercialRegNumber: _cn, commercialRegName: _cm, subscriptionEndsAt: _sea, subscriptionStatus: _ss, adminNotes: _an, approvalStatus: _as, analytics: _analytics, ...pub } = detail as typeof detail & { rejectionReason?: unknown; shopLicenseImageUrl?: unknown; commercialRegImageUrl?: unknown; commercialRegNumber?: unknown; commercialRegName?: unknown; subscriptionEndsAt?: unknown; subscriptionStatus?: unknown; adminNotes?: unknown; approvalStatus?: unknown; analytics?: unknown };
           return pub;
         })();
 

@@ -19,7 +19,7 @@ export type BranchSettingsValues = {
   cityId: number; cityEn: string;
   phone: string; email: string; googleMapsUrl: string;
   latitude: string; longitude: string;
-  commercialRegName: string; commercialRegNumber: string;
+  commercialRegName: string; shopLicenseNumber: string;
   logoUrl: string;
   commercialRegImageUrl: string;
   shopLicenseImageUrl: string;
@@ -32,7 +32,7 @@ export type BranchSettingsErrors = Partial<Record<BranchSettingsField, string>>;
 export const EMPTY_BRANCH_SETTINGS: BranchSettingsValues = {
   name: "", nameEn: "", summary: "", summaryEn: "", cuisineType: "", cuisineTypeEn: "",
   kind: "restaurant", cityId: 0, cityEn: "", phone: "", email: "", googleMapsUrl: "",
-  latitude: "", longitude: "", commercialRegName: "", commercialRegNumber: "",
+  latitude: "", longitude: "", commercialRegName: "", shopLicenseNumber: "",
   logoUrl: "", commercialRegImageUrl: "", shopLicenseImageUrl: "", agreementFileUrl: "",
 };
 
@@ -69,8 +69,8 @@ export function validateBranchSettings(
   req("googleMapsUrl", !!v.googleMapsUrl.trim(), "رابط خرائط جوجل مطلوب", "Google Maps link is required");
   req("googleMapsUrl", !v.googleMapsUrl.trim() || MAPS_RE.test(v.googleMapsUrl.trim()), "رابط الخريطة يجب أن يكون من Google Maps", "The map link must be a Google Maps URL");
   req("commercialRegName", !!v.commercialRegName.trim(), "الاسم في السجل التجاري مطلوب", "Commercial registration name is required");
-  req("commercialRegNumber", !!v.commercialRegNumber.trim(), "رقم السجل التجاري مطلوب", "Commercial registration number is required");
-  req("commercialRegNumber", !v.commercialRegNumber.trim() || /^\d{10}$/.test(v.commercialRegNumber.trim()), "رقم السجل التجاري يجب أن يتكون من 10 أرقام", "Commercial registration number must be 10 digits");
+  req("shopLicenseNumber", !!v.shopLicenseNumber.trim(), "رقم رخصة المحل مطلوب", "Shop license number is required");
+  req("shopLicenseNumber", v.shopLicenseNumber.trim().length <= 50, "رقم رخصة المحل يجب ألا يتجاوز 50 حرفاً", "Shop license number must be 50 characters or fewer");
   req("commercialRegImageUrl", !!v.commercialRegImageUrl, "ملف السجل التجاري PDF مطلوب", "Commercial registration PDF is required");
   req("shopLicenseImageUrl", !!v.shopLicenseImageUrl, "رخصة المحل PDF مطلوبة", "Shop license PDF is required");
   return e;
@@ -213,9 +213,9 @@ export function BranchSettingsFields({
             </div>
           )}
           <div className="space-y-1.5">
-            <Label className="font-bold text-sm">{pick(l, "رقم السجل التجاري", "Commercial registration number")} {star}</Label>
-            <Input data-testid="input-cr-number" dir="ltr" inputMode="numeric" value={values.commercialRegNumber} onChange={(e) => onChange({ commercialRegNumber: e.target.value.replace(/\D/g, "") })} maxLength={10} placeholder={pick(l, "10 أرقام", "10 digits")} className={cn(inputCls, "text-left", bad("commercialRegNumber"))} />
-            <Err msg={errors.commercialRegNumber} />
+            <Label className="font-bold text-sm">{pick(l, "رقم رخصة المحل", "Shop license number")} {star}</Label>
+            <Input data-testid="input-shop-license-number" dir="ltr" value={values.shopLicenseNumber} onChange={(e) => onChange({ shopLicenseNumber: e.target.value.slice(0, 50) })} maxLength={50} className={cn(inputCls, "text-left", bad("shopLicenseNumber"))} />
+            <Err msg={errors.shopLicenseNumber} />
           </div>
           <div className="space-y-1.5 md:col-start-1">
             <Label className="font-bold text-sm">{pick(l, "السجل التجاري (PDF)", "Commercial registration (PDF)")} {star}</Label>

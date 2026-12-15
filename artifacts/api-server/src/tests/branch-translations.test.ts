@@ -49,7 +49,7 @@ async function request(path: string, method = "GET", data?: unknown, cookie = ow
       nameEn: "English branch", summary: "وصف", summaryEn: "Description",
       cuisineType: "عربي", cuisineTypeEn: "Arabic", cityEn: "Riyadh", kind: "restaurant",
       email: `branch-${randomUUID()}@test.invalid`, googleMapsUrl: "https://maps.google.com/?q=Riyadh",
-      commercialRegName: "Test company", commercialRegNumber: String(randomInt(1_000_000_000, 9_999_999_999)),
+      commercialRegName: "Test company", shopLicenseNumber: "LIC-2026-1234",
       logoUrl: "https://example.com/logo.jpg", imageUrls: ["https://example.com/venue.jpg"],
       commercialRegImageUrl: pdfPaths[0], shopLicenseImageUrl: pdfPaths[1], agreementFileUrl: pdfPaths[2],
       ...data as object,
@@ -206,6 +206,7 @@ describe("Bilingual branch persistence", () => {
     expect(branchDetail).toMatchObject({
       nameEn: "English branch", summaryEn: "English description", cuisineTypeEn: "Arabic cuisine",
       summary: "وصف عربي", approvalStatus: "draft", cityEn: "Branch city", cityNameEn: "Branch city",
+      shopLicenseNumber: "LIC-2026-1234",
     });
     const list = await request("/owner/branches");
     expect(await list.json()).toEqual(expect.arrayContaining([
@@ -220,8 +221,10 @@ describe("Bilingual branch persistence", () => {
     expect((await request(`/owner/branches/${branchId}`, "PATCH", { logoUrl: "" })).status).toBe(200);
     expect((await request(`/owner/branches/${branchId}`, "PATCH", { summaryEn: "Updated English" })).status).toBe(200);
     expect((await request(`/owner/branches/${branchId}`, "PATCH", { summary: "تحديث عربي" })).status).toBe(200);
+    expect((await request(`/owner/branches/${branchId}`, "PATCH", { shopLicenseNumber: "LIC-2026-UPDATED" })).status).toBe(200);
     expect(await (await request(`/owner/branches/${branchId}`)).json()).toMatchObject({
       summary: "تحديث عربي", summaryEn: "Updated English", nameEn: "English branch",
+      shopLicenseNumber: "LIC-2026-UPDATED",
     });
   });
 
@@ -260,6 +263,7 @@ describe("Bilingual branch persistence", () => {
     const response = await request(`/restaurants/${branchId}`, "GET", undefined, "");
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("public, no-cache");
+    expect(await response.clone().json()).not.toHaveProperty("shopLicenseNumber");
     publicEtag = response.headers.get("ETag")!;
     const publicDetail = await response.json();
     expect(publicDetail).toMatchObject({ nameEn: "New English identity", summaryEn: "Updated English", email: `venue-${suffix}@test.invalid`, cityEn: "Branch city", cityNameEn: "Branch city" });

@@ -70,6 +70,8 @@ export interface UpdateOwnerBranchProfileRequest {
    * @nullable
    */
   shopLicenseImageUrl?: string | null;
+  /** @maxLength 50 */
+  shopLicenseNumber?: string;
   /** 10-digit Saudi commercial registration number */
   commercialRegNumber?: string;
 }

@@ -1567,19 +1567,25 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
         latitude: restaurant.latitude || "",
         longitude: restaurant.longitude || "",
         commercialRegName: restaurant.commercialRegName || "",
-        commercialRegNumber: restaurant.commercialRegNumber || "",
+        shopLicenseNumber: ownerBranchDetail?.id === restaurant.id ? ownerBranchDetail.shopLicenseNumber || "" : "",
         logoUrl: restaurant.logoUrl || "",
         commercialRegImageUrl: restaurant.commercialRegImageUrl || "",
         shopLicenseImageUrl: restaurant.shopLicenseImageUrl || "",
         agreementFileUrl: restaurant.agreementFileUrl || "",
       });
       isInit.current = true;
-    } else if (restaurant && restaurant.id === restaurantId && isInit.current && restaurant.logoUrl) {
-      // Never let a later refetch leave the form without a logo the server still has,
-      // unless the owner explicitly removed it in this session.
-      setProfileForm((f) => (f.logoUrl || logoRemovedRef.current ? f : { ...f, logoUrl: restaurant.logoUrl || "" }));
+    } else if (restaurant && restaurant.id === restaurantId && isInit.current) {
+      // Preserve server-owned values when the owner-detail query resolves after the public branch query.
+      setProfileForm((f) => {
+        const patch: Partial<BranchSettingsValues> = {};
+        if (!f.logoUrl && !logoRemovedRef.current && restaurant.logoUrl) patch.logoUrl = restaurant.logoUrl;
+        if (!f.shopLicenseNumber && ownerBranchDetail?.id === restaurantId && ownerBranchDetail.shopLicenseNumber) {
+          patch.shopLicenseNumber = ownerBranchDetail.shopLicenseNumber;
+        }
+        return Object.keys(patch).length ? { ...f, ...patch } : f;
+      });
     }
-  }, [restaurant, restaurantId]);
+  }, [restaurant, restaurantId, ownerBranchDetail]);
 
   const handleLogout = async () => {
     await logout();
@@ -1656,7 +1662,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
         latitude: v.latitude.trim() || undefined,
         longitude: v.longitude.trim() || undefined,
         commercialRegName: v.commercialRegName.trim(),
-        commercialRegNumber: v.commercialRegNumber.trim(),
+        shopLicenseNumber: v.shopLicenseNumber.trim(),
         ...(v.logoUrl.trim() ? { logoUrl: v.logoUrl.trim() } : logoRemovedRef.current ? { logoUrl: "" } : {}),
         commercialRegImageUrl: v.commercialRegImageUrl,
         shopLicenseImageUrl: v.shopLicenseImageUrl,
