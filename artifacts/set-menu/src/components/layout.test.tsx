@@ -15,7 +15,7 @@ vi.mock("@/lib/i18n", () => ({
 vi.mock("@/lib/currency", () => ({
   CurrencySwitcher: ({ compact, className }: { compact?: boolean; className?: string }) => <button data-testid="currency-switcher" data-compact={String(!!compact)} className={className}>SAR</button>,
 }));
-import { VisitorLayout } from "./layout";
+import { VisitorLayout, DashboardLayout } from "./layout";
 
 it("shares the existing orange brand palette on every visitor route without a venue override", () => {
   for (const location of ["/", "/cafes", "/restaurant/357", "/favorites", "/contact"]) {
@@ -53,5 +53,24 @@ describe.each(["ar", "en"])("visitor preference placement in %s", (language) => 
     if (location === "/contact") {
       expect(html).not.toContain('data-testid="link-visitor-map"');
     }
+  });
+});
+
+describe.each(["ar", "en"])("brand logo stays pinned on the right in %s", (language) => {
+  it.each(["/", "/cafes", "/favorites", "/contact", "/map"])("keeps VisitorLayout header RTL on %s", (location) => {
+    state.location = location;
+    state.language = language;
+    const html = renderToStaticMarkup(<VisitorLayout>Visitor</VisitorLayout>);
+    expect(html).toContain('style="direction:rtl"');
+    expect(html).toContain('data-testid="brand-logo"');
+  });
+
+  it.each(["/vendor", "/vendor/login", "/vendor/register", "/admin"])("keeps DashboardLayout header RTL on %s", (location) => {
+    state.location = location;
+    state.language = language;
+    const html = renderToStaticMarkup(<DashboardLayout>Dashboard</DashboardLayout>);
+    expect(html).toContain('style="direction:rtl"');
+    expect(html).toContain('data-testid="brand-logo"');
+    expect(html).toContain('alt="سيت منيو - Set Menu"');
   });
 });

@@ -189,12 +189,15 @@ export function DashboardLayout({ children }: LayoutProps) {
   return (
     <div className="min-h-[100dvh] flex flex-col bg-[#f5f5f7] text-foreground font-sans" dir={direction}>
 
-      {/* Top bar */}
+      {/* Top bar — keep brand logo pinned on the right in both Arabic and English */}
       <header className="sticky top-0 z-50 w-full bg-white border-b border-[#3B2414]/10 shadow-sm">
-        <div className="flex min-h-16 py-2 items-center justify-between px-4 sm:px-6 md:px-10">
+        <div
+          style={{ direction: "rtl" }}
+          className="flex min-h-16 py-2 items-center justify-between px-4 sm:px-6 md:px-10"
+        >
 
           {/* Brand */}
-          <Link href={isAdmin ? "/admin" : "/vendor"} className="flex items-center gap-2.5 group">
+          <Link href={isAdmin ? "/admin" : "/vendor"} className="flex items-center gap-2.5 group shrink-0">
             <Logo
               variant="header"
               subtitle={isAdmin ? t("لوحة الإدارة الكبرى") : t("لوحة تحكم المنشأة")}
@@ -202,7 +205,7 @@ export function DashboardLayout({ children }: LayoutProps) {
           </Link>
 
           {/* Actions */}
-          <div className="flex items-center gap-3">
+          <div style={{ direction }} className="flex items-center gap-3">
             <LanguageToggle />
             {isAdmin && (
               <Link
