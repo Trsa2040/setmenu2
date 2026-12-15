@@ -2742,11 +2742,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         <div className="mx-auto w-full max-w-[1400px] space-y-8" data-testid="panel-overview">
           {canSeeCoreKpis && (
             <div className="grid grid-cols-1 min-[402px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-              <AdminKpiCard testId="kpi-open-complaints" label="الشكاوى" value={fmtN(overview.openVisitorReportsCount ?? 0)} hint="شكاوى وبلاغات مفتوحة" icon={AlertTriangle} tone="bg-red-100 text-red-600" onOpen={canUseKpiAction("reports") ? () => openKpiAction("reports") : undefined} />
-              <AdminKpiCard testId="kpi-active-subscriptions" label="الاشتراكات النشطة" value={fmtN(overview.activeSubscriptions)} icon={ShieldCheck} tone="bg-emerald-100 text-emerald-700" onOpen={canUseKpiAction("active-subscriptions") ? () => openKpiAction("active-subscriptions") : undefined} />
-              <AdminKpiCard testId="kpi-pending-joining" label="طلبات انضمام جديدة" value={overviewIsError ? "—" : fmtN(pendingOwnerApprovals ?? 0)} hint="حسابات ملاك بانتظار الموافقة" icon={Bell} tone="bg-amber-100 text-amber-700" onOpen={canAccessStaff ? openPendingOwners : undefined} />
-              <AdminKpiCard testId="kpi-active-ads" label="الإعلانات النشطة" value={fmtN(overview.totalActiveAds)} icon={Megaphone} tone="bg-rose-100 text-rose-600" onOpen={canUseKpiAction("ads-active") ? () => openKpiAction("ads-active") : undefined} />
-              <AdminKpiCard testId="kpi-total-visits" label="إجمالي الزيارات" value={fmtN(totalVisits)} icon={Eye} tone="bg-violet-100 text-violet-600" onOpen={canUseKpiAction("interactions") ? () => openKpiAction("interactions") : undefined} />
+              <AdminKpiCard testId="kpi-open-complaints" label="الشكاوى" value={fmtN(overview.openVisitorReportsCount ?? 0)} icon={AlertTriangle} tone="bg-red-100 text-red-600" valueTone="text-red-600" onOpen={canUseKpiAction("reports") ? () => openKpiAction("reports") : undefined} />
+              <AdminKpiCard testId="kpi-active-subscriptions" label="الاشتراكات النشطة" value={fmtN(overview.activeSubscriptions)} icon={ShieldCheck} tone="bg-emerald-100 text-emerald-700" valueTone="text-emerald-700" onOpen={canUseKpiAction("active-subscriptions") ? () => openKpiAction("active-subscriptions") : undefined} />
+              <AdminKpiCard testId="kpi-pending-joining" label="طلبات انضمام جديدة" value={overviewIsError ? "—" : fmtN(pendingOwnerApprovals ?? 0)} icon={Bell} tone="bg-amber-100 text-amber-700" valueTone="text-amber-600" onOpen={canAccessStaff ? openPendingOwners : undefined} />
+              <AdminKpiCard testId="kpi-active-ads" label="الإعلانات النشطة" value={fmtN(overview.totalActiveAds)} icon={Megaphone} tone="bg-rose-100 text-rose-600" valueTone="text-rose-600" onOpen={canUseKpiAction("ads-active") ? () => openKpiAction("ads-active") : undefined} />
+              <AdminKpiCard testId="kpi-total-visits" label="إجمالي الزيارات" value={fmtN(totalVisits)} icon={Eye} tone="bg-violet-100 text-violet-600" valueTone="text-violet-600" onOpen={canUseKpiAction("interactions") ? () => openKpiAction("interactions") : undefined} />
             </div>
           )}
 

@@ -13,13 +13,13 @@ import { pick, usd } from "@/lib/billing-format";
 
 /* ── KPI card ─────────────────────────────────────────────── */
 export function AdminKpiCard({
-  label, value, hint, icon: Icon, tone, onOpen, testId,
+  label, value, icon: Icon, tone, valueTone, onOpen, testId,
 }: {
   label: string;
   value: string;
-  hint?: string;
   icon: ElementType;
   tone: string;
+  valueTone: string;
   onOpen?: () => void;
   testId?: string;
 }) {
@@ -27,12 +27,11 @@ export function AdminKpiCard({
     <div className="flex w-full items-center justify-between gap-3">
       <div className="min-w-0">
         <p className="mb-0.5 truncate text-xs font-medium text-muted-foreground">{label}</p>
-        <p className="text-xl font-black leading-tight tracking-tight tabular-nums" dir="ltr" style={{ textAlign: "start" }} data-testid={testId ? `${testId}-value` : undefined}>{value}</p>
-        {hint && <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">{hint}</p>}
+        <p className={cn("text-xl font-black leading-tight tracking-tight tabular-nums", valueTone)} dir="ltr" style={{ textAlign: "start" }} data-testid={testId ? `${testId}-value` : undefined}>{value}</p>
       </div>
       <span className={cn("w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm", tone)}>
         <Icon className="h-4 w-4" />
-        </span>
+      </span>
     </div>
   );
   const cls = "rounded-2xl bg-white dark:bg-card border border-border/50 shadow-sm p-4 text-right w-full min-w-0 min-h-[72px]";
