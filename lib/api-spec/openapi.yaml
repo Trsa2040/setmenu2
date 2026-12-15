@@ -4670,7 +4670,7 @@ components:
           enum: [approved, rejected]
     OwnerProfileReview:
       type: object
-      required: [id, ownerId, ownerName, status, changes, previous, createdAt]
+      required: [id, ownerId, ownerName, status, changes, previous, acceptedTermsVersion, acceptedTermsText, acceptedAt, createdAt]
       properties:
         id:
           type: integer
@@ -4680,7 +4680,7 @@ components:
           type: string
         status:
           type: string
-          enum: [pending, approved, rejected]
+          enum: [pending, approved, rejected, superseded]
         changes:
           type: object
           additionalProperties:
@@ -4691,6 +4691,13 @@ components:
           additionalProperties:
             type: string
             nullable: true
+        acceptedTermsVersion:
+          type: ["string", "null"]
+        acceptedTermsText:
+          type: ["string", "null"]
+        acceptedAt:
+          type: ["string", "null"]
+          format: date-time
         createdAt:
           type: string
     OwnerProfile:
@@ -4726,6 +4733,7 @@ components:
       required: [id, name, email, isActive, unreadMessageCount]
     UpdateOwnerProfileRequest:
       type: object
+      required: [agreementVersion, agreementAccepted]
       properties:
         name:
           type: string
@@ -4740,6 +4748,12 @@ components:
           type: string
         commercialRegFileUrl:
           type: string
+        agreementVersion:
+          type: string
+          minLength: 1
+          maxLength: 30
+        agreementAccepted:
+          type: boolean
     CommercialRegisterPdfInput:
       type: string
       format: binary

@@ -2691,9 +2691,12 @@ export const ListOwnerProfileRequestsResponseItem = zod.object({
   id: zod.int(),
   ownerId: zod.int(),
   ownerName: zod.string(),
-  status: zod.enum(["pending", "approved", "rejected"]),
+  status: zod.enum(["pending", "approved", "rejected", "superseded"]),
   changes: zod.record(zod.string(), zod.string().nullable()),
   previous: zod.record(zod.string(), zod.string().nullable()),
+  acceptedTermsVersion: zod.string().nullable(),
+  acceptedTermsText: zod.string().nullable(),
+  acceptedAt: zod.coerce.date().nullable(),
   createdAt: zod.string(),
 });
 export const ListOwnerProfileRequestsResponse = zod.array(
@@ -2712,9 +2715,12 @@ export const ReviewOwnerProfileRequestResponse = zod.object({
   id: zod.int(),
   ownerId: zod.int(),
   ownerName: zod.string(),
-  status: zod.enum(["pending", "approved", "rejected"]),
+  status: zod.enum(["pending", "approved", "rejected", "superseded"]),
   changes: zod.record(zod.string(), zod.string().nullable()),
   previous: zod.record(zod.string(), zod.string().nullable()),
+  acceptedTermsVersion: zod.string().nullable(),
+  acceptedTermsText: zod.string().nullable(),
+  acceptedAt: zod.coerce.date().nullable(),
   createdAt: zod.string(),
 });
 
@@ -2741,9 +2747,12 @@ export const GetOwnerProfileResponse = zod.object({
       id: zod.int(),
       ownerId: zod.int(),
       ownerName: zod.string(),
-      status: zod.enum(["pending", "approved", "rejected"]),
+      status: zod.enum(["pending", "approved", "rejected", "superseded"]),
       changes: zod.record(zod.string(), zod.string().nullable()),
       previous: zod.record(zod.string(), zod.string().nullable()),
+      acceptedTermsVersion: zod.string().nullable(),
+      acceptedTermsText: zod.string().nullable(),
+      acceptedAt: zod.coerce.date().nullable(),
       createdAt: zod.string(),
     })
     .optional(),
@@ -2752,6 +2761,9 @@ export const GetOwnerProfileResponse = zod.object({
 /**
  * @summary Update the current owner's master account profile
  */
+export const updateOwnerProfileBodyAgreementVersionMin = 1;
+export const updateOwnerProfileBodyAgreementVersionMax = 30;
+
 export const UpdateOwnerProfileBody = zod.object({
   name: zod.string().optional(),
   email: zod.email().optional(),
@@ -2759,6 +2771,11 @@ export const UpdateOwnerProfileBody = zod.object({
   vatNumber: zod.string().optional(),
   commercialRegNumber: zod.string().optional(),
   commercialRegFileUrl: zod.string().optional(),
+  agreementVersion: zod
+    .string()
+    .min(updateOwnerProfileBodyAgreementVersionMin)
+    .max(updateOwnerProfileBodyAgreementVersionMax),
+  agreementAccepted: zod.boolean(),
 });
 
 export const UpdateOwnerProfileResponse = zod.object({
@@ -2781,9 +2798,12 @@ export const UpdateOwnerProfileResponse = zod.object({
       id: zod.int(),
       ownerId: zod.int(),
       ownerName: zod.string(),
-      status: zod.enum(["pending", "approved", "rejected"]),
+      status: zod.enum(["pending", "approved", "rejected", "superseded"]),
       changes: zod.record(zod.string(), zod.string().nullable()),
       previous: zod.record(zod.string(), zod.string().nullable()),
+      acceptedTermsVersion: zod.string().nullable(),
+      acceptedTermsText: zod.string().nullable(),
+      acceptedAt: zod.coerce.date().nullable(),
       createdAt: zod.string(),
     })
     .optional(),

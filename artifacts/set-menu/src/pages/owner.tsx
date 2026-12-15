@@ -15,6 +15,8 @@ import {
   useListOwnerBranches,
   useGetOwnerProfile,
   getGetOwnerProfileQueryKey,
+  useGetOwnerRegistrationAgreement,
+  getGetOwnerRegistrationAgreementQueryKey,
   useMarkAllMessagesRead,
   useUpdateOwnerProfile,
   useRequestBranchApproval,
@@ -338,6 +340,15 @@ function MainAccountDashboard({
   }, []);
 
   const [editOpen, setEditOpen] = useState(false);
+  const [acceptedProfileTermsVersion, setAcceptedProfileTermsVersion] = useState<string | null>(null);
+  const profileAgreement = useGetOwnerRegistrationAgreement({
+    query: {
+      queryKey: getGetOwnerRegistrationAgreementQueryKey(),
+      enabled: editOpen,
+      staleTime: 0,
+      refetchOnWindowFocus: true,
+    },
+  });
   const [accountDocumentUploading, setAccountDocumentUploading] = useState(false);
   const [editForm, setEditForm] = useState({ name: "", phone: "", vatNumber: "", commercialRegNumber: "", commercialRegFileUrl: "" });
   const [showChangePwd, setShowChangePwd] = useState(false);
@@ -364,6 +375,7 @@ function MainAccountDashboard({
       commercialRegNumber: "commercialRegNumber" in pending ? pending.commercialRegNumber ?? "" : profile?.commercialRegNumber ?? "",
       commercialRegFileUrl: "commercialRegFileUrl" in pending ? pending.commercialRegFileUrl ?? "" : profile?.commercialRegFileUrl ?? "",
     });
+    setAcceptedProfileTermsVersion(null);
     setEditOpen(true);
   };
 
@@ -382,6 +394,11 @@ function MainAccountDashboard({
     if (trimmedCrn && !/^\d{10}$/.test(trimmedCrn)) {
       toast({ variant: "destructive", title: "رقم السجل التجاري", description: "يجب أن يتكون من 10 أرقام" }); return;
     }
+    if (!profileAgreement.data || acceptedProfileTermsVersion !== profileAgreement.data.version) {
+      toast({ variant: "destructive", title: en ? "Agreement acceptance required" : "الموافقة على الشروط مطلوبة",
+        description: en ? "Review and accept the current registration terms before saving." : "يرجى مراجعة شروط التسجيل الحالية والموافقة عليها قبل الحفظ." });
+      return;
+    }
 
     updateProfile.mutate(
       {
@@ -391,6 +408,8 @@ function MainAccountDashboard({
           vatNumber: trimmedVat,
           commercialRegNumber: trimmedCrn,
           commercialRegFileUrl: editForm.commercialRegFileUrl,
+          agreementVersion: profileAgreement.data.version,
+          agreementAccepted: true,
         }
       },
       {
@@ -402,7 +421,13 @@ function MainAccountDashboard({
           setEditOpen(false);
           void refetchProfile();
         },
-        onError: (err) => toast({ variant: "destructive", title: language === "en" ? "Could not save" : "تعذر الحفظ", description: apiErrorMessage(err, language === "en" ? "Please try again." : "يرجى المحاولة مجدداً.") }),
+        onError: (err) => {
+          if ((err as { status?: number }).status === 409) {
+            setAcceptedProfileTermsVersion(null);
+            void ownerQueryClient.invalidateQueries({ queryKey: getGetOwnerRegistrationAgreementQueryKey() });
+          }
+          toast({ variant: "destructive", title: language === "en" ? "Could not save" : "تعذر الحفظ", description: apiErrorMessage(err, language === "en" ? "Please try again." : "يرجى المحاولة مجدداً.") });
+        },
       }
     );
   };
@@ -750,7 +775,44 @@ function MainAccountDashboard({
                 />
               </div>
             </div>
-            <Button onClick={handleSaveProfile} disabled={updateProfile.isPending || accountDocumentUploading || !editForm.name.trim()}
+            <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 space-y-3" data-testid="profile-update-agreement">
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-primary shrink-0" />
+                <p className="text-sm font-black">{en ? "Registration agreement" : "شروط اتفاقية التسجيل"}</p>
+              </div>
+              {profileAgreement.isPending && <p role="status" className="text-xs text-muted-foreground">{en ? "Loading current terms…" : "جارٍ تحميل الشروط الحالية..."}</p>}
+              {profileAgreement.isError && (
+                <div role="alert" className="flex items-center justify-between gap-3 text-xs text-destructive">
+                  <span>{en ? "Could not load the terms. Retry before saving." : "تعذر تحميل الشروط. أعد المحاولة قبل الحفظ."}</span>
+                  <Button type="button" variant="outline" size="sm" onClick={() => void profileAgreement.refetch()}>{en ? "Retry" : "إعادة المحاولة"}</Button>
+                </div>
+              )}
+              {profileAgreement.data && (
+                <>
+                  <p className="text-xs font-bold text-muted-foreground">
+                    {en ? "Current version:" : "الإصدار الحالي:"} <bdi dir="ltr">{profileAgreement.data.version}</bdi>
+                  </p>
+                  <div className="max-h-36 overflow-y-auto rounded-lg border bg-background p-3 text-sm leading-6 whitespace-pre-wrap" dir="auto" data-no-translate>
+                    {profileAgreement.data.text}
+                  </div>
+                  <label className="flex items-start gap-2 text-sm font-bold leading-6 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="mt-1 h-4 w-4 shrink-0 accent-primary"
+                      checked={acceptedProfileTermsVersion === profileAgreement.data.version}
+                      onChange={(event) => setAcceptedProfileTermsVersion(event.target.checked ? profileAgreement.data!.version : null)}
+                      data-testid="checkbox-profile-agreement"
+                    />
+                    <span>
+                      {en
+                        ? `I have read and agree to the registration agreement, version ${profileAgreement.data.version}.`
+                        : `قرأت شروط اتفاقية التسجيل وأوافق عليها، الإصدار ${profileAgreement.data.version}.`}
+                    </span>
+                  </label>
+                </>
+              )}
+            </div>
+            <Button onClick={handleSaveProfile} disabled={updateProfile.isPending || accountDocumentUploading || !editForm.name.trim() || profileAgreement.isPending || profileAgreement.isError || !profileAgreement.data || acceptedProfileTermsVersion !== profileAgreement.data.version}
               className="w-full h-11 rounded-xl font-bold gap-2">
               {updateProfile.isPending
                 ? <><div className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> جاري الحفظ...</>

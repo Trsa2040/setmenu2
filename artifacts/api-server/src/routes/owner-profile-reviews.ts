@@ -12,7 +12,8 @@ router.use("/admin/owner-profile-requests", requireAdmin(["super_admin"]));
 
 router.get("/admin/owner-profile-requests", async (_req, res): Promise<void> => {
   const { rows } = await pool.query<ProfileReviewRow & { owner_name: string }>(`
-    SELECT r.id,r.owner_id,r.status,r.changes,r.previous,r.created_at,o.name AS owner_name
+    SELECT r.id,r.owner_id,r.status,r.changes,r.previous,
+      r.accepted_terms_version,r.accepted_terms_text,r.accepted_at,r.created_at,o.name AS owner_name
     FROM set_menu_owner_profile_reviews r JOIN set_menu_owner_accounts o ON o.id=r.owner_id
     WHERE r.status='pending' ORDER BY r.created_at DESC
   `);
@@ -40,6 +41,7 @@ router.patch("/admin/owner-profile-requests/:requestId", async (req, res): Promi
     if (!owner || !review) return { error: 404 };
     if (review.status !== "pending") return { error: 409 };
     if (body.data.decision === "approved") {
+      if (!review.acceptedTermsVersion || !review.acceptedTermsText || !review.acceptedAt) return { error: 409 };
       const changes: Partial<typeof ownerAccountsTable.$inferInsert> = {};
       // Explicit allowlist: never let a stored JSON request change credentials,
       // email verification, activation or ownership.
@@ -59,7 +61,11 @@ router.patch("/admin/owner-profile-requests/:requestId", async (req, res): Promi
     }).where(and(eq(ownerProfileReviewsTable.id, id), eq(ownerProfileReviewsTable.status, "pending"))).returning();
     return { data: {
       id: updated.id, ownerId: owner.id, ownerName: owner.name, status: body.data.decision,
-      changes: updated.changes, previous: updated.previous, createdAt: updated.createdAt.toISOString(),
+      changes: updated.changes, previous: updated.previous,
+      acceptedTermsVersion: updated.acceptedTermsVersion ?? null,
+      acceptedTermsText: updated.acceptedTermsText ?? null,
+      acceptedAt: updated.acceptedAt?.toISOString() ?? null,
+      createdAt: updated.createdAt.toISOString(),
     } };
   }).catch((err: { code?: string }) => {
     if (err.code === "23505") return { error: 409 };

@@ -13,4 +13,10 @@ export interface UpdateOwnerProfileRequest {
   vatNumber?: string;
   commercialRegNumber?: string;
   commercialRegFileUrl?: string;
+  /**
+   * @minLength 1
+   * @maxLength 30
+   */
+  agreementVersion: string;
+  agreementAccepted: boolean;
 }

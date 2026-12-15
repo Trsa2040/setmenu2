@@ -13,4 +13,5 @@ export const OwnerProfileReviewStatus = {
   pending: "pending",
   approved: "approved",
   rejected: "rejected",
+  superseded: "superseded",
 } as const;

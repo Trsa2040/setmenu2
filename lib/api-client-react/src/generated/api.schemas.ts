@@ -1147,6 +1147,7 @@ export const OwnerProfileReviewStatus = {
   pending: "pending",
   approved: "approved",
   rejected: "rejected",
+  superseded: "superseded",
 } as const;
 
 export type OwnerProfileReviewChanges = { [key: string]: string | null };
@@ -1160,6 +1161,12 @@ export interface OwnerProfileReview {
   status: OwnerProfileReviewStatus;
   changes: OwnerProfileReviewChanges;
   previous: OwnerProfileReviewPrevious;
+  /** @nullable */
+  acceptedTermsVersion: string | null;
+  /** @nullable */
+  acceptedTermsText: string | null;
+  /** @nullable */
+  acceptedAt: string | null;
   createdAt: string;
 }
 
@@ -1189,6 +1196,12 @@ export interface UpdateOwnerProfileRequest {
   vatNumber?: string;
   commercialRegNumber?: string;
   commercialRegFileUrl?: string;
+  /**
+   * @minLength 1
+   * @maxLength 30
+   */
+  agreementVersion: string;
+  agreementAccepted: boolean;
 }
 
 /**

@@ -16,5 +16,11 @@ export interface OwnerProfileReview {
   status: OwnerProfileReviewStatus;
   changes: OwnerProfileReviewChanges;
   previous: OwnerProfileReviewPrevious;
+  /** @nullable */
+  acceptedTermsVersion: string | null;
+  /** @nullable */
+  acceptedTermsText: string | null;
+  /** @nullable */
+  acceptedAt: Date | null;
   createdAt: string;
 }

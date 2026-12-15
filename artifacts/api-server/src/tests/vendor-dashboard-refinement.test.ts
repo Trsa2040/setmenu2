@@ -44,13 +44,18 @@ let server: Server;
 let base: string;
 const tables = ["set_menu_owner_accounts", "set_menu_restaurants", "set_menu_branch_messages",
   "set_menu_owner_to_admin_messages", "set_menu_owner_profile_reviews", "set_menu_ads", "set_menu_ad_invoices",
-  "set_menu_subscription_invoices", "set_menu_monthly_billing_invoices", "set_menu_billing_sessions"];
+  "set_menu_subscription_invoices", "set_menu_monthly_billing_invoices", "set_menu_billing_sessions",
+  "set_menu_company_settings", "set_menu_registration_agreement_versions"];
 beforeAll(async () => {
   state.connection = await pool.connect();
   for (const name of ["set_menu_owner_accounts", "set_menu_restaurants", "set_menu_ads", "set_menu_ad_invoices",
-    "set_menu_subscription_invoices", "set_menu_monthly_billing_invoices", "set_menu_billing_sessions"]) {
+    "set_menu_subscription_invoices", "set_menu_monthly_billing_invoices", "set_menu_billing_sessions",
+    "set_menu_company_settings"]) {
     await state.connection.query(`CREATE TEMP TABLE ${name} (LIKE public.${name} INCLUDING DEFAULTS)`);
   }
+  await state.connection.query(`CREATE TEMP TABLE set_menu_registration_agreement_versions (
+    id serial PRIMARY KEY, version text NOT NULL UNIQUE, text text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+  )`);
   for (const name of ["set_menu_branch_messages", "set_menu_owner_to_admin_messages"]) {
     // Deliberately no updated_at: reproduce the supported legacy schema.
     await state.connection.query(`CREATE TEMP TABLE ${name} (
@@ -60,9 +65,12 @@ beforeAll(async () => {
   }
   await state.connection.query(`CREATE TEMP TABLE set_menu_owner_profile_reviews (
     id serial PRIMARY KEY, owner_id integer NOT NULL, status text DEFAULT 'pending',
-    changes jsonb NOT NULL, previous jsonb NOT NULL, created_at timestamptz DEFAULT now(),
+    changes jsonb NOT NULL, previous jsonb NOT NULL, accepted_terms_version text, accepted_terms_text text,
+    accepted_at timestamptz, created_at timestamptz DEFAULT now(),
     reviewed_at timestamptz, reviewed_by integer
   )`);
+  await state.connection.query(`INSERT INTO set_menu_company_settings(id,registration_agreement_version,registration_agreement_text)
+    VALUES (1,'1.0','Current test registration agreement')`);
   await state.connection.query(`INSERT INTO set_menu_owner_accounts(id,name,email,password_hash,is_active) VALUES
     (1,'Original','isolated1@example.test','not-a-password',true),(2,'Other','isolated2@example.test','not-a-password',true)`);
   await state.connection.query(`INSERT INTO set_menu_restaurants
@@ -99,6 +107,7 @@ beforeAll(async () => {
 const patch = (path: string, body: object, admin = false) => fetch(`${base}${path}`, {
   method: "PATCH", headers: { "Content-Type": "application/json", ...(admin ? { "x-test-role": "super_admin" } : {}) }, body: JSON.stringify(body),
 });
+const acceptedProfileTerms = { agreementVersion: "1.0", agreementAccepted: true };
 
 describe("Vendor dashboard persistence and review", () => {
   it("returns authored English names and ad copy to the owner, including with invoice data", async () => {
@@ -227,30 +236,50 @@ describe("Vendor dashboard persistence and review", () => {
     expect(response.status).toBe(201);
     expect(await response.json()).toMatchObject({ subject: "Support", restaurantId: 10, isRead: false });
   });
+  it("requires the current terms and stages an immutable acceptance with account edits", async () => {
+    expect((await patch("/owner/profile", { name: "No consent", agreementVersion: "1.0", agreementAccepted: false })).status).toBe(400);
+    expect((await patch("/owner/profile", { name: "Stale consent", agreementVersion: "0.9", agreementAccepted: true })).status).toBe(409);
+  });
+  it("blocks direct approval when an older review has no recorded terms acceptance", async () => {
+    const inserted = await state.connection!.query(`INSERT INTO set_menu_owner_profile_reviews(owner_id,changes,previous)
+      VALUES (2,'{"name":"Legacy request"}'::jsonb,'{"name":"Other"}'::jsonb) RETURNING id`);
+    const id = inserted.rows[0].id as number;
+    try {
+      expect((await patch(`/admin/owner-profile-requests/${id}`, { decision: "approved" }, true)).status).toBe(409);
+    } finally {
+      await state.connection!.query("DELETE FROM set_menu_owner_profile_reviews WHERE id=$1", [id]);
+    }
+  });
   it("stages account edits without modifying approved data and approves atomically", async () => {
     state.audit.mockRejectedValueOnce(new Error("Audit offline"));
-    const response = await patch("/owner/profile", { name: "Requested" });
+    const response = await patch("/owner/profile", { ...acceptedProfileTerms, name: "Requested" });
     expect(response.status).toBe(200);
-    const profile = await response.json() as { name: string; profileReview: { id: number; status: string } };
+    const profile = await response.json() as { name: string; profileReview: { id: number; status: string; acceptedTermsVersion: string; acceptedTermsText: string; acceptedAt: string } };
     expect(profile.name).toBe("Original");
-    expect(profile.profileReview.status).toBe("pending");
+    expect(profile.profileReview).toMatchObject({ status: "pending", acceptedTermsVersion: "1.0", acceptedTermsText: "Current test registration agreement" });
+    expect(profile.profileReview.acceptedAt).toBeTruthy();
     const id = profile.profileReview.id;
     expect((await fetch(`${base}/admin/owner-profile-requests`)).status).toBe(403);
+    const requestList = await (await fetch(`${base}/admin/owner-profile-requests`, { headers: { "x-test-role": "super_admin" } })).json() as { id: number; acceptedTermsVersion: string }[];
+    expect(requestList).toMatchObject([{ id, acceptedTermsVersion: "1.0" }]);
     const approved = await patch(`/admin/owner-profile-requests/${id}`, { decision: "approved" }, true);
     expect(approved.status).toBe(200);
     expect((await state.connection!.query("SELECT name FROM set_menu_owner_accounts WHERE id=1")).rows[0].name).toBe("Requested");
     expect((await patch(`/admin/owner-profile-requests/${id}`, { decision: "approved" }, true)).status).toBe(409);
   });
   it("keeps existing details on rejection and gives resubmissions distinct review ids", async () => {
-    const first = await (await patch("/owner/profile", { name: "Revision 1" })).json() as { profileReview: { id: number } };
-    const second = await (await patch("/owner/profile", { name: "Revision 2" })).json() as { profileReview: { id: number } };
+    const first = await (await patch("/owner/profile", { ...acceptedProfileTerms, name: "Revision 1" })).json() as { profileReview: { id: number } };
+    const second = await (await patch("/owner/profile", { ...acceptedProfileTerms, name: "Revision 2" })).json() as { profileReview: { id: number } };
     expect(second.profileReview.id).not.toBe(first.profileReview.id);
-    expect((await patch(`/admin/owner-profile-requests/${first.profileReview.id}`, { decision: "approved" }, true)).status).toBe(404);
+    expect((await state.connection!.query("SELECT status,accepted_terms_version FROM set_menu_owner_profile_reviews WHERE id=$1", [first.profileReview.id])).rows[0])
+      .toMatchObject({ status: "superseded", accepted_terms_version: "1.0" });
+    expect((await patch(`/admin/owner-profile-requests/${first.profileReview.id}`, { decision: "approved" }, true)).status).toBe(409);
     expect((await patch(`/admin/owner-profile-requests/${second.profileReview.id}`, { decision: "rejected" }, true)).status).toBe(200);
     expect((await state.connection!.query("SELECT name FROM set_menu_owner_accounts WHERE id=1")).rows[0].name).toBe("Requested");
   });
   it("rejects linking private documents without the owner's upload capability", async () => {
     const response = await patch("/owner/profile", {
+      ...acceptedProfileTerms,
       commercialRegFileUrl: "/api/storage/objects/uploads/999999999999999999999.pdf",
     });
     expect(response.status).toBe(403);

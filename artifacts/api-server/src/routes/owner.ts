@@ -555,6 +555,11 @@ router.patch("/owner/profile", ownerSessionOnly, async (req, res): Promise<void>
     res.status(400).json({ error: body.error.message });
     return;
   }
+  if (!body.data.agreementAccepted) {
+    res.status(400).json({ error: "يجب الموافقة على شروط اتفاقية التسجيل قبل إرسال التعديلات" });
+    return;
+  }
+  await getCurrentRegistrationAgreement();
   const updates: Record<string, unknown> = {};
   if (body.data.name !== undefined) {
     const trimmedName = body.data.name.trim();
@@ -654,30 +659,67 @@ router.patch("/owner/profile", ownerSessionOnly, async (req, res): Promise<void>
   }
   // Staging never changes login identity or approved public data. Lock the owner
   // to serialize submissions and keep exactly one pending request per account.
-  const { owner: updated, review } = await db.transaction(async (tx) => {
-    const [owner] = await tx.select().from(ownerAccountsTable)
-      .where(eq(ownerAccountsTable.id, req.session.ownerAccountId!)).for("update");
-    if (!owner) throw new Error("Owner account missing");
-    const changes: Record<string, string | null> = {};
-    const previous: Record<string, string | null> = {};
-    for (const [field, value] of Object.entries(updates)) {
-      const old = owner[field as keyof typeof owner] ?? null;
-      if (value !== old) {
-        changes[field] = value as string | null;
-        previous[field] = old as string | null;
+  type ProfileSubmission = {
+    owner: typeof ownerAccountsTable.$inferSelect;
+    review: ReturnType<typeof formatProfileReview> | undefined;
+  } | { error: "agreement_changed" };
+  let submission: ProfileSubmission;
+  try {
+    submission = await db.transaction(async (tx) => {
+      const [owner] = await tx.select().from(ownerAccountsTable)
+        .where(eq(ownerAccountsTable.id, req.session.ownerAccountId!)).for("update");
+      if (!owner) throw new Error("Owner account missing");
+      const changes: Record<string, string | null> = {};
+      const previous: Record<string, string | null> = {};
+      for (const [field, value] of Object.entries(updates)) {
+        const old = owner[field as keyof typeof owner] ?? null;
+        if (value !== old) {
+          changes[field] = value as string | null;
+          previous[field] = old as string | null;
+        }
       }
+      if (!Object.keys(changes).length) return { owner, review: undefined };
+
+      const [agreement] = await tx.select({
+        version: companySettingsTable.registrationAgreementVersion,
+        text: companySettingsTable.registrationAgreementText,
+      }).from(companySettingsTable)
+        .orderBy(desc(companySettingsTable.updatedAt), desc(companySettingsTable.id))
+        .limit(1)
+        .for("update");
+      if (!agreement || agreement.version !== body.data.agreementVersion) return { error: "agreement_changed" as const };
+      await assertRegistrationAgreementVersionMapping(tx, agreement.version, agreement.text);
+
+      // Preserve the old consent record while ensuring stale admin screens cannot
+      // approve a resubmitted revision.
+      await tx.execute(sql`
+        UPDATE set_menu_owner_profile_reviews SET status='superseded'
+        WHERE owner_id=${owner.id} AND status='pending'
+      `);
+      const result = await tx.execute(sql`
+        INSERT INTO set_menu_owner_profile_reviews(
+          owner_id, changes, previous, accepted_terms_version, accepted_terms_text, accepted_at
+        )
+        VALUES (
+          ${owner.id}, ${JSON.stringify(changes)}::jsonb, ${JSON.stringify(previous)}::jsonb,
+          ${agreement.version}, ${agreement.text}, now()
+        )
+        RETURNING id, owner_id, status, changes, previous, accepted_terms_version, accepted_terms_text, accepted_at, created_at
+      `);
+      return { owner, review: formatProfileReview(result.rows[0] as ProfileReviewRow, owner.name) };
+    });
+  } catch (err) {
+    if (err instanceof RegistrationAgreementHistoryConflictError) {
+      res.status(409).json({ error: "تعذر توثيق الموافقة: إصدار الشروط مرتبط بنص مختلف. يرجى التواصل مع الإدارة." });
+      return;
     }
-    if (!Object.keys(changes).length) return { owner, review: undefined };
-    // A resubmission gets a new id so an admin cannot approve a newer revision
-    // using a decision made against an older screen.
-    await tx.execute(sql`DELETE FROM set_menu_owner_profile_reviews WHERE owner_id=${owner.id} AND status='pending'`);
-    const result = await tx.execute(sql`
-      INSERT INTO set_menu_owner_profile_reviews(owner_id, changes, previous)
-      VALUES (${owner.id}, ${JSON.stringify(changes)}::jsonb, ${JSON.stringify(previous)}::jsonb)
-      RETURNING id, owner_id, status, changes, previous, created_at
-    `);
-    return { owner, review: formatProfileReview(result.rows[0] as ProfileReviewRow, owner.name) };
-  });
+    throw err;
+  }
+  if ("error" in submission) {
+    res.status(409).json({ error: "تم تحديث شروط الاتفاقية. أعد مراجعتها ووافق على الإصدار الحالي قبل الإرسال." });
+    return;
+  }
+  const { owner: updated, review } = submission;
   await logAudit(req, "owner_profile_review_requested", {
     targetType: "owner", targetId: updated.id, targetName: updated.name,
     details: "طلب مراجعة تعديلات الحساب",
