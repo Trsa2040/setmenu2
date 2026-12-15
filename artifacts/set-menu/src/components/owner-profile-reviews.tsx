@@ -24,14 +24,14 @@ export function OwnerProfileReviews() {
     commercialRegNumber: en ? "Commercial Register number" : "رقم السجل التجاري",
     commercialRegFileUrl: en ? "Commercial Register file" : "ملف السجل التجاري",
   };
-  if (query.isError) return <div className="rounded-2xl border border-red-300 bg-red-50/80 p-4 text-sm text-red-900 space-y-2" role="alert" data-no-translate>
+  if (query.isError) return <div className="w-full min-h-[96px] flex flex-col justify-center rounded-2xl border border-red-300 bg-red-50/80 p-4 text-sm text-red-900 space-y-2" role="alert" data-no-translate>
     {en ? "Could not load account update requests." : "تعذر تحميل طلبات تعديل الحسابات."}
     <Button variant="outline" size="sm" className="border-red-300 text-red-800 hover:bg-red-100" onClick={() => void query.refetch()}>{en ? "Retry" : "إعادة المحاولة"}</Button>
   </div>;
   const requests = query.data ?? [];
   if (!requests.length) return null;
   return (
-    <section className="rounded-2xl border border-red-300 bg-red-50/80 p-4 md:p-5 space-y-4 text-red-950" dir={en ? "ltr" : "rtl"} data-no-translate data-testid="admin-profile-reviews">
+    <section className="w-full min-h-[96px] flex flex-col justify-center rounded-2xl border border-red-300 bg-red-50/80 p-4 md:p-5 space-y-4 text-red-950" dir={en ? "ltr" : "rtl"} data-no-translate data-testid="admin-profile-reviews">
       <div className="flex flex-wrap gap-3 items-center justify-between">
         <p className="font-bold text-red-900">{en ? "Account updates pending approval" : "تعديلات حسابات بانتظار الموافقة"} <span className="rounded-full bg-red-100 px-2 tabular-nums text-red-900">{String(requests.length)}</span></p>
         <Button variant="outline" className="border-red-300 text-red-800 hover:bg-red-100" onClick={() => setOpen(!open)}>{open ? en ? "Collapse" : "إخفاء" : en ? "Review requests" : "مراجعة الطلبات"}</Button>
