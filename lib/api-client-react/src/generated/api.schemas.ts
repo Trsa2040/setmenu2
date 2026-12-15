@@ -2059,7 +2059,9 @@ export type AdminOverviewSignupTrendItem = {
 };
 
 export type AdminOverviewRestaurantsByCityItem = {
+  cityId: number;
   cityNameAr: string;
+  cityNameEn: string;
   count: number;
   activeCount?: number;
 };
@@ -2067,16 +2069,22 @@ export type AdminOverviewRestaurantsByCityItem = {
 export type AdminOverviewTopRestaurantsByVisitsItem = {
   id: number;
   name: string;
+  /** @nullable */
+  nameEn?: string | null;
   visitClicks: number;
   callClicks: number;
   cityNameAr: string;
+  cityNameEn: string;
 };
 
 export type AdminOverviewRecentlyRegisteredItem = {
   id: number;
   name: string;
+  /** @nullable */
+  nameEn?: string | null;
   approvalStatus: string;
   cityNameAr: string;
+  cityNameEn: string;
   createdAt: string;
 };
 

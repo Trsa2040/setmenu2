@@ -1,5 +1,13 @@
 /** Audited UI copy only. Never use this dictionary to translate authored content. */
 export const portalTranslations: ReadonlyArray<readonly [string, string]> = [
+  ["الأرشيف والمحذوفات", "Archive and deleted items"],
+  ["الشكاوى والبلاغات", "Complaints and reports"],
+  ["الشكاوى", "Complaints"],
+  ["مؤشرات الفواتير والإيرادات", "Invoices and revenue metrics"],
+  ["مؤشرات المنشآت والملاك", "Venue and owner metrics"],
+  ["مؤشرات التفاعل والقبول", "Engagement and approval metrics"],
+  ["مؤشرات الاشتراكات", "Subscription metrics"],
+  ["المنشآت المعتمدة حسب المدينة", "Approved establishments by city"],
   ["البريد الإلكتروني للفرع", "Branch email"],
   ["الاسم في السجل التجاري", "Registered business name"],
   ["سيُحفظ الفرع كمسودة. أكمل الشعار والعروض والمنيو ثم أرسل طلب الاعتماد.", "The branch will be saved as a draft. Add your logo, offers and menu, then submit for approval."],

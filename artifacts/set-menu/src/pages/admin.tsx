@@ -2316,10 +2316,10 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       { key: "subscription-invoices" as const, label: "فواتير الاشتراكات", icon: FileText },
     ] : []),
     ...(["super_admin", "ads_specialist", "finance_manager"].includes(me.role) ? [
-      { key: "archive" as const, label: "الأرشيف والمحذوفات", icon: Archive },
+    { key: "archive" as const, label: pick(invoiceLanguage, "الأرشيف والمحذوفات", "Archive and deleted items"), icon: Archive },
     ] : []),
     ...(canAccessReports ? [
-      { key: "reports" as const, label: "الشكاوى والبلاغات", icon: AlertTriangle },
+      { key: "reports" as const, label: pick(invoiceLanguage, "الشكاوى والبلاغات", "Complaints and reports"), icon: AlertTriangle },
     ] : []),
     ...(canAccessMessages ? [
       { key: "messages" as const, label: "المراسلات", icon: MessageSquare },
@@ -2742,7 +2742,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         <div className="mx-auto w-full max-w-[1400px] space-y-8" data-testid="panel-overview">
           {canSeeCoreKpis && (
             <div className="grid grid-cols-1 min-[402px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-              <AdminKpiCard testId="kpi-open-complaints" label="الشكاوى" value={fmtN(overview.openVisitorReportsCount ?? 0)} icon={AlertTriangle} tone="bg-red-100 text-red-600" valueTone="text-red-600" onOpen={canUseKpiAction("reports") ? () => openKpiAction("reports") : undefined} />
+              <AdminKpiCard testId="kpi-open-complaints" label={pick(invoiceLanguage, "الشكاوى", "Complaints")} value={fmtN(overview.openVisitorReportsCount ?? 0)} icon={AlertTriangle} tone="bg-red-100 text-red-600" valueTone="text-red-600" onOpen={canUseKpiAction("reports") ? () => openKpiAction("reports") : undefined} />
               <AdminKpiCard testId="kpi-active-subscriptions" label="الاشتراكات النشطة" value={fmtN(overview.activeSubscriptions)} icon={ShieldCheck} tone="bg-emerald-100 text-emerald-700" valueTone="text-emerald-700" onOpen={canUseKpiAction("active-subscriptions") ? () => openKpiAction("active-subscriptions") : undefined} />
               <AdminKpiCard testId="kpi-pending-joining" label="طلبات انضمام جديدة" value={overviewIsError ? "—" : fmtN(pendingOwnerApprovals ?? 0)} icon={Bell} tone="bg-amber-100 text-amber-700" valueTone="text-amber-600" onOpen={canAccessStaff ? openPendingOwners : undefined} />
               <AdminKpiCard testId="kpi-active-ads" label="الإعلانات النشطة" value={fmtN(overview.totalActiveAds)} icon={Megaphone} tone="bg-rose-100 text-rose-600" valueTone="text-rose-600" onOpen={canUseKpiAction("ads-active") ? () => openKpiAction("ads-active") : undefined} />
@@ -2870,7 +2870,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
             <div className="xl:col-span-1 rounded-2xl border border-border/60 bg-muted/20 p-3 space-y-2.5">
               <div className="flex items-center gap-2 px-1 pb-1 border-b border-border/50">
                 <FileText className="h-4 w-4 text-primary shrink-0" />
-                <h4 className="text-xs font-black text-foreground">مؤشرات الفواتير والإيرادات</h4>
+              <h4 className="text-xs font-black text-foreground">{pick(invoiceLanguage, "مؤشرات الفواتير والإيرادات", "Invoices and revenue metrics")}</h4>
               </div>
               <div className="flex flex-col gap-2.5">
                 {invoiceKpis.map(renderKpiCard)}
@@ -2880,7 +2880,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
             <div className="xl:col-span-1 rounded-2xl border border-border/60 bg-muted/20 p-3 space-y-2.5">
               <div className="flex items-center gap-2 px-1 pb-1 border-b border-border/50">
                 <Store className="h-4 w-4 text-amber-600 shrink-0" />
-                <h4 className="text-xs font-black text-foreground">مؤشرات المنشآت والملاك</h4>
+                <h4 className="text-xs font-black text-foreground">{pick(invoiceLanguage, "مؤشرات المنشآت والملاك", "Venue and owner metrics")}</h4>
               </div>
               <div className="flex flex-col gap-2.5">
                 {venuesAndOwnersKpis.map(renderKpiCard)}
@@ -2890,7 +2890,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
             <div className="xl:col-span-1 rounded-2xl border border-border/60 bg-muted/20 p-3 space-y-2.5">
               <div className="flex items-center gap-2 px-1 pb-1 border-b border-border/50">
                 <Activity className="h-4 w-4 text-blue-600 shrink-0" />
-                <h4 className="text-xs font-black text-foreground">مؤشرات التفاعل والقبول</h4>
+                <h4 className="text-xs font-black text-foreground">{pick(invoiceLanguage, "مؤشرات التفاعل والقبول", "Engagement and approval metrics")}</h4>
               </div>
               <div className="flex flex-col gap-2.5">
                 {engagementKpis.map(renderKpiCard)}
@@ -2900,7 +2900,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
             <div className="xl:col-span-1 rounded-2xl border border-border/60 bg-muted/20 p-3 space-y-2.5">
               <div className="flex items-center gap-2 px-1 pb-1 border-b border-border/50">
                 <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                <h4 className="text-xs font-black text-foreground">مؤشرات الاشتراكات</h4>
+                <h4 className="text-xs font-black text-foreground">{pick(invoiceLanguage, "مؤشرات الاشتراكات", "Subscription metrics")}</h4>
               </div>
               <div className="flex flex-col gap-2.5">
                 {subscriptionKpis.map(renderKpiCard)}
@@ -2917,7 +2917,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           <CardHeader className="pb-2 pt-4 px-5">
             <CardTitle className="text-sm font-black flex items-center gap-2">
               <MapPin className="h-4 w-4 text-primary" />
-              المنشآت المعتمدة حسب المدينة
+              {pick(invoiceLanguage, "المنشآت المعتمدة حسب المدينة", "Approved establishments by city")}
             </CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-4">
@@ -2925,7 +2925,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               <BarChart data={overview.restaurantsByCity} layout="vertical" margin={{ top: 4, right: 32, left: 4, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
                 <XAxis type="number" tick={{ fontSize: 9, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} allowDecimals={false} />
-                <YAxis type="category" dataKey="cityNameAr" tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} width={70} />
+                <YAxis type="category" dataKey={invoiceLanguage === "en" ? "cityNameEn" : "cityNameAr"} tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} width={70} />
                 <Tooltip
                   contentStyle={{ borderRadius: "0.75rem", fontSize: "0.75rem", border: "1px solid var(--border)", background: "var(--background)" }}
                   formatter={(v: number, name: string) => [v, name === "activeCount" ? "اشتراك نشط" : "إجمالي"]}
@@ -2999,21 +2999,21 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Recently Registered Restaurants */}
-      {(overview as { recentlyRegistered?: { id: number; name: string; approvalStatus: string; cityNameAr: string; createdAt: string }[] }).recentlyRegistered && (overview as { recentlyRegistered?: { id: number; name: string; approvalStatus: string; cityNameAr: string; createdAt: string }[] }).recentlyRegistered!.length > 0 && (
+      {(overview as { recentlyRegistered?: { id: number; name: string; nameEn?: string | null; approvalStatus: string; cityNameAr: string; cityNameEn?: string; createdAt: string }[] }).recentlyRegistered && (overview as { recentlyRegistered?: { id: number; name: string; nameEn?: string | null; approvalStatus: string; cityNameAr: string; cityNameEn?: string; createdAt: string }[] }).recentlyRegistered!.length > 0 && (
         <Card className="rounded-2xl border-border/50 shadow-sm bg-white">
           <CardHeader className="pb-2 pt-5 px-5">
             <CardTitle className="font-black text-base flex items-center gap-2">
               <Plus className="h-4 w-4 text-emerald-500" />
-              أحدث المنشآت المسجّلة
+              {pick(invoiceLanguage, "أحدث المنشآت المسجّلة", "Latest Registered Establishments")}
             </CardTitle>
           </CardHeader>
           <CardContent className="px-5 pb-5">
             <div className="space-y-2">
-              {(overview as { recentlyRegistered?: { id: number; name: string; approvalStatus: string; cityNameAr: string; createdAt: string }[] }).recentlyRegistered!.map((r) => (
+              {(overview as { recentlyRegistered?: { id: number; name: string; nameEn?: string | null; approvalStatus: string; cityNameAr: string; cityNameEn?: string; createdAt: string }[] }).recentlyRegistered!.map((r) => (
                 <div key={r.id} className="flex items-center gap-3 cursor-pointer hover:bg-muted/30 rounded-xl px-2 py-1.5 transition-colors" onClick={() => { setAdminDetailId(r.id); setTab("restaurants"); }}>
                   <div className="flex-1 min-w-0">
-                    <div className="font-bold text-sm truncate">{r.name}</div>
-                    <div className="text-[10px] text-muted-foreground">{r.cityNameAr}</div>
+                    <div className="font-bold text-sm truncate" data-no-translate>{invoiceLanguage === "en" ? r.nameEn || r.name : r.name}</div>
+                    <div className="text-[10px] text-muted-foreground" data-no-translate>{invoiceLanguage === "en" ? r.cityNameEn || r.cityNameAr : r.cityNameAr}</div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <Badge variant="outline" className={`text-[10px] rounded-full px-2 ${r.approvalStatus === "approved" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : r.approvalStatus === "pending" ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-muted text-muted-foreground"}`}>
@@ -3035,7 +3035,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           <CardHeader className="pb-2 pt-5 px-5">
             <CardTitle className="font-black text-base flex items-center gap-2">
               <Trophy className="h-4 w-4 text-amber-500" />
-              أفضل 10 منشآت بالزيارات
+              {pick(invoiceLanguage, "أفضل 10 منشآت بالزيارات", "Top 10 Most Visited Establishments")}
             </CardTitle>
           </CardHeader>
           <CardContent className="px-5 pb-5">
@@ -3044,8 +3044,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 <div key={r.id} className="flex items-center gap-3 cursor-pointer hover:bg-muted/30 rounded-xl px-2 py-1.5 transition-colors" onClick={() => { setAdminDetailId(r.id); setTab("restaurants"); }}>
                   <span className={`w-6 text-center font-black text-sm ${i === 0 ? "text-amber-500" : i === 1 ? "text-slate-400" : i === 2 ? "text-amber-700" : "text-muted-foreground"}`}>{i + 1}</span>
                   <div className="flex-1 min-w-0">
-                    <div className="font-bold text-sm truncate">{r.name}</div>
-                    <div className="text-[10px] text-muted-foreground">{r.cityNameAr}</div>
+                    <div className="font-bold text-sm truncate" data-no-translate>{invoiceLanguage === "en" ? r.nameEn || r.name : r.name}</div>
+                    <div className="text-[10px] text-muted-foreground" data-no-translate>{invoiceLanguage === "en" ? r.cityNameEn || r.cityNameAr : r.cityNameAr}</div>
                   </div>
                   <div className="text-right shrink-0">
                     <div className="text-xs font-bold flex items-center gap-1"><Eye className="h-3 w-3 text-primary" />{r.visitClicks.toLocaleString("en-US")}</div>

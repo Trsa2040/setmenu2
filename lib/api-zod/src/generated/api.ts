@@ -5346,7 +5346,9 @@ export const GetAdminOverviewResponse = zod.object({
   restaurantsByCity: zod
     .array(
       zod.object({
+        cityId: zod.int(),
         cityNameAr: zod.string(),
+        cityNameEn: zod.string(),
         count: zod.int(),
         activeCount: zod.int().optional(),
       }),
@@ -5359,9 +5361,11 @@ export const GetAdminOverviewResponse = zod.object({
       zod.object({
         id: zod.int(),
         name: zod.string(),
+        nameEn: zod.string().nullish(),
         visitClicks: zod.int(),
         callClicks: zod.int(),
         cityNameAr: zod.string(),
+        cityNameEn: zod.string(),
       }),
     )
     .describe("Top 10 restaurants by visit clicks"),
@@ -5370,8 +5374,10 @@ export const GetAdminOverviewResponse = zod.object({
       zod.object({
         id: zod.int(),
         name: zod.string(),
+        nameEn: zod.string().nullish(),
         approvalStatus: zod.string(),
         cityNameAr: zod.string(),
+        cityNameEn: zod.string(),
         createdAt: zod.string(),
       }),
     )

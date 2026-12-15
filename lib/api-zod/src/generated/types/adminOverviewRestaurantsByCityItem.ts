@@ -7,7 +7,9 @@
  */
 
 export type AdminOverviewRestaurantsByCityItem = {
+  cityId: number;
   cityNameAr: string;
+  cityNameEn: string;
   count: number;
   activeCount?: number;
 };

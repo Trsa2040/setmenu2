@@ -9,7 +9,10 @@
 export type AdminOverviewTopRestaurantsByVisitsItem = {
   id: number;
   name: string;
+  /** @nullable */
+  nameEn?: string | null;
   visitClicks: number;
   callClicks: number;
   cityNameAr: string;
+  cityNameEn: string;
 };

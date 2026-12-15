@@ -5856,10 +5856,12 @@ components:
           items:
             type: object
             properties:
+              cityId: { type: integer }
               cityNameAr: { type: string }
+              cityNameEn: { type: string }
               count: { type: integer }
               activeCount: { type: integer }
-            required: [cityNameAr, count]
+            required: [cityId, cityNameAr, cityNameEn, count]
           description: Active/approved restaurant count grouped by city, sorted descending
         topRestaurantsByVisits:
           type: array
@@ -5868,10 +5870,12 @@ components:
             properties:
               id: { type: integer }
               name: { type: string }
+              nameEn: { type: [string, "null"] }
               visitClicks: { type: integer }
               callClicks: { type: integer }
               cityNameAr: { type: string }
-            required: [id, name, visitClicks, callClicks, cityNameAr]
+              cityNameEn: { type: string }
+            required: [id, name, visitClicks, callClicks, cityNameAr, cityNameEn]
           description: Top 10 restaurants by visit clicks
         recentlyRegistered:
           type: array
@@ -5880,10 +5884,12 @@ components:
             properties:
               id: { type: integer }
               name: { type: string }
+              nameEn: { type: [string, "null"] }
               approvalStatus: { type: string }
               cityNameAr: { type: string }
+              cityNameEn: { type: string }
               createdAt: { type: string }
-            required: [id, name, approvalStatus, cityNameAr, createdAt]
+            required: [id, name, approvalStatus, cityNameAr, cityNameEn, createdAt]
           description: 8 most recently registered restaurants
         restaurants:
           type: array

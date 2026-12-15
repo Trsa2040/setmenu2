@@ -9,7 +9,10 @@
 export type AdminOverviewRecentlyRegisteredItem = {
   id: number;
   name: string;
+  /** @nullable */
+  nameEn?: string | null;
   approvalStatus: string;
   cityNameAr: string;
+  cityNameEn: string;
   createdAt: string;
 };

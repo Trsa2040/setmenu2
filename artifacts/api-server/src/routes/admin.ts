@@ -198,12 +198,14 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
       .select({
         id: restaurantsTable.id,
         name: restaurantsTable.name,
+        nameEn: restaurantsTable.nameEn,
         kind: restaurantsTable.kind,
         cuisineType: restaurantsTable.cuisineType,
         email: restaurantsTable.email,
         commercialRegImageUrl: restaurantsTable.commercialRegImageUrl,
         cityId: restaurantsTable.cityId,
         cityNameAr: citiesTable.nameAr,
+        cityNameEn: citiesTable.nameEn,
         startDate: restaurantsTable.startDate,
         approvalStatus: restaurantsTable.approvalStatus,
         subscriptionStatus: restaurantsTable.subscriptionStatus,
@@ -278,12 +280,14 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
   const restaurants = rows.map((row) => ({
     id: row.id,
     name: row.name,
+    nameEn: row.nameEn ?? null,
     kind: row.kind,
     cuisineType: row.cuisineType ?? null,
     email: row.email ?? null,
     commercialRegImageUrl: row.commercialRegImageUrl ?? null,
     cityId: row.cityId,
     cityNameAr: row.cityNameAr,
+    cityNameEn: row.cityNameEn,
     startDate: row.startDate,
     approvalStatus: row.approvalStatus,
     subscriptionStatus: row.subscriptionStatus,
@@ -314,14 +318,16 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
   // Per-city restaurant distribution (non-deleted, approved)
   const restaurantsByCityRows = await db
     .select({
+      cityId: citiesTable.id,
       cityNameAr: citiesTable.nameAr,
+      cityNameEn: citiesTable.nameEn,
       count: count(),
       activeCount: sql<number>`COUNT(*) FILTER (WHERE ${restaurantsTable.subscriptionStatus} = 'active')`,
     })
     .from(restaurantsTable)
     .innerJoin(citiesTable, eq(citiesTable.id, restaurantsTable.cityId))
     .where(and(isNull(restaurantsTable.deletedAt), eq(restaurantsTable.approvalStatus, "approved")))
-    .groupBy(citiesTable.nameAr)
+    .groupBy(citiesTable.id, citiesTable.nameAr, citiesTable.nameEn)
     .orderBy(sql`count(*) DESC`);
 
   // Daily sign-up trend: last 30 days
@@ -549,17 +555,17 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
       const ownerRow = ownerTrendRows.find((o) => o.day === r.day);
       return { day: r.day, count: Number(r.count), owners: Number(ownerRow?.owners ?? 0) };
     }),
-    restaurantsByCity: restaurantsByCityRows.map((r) => ({ cityNameAr: r.cityNameAr, count: Number(r.count), activeCount: Number(r.activeCount ?? 0) })),
+    restaurantsByCity: restaurantsByCityRows.map((r) => ({ cityId: r.cityId, cityNameAr: r.cityNameAr, cityNameEn: r.cityNameEn, count: Number(r.count), activeCount: Number(r.activeCount ?? 0) })),
     topRestaurantsByVisits: restaurants
       .filter((r) => (r.analytics?.visitClicks ?? 0) > 0)
       .sort((a, b) => (b.analytics?.visitClicks ?? 0) - (a.analytics?.visitClicks ?? 0))
       .slice(0, 10)
-      .map((r) => ({ id: r.id, name: r.name, visitClicks: r.analytics?.visitClicks ?? 0, callClicks: r.analytics?.callClicks ?? 0, cityNameAr: r.cityNameAr ?? "" })),
+      .map((r) => ({ id: r.id, name: r.name, nameEn: r.nameEn, visitClicks: r.analytics?.visitClicks ?? 0, callClicks: r.analytics?.callClicks ?? 0, cityNameAr: r.cityNameAr ?? "", cityNameEn: r.cityNameEn ?? "" })),
     recentlyRegistered: restaurants
       .slice()
       .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
       .slice(0, 8)
-      .map((r) => ({ id: r.id, name: r.name, approvalStatus: r.approvalStatus, cityNameAr: r.cityNameAr ?? "", createdAt: r.createdAt ?? "" })),
+      .map((r) => ({ id: r.id, name: r.name, nameEn: r.nameEn, approvalStatus: r.approvalStatus, cityNameAr: r.cityNameAr ?? "", cityNameEn: r.cityNameEn ?? "", createdAt: r.createdAt ?? "" })),
     restaurants,
   };
 
