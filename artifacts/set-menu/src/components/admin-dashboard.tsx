@@ -24,18 +24,18 @@ export function AdminKpiCard({
   testId?: string;
 }) {
   const body = (
-    <>
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-[13px] font-bold text-muted-foreground leading-snug">{label}</p>
-        <span className={cn("w-10 h-10 rounded-xl flex items-center justify-center shrink-0", tone)}>
-          <Icon className="h-[18px] w-[18px]" />
-        </span>
+    <div className="flex w-full items-center justify-between gap-3">
+      <div className="min-w-0">
+        <p className="mb-0.5 truncate text-xs font-medium text-muted-foreground">{label}</p>
+        <p className="text-xl font-black leading-tight tracking-tight tabular-nums" dir="ltr" style={{ textAlign: "start" }} data-testid={testId ? `${testId}-value` : undefined}>{value}</p>
+        {hint && <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">{hint}</p>}
       </div>
-      <p className="mt-4 text-3xl font-black tracking-tight tabular-nums" dir="ltr" style={{ textAlign: "start" }} data-testid={testId ? `${testId}-value` : undefined}>{value}</p>
-      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-    </>
+      <span className={cn("w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm", tone)}>
+        <Icon className="h-4 w-4" />
+        </span>
+    </div>
   );
-  const cls = "rounded-2xl bg-white dark:bg-card border border-border/50 shadow-sm p-5 text-right w-full min-w-0";
+  const cls = "rounded-2xl bg-white dark:bg-card border border-border/50 shadow-sm p-4 text-right w-full min-w-0 min-h-[72px]";
   if (!onOpen) return <div className={cls} data-testid={testId}>{body}</div>;
   return (
     <button
