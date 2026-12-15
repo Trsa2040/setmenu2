@@ -11171,7 +11171,8 @@ export const getListAdminRestaurantsUrl = (
 };
 
 /**
- * @summary Paginated list of all restaurants for admin
+ * Unsubmitted drafts are excluded. Pending approval requests are available with approvalStatus=pending.
+ * @summary Paginated management list; pending requests require an explicit status filter
  */
 export const listAdminRestaurants = async (
   params?: ListAdminRestaurantsParams,
@@ -11230,7 +11231,10 @@ export type ListAdminRestaurantsQueryResult = NonNullable<
 >;
 export type ListAdminRestaurantsQueryError = ErrorType<unknown>;
 
-/** @summary Paginated list of all restaurants for admin */
+/**
+ * Unsubmitted drafts are excluded. Pending approval requests are available with approvalStatus=pending.
+ * @summary Paginated management list; pending requests require an explicit status filter
+ */
 export function useListAdminRestaurants<
   TData = Awaited<ReturnType<typeof listAdminRestaurants>>,
   TError = ErrorType<unknown>,
@@ -11258,7 +11262,10 @@ export function useListAdminRestaurants<
 ): DefinedUseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-/** @summary Paginated list of all restaurants for admin */
+/**
+ * Unsubmitted drafts are excluded. Pending approval requests are available with approvalStatus=pending.
+ * @summary Paginated management list; pending requests require an explicit status filter
+ */
 export function useListAdminRestaurants<
   TData = Awaited<ReturnType<typeof listAdminRestaurants>>,
   TError = ErrorType<unknown>,
@@ -11286,7 +11293,10 @@ export function useListAdminRestaurants<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-/** @summary Paginated list of all restaurants for admin */
+/**
+ * Unsubmitted drafts are excluded. Pending approval requests are available with approvalStatus=pending.
+ * @summary Paginated management list; pending requests require an explicit status filter
+ */
 export function useListAdminRestaurants<
   TData = Awaited<ReturnType<typeof listAdminRestaurants>>,
   TError = ErrorType<unknown>,
@@ -11306,7 +11316,10 @@ export function useListAdminRestaurants<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-/** @summary Paginated list of all restaurants for admin */
+/**
+ * Unsubmitted drafts are excluded. Pending approval requests are available with approvalStatus=pending.
+ * @summary Paginated management list; pending requests require an explicit status filter
+ */
 export function useListAdminRestaurants<
   TData = Awaited<ReturnType<typeof listAdminRestaurants>>,
   TError = ErrorType<unknown>,

@@ -2065,7 +2065,8 @@ paths:
     get:
       operationId: listAdminRestaurants
       tags: [admin]
-      summary: Paginated list of all restaurants for admin
+      summary: Paginated management list; pending requests require an explicit status filter
+      description: Unsubmitted drafts are excluded. Pending approval requests are available with approvalStatus=pending.
       parameters:
         - in: query
           name: search

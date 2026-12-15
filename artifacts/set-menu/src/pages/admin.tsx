@@ -1789,7 +1789,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [markAllInboxPending, setMarkAllInboxPending] = useState(false);
 
   const [restaurantSearch, setRestaurantSearch] = useState("");
-  const [restaurantStatusFilter, setRestaurantStatusFilter] = useState<"all" | "pending" | "approved" | "rejected" | "hidden" | "draft">("all");
+  const [restaurantStatusFilter, setRestaurantStatusFilter] = useState<"all" | "pending" | "approved" | "rejected" | "hidden">("approved");
   const [restaurantSubStatusFilter, setRestaurantSubStatusFilter] = useState<"all" | "active" | "expired" | "inactive">("all");
   const [restaurantCityFilter, setRestaurantCityFilter] = useState<string>("");
   const [restaurantCuisineFilter, setRestaurantCuisineFilter] = useState<string>("");
@@ -2406,7 +2406,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const openRestaurants = (filters: RestaurantNavigationFilters = {}) => {
     if (!canAccessRestaurants) return;
     setTab("restaurants");
-    setRestaurantStatusFilter(filters.status ?? "all");
+    setRestaurantStatusFilter(filters.status ?? (filters.requiresReApproval ? "pending" : "approved"));
     setRestaurantSubStatusFilter(filters.subStatus ?? "all");
     setRestaurantCityFilter("");
     setRestaurantCuisineFilter("");
@@ -2423,7 +2423,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const openCafes = () => {
     if (!canAccessRestaurants) return;
     setTab("cafes");
-    setRestaurantStatusFilter("all");
+    setRestaurantStatusFilter("approved");
     setRestaurantSubStatusFilter("all");
     setRestaurantCityFilter("");
     setRestaurantCuisineFilter("");
@@ -2680,7 +2680,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         {tabs.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
-            onClick={() => { if (key === "owners") { setOwnerCreatedSince(null); setOwnersInitialFilter("all"); setOwnersTabKey((k) => k + 1); } setTab(key); if (key !== "restaurants" && key !== "cafes") { setUnreadMsgFilter(false); setHasAdminNotesFilter(false); setRestaurantSubStatusFilter("all"); setRequiresReApprovalFilter(false); setExpiryFilter("all"); setRestaurantStatusFilter("all"); setRestaurantCityFilter(""); setRestaurantSearch(""); setRestaurantCreatedFrom(""); setRestaurantCreatedTo(""); } }}
+            onClick={() => { if (key === "owners") { setOwnerCreatedSince(null); setOwnersInitialFilter("all"); setOwnersTabKey((k) => k + 1); } setTab(key); if (key === "restaurants" || key === "cafes") setRestaurantStatusFilter("approved"); if (key !== "restaurants" && key !== "cafes") { setUnreadMsgFilter(false); setHasAdminNotesFilter(false); setRestaurantSubStatusFilter("all"); setRequiresReApprovalFilter(false); setExpiryFilter("all"); setRestaurantStatusFilter("approved"); setRestaurantCityFilter(""); setRestaurantSearch(""); setRestaurantCreatedFrom(""); setRestaurantCreatedTo(""); } }}
             className={cn(
               "relative shrink-0 flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-sm font-bold transition-all whitespace-nowrap",
               tab === key ? "bg-white shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
@@ -3105,7 +3105,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {(tab === "restaurants" || tab === "cafes") && (() => {
         const q = normalizeArabicSearch(restaurantSearch);
         const byKind = overview.restaurants.filter((r) => tab === "restaurants" ? r.kind !== "cafe" : r.kind === "cafe");
-        const byStatus = restaurantStatusFilter === "all" ? byKind : byKind.filter((r) => r.approvalStatus === restaurantStatusFilter);
+        const byStatus = restaurantStatusFilter === "all"
+          ? byKind.filter((r) => r.approvalStatus !== "pending")
+          : byKind.filter((r) => r.approvalStatus === restaurantStatusFilter);
         const bySubStatus = restaurantSubStatusFilter === "all" ? byStatus : byStatus.filter((r) => r.subscriptionStatus === restaurantSubStatusFilter);
         const byCity = restaurantCityFilter ? bySubStatus.filter((r) => String(r.cityId) === restaurantCityFilter) : bySubStatus;
         const byCuisine = restaurantCuisineFilter ? byCity.filter((r) => r.cuisineType === restaurantCuisineFilter) : byCity;
@@ -3159,14 +3161,18 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           if (restaurantSort === "city") return (a.cityNameAr ?? "").localeCompare(b.cityNameAr ?? "", "ar");
           return (b.updatedAt ?? b.createdAt ?? "").localeCompare(a.updatedAt ?? a.createdAt ?? "");
         });
-        const allRows = byKind;
-        const emptyLabel = tab === "restaurants" ? "لا يوجد مطاعم حالياً" : "لا يوجد كفيهات حالياً";
+        const allRows = restaurantStatusFilter === "all"
+          ? byKind.filter((r) => r.approvalStatus !== "pending")
+          : byKind.filter((r) => r.approvalStatus === restaurantStatusFilter);
+        const emptyLabel = restaurantStatusFilter === "pending"
+          ? "لا توجد طلبات اعتماد بانتظار المراجعة"
+          : tab === "restaurants" ? "لا يوجد مطاعم معتمدة حالياً" : "لا يوجد كفيهات معتمدة حالياً";
         return (
           <Card className="rounded-[1.5rem] border-border/60 shadow-sm overflow-hidden">
             <CardHeader className="border-b px-5 md:px-7 py-6 space-y-5">
               {(() => {
                 const cityName = (cities ?? []).find((c) => String(c.id) === restaurantCityFilter)?.nameAr ?? restaurantCityFilter;
-                const STATUS_L: Record<string, string> = { pending: "معلق", approved: "معتمد", rejected: "مرفوض", hidden: "مخفي", draft: "مسودة" };
+                const STATUS_L: Record<string, string> = { pending: "بانتظار الاعتماد", approved: "معتمد", rejected: "مرفوض", hidden: "مخفي" };
                 const SUB_L: Record<string, string> = { active: "اشتراك نشط", expired: "اشتراك منتهٍ", inactive: "غير نشط" };
                 const chips: { key: string; label: string; clear: () => void }[] = [
                   ...(restaurantSearch.trim() ? [{ key: "q", label: `بحث: ${restaurantSearch.trim()}`, clear: () => setRestaurantSearch("") }] : []),
@@ -3189,7 +3195,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
                       <CardTitle className="font-black text-xl flex items-center gap-2">
                         <Store className="h-5 w-5 text-primary" />
-                        {tab === "restaurants" ? "إدارة المطاعم" : "إدارة الكفيهات"}
+                        {restaurantStatusFilter === "pending" ? "طلبات اعتماد الفروع" : tab === "restaurants" ? "إدارة المطاعم" : "إدارة الكفيهات"}
                         <Badge variant="outline" className="rounded-full text-xs tabular-nums" data-testid="badge-venue-count">
                           {rows.length !== allRows.length ? <>{rows.length} <span className="opacity-60">/ {allRows.length}</span></> : allRows.length}
                         </Badge>
@@ -3253,12 +3259,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     className="h-10 w-full pr-3 pl-2 rounded-xl border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
                     dir="rtl"
                   >
-                    <option value="all">جميع الحالات</option>
-                    <option value="pending">معلق</option>
+                    <option value="all">كل المنشآت دون طلبات الاعتماد</option>
+                    <option value="pending">طلبات بانتظار الاعتماد</option>
                     <option value="approved">معتمد</option>
                     <option value="rejected">مرفوض</option>
                     <option value="hidden">مخفي</option>
-                    <option value="draft">مسودة</option>
                   </select>
                   <select
                     value={expiryFilter}

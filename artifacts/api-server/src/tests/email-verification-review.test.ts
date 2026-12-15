@@ -78,6 +78,7 @@ describe("owner email verification and restaurant review eligibility", () => {
       expect(response.status).toBe(200);
       return await response.json() as {
         pendingApprovals: number;
+        totalRestaurants: number;
         restaurants: Array<{ id: number; name: string }>;
       };
     };

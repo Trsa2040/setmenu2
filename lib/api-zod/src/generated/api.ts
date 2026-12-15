@@ -5425,7 +5425,8 @@ export const GetAdminOverviewResponse = zod.object({
 });
 
 /**
- * @summary Paginated list of all restaurants for admin
+ * Unsubmitted drafts are excluded. Pending approval requests are available with approvalStatus=pending.
+ * @summary Paginated management list; pending requests require an explicit status filter
  */
 export const listAdminRestaurantsQuerySubscriptionExpiringSoonMin = 1;
 

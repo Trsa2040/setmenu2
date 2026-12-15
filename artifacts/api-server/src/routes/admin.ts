@@ -179,6 +179,9 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
   }
   const overviewConditions = [isNull(restaurantsTable.deletedAt)];
   if (filterApproval) overviewConditions.push(eq(restaurantsTable.approvalStatus, filterApproval as "draft" | "pending" | "approved" | "rejected"));
+  // A draft is only an owner-side setup record, not a submitted establishment.
+  // Keep it out of every central administration overview and review surface.
+  overviewConditions.push(ne(restaurantsTable.approvalStatus, "draft"));
   if (filterRequiresReApproval === true) overviewConditions.push(eq(restaurantsTable.requiresReApproval, true));
   if (filterRequiresReApproval === false) overviewConditions.push(eq(restaurantsTable.requiresReApproval, false));
   if (escapedName) overviewConditions.push(sql`${restaurantsTable.name} ilike ${"%" + escapedName + "%"} ESCAPE '\\'`);
@@ -381,14 +384,14 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
     db.select({ cnt: count() }).from(ownerAccountsTable).where(eq(ownerAccountsTable.isActive, true as unknown as boolean)),
     db.select({ cnt: count() }).from(ownerAccountsTable).where(eq(ownerAccountsTable.isActive, false as unknown as boolean)),
     db.select({ cnt: count() }).from(citiesTable),
-    // Count pending approvals (pending + draft) from DB directly to avoid the 2000-row cap
+    // Only submitted approval requests count as pending; an unsent draft is not a review request.
     db.select({ cnt: count() }).from(restaurantsTable)
       .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
-      .where(and(isNull(restaurantsTable.deletedAt), sql`${restaurantsTable.approvalStatus} IN ('pending', 'draft')`, reviewEmailEligibility)),
-    // Count restaurants that need re-approval review: approved+requiresReApproval OR draft+requiresReApproval
+      .where(and(isNull(restaurantsTable.deletedAt), eq(restaurantsTable.approvalStatus, "pending"), reviewEmailEligibility)),
+    // Only submitted or already-approved venues can require a central re-review.
     db.select({ cnt: count() }).from(restaurantsTable)
       .leftJoin(ownerAccountsTable, eq(ownerAccountsTable.id, restaurantsTable.ownerAccountId))
-      .where(and(isNull(restaurantsTable.deletedAt), eq(restaurantsTable.requiresReApproval, true), sql`${restaurantsTable.approvalStatus} IN ('approved', 'draft')`, reviewEmailEligibility)),
+      .where(and(isNull(restaurantsTable.deletedAt), eq(restaurantsTable.requiresReApproval, true), inArray(restaurantsTable.approvalStatus, ["approved", "pending"]), reviewEmailEligibility)),
     // Active subscriptions: approved + status=active AND endDate >= today (DB count — avoids 2000-row cap)
     db.select({ cnt: count() }).from(restaurantsTable).where(and(
       isNull(restaurantsTable.deletedAt),
@@ -426,6 +429,7 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
     // New restaurants this calendar month (non-deleted)
     db.select({ cnt: count() }).from(restaurantsTable).where(and(
       isNull(restaurantsTable.deletedAt),
+      ne(restaurantsTable.approvalStatus, "draft"),
       sql`${restaurantsTable.createdAt}::date >= ${startOfMonthStr}::date`,
     )),
     // New owner accounts this calendar month
@@ -660,8 +664,12 @@ router.get("/admin/restaurants", requireAdmin(), async (req, res): Promise<void>
   const conditions = [
     isNull(restaurantsTable.deletedAt),
     sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.isActive} = true)`,
+    ne(restaurantsTable.approvalStatus, "draft"),
     or(sql`${restaurantsTable.approvalStatus} NOT IN ('pending', 'draft')`, reviewEmailEligibility)!,
   ];
+  // Without an explicit pending filter, this endpoint is the management list.
+  // Submitted requests remain available through approvalStatus=pending.
+  if (!filterApproval) conditions.push(ne(restaurantsTable.approvalStatus, "pending"));
   if (filterApproval) conditions.push(eq(restaurantsTable.approvalStatus, filterApproval as "draft" | "pending" | "approved" | "rejected" | "hidden"));
   if (filterSub) conditions.push(eq(restaurantsTable.subscriptionStatus, filterSub as "active" | "expired" | "inactive"));
   if (filterKind) conditions.push(eq(restaurantsTable.kind, filterKind));
@@ -2192,8 +2200,10 @@ router.get("/admin/export/restaurants", requireAdmin(["super_admin"]), async (re
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const exportConditions: any[] = [
     isNull(restaurantsTable.deletedAt),
+    ne(restaurantsTable.approvalStatus, "draft"),
     or(sql`${restaurantsTable.approvalStatus} NOT IN ('pending', 'draft')`, reviewEmailEligibility)!,
   ];
+  if (!filterApproval) exportConditions.push(ne(restaurantsTable.approvalStatus, "pending"));
   if (filterCityId && !isNaN(filterCityId)) exportConditions.push(eq(restaurantsTable.cityId, filterCityId));
   if (filterApproval) exportConditions.push(eq(restaurantsTable.approvalStatus, filterApproval as "draft" | "pending" | "approved" | "rejected" | "hidden"));
   if (filterKind) exportConditions.push(eq(restaurantsTable.kind, filterKind));
