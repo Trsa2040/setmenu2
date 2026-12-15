@@ -22,6 +22,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useListCities } from "@workspace/api-client-react";
+import { useLanguage } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { adPlacementLabel } from "@/lib/ad-placement";
 
@@ -132,10 +134,10 @@ async function fetchJson<T>(path: string, init?: RequestInit): Promise<T> {
   return payload as T;
 }
 
-function formatGregorianDate(value: string): string {
+function formatGregorianDate(value: string, language: "ar" | "en" = "ar"): string {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value.slice(0, 10);
-  return d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", {
+  return d.toLocaleDateString(language === "en" ? "en-US" : "ar-SA-u-ca-gregory-nu-latn", {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -151,6 +153,13 @@ export function AdminArchivePanel({
   onPermanentDeleteRestaurant,
   onChanged,
 }: AdminArchivePanelProps) {
+  const { language } = useLanguage();
+  const { data: cities } = useListCities();
+  const cityLabel = (cityNameAr?: string | null) => {
+    if (!cityNameAr) return "—";
+    if (language !== "en") return cityNameAr;
+    return cities?.find((c) => c.nameAr === cityNameAr)?.nameEn || cityNameAr;
+  };
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -319,7 +328,7 @@ export function AdminArchivePanel({
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-muted-foreground">{r.cityNameAr}</TableCell>
+                      <TableCell className="text-muted-foreground" data-no-translate>{cityLabel(r.cityNameAr)}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className="rounded-full text-xs">
                           {r.kind === "cafe" ? "كفيه" : "مطعم"}
@@ -336,7 +345,7 @@ export function AdminArchivePanel({
                         ) : <span className="text-muted-foreground text-xs">—</span>}
                       </TableCell>
                       <TableCell className="text-xs text-red-500 font-bold whitespace-nowrap">
-                        {formatGregorianDate(r.deletedAt)}
+                        {formatGregorianDate(r.deletedAt, language)}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
@@ -410,7 +419,7 @@ export function AdminArchivePanel({
                           <div className="min-w-0">
                             <p className="font-bold text-sm truncate max-w-[200px]">{ad.title}</p>
                             <Badge variant="outline" className="rounded-full text-[10px] mt-0.5">
-                              {adPlacementLabel(ad.placement as "page" | "map" | "priority", false)}
+                              {adPlacementLabel(ad.placement as "page" | "map" | "priority", language === "en")}
                             </Badge>
                           </div>
                         </div>
@@ -425,12 +434,12 @@ export function AdminArchivePanel({
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-muted-foreground text-sm">{ad.cityNameAr}</TableCell>
+                      <TableCell className="text-muted-foreground text-sm" data-no-translate>{cityLabel(ad.cityNameAr)}</TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap" dir="ltr">
                         {ad.startDate.slice(0, 10)} → {ad.endDate.slice(0, 10)}
                       </TableCell>
                       <TableCell className="text-xs text-red-500 font-bold whitespace-nowrap">
-                        {formatGregorianDate(ad.archivedAt)}
+                        {formatGregorianDate(ad.archivedAt, language)}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">

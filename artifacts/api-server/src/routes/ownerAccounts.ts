@@ -512,10 +512,12 @@ router.patch(
       notifyTasks.push(
         db.insert(branchMessagesTable).values({
           restaurantId: branch.id,
-          subject: newStatus ? "✅ تم تفعيل حسابك" : "⚠️ تم تعليق حسابك",
+          subject: newStatus
+            ? "✅ تم تفعيل حسابك | Your account has been activated"
+            : "⚠️ تم تعليق حسابك | Your account has been suspended",
           body: newStatus
-            ? "مرحباً،\n\nيسعدنا إبلاغك بأن حسابك في منصة سيت منيو قد تم تفعيله مجدداً. يمكنك تسجيل الدخول والاستفادة من جميع خدمات المنصة.\n\nشكراً لثقتك بنا."
-            : "مرحباً،\n\nنودّ إبلاغك بأن حسابك في منصة سيت منيو قد تم تعليقه مؤقتاً من قِبَل الإدارة. يرجى التواصل مع الدعم الفني لمزيد من التفاصيل.\n\nشكراً لتفهمك.",
+            ? "مرحباً،\n\nيسعدنا إبلاغك بأن حسابك في منصة سيت منيو قد تم تفعيله مجدداً. يمكنك تسجيل الدخول والاستفادة من جميع خدمات المنصة.\n\nشكراً لثقتك بنا.\n\n---\n\nHello,\n\nWe are pleased to let you know that your Set Menu account has been reactivated. You can sign in and use all platform services.\n\nThank you for trusting us."
+            : "مرحباً،\n\nنودّ إبلاغك بأن حسابك في منصة سيت منيو قد تم تعليقه مؤقتاً من قِبَل الإدارة. يرجى التواصل مع الدعم الفني لمزيد من التفاصيل.\n\nشكراً لتفهمك.\n\n---\n\nHello,\n\nYour Set Menu account has been temporarily suspended by administration. Please contact support for more details.\n\nThank you for your understanding.",
           isRead: false,
         }),
       );

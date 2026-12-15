@@ -12,15 +12,46 @@ import { Input } from "../components/ui/input";
 describe("Cross-portal localization audit", () => {
   it("covers static Arabic UI copy across every page and component", () => {
     const missing = new Set<string>();
+    const brandExempt = new Set([
+      "سيت منيو - Set Menu",
+      "باقاتك وقائمتك.. في مكان واحد",
+    ]);
     const sourceRoot = path.resolve(import.meta.dirname, "..");
     for (const directory of ["pages", "components"]) {
       const root = path.join(sourceRoot, directory);
-      for (const file of readdirSync(root, { recursive: true }).map(String).filter((f) => f.endsWith(".tsx"))) {
+      for (const file of readdirSync(root, { recursive: true }).map(String).filter((f) => f.endsWith(".tsx") && !f.endsWith(".test.tsx"))) {
         const source = ts.createSourceFile(file, readFileSync(path.join(root, file), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+        function hasInlineEnglishPair(node: ts.Node): boolean {
+          let cur: ts.Node = node;
+          let p = node.parent;
+          let depth = 0;
+          while (p && depth++ < 7) {
+            if (ts.isCallExpression(p)) {
+              const name = p.expression.getText(source).split(".").at(-1) ?? "";
+              if (["pick", "req", "text", "tx", "tr"].includes(name)) return true;
+              break;
+            }
+            if (ts.isConditionalExpression(p)) {
+              const other = p.whenTrue === cur ? p.whenFalse : p.whenFalse === cur ? p.whenTrue : undefined;
+              if (other && /\p{Script=Latin}/u.test(other.getText(source)) && !/\p{Script=Arabic}/u.test(other.getText(source))) return true;
+            }
+            cur = p;
+            p = p.parent;
+          }
+          return false;
+        }
         function visit(node: ts.Node) {
           if (ts.isStringLiteral(node) || ts.isJsxText(node)) {
             const text = node.text.trim().replace(/\s+/g, " ");
-            if (/[\u0621-\u064a]/.test(text) && !dictionary.has(text)) missing.add(`${file}: ${text}`);
+            if (
+              /[\u0621-\u064a]/.test(text) &&
+              !text.startsWith("<!doctype html>") &&
+              !brandExempt.has(text) &&
+              !dictionary.has(text) &&
+              !hasInlineEnglishPair(node)
+            ) {
+              missing.add(`${file}: ${text}`);
+            }
           }
           ts.forEachChild(node, visit);
         }
@@ -28,6 +59,18 @@ describe("Cross-portal localization audit", () => {
       }
     }
     expect([...missing]).toEqual([]);
+  });
+
+  it("translates all admin overview tabs, KPIs, section headings, and engagement legend accurately", () => {
+    expect(translateLabel("الأرشيف والمحذوفات", "en")).toBe("Archive and deleted items");
+    expect(translateLabel("الشكاوى والبلاغات", "en")).toBe("Complaints and reports");
+    expect(translateLabel("الشكاوى", "en")).toBe("Complaints");
+    expect(translateLabel("مؤشرات الفواتير والإيرادات", "en")).toBe("Invoices and revenue metrics");
+    expect(translateLabel("مؤشرات المنشآت والملاك", "en")).toBe("Venue and owner metrics");
+    expect(translateLabel("مؤشرات التفاعل والقبول", "en")).toBe("Engagement and approval metrics");
+    expect(translateLabel("مؤشرات الاشتراكات", "en")).toBe("Subscription metrics");
+    expect(translateLabel("إجمالي المطاعم", "en")).toBe("Total restaurants");
+    expect(translateLabel("مشاركات", "en")).toBe("Shares");
   });
 
   it("has unique supplemental labels and nonempty English translations", () => {

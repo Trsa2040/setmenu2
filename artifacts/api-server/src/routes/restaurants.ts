@@ -905,8 +905,8 @@ router.patch("/restaurants/:restaurantId/profile", ownerOnly, async (req, res): 
     postTasks.push(
       db.insert(branchMessagesTable).values({
         restaurantId: params.data.restaurantId,
-        subject: "⏳ تعديلاتك قيد المراجعة",
-        body: "قمت بتحديث بيانات تشغيلية مهمة في ملف المنشأة (مثل رقم الجوال أو موقع الخريطة أو نوع المطبخ أو رقم السجل التجاري). لذلك تم إعادة ملفك إلى حالة «قيد المراجعة» لمراجعة التعديلات من قِبل فريق سيت منيو.\n\nسيتم إشعارك فور اتخاذ القرار. شكراً لتفهّمك.",
+        subject: "⏳ تعديلاتك قيد المراجعة | Your edits are under review",
+        body: "قمت بتحديث بيانات تشغيلية مهمة في ملف المنشأة (مثل رقم الجوال أو موقع الخريطة أو نوع المطبخ أو رقم السجل التجاري). لذلك تم إعادة ملفك إلى حالة «قيد المراجعة» لمراجعة التعديلات من قِبل فريق سيت منيو.\n\nسيتم إشعارك فور اتخاذ القرار. شكراً لتفهّمك.\n\n---\n\nYou updated key operational details in your venue profile (such as phone number, map location, cuisine type, or commercial registration). Your profile has been set to under review by the Set Menu team.\n\nWe will notify you once a decision is made. Thank you for your understanding.",
         isRead: false,
       }),
     );

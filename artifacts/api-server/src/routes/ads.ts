@@ -409,8 +409,8 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
       postTasks.push(
         db.insert(branchMessagesTable).values({
           restaurantId: ad.restaurantId,
-          subject: `✅ تم تفعيل إعلانك — ${ad.title}`,
-          body: `يسعدنا إبلاغك بأن إعلانك «${ad.title}» قد تم مراجعته وتفعيله على المنصة. يمكنك الآن رؤية إعلانك نشطاً في صفحة إعلاناتك.\n\nشكراً لثقتك بمنصة سيت منيو.`,
+          subject: `✅ تم تفعيل إعلانك — ${ad.title} | Ad activated`,
+          body: `يسعدنا إبلاغك بأن إعلانك «${ad.title}» قد تم مراجعته وتفعيله على المنصة. يمكنك الآن رؤية إعلانك نشطاً في صفحة إعلاناتك.\n\nشكراً لثقتك بمنصة سيت منيو.\n\n---\n\nYour advertisement "${ad.title}" has been reviewed and activated on Set Menu. You can now see it active on your ads page.\n\nThank you for trusting Set Menu.`,
           isRead: false,
         }),
       );
@@ -418,8 +418,8 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
       postTasks.push(
         db.insert(branchMessagesTable).values({
           restaurantId: ad.restaurantId,
-          subject: `⏸ تم إيقاف إعلانك مؤقتاً — ${ad.title}`,
-          body: `تم إيقاف إعلانك «${ad.title}» مؤقتاً من قِبل فريق سيت منيو. للاستفسار يرجى التواصل مع فريق الدعم.`,
+          subject: `⏸ تم إيقاف إعلانك مؤقتاً — ${ad.title} | Ad paused`,
+          body: `تم إيقاف إعلانك «${ad.title}» مؤقتاً من قِبل فريق سيت منيو. للاستفسار يرجى التواصل مع فريق الدعم.\n\n---\n\nYour advertisement "${ad.title}" has been temporarily paused by the Set Menu team. Please contact support if you have any questions.`,
           isRead: false,
         }),
       );

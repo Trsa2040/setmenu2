@@ -1472,10 +1472,12 @@ router.patch("/admin/restaurants/:restaurantId/approval", requireAdmin(["super_a
     ? selectedStartDate
       ? `تم اعتماد منشأتك «${beforeUpdate.name}». تاريخ النشر وبدء الاشتراك: ${selectedStartDate} بتوقيت الرياض. لا تُحتسب رسوم قبل موعد البدء. / Approved. Publication and subscription start: ${selectedStartDate} (Asia/Riyadh). No charges accrue before the start date.`
       : alreadyActive
-      ? `تم اعتماد منشأتك «${beforeUpdate.name}» مجدداً. لم تتغير شروط اشتراكك.`
-      : `تم اعتماد منشأتك «${beforeUpdate.name}». يمكنك تفعيل الاشتراك من لوحة المنشأة بعد مراجعة السعر.`
-    : `مرحباً،\n\nنأسف لإخبارك بأن منشأتك «${beforeUpdate.name}» لم تستوفِ متطلبات الاعتماد حالياً.${body.data.rejectionReason ? `\n\nسبب الرفض: ${body.data.rejectionReason}` : ""}\n\nيرجى التواصل معنا لمزيد من التفاصيل.`;
-  const notifySubject = isApproving ? "تمت الموافقة على منشأتك ✅" : "تحديث حالة منشأتك ❌";
+      ? `تم اعتماد منشأتك «${beforeUpdate.name}» مجدداً. لم تتغير شروط اشتراكك.\n\n---\n\nYour venue "${beforeUpdate.name}" has been re-approved. Your subscription terms have not changed.`
+      : `تم اعتماد منشأتك «${beforeUpdate.name}». يمكنك تفعيل الاشتراك من لوحة المنشأة بعد مراجعة السعر.\n\n---\n\nYour venue "${beforeUpdate.name}" has been approved. You can activate your subscription from the venue dashboard after reviewing the rate.`
+    : `مرحباً،\n\nنأسف لإخبارك بأن منشأتك «${beforeUpdate.name}» لم تستوفِ متطلبات الاعتماد حالياً.${body.data.rejectionReason ? `\n\nسبب الرفض: ${body.data.rejectionReason}` : ""}\n\nيرجى التواصل معنا لمزيد من التفاصيل.\n\n---\n\nHello,\n\nWe regret to inform you that your venue "${beforeUpdate.name}" did not meet approval requirements at this time.${body.data.rejectionReason ? `\n\nReason: ${body.data.rejectionReason}` : ""}\n\nPlease contact us for more details.`;
+  const notifySubject = isApproving
+    ? "تمت الموافقة على منشأتك ✅ | Your venue has been approved"
+    : "تحديث حالة منشأتك ❌ | Venue status update";
   try {
     await db.transaction(async tx => {
       const [current] = await tx.select().from(restaurantsTable)
@@ -1808,11 +1810,17 @@ router.patch("/admin/restaurants/:restaurantId/subscription", requireAdmin(["sup
         subscriptionStatus !== "active" ? "subscription_deactivate" : pricingKind === "free" ? "subscription_activate_free" : "subscription_activate",
         { targetType: "restaurant", targetId: restaurantId, targetName: updated.name, details }, tx),
     });
-    const subject = subscriptionStatus !== "active" ? "تم إيقاف اشتراكك" : pricingKind === "free" ? "تم تفعيل اشتراكك المجاني" : "تم تفعيل اشتراكك العادي";
+    const plan = await subscriptionPlan();
+    const subject = subscriptionStatus !== "active"
+      ? "تم إيقاف اشتراكك | Subscription stopped"
+      : pricingKind === "free"
+      ? "تم تفعيل اشتراكك المجاني | Free subscription activated"
+      : "تم تفعيل اشتراكك العادي | Standard subscription activated";
     const message = subscriptionStatus !== "active"
-      ? `تم إيقاف اشتراك «${branch.name}» بتاريخ ${businessDate()}. أي مبالغ مستحقة من الاستخدام السابق تبقى محفوظة.`
-      : pricingKind === "free" ? `تم تفعيل الاشتراك المجاني لمنشأة «${branch.name}». لا تُفرض رسوم على أيام هذا الاشتراك.`
-        : `تم تفعيل اشتراك «${branch.name}» بسعر ${(await subscriptionPlan()).dailyRate} ${(await subscriptionPlan()).currency} لكل يوم استخدام، شامل الضريبة. تصدر الفاتورة في أول الشهر التالي.`;
+      ? `تم إيقاف اشتراك «${branch.name}» بتاريخ ${businessDate()}. أي مبالغ مستحقة من الاستخدام السابق تبقى محفوظة.\n\n---\n\nThe subscription for "${branch.name}" was stopped on ${businessDate()}. Any charges due from prior usage remain payable.`
+      : pricingKind === "free"
+      ? `تم تفعيل الاشتراك المجاني لمنشأة «${branch.name}». لا تُفرض رسوم على أيام هذا الاشتراك.\n\n---\n\nThe free subscription for "${branch.name}" has been activated. No fees apply to days under this subscription.`
+      : `تم تفعيل اشتراك «${branch.name}» بسعر ${plan.dailyRate} ${plan.currency} لكل يوم استخدام، شامل الضريبة. تصدر الفاتورة في أول الشهر التالي.\n\n---\n\nThe subscription for "${branch.name}" has been activated at ${plan.dailyRate} ${plan.currency} per day of use, tax included. Invoices are issued on the 1st of the following month.`;
     await db.execute(sql`INSERT INTO ${branchMessagesTable} (restaurant_id, subject, body, is_read)
       VALUES (${restaurantId}, ${subject}, ${message}, false)`)
       .catch(error => req.log.error({ err: error, restaurantId }, "Could not send subscription change notice"));

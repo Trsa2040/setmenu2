@@ -166,13 +166,17 @@ async function sendVerificationEmail(email: string, verificationUrl: string, sen
       body: JSON.stringify({
         from: sender,
         to: [email],
-        subject: "تأكيد بريدك الإلكتروني في سيت منيو",
-        text: `مرحبًا، أكّد بريدك الإلكتروني لإكمال تفعيل حسابك في سيت منيو: ${verificationUrl}\n\nينتهي الرابط خلال 24 ساعة. إذا لم تنشئ هذا الحساب، يمكنك تجاهل الرسالة.`,
+        subject: "تأكيد بريدك الإلكتروني في سيت منيو | Verify your Set Menu email",
+        text: `مرحبًا، أكّد بريدك الإلكتروني لإكمال تفعيل حسابك في سيت منيو: ${verificationUrl}\n\nينتهي الرابط خلال 24 ساعة. إذا لم تنشئ هذا الحساب، يمكنك تجاهل الرسالة.\n\n---\n\nHello, please verify your email address to activate your Set Menu account: ${verificationUrl}\n\nThis link expires in 24 hours. If you did not create this account, you can safely ignore this message.`,
         html: wrapBrandedEmail({
-          heading: "تأكيد بريدك الإلكتروني",
+          heading: "تأكيد بريدك الإلكتروني · Verify your email",
           bodyHtml: `<p style="margin:0 0 16px">مرحبًا، أكّد بريدك الإلكتروني لإكمال تفعيل حسابك في سيت منيو.</p>
-          <p style="margin:22px 0;text-align:center"><a href="${verificationUrl}" style="display:inline-block;background:#F59E2D;color:#ffffff;padding:12px 28px;border-radius:10px;text-decoration:none;font-weight:800;font-size:15px">تأكيد البريد الإلكتروني</a></p>
-          <p style="margin:0;font-size:13px;color:#6b5d4f">ينتهي الرابط خلال 24 ساعة. إذا لم تنشئ هذا الحساب، يمكنك تجاهل الرسالة.</p>`,
+          <p style="margin:22px 0;text-align:center"><a href="${verificationUrl}" style="display:inline-block;background:#F59E2D;color:#ffffff;padding:12px 28px;border-radius:10px;text-decoration:none;font-weight:800;font-size:15px">تأكيد البريد الإلكتروني · Verify Email</a></p>
+          <p style="margin:0 0 20px;font-size:13px;color:#6b5d4f">ينتهي الرابط خلال 24 ساعة. إذا لم تنشئ هذا الحساب، يمكنك تجاهل الرسالة.</p>
+          <div dir="ltr" style="border-top:1px solid #f1e7d8;padding-top:18px;text-align:left;color:#2b2118">
+            <p style="margin:0 0 12px">Hello, please verify your email address to complete activating your Set Menu account.</p>
+            <p style="margin:0;font-size:13px;color:#6b5d4f">This link expires in 24 hours. If you did not create this account, you can safely ignore this message.</p>
+          </div>`,
         }),
       }),
     });

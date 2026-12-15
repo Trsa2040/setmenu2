@@ -161,7 +161,7 @@ function RestaurantInvoicesTab({ restaurantId, restaurantName, adminRole, onDisc
   const { data: adInvoices, isLoading: adLoading } = useListAdInvoices({ restaurantId });
   const SUB_STATUS: Record<string, string> = { pending: "معلقة", paid: "مدفوعة", cancelled: "ملغية" };
   const SUB_STATUS_COLOR: Record<string, string> = { pending: "text-amber-700 bg-amber-50 border-amber-200", paid: "text-green-700 bg-green-50 border-green-200", cancelled: "text-gray-500 bg-gray-50 border-gray-200" };
-  const fmt = (d?: string | null) => d ? new Date(d).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "short", day: "numeric" }) : "—";
+  const fmt = (d?: string | null) => d ? new Date(d).toLocaleDateString(language === "en" ? "en-US" : "ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "short", day: "numeric" }) : "—";
   return (
     <div className="p-5 space-y-6">
       <div>
@@ -296,7 +296,7 @@ function buildInvoiceHTML(invoice: InvoicePDFData, lang: Lang): string {
   <div>
     <img src="${logoUrl}" alt="سيت منيو - Set Menu" style="height:62px;width:auto;display:block;object-fit:contain" />
   </div>
-  <div style="text-align:left">
+  <div style="text-align:end">
     <p style="font-size:11px;color:#94a3b8;margin:0">${tr("رقم الفاتورة", "Invoice number")}</p>
     <p style="font-size:22px;font-weight:900;margin:4px 0">#${invoiceNo}</p>
     <span style="display:inline-block;padding:2px 12px;border-radius:999px;font-size:11px;font-weight:700;background:${statusBg};color:${statusClr}">${statusLabel}</span>
@@ -354,7 +354,7 @@ function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: 
   const invoiceNo = `SUB-${String(invoice.id).padStart(4, "0")}`;
   const statusLabel = invoice.status === "paid" ? "مدفوعة" : invoice.status === "cancelled" ? "ملغاة" : "معلقة";
   const statusColor = invoice.status === "paid" ? "#059669" : invoice.status === "cancelled" ? "#6b7280" : "#d97706";
-  const fmt = (d: string) => new Date(d).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" });
+  const fmt = (d: string) => new Date(d).toLocaleDateString(language === "en" ? "en-US" : "ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" });
 
   return (
     <>
@@ -1008,6 +1008,11 @@ function AdminRestaurantDetailPanel({
     query: { enabled: !!restaurantId, queryKey: ["admin-full", restaurantId] },
   });
   const { data: cities } = useListCities();
+  const detailCityLabel = (cityNameAr?: string | null, cityNameEn?: string | null) => {
+    if (!cityNameAr) return "—";
+    if (detailLanguage !== "en") return cityNameAr;
+    return cityNameEn || cities?.find((c) => c.nameAr === cityNameAr)?.nameEn || cityNameAr;
+  };
   const [detailTab, setDetailTab] = useState<DetailTab>("overview");
   useEffect(() => { if (focusApproval) setDetailTab("admin"); }, [restaurantId, focusApproval]);
   const [rejectReason, setRejectReason] = useState("");
@@ -1070,7 +1075,7 @@ function AdminRestaurantDetailPanel({
                 >
                   #{r.id}
                 </button>
-                <span>{kindLabel} · {r.cityNameAr}</span>
+                <span>{kindLabel} · <span data-no-translate>{detailCityLabel(r.cityNameAr, (r as { cityNameEn?: string | null }).cityNameEn)}</span></span>
                 {r.subscriptionStatus === "active" && (
                   <span className="font-bold" data-no-translate>
                     · {r.subscriptionAutomatic ? pick(detailLanguage, "حتى الإيقاف", "Until stopped") : (
@@ -1291,7 +1296,7 @@ function AdminRestaurantDetailPanel({
                   <InfoRow icon={Store} label="منشآت المالك الإجمالية" value={`${(r as { siblingRestaurantsCount?: number }).siblingRestaurantsCount} منشأة`} />
                 )}
                 <InfoRow icon={Building2} label="الاسم التجاري"        value={r.name} />
-                <InfoRow icon={MapPin}    label="المدينة"               value={r.cityNameAr} />
+                <InfoRow icon={MapPin}    label="المدينة"               value={detailCityLabel(r.cityNameAr, (r as { cityNameEn?: string | null }).cityNameEn)} />
                 <InfoRow icon={Info}      label="النوع"                 value={kindLabel} />
                 <InfoRow icon={Star}      label="نوع المطبخ"            value={r.cuisineType ?? undefined} />
                 {r.commercialRegName && <InfoRow icon={Building2} label="اسم السجل التجاري" value={r.commercialRegName} />}
@@ -1737,6 +1742,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const { data: platformAnalytics } = useGetAdminAnalytics(undefined, { query: { queryKey: ["admin-platform-analytics"] } });
   const { data: allAds, isLoading: adsLoading } = useListAdminAds();
   const { data: cities } = useListCities();
+  const cityLabel = (cityNameAr?: string | null, cityNameEn?: string | null) => {
+    if (!cityNameAr) return "—";
+    if (invoiceLanguage !== "en") return cityNameAr;
+    return cityNameEn || cities?.find((c) => c.nameAr === cityNameAr)?.nameEn || cityNameAr;
+  };
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -3459,7 +3469,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className="whitespace-nowrap text-muted-foreground">{restaurant.cityNameAr}</TableCell>
+                        <TableCell className="whitespace-nowrap text-muted-foreground" data-no-translate>{cityLabel(restaurant.cityNameAr, restaurant.cityNameEn)}</TableCell>
                         <TableCell className="whitespace-nowrap">
                           <div className="flex flex-col gap-0.5">
                             <Badge variant="outline" className="rounded-full text-xs w-fit">
@@ -3969,7 +3979,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             {ad.restaurantName}
                           </button>
                         </TableCell>
-                        <TableCell className="text-muted-foreground whitespace-nowrap">{ad.cityNameAr}</TableCell>
+                        <TableCell className="text-muted-foreground whitespace-nowrap" data-no-translate>{cityLabel(ad.cityNameAr)}</TableCell>
                         <TableCell>
                           <Badge variant="outline" className="rounded-full text-xs">
                             {ad.kind === "cafe" ? "كفيهات" : "مطاعم"}
@@ -4345,7 +4355,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{inv.cityNameAr ?? "—"}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap" data-no-translate>{cityLabel(inv.cityNameAr)}</TableCell>
                       <TableCell className="font-black whitespace-nowrap"><bdi dir="ltr" data-no-translate>{usd(inv.amount, inv.currency)}</bdi></TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                         {(() => { const d = new Date(inv.dueDate); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn"); })()}
@@ -4611,7 +4621,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           <p className="font-black text-base">{acc?.name}</p>
                           <div className="flex items-center gap-2 flex-wrap mt-0.5">
                             {acc?.phone && <span className="text-[10px] text-muted-foreground font-mono" dir="ltr">{acc.phone}</span>}
-                            {acc?.cityNameAr && <span className="text-[10px] text-muted-foreground">📍 {acc.cityNameAr}</span>}
+                            {acc?.cityNameAr && <span className="text-[10px] text-muted-foreground" data-no-translate>📍 {cityLabel(acc.cityNameAr)}</span>}
                             {acc?.subscriptionStatus && (
                               <span className={`text-[10px] font-bold ${acc.subscriptionStatus === "active" ? "text-emerald-600" : "text-red-500"}`}>
                                 {acc.subscriptionStatus === "active" ? "✓ نشط" : acc.subscriptionStatus === "expired" ? "منتهٍ" : "غير نشط"}
@@ -5146,7 +5156,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 </div>
                 <div className="rounded-xl bg-muted/40 p-3">
                   <div className="text-xs text-muted-foreground">المدينة</div>
-                  <div className="font-bold">{previewAd.cityNameAr}</div>
+                  <div className="font-bold" data-no-translate>{cityLabel(previewAd.cityNameAr)}</div>
                 </div>
                 <div className="rounded-xl bg-muted/40 p-3">
                   <div className="text-xs text-muted-foreground">الفترة</div>
