@@ -14,6 +14,10 @@ describe("Central administration Western digits", () => {
     expect(text).toContain("24");
     expect(text).not.toMatch(/[٠-٩۰-۹]/);
   });
+  it("uses English month names in English administration while keeping Gregorian dates", () => {
+    expect(adminDate("2026-10-24", { month: "long" }, "en")).toContain("October");
+    expect(adminDate("2026-10-24", { month: "long" }, "en")).not.toMatch(/[٠-٩۰-۹]/);
+  });
   it("formats timestamps in Riyadh without changing their stored values", () => {
     const input = "2026-10-23T22:15:00Z";
     const text = adminDateTime(input);

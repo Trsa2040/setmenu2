@@ -710,6 +710,7 @@ function OwnerDetailDialog({
   onClose: () => void;
   onViewRestaurants?: (ownerName: string) => void;
 }) {
+  const { language } = useLanguage();
   const { data: owner, isLoading } = useGetAdminOwnerAccount(ownerId);
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -1066,7 +1067,7 @@ function OwnerDetailDialog({
                 { label: "الهاتف", value: owner.phone ?? "—" },
                 { label: "رقم السجل التجاري", value: owner.commercialRegNumber ?? "—" },
                 { label: "الرقم الضريبي", value: owner.vatNumber ?? "—" },
-                { label: "تاريخ التسجيل", value: adminDate(owner.createdAt) },
+                { label: "تاريخ التسجيل", value: adminDate(owner.createdAt, undefined, language) },
                 { label: "إجمالي الإيرادات المدفوعة", value: moneyTotals(owner.revenueByCurrency ?? []) },
               ].map((item) => (
                 <div key={item.label} className="rounded-xl bg-muted/40 p-3">
@@ -1135,7 +1136,7 @@ function OwnerDetailDialog({
                       <div key={inv.id} className="flex items-center justify-between gap-3 rounded-xl bg-muted/30 border px-4 py-2.5">
                         <div>
                           <p className="font-bold text-sm">SUB-{String(inv.id).padStart(4, "0")}</p>
-                          <p className="text-xs text-muted-foreground">استحقاق: {adminDate(inv.dueDate)}</p>
+                          <p className="text-xs text-muted-foreground">استحقاق: {adminDate(inv.dueDate, undefined, language)}</p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <span className="font-black text-sm" dir="ltr" data-no-translate>{usd(inv.amount, inv.currency)}</span>
@@ -1178,6 +1179,7 @@ export function OwnerAccountsTab({
   onDeleteArchivedRestaurant?: (id: number, name: string) => void;
   createdSince?: string | null;
 } = {}) {
+  const { language } = useLanguage();
   const [filterStatus, setFilterStatus] = useState<"all" | "active" | "suspended" | "pending">(initialFilter);
   const ownersQuery = useListAdminOwnerAccounts(undefined, {
     query: { queryKey: getListAdminOwnerAccountsQueryKey(), refetchInterval: 15_000, refetchOnWindowFocus: true },
@@ -1486,7 +1488,7 @@ export function OwnerAccountsTab({
                       : "—"}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                    {adminDate(owner.createdAt)}
+                    {adminDate(owner.createdAt, undefined, language)}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">

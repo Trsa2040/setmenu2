@@ -744,7 +744,7 @@ export function CompanySettingsAndAgreementsTab({
                       </td>
                       <td className="px-4 py-3">{isRegistration ? "موافقة شروط التسجيل" : agreement.agreementType}</td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">{agreement.startDate} {agreement.endDate ? `— ${agreement.endDate}` : "— مفتوحة"}</td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">{agreement.acceptedAt ? <span>الإصدار {agreement.acceptedTermsVersion ?? "—"}<br />{adminDate(agreement.acceptedAt)}</span> : "—"}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">{agreement.acceptedAt ? <span>الإصدار {agreement.acceptedTermsVersion ?? "—"}<br />{adminDate(agreement.acceptedAt, undefined, language)}</span> : "—"}</td>
                       <td className="px-4 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-black ${statusClasses[agreement.status]}`}>{statusLabel(agreement)}</span></td>
                       <td className="px-4 py-3">
                         {agreement.documentUrl ? <a href={agreement.documentUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline"><ExternalLink className="h-3.5 w-3.5" />فتح</a> : <span className="text-xs text-muted-foreground">—</span>}

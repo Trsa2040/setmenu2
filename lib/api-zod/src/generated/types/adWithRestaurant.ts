@@ -11,6 +11,8 @@ import type { AdInvoiceStatus } from "./adInvoiceStatus";
 export type AdWithRestaurant = Ad & {
   restaurantName: string;
   /** @nullable */
+  restaurantNameEn?: string | null;
+  /** @nullable */
   logoUrl?: string | null;
   /**
    * First venue image URL
@@ -22,6 +24,8 @@ export type AdWithRestaurant = Ad & {
   /** @nullable */
   ownerEmail?: string | null;
   cityNameAr: string;
+  /** @nullable */
+  cityNameEn?: string | null;
   invoiceStatus: AdInvoiceStatus | null;
   /** @nullable */
   invoiceId: number | null;

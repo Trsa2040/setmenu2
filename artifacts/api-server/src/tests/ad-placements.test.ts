@@ -46,10 +46,10 @@ beforeAll(async () => {
   fixture.db = drizzle(client) as unknown as typeof import("@workspace/db").db;
   // Isolated tables and sequences: these routes cannot reach any real venue or invoice.
   await client.query(`
-    CREATE TABLE set_menu_restaurants (id serial PRIMARY KEY, name text, city_id integer, kind text,
+    CREATE TABLE set_menu_restaurants (id serial PRIMARY KEY, name text, name_en text, city_id integer, kind text,
       approval_status text, subscription_status text, subscription_ends_at date, deleted_at timestamptz,
       start_date date, latitude text, longitude text, owner_account_id integer);
-    CREATE TABLE set_menu_cities (id integer PRIMARY KEY, is_active boolean, name_ar text);
+    CREATE TABLE set_menu_cities (id integer PRIMARY KEY, is_active boolean, name_ar text, name_en text);
     CREATE TABLE set_menu_owner_accounts (id integer PRIMARY KEY, is_active boolean);
     CREATE TABLE set_menu_ads (
       id serial PRIMARY KEY, restaurant_id integer NOT NULL, city_id integer NOT NULL, kind text NOT NULL,
@@ -77,11 +77,11 @@ beforeAll(async () => {
 beforeEach(async () => {
   vi.clearAllMocks();
   await client.query("TRUNCATE set_menu_ads, set_menu_ad_invoices, set_menu_restaurants, set_menu_cities, set_menu_owner_accounts, set_menu_branch_messages RESTART IDENTITY");
-  await client.query("INSERT INTO set_menu_cities VALUES (1,true,'الرياض'),(2,true,'جدة')");
+  await client.query("INSERT INTO set_menu_cities VALUES (1,true,'الرياض','Riyadh'),(2,true,'جدة','Jeddah')");
   for (let id = 1; id <= 5; id++) {
     await client.query(`INSERT INTO set_menu_restaurants
-      (id,name,city_id,kind,approval_status,subscription_status,subscription_ends_at,latitude,longitude)
-      VALUES ($1,$2,1,'restaurant','approved','active',$3,'24.7136','46.6753')`, [id, `Venue ${id}`, end]);
+      (id,name,name_en,city_id,kind,approval_status,subscription_status,subscription_ends_at,latitude,longitude)
+      VALUES ($1,$2,$3,1,'restaurant','approved','active',$4,'24.7136','46.6753')`, [id, `منشأة ${id}`, `Venue ${id}`, end]);
   }
 });
 afterAll(async () => {
@@ -94,8 +94,8 @@ afterAll(async () => {
 
 async function ad(placement: string, restaurantId = 1, start = today, finish = end) {
   const result = await client.query<{ id: number }>(`INSERT INTO set_menu_ads
-    (restaurant_id,city_id,kind,placement,image_url,title,start_date,end_date,status,is_active)
-    VALUES ($1,1,'restaurant',$2,'','Test ad',$3,$4,'paused',false) RETURNING id`,
+    (restaurant_id,city_id,kind,placement,image_url,title,title_en,start_date,end_date,status,is_active)
+    VALUES ($1,1,'restaurant',$2,'','إعلان تجريبي','Test ad',$3,$4,'paused',false) RETURNING id`,
   [restaurantId, placement, start, finish]);
   return result.rows[0].id;
 }
@@ -110,7 +110,10 @@ describe("advertising placement approval and invoices", () => {
     for (const placement of ["page", "map", "priority"]) {
       const response = await issue(await ad(placement));
       expect(response.status).toBe(201);
-      expect(await response.json()).toMatchObject({ placement, currency: "SAR", status: "pending", amount: 100 });
+      expect(await response.json()).toMatchObject({
+        placement, currency: "SAR", status: "pending", amount: 100,
+        restaurantNameEn: "Venue 1", adTitleEn: "Test ad",
+      });
     }
     expect((await client.query("SELECT count(*) FROM set_menu_ad_invoices")).rows[0].count).toBe("3");
   });

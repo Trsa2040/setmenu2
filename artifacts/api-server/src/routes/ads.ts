@@ -173,10 +173,12 @@ router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {
         status: adsTable.status,
         isActive: adsTable.isActive,
         restaurantName: restaurantsTable.name,
+        restaurantNameEn: restaurantsTable.nameEn,
         logoUrl: restaurantsTable.logoUrl,
         ownerName: ownerAccountsTable.name,
         ownerEmail: ownerAccountsTable.email,
         cityNameAr: citiesTable.nameAr,
+        cityNameEn: citiesTable.nameEn,
         invoiceStatus: adInvoicesTable.status,
         invoiceId: adInvoicesTable.id,
         createdAt: adsTable.createdAt,
@@ -668,8 +670,10 @@ router.get("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"])
         notes: adInvoicesTable.notes,
         createdAt: adInvoicesTable.createdAt,
         restaurantName: restaurantsTable.name,
+        restaurantNameEn: restaurantsTable.nameEn,
         restaurantPhone: restaurantsTable.phone,
         adTitle: adsTable.title,
+        adTitleEn: adsTable.titleEn,
         ownerName: ownerAccountsTable.name,
         ownerEmail: ownerAccountsTable.email,
         ownerPhone: ownerAccountsTable.phone,
@@ -865,7 +869,9 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
       notes: adInvoicesTable.notes,
       createdAt: adInvoicesTable.createdAt,
       restaurantName: restaurantsTable.name,
+      restaurantNameEn: restaurantsTable.nameEn,
       adTitle: adsTable.title,
+      adTitleEn: adsTable.titleEn,
     })
     .from(adInvoicesTable)
     .innerJoin(restaurantsTable, eq(restaurantsTable.id, adInvoicesTable.restaurantId))

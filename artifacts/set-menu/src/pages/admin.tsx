@@ -6,6 +6,7 @@ import { Logo } from "@/components/logo";
 import { adPlacementLabel } from "@/lib/ad-placement";
 import { adminDate } from "@/lib/admin-format";
 import { applyConfirmedInboxReads } from "@/lib/admin-inbox-cache";
+import { localized, noTranslate } from "@/lib/branch-locale";
 import {
   useGetAdminMe,
   useAdminLogout,
@@ -205,7 +206,7 @@ function RestaurantInvoicesTab({ restaurantId, restaurantName, adminRole, onDisc
                     <div key={inv.id} className="flex flex-col items-start sm:flex-row sm:items-center justify-between rounded-xl border p-3 text-xs gap-3">
                       <div className="flex flex-col gap-0.5 min-w-0">
                         <span className="font-bold">AD-{String(inv.id).padStart(4, "0")}</span>
-                        <span className="text-muted-foreground truncate max-w-[160px]">{inv.adTitle ?? "—"}</span>
+                        <span {...noTranslate} className="text-muted-foreground truncate max-w-[160px]">{localized(inv.adTitle, inv.adTitleEn, language) || "—"}</span>
                         <span className="text-muted-foreground">استحقاق: {fmt(inv.dueDate)}</span>
                       </div>
                       <div className="flex items-center gap-2 flex-wrap">
@@ -1310,7 +1311,7 @@ function AdminRestaurantDetailPanel({
                 )}
                 <InfoRow icon={Star}      label="التقييم"               value={`${parseFloat(r.rating).toFixed(1)} ⭐ (${r.ratingCount} تقييم)`} />
                 {isSuperAdmin && <RatingResetButton restaurantId={r.id} restaurantName={r.name} />}
-                <InfoRow icon={Calendar}  label="تاريخ التسجيل"         value={new Date(r.createdAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" })} />
+                <InfoRow icon={Calendar}  label="تاريخ التسجيل"         value={adminDate(r.createdAt, { year: "numeric", month: "long", day: "numeric" }, detailLanguage)} />
                 {r.subscriptionStatus === "active" && <InfoRow icon={Calendar} label={pick(detailLanguage, "انتهاء الاشتراك", "Subscription end")}
                   value={r.subscriptionAutomatic ? pick(detailLanguage, "حتى الإيقاف", "Until stopped") : r.subscriptionEndsAt.slice(0, 10)} />}
                 <InfoRow icon={ShieldCheck} label="حالة الاشتراك" value={r.subscriptionStatus === "active" ? "نشط ✅" : r.subscriptionStatus === "expired" ? "منتهي ❌" : "غير نشط"} />
@@ -1726,7 +1727,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     kind: "restaurant" as "restaurant" | "cafe",
     imageUrl: "",
     title: "",
+    titleEn: "",
     description: "",
+    descriptionEn: "",
     startDate: "",
     endDate: "",
     price: "",
@@ -1829,12 +1832,12 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     ...(subInvoiceRestaurantId.trim() ? { restaurantId: parseInt(subInvoiceRestaurantId.trim(), 10) } : {}),
     sort: subInvoiceSort,
   });
-  const [adPayConfirm, setAdPayConfirm] = useState<{ invoiceId: number; restaurantName: string; amount: number; currency: string } | null>(null);
+  const [adPayConfirm, setAdPayConfirm] = useState<{ invoiceId: number; restaurantName: string; restaurantNameEn?: string | null; amount: number; currency: string } | null>(null);
   const [adsListSearch, setAdsListSearch] = useState("");
   const [adsListFilter, setAdsListFilter] = useState<"all" | "active" | "paused" | "expired">("all");
   const [adsPlacementTab, setAdsPlacementTab] = useState<"priority" | "map" | "page" | "all">("priority");
   const [adsListSort, setAdsListSort] = useState<"newest" | "oldest" | "price_desc" | "price_asc">("newest");
-  const [deleteAdConfirm, setDeleteAdConfirm] = useState<{ adId: number; title: string; restaurantName: string } | null>(null);
+  const [deleteAdConfirm, setDeleteAdConfirm] = useState<{ adId: number; title: string; titleEn?: string | null; restaurantName: string; restaurantNameEn?: string | null } | null>(null);
   const [messagesSearch, setMessagesSearch] = useState("");
   const [messagesUnreadOnly, setMessagesUnreadOnly] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
@@ -1864,7 +1867,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     const value = normalizeDigits(localStorage.getItem(`adDefaultPrice:${platformCurrency}`) ?? (platformCurrency === "USD" ? localStorage.getItem("adDefaultPrice") : null) ?? "");
     setDefaultAdPrice(value); setDefaultAdPriceInput(value);
   }, [platformCurrency]);
-  const [invoiceDialog, setInvoiceDialog] = useState<{ adId: number; restaurantId: number; title: string; amount: string } | null>(null);
+  const [invoiceDialog, setInvoiceDialog] = useState<{ adId: number; restaurantId: number; title: string; titleEn?: string | null; amount: string } | null>(null);
   const [previewAdAmount, setPreviewAdAmount] = useState<string>("");
   const [previewAdDiscount, setPreviewAdDiscount] = useState<DiscountDraft>(null);
   const [previewComplimentary, setPreviewComplimentary] = useState(false);
@@ -2122,7 +2125,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           ...(isPriority ? {} : {
             imageUrl: adForm.imageUrl,
             title: trimmedTitle,
+            titleEn: adForm.titleEn.trim() || null,
             description: adForm.description,
+            descriptionEn: adForm.descriptionEn.trim() || null,
           }),
           startDate: new Date(adForm.startDate).toISOString(),
           endDate: new Date(adForm.endDate).toISOString(),
@@ -2133,7 +2138,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         onSuccess: () => {
           invalidateAll();
           setShowAdForm(false);
-          setAdForm({ placement: "page", restaurantId: "", cityId: "", kind: "restaurant", imageUrl: "", title: "", description: "", startDate: "", endDate: "", price: "" });
+          setAdForm({ placement: "page", restaurantId: "", cityId: "", kind: "restaurant", imageUrl: "", title: "", titleEn: "", description: "", descriptionEn: "", startDate: "", endDate: "", price: "" });
           toast({ title: "تم إنشاء الإعلان", description: "بانتظار الاعتماد وإصدار الفاتورة" });
         },
         onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إنشاء الإعلان، يرجى المحاولة مرة أخرى" }),
@@ -2153,7 +2158,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
   const handleDeleteAd = (adId: number) => {
     const ad = (allAds ?? []).find((a) => a.id === adId);
-    setDeleteAdConfirm({ adId, title: ad?.title ?? "الإعلان", restaurantName: ad?.restaurantName ?? "" });
+    setDeleteAdConfirm({ adId, title: ad?.title ?? "الإعلان", titleEn: ad?.titleEn, restaurantName: ad?.restaurantName ?? "", restaurantNameEn: ad?.restaurantNameEn });
   };
 
   const confirmDeleteAd = () => {
@@ -2170,7 +2175,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const handleInvoiceStatus = (invoiceId: number, status: "paid" | "cancelled") => {
     if (status === "paid") {
       const inv = (invoices ?? []).find((i) => i.id === invoiceId);
-      setAdPayConfirm({ invoiceId, restaurantName: inv?.restaurantName ?? "المنشأة", amount: Number(inv?.amount ?? 0), currency: inv?.currency ?? "USD" });
+      setAdPayConfirm({ invoiceId, restaurantName: inv?.restaurantName ?? "المنشأة", restaurantNameEn: inv?.restaurantNameEn, amount: Number(inv?.amount ?? 0), currency: inv?.currency ?? "USD" });
       return;
     }
     updateInvoice.mutate(
@@ -3029,7 +3034,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     <Badge variant="outline" className={`text-[10px] rounded-full px-2 ${r.approvalStatus === "approved" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : r.approvalStatus === "pending" ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-muted text-muted-foreground"}`}>
                       {r.approvalStatus === "approved" ? "معتمد" : r.approvalStatus === "pending" ? "معلق" : r.approvalStatus}
                     </Badge>
-                    <span className="text-[10px] text-muted-foreground">{new Date(r.createdAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { month: "short", day: "numeric" })}</span>
+                    <span className="text-[10px] text-muted-foreground">{adminDate(r.createdAt, { month: "short", day: "numeric" }, invoiceLanguage)}</span>
                   </div>
                 </div>
               ))}
@@ -3556,7 +3561,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           </div>
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                          {restaurant.createdAt ? new Date(restaurant.createdAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn") : "—"}
+                          {adminDate(restaurant.createdAt, undefined, invoiceLanguage)}
                         </TableCell>
                         <TableCell className="w-14">
                           <VenueRowActions
@@ -3675,7 +3680,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         const v = defaultAdPriceInput.trim();
                         setDefaultAdPrice(v);
                         localStorage.setItem(`adDefaultPrice:${platformCurrency}`, v);
-                        toast({ title: `تم حفظ السعر الافتراضي: $${v}` });
+                        toast({ title: pick(invoiceLanguage, "تم حفظ السعر الافتراضي", "Default ad price saved"), description: usd(v, platformCurrency) });
                       }}
                       className="h-6 px-2 bg-amber-500 text-white rounded-lg text-[10px] font-black hover:bg-amber-600 transition-colors"
                     >
@@ -3761,7 +3766,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       <SelectTrigger className="rounded-xl"><SelectValue placeholder="اختر مطعم/كفيه" /></SelectTrigger>
                       <SelectContent>
                         {overview.restaurants.map((r) => (
-                          <SelectItem key={r.id} value={String(r.id)}>{r.name}</SelectItem>
+                          <SelectItem key={r.id} value={String(r.id)}>{invoiceLanguage === "en" ? r.nameEn || r.name : r.name}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -3772,7 +3777,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       <SelectTrigger className="rounded-xl"><SelectValue placeholder="اختر مدينة" /></SelectTrigger>
                       <SelectContent>
                         {(cities ?? []).map((c) => (
-                          <SelectItem key={c.id} value={String(c.id)}>{c.nameAr}</SelectItem>
+                          <SelectItem key={c.id} value={String(c.id)}>{invoiceLanguage === "en" ? c.nameEn || c.nameAr : c.nameAr}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -3811,6 +3816,17 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           maxLength={100}
                         />
                       </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-muted-foreground">{pick(invoiceLanguage, "عنوان الإعلان بالإنجليزية", "Ad title in English")}</label>
+                        <input
+                          dir="ltr" lang="en"
+                          className="w-full h-10 rounded-xl border bg-background px-3 text-sm"
+                          placeholder={pick(invoiceLanguage, "اكتب عنوان الإعلان بالإنجليزية", "Ad title")}
+                          value={adForm.titleEn}
+                          onChange={(e) => setAdForm((p) => ({ ...p, titleEn: e.target.value }))}
+                          maxLength={100}
+                        />
+                      </div>
                       <div className="space-y-1 md:col-span-2">
                         <label className="text-xs font-bold text-muted-foreground">وصف الإعلان</label>
                         <input
@@ -3818,6 +3834,17 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           placeholder="وصف مختصر للإعلان"
                           value={adForm.description}
                           onChange={(e) => setAdForm((p) => ({ ...p, description: e.target.value }))}
+                          maxLength={300}
+                        />
+                      </div>
+                      <div className="space-y-1 md:col-span-2">
+                        <label className="text-xs font-bold text-muted-foreground">{pick(invoiceLanguage, "وصف الإعلان بالإنجليزية", "Ad description in English")}</label>
+                        <input
+                          dir="ltr" lang="en"
+                          className="w-full h-10 rounded-xl border bg-background px-3 text-sm"
+                          placeholder={pick(invoiceLanguage, "اكتب وصف الإعلان بالإنجليزية", "Ad description")}
+                          value={adForm.descriptionEn}
+                          onChange={(e) => setAdForm((p) => ({ ...p, descriptionEn: e.target.value }))}
                           maxLength={300}
                         />
                       </div>
@@ -3914,7 +3941,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   {(allAds ?? [])
                     .filter((a) => adsPlacementTab === "all" || (a.placement ?? "page") === adsPlacementTab)
                     .filter((a) => adsListFilter === "all" || a.status === adsListFilter)
-                    .filter((a) => !adsListSearch.trim() || a.title.toLowerCase().includes(adsListSearch.trim().toLowerCase()) || a.restaurantName.toLowerCase().includes(adsListSearch.trim().toLowerCase()))
+                    .filter((a) => !adsListSearch.trim() || [a.title, a.titleEn, a.restaurantName, a.restaurantNameEn].some((value) => value?.toLowerCase().includes(adsListSearch.trim().toLowerCase())))
                     .length} / {(allAds ?? []).filter((a) => adsPlacementTab === "all" || (a.placement ?? "page") === adsPlacementTab).length}
                 </span>
               )}
@@ -3942,7 +3969,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     {(allAds ?? [])
                       .filter((a) => adsPlacementTab === "all" || (a.placement ?? "page") === adsPlacementTab)
                       .filter((a) => adsListFilter === "all" || a.status === adsListFilter)
-                      .filter((a) => !adsListSearch.trim() || a.title.toLowerCase().includes(adsListSearch.trim().toLowerCase()) || a.restaurantName.toLowerCase().includes(adsListSearch.trim().toLowerCase()))
+                      .filter((a) => !adsListSearch.trim() || [a.title, a.titleEn, a.restaurantName, a.restaurantNameEn].some((value) => value?.toLowerCase().includes(adsListSearch.trim().toLowerCase())))
                       .slice().sort((a, b) => { if (adsListSort === "oldest") return new Date(a.startDate).getTime() - new Date(b.startDate).getTime(); if (adsListSort === "price_desc") return Number(b.price ?? 0) - Number(a.price ?? 0); if (adsListSort === "price_asc") return Number(a.price ?? 0) - Number(b.price ?? 0); return new Date(b.startDate).getTime() - new Date(a.startDate).getTime(); })
                       .map((ad) => (
                       <TableRow key={ad.id} className="hover:bg-muted/20 transition-colors">
@@ -3954,7 +3981,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                               className="w-20 rounded-lg overflow-hidden block relative group"
                               style={{ aspectRatio: "406/136" }}
                             >
-                              <img src={ad.imageUrl} alt={ad.title} className="w-full h-full object-cover" />
+                              <img src={ad.imageUrl} alt={localized(ad.title, ad.titleEn, invoiceLanguage)} className="w-full h-full object-cover" />
                               <span className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center">
                                 <Eye className="h-4 w-4 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
                               </span>
@@ -3970,24 +3997,23 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             </button>
                           )}
                         </TableCell>
-                        <TableCell className="font-bold max-w-[190px]"><span className="block truncate">{ad.title}</span><span className="text-xs font-normal text-muted-foreground">{adPlacementLabel(ad.placement, invoiceLanguage === "en")}</span></TableCell>
+                        <TableCell className="font-bold max-w-[190px]"><span {...noTranslate} className="block truncate">{localized(ad.title, ad.titleEn, invoiceLanguage)}</span><span className="text-xs font-normal text-muted-foreground">{adPlacementLabel(ad.placement, invoiceLanguage === "en")}</span></TableCell>
                         <TableCell className="text-muted-foreground whitespace-nowrap">
                           <button
                             onClick={() => { setAdminDetailId(ad.restaurantId); setTab("restaurants"); }}
                             className="text-primary hover:underline font-medium text-right"
                           >
-                            {ad.restaurantName}
+                            <span {...noTranslate}>{localized(ad.restaurantName, ad.restaurantNameEn, invoiceLanguage)}</span>
                           </button>
                         </TableCell>
-                        <TableCell className="text-muted-foreground whitespace-nowrap" data-no-translate>{cityLabel(ad.cityNameAr)}</TableCell>
+                        <TableCell className="text-muted-foreground whitespace-nowrap" {...noTranslate}>{cityLabel(ad.cityNameAr, ad.cityNameEn)}</TableCell>
                         <TableCell>
                           <Badge variant="outline" className="rounded-full text-xs">
                             {ad.kind === "cafe" ? "كفيهات" : "مطاعم"}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                          <div>{adminDate(ad.startDate)}</div>
-                          <div>← {adminDate(ad.endDate)}</div>
+                          <div dir="ltr" className="whitespace-nowrap" data-no-translate>{adminDate(ad.startDate, undefined, invoiceLanguage)} – {adminDate(ad.endDate, undefined, invoiceLanguage)}</div>
                         </TableCell>
                         <TableCell className="font-black text-primary whitespace-nowrap"><bdi dir="ltr" data-no-translate>{usd(ad.price, ad.currency)}</bdi></TableCell>
                         <TableCell>
@@ -4025,7 +4051,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                               </SelectContent>
                             </Select>
                             <button
-                              onClick={() => setInvoiceDialog({ adId: ad.id, restaurantId: ad.restaurantId, title: ad.title, amount: defaultAdPrice || ((ad.currency ?? "USD") === platformCurrency ? String(ad.price) : "") })}
+                              onClick={() => setInvoiceDialog({ adId: ad.id, restaurantId: ad.restaurantId, title: ad.title, titleEn: ad.titleEn, amount: defaultAdPrice || ((ad.currency ?? "USD") === platformCurrency ? String(ad.price) : "") })}
                               className="h-8 px-2 text-xs bg-blue-50 text-blue-600 rounded-xl font-bold border border-blue-100 hover:bg-blue-100 transition-colors whitespace-nowrap"
                             >
                               <FileText className="h-3 w-3 inline ml-1" />
@@ -4045,7 +4071,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       const filtered = (allAds ?? [])
                         .filter((a) => adsPlacementTab === "all" || (a.placement ?? "page") === adsPlacementTab)
                         .filter((a) => adsListFilter === "all" || a.status === adsListFilter)
-                        .filter((a) => !adsListSearch.trim() || a.title.toLowerCase().includes(adsListSearch.trim().toLowerCase()) || a.restaurantName.toLowerCase().includes(adsListSearch.trim().toLowerCase()));
+                        .filter((a) => !adsListSearch.trim() || [a.title, a.titleEn, a.restaurantName, a.restaurantNameEn].some((value) => value?.toLowerCase().includes(adsListSearch.trim().toLowerCase())));
                       if (filtered.length === 0) return (
                         <TableRow>
                           <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
@@ -4134,7 +4160,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       <TableCell className="font-black text-primary">#INV-{String(inv.id).padStart(4, "0")}</TableCell>
                       <TableCell className="font-bold whitespace-nowrap">
                         <div>
-                          {inv.restaurantName}
+                          <span {...noTranslate}>{localized(inv.restaurantName, inv.restaurantNameEn, invoiceLanguage)}</span>
                           {inv.restaurantPhone && (
                             <p className="text-[10px] font-mono text-muted-foreground mt-0.5" dir="ltr">{inv.restaurantPhone}</p>
                           )}
@@ -4145,13 +4171,13 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-muted-foreground max-w-[140px] truncate">{inv.adTitle}</TableCell>
+                      <TableCell className="text-muted-foreground max-w-[140px] truncate"><span {...noTranslate}>{localized(inv.adTitle, inv.adTitleEn, invoiceLanguage)}</span></TableCell>
                       <TableCell className="font-black whitespace-nowrap"><bdi dir="ltr" data-no-translate>{usd(inv.amount, inv.currency)}</bdi></TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {(() => { const d = new Date(inv.dueDate); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn"); })()}
+                        {adminDate(inv.dueDate, undefined, invoiceLanguage)}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {inv.paidAt ? (() => { const d = new Date(inv.paidAt); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn"); })() : "—"}
+                        {adminDate(inv.paidAt, undefined, invoiceLanguage)}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground max-w-[120px] truncate">{inv.notes || "—"}</TableCell>
                       <TableCell>
@@ -4224,7 +4250,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   {(() => {
                     const filtered = (invoices ?? [])
                       .filter((inv) => adInvoiceFilter === "all" || (adInvoiceFilter === "overdue" ? inv.status === "pending" && inv.dueDate && new Date(inv.dueDate).getTime() < Date.now() : inv.status === adInvoiceFilter))
-                      .filter((inv) => { const q3 = adInvoiceSearch.trim().toLowerCase(); return !q3 || inv.restaurantName.toLowerCase().includes(q3) || (inv.ownerName ?? "").toLowerCase().includes(q3); });
+                      .filter((inv) => { const q3 = adInvoiceSearch.trim().toLowerCase(); return !q3 || [inv.restaurantName, inv.restaurantNameEn, inv.adTitle, inv.adTitleEn, inv.ownerName].some((value) => value?.toLowerCase().includes(q3)); });
                     if (filtered.length === 0) return (
                       <TableRow>
                         <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
@@ -4358,13 +4384,13 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap" data-no-translate>{cityLabel(inv.cityNameAr)}</TableCell>
                       <TableCell className="font-black whitespace-nowrap"><bdi dir="ltr" data-no-translate>{usd(inv.amount, inv.currency)}</bdi></TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {(() => { const d = new Date(inv.dueDate); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn"); })()}
+                        {adminDate(inv.dueDate, undefined, invoiceLanguage)}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {inv.paidAt ? (() => { const d = new Date(inv.paidAt); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn"); })() : "—"}
+                        {adminDate(inv.paidAt, undefined, invoiceLanguage)}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {inv.subscriptionEndsAt ? (() => { const d = new Date(inv.subscriptionEndsAt); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn"); })() : "—"}
+                        {adminDate(inv.subscriptionEndsAt, undefined, invoiceLanguage)}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground max-w-[120px] truncate">{inv.notes || "—"}</TableCell>
                       <TableCell>
@@ -4586,7 +4612,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     )}
                     {acc.latestAt && (
                       <p className="text-[10px] text-muted-foreground/60 mt-0.5">
-                        {new Date(acc.latestAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn")}
+                        {adminDate(acc.latestAt, undefined, invoiceLanguage)}
                       </p>
                     )}
                   </div>
@@ -4728,7 +4754,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           </div>
                           <div className={cn("flex items-center gap-1.5 px-1", msg.from === "admin" ? "justify-end" : "justify-start")}>
                             <span className="text-[10px] text-muted-foreground">
-                              {new Date(msg.createdAt).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "short", day: "numeric" })}
+                              {adminDate(msg.createdAt, { year: "numeric", month: "short", day: "numeric" }, invoiceLanguage)}
                             </span>
                             {msg.from === "admin" && (
                               msg.isRead
@@ -4916,12 +4942,12 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
             <div className="bg-red-50 border border-red-200 rounded-xl p-4 space-y-2">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">العنوان</span>
-                <span className="font-black truncate max-w-[180px]">{deleteAdConfirm.title}</span>
+                <span {...noTranslate} className="font-black truncate max-w-[180px]">{localized(deleteAdConfirm.title, deleteAdConfirm.titleEn, invoiceLanguage)}</span>
               </div>
               {deleteAdConfirm.restaurantName && (
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">المنشأة</span>
-                  <span className="font-bold">{deleteAdConfirm.restaurantName}</span>
+                  <span {...noTranslate} className="font-bold">{localized(deleteAdConfirm.restaurantName, deleteAdConfirm.restaurantNameEn, invoiceLanguage)}</span>
                 </div>
               )}
             </div>
@@ -4962,7 +4988,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
             <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-2">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">المنشأة</span>
-                <span className="font-black">{adPayConfirm.restaurantName}</span>
+                <span {...noTranslate} className="font-black">{localized(adPayConfirm.restaurantName, adPayConfirm.restaurantNameEn, invoiceLanguage)}</span>
               </div>
               <div className="flex items-center justify-between text-sm border-t border-blue-200 pt-2 mt-2">
                 <span className="text-muted-foreground font-bold">المبلغ</span>
@@ -5118,10 +5144,10 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
       {/* ── Ad Preview Dialog ── */}
       {previewAd && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir={invoiceLanguage === "en" ? "ltr" : "rtl"}>
           <div className="bg-background rounded-[1.5rem] border shadow-2xl max-w-md w-full max-h-[92dvh] overflow-y-auto animate-in zoom-in-95 duration-200">
             <div className="relative w-full bg-muted" style={{ aspectRatio: "406/136" }}>
-              <img src={previewAd.imageUrl} alt={previewAd.title} className="w-full h-full object-cover" />
+              <img src={previewAd.imageUrl} alt={localized(previewAd.title, previewAd.titleEn, invoiceLanguage)} className="w-full h-full object-cover" />
               <button
                 onClick={() => setPreviewAd(null)}
                 className="absolute top-2 left-2 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80"
@@ -5131,7 +5157,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
             </div>
             <div className="p-6 space-y-4">
               <div className="flex items-start justify-between gap-3">
-                <h3 className="font-black text-xl">{previewAd.title}</h3>
+                <h3 {...noTranslate} className="font-black text-xl">{localized(previewAd.title, previewAd.titleEn, invoiceLanguage)}</h3>
                 {previewAd.status === "active" ? (
                   <Badge className="bg-emerald-100 text-emerald-700 border-none rounded-full gap-1 shrink-0">
                     <CheckCircle className="w-3 h-3" /> نشط
@@ -5146,22 +5172,22 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   </Badge>
                 )}
               </div>
-              {previewAd.description && (
-                <p className="text-sm text-muted-foreground leading-relaxed">{previewAd.description}</p>
+              {localized(previewAd.description, previewAd.descriptionEn, invoiceLanguage) && (
+                <p {...noTranslate} className="text-sm text-muted-foreground leading-relaxed">{localized(previewAd.description, previewAd.descriptionEn, invoiceLanguage)}</p>
               )}
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-xl bg-muted/40 p-3">
                   <div className="text-xs text-muted-foreground">المنشأة</div>
-                  <div className="font-bold">{previewAd.restaurantName}</div>
+                  <div {...noTranslate} className="font-bold">{localized(previewAd.restaurantName, previewAd.restaurantNameEn, invoiceLanguage)}</div>
                 </div>
                 <div className="rounded-xl bg-muted/40 p-3">
                   <div className="text-xs text-muted-foreground">المدينة</div>
-                  <div className="font-bold" data-no-translate>{cityLabel(previewAd.cityNameAr)}</div>
+                  <div {...noTranslate} className="font-bold">{cityLabel(previewAd.cityNameAr, previewAd.cityNameEn)}</div>
                 </div>
                 <div className="rounded-xl bg-muted/40 p-3">
                   <div className="text-xs text-muted-foreground">الفترة</div>
                   <div className="font-bold">
-                    {adminDate(previewAd.startDate)} ← {adminDate(previewAd.endDate)}
+                    <bdi dir="ltr" data-no-translate>{adminDate(previewAd.startDate, undefined, invoiceLanguage)} – {adminDate(previewAd.endDate, undefined, invoiceLanguage)}</bdi>
                   </div>
                 </div>
                 <div className="rounded-xl bg-muted/40 p-3">
@@ -5224,7 +5250,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
       {/* Invoice confirm dialog (from table "فاتورة" button) */}
       {invoiceDialog && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir="rtl">
+          <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" dir={invoiceLanguage === "en" ? "ltr" : "rtl"}>
           <div className="bg-background rounded-[1.5rem] border shadow-2xl max-w-sm w-full p-6 space-y-5 animate-in zoom-in-95 duration-200">
             <div className="flex items-start justify-between gap-3">
               <h3 className="font-black text-lg">إصدار فاتورة إعلان</h3>
@@ -5232,7 +5258,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="text-sm text-muted-foreground">{invoiceDialog.title}</p>
+            <p {...noTranslate} className="text-sm text-muted-foreground">{localized(invoiceDialog.title, invoiceDialog.titleEn, invoiceLanguage)}</p>
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-muted-foreground">{pick(invoiceLanguage, `المبلغ (${platformCurrency})`, `Amount (${platformCurrency})`)}</label>
               <div className="flex items-center gap-2 border-2 rounded-xl px-4 h-12 focus-within:border-primary transition-colors">

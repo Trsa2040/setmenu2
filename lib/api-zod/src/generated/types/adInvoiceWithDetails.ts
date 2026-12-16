@@ -18,8 +18,12 @@ export interface AdInvoiceWithDetails {
   restaurantId: number;
   restaurantName: string;
   /** @nullable */
+  restaurantNameEn?: string | null;
+  /** @nullable */
   restaurantPhone?: string | null;
   adTitle: string;
+  /** @nullable */
+  adTitleEn?: string | null;
   /** @nullable */
   ownerName?: string | null;
   /** @nullable */

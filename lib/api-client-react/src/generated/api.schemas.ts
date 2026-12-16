@@ -420,6 +420,8 @@ export interface Ad {
 export type AdWithRestaurant = Ad & {
   restaurantName: string;
   /** @nullable */
+  restaurantNameEn?: string | null;
+  /** @nullable */
   logoUrl?: string | null;
   /**
    * First venue image URL
@@ -431,6 +433,8 @@ export type AdWithRestaurant = Ad & {
   /** @nullable */
   ownerEmail?: string | null;
   cityNameAr: string;
+  /** @nullable */
+  cityNameEn?: string | null;
   invoiceStatus: AdInvoiceStatus | null;
   /** @nullable */
   invoiceId: number | null;
@@ -550,8 +554,12 @@ export interface AdInvoiceWithDetails {
   restaurantId: number;
   restaurantName: string;
   /** @nullable */
+  restaurantNameEn?: string | null;
+  /** @nullable */
   restaurantPhone?: string | null;
   adTitle: string;
+  /** @nullable */
+  adTitleEn?: string | null;
   /** @nullable */
   ownerName?: string | null;
   /** @nullable */
@@ -1834,6 +1842,8 @@ export interface AdminRestaurantStatus {
   startDate?: string | null;
   id: number;
   name: string;
+  /** @nullable */
+  nameEn?: string | null;
   cityId?: number;
   cityNameAr: string;
   /** @nullable */

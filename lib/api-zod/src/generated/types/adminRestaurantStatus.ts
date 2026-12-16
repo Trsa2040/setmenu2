@@ -18,6 +18,8 @@ export interface AdminRestaurantStatus {
   startDate?: string | null;
   id: number;
   name: string;
+  /** @nullable */
+  nameEn?: string | null;
   cityId?: number;
   cityNameAr: string;
   /** @nullable */

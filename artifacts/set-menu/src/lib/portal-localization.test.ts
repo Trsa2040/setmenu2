@@ -5,6 +5,7 @@ import ts from "typescript";
 import { dictionary, translateLabel } from "./locale-dictionary";
 import { numericInputValue, westernDisplayText } from "./locale-format";
 import { portalTranslations } from "../locales/portal-translations";
+import { localized } from "./branch-locale";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Input } from "../components/ui/input";
@@ -87,6 +88,12 @@ describe("Cross-portal localization audit", () => {
       expect(translateLabel(key, "en")).not.toBe(key);
       expect(translateLabel(key, "ar")).toMatch(/[\u0621-\u064a]/);
     }
+  });
+
+  it("uses authored English ad copy and falls back to the original Arabic copy", () => {
+    expect(localized("عنوان الإعلان", "Ad title", "en")).toBe("Ad title");
+    expect(localized("عنوان الإعلان", "", "en")).toBe("عنوان الإعلان");
+    expect(localized("عنوان الإعلان", "Ad title", "ar")).toBe("عنوان الإعلان");
   });
 
   it.each(["ar", "en"] as const)("normalizes prices, ratings, IDs and phone numbers in %s", (language) => {
