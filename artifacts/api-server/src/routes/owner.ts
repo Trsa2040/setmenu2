@@ -2039,13 +2039,30 @@ router.patch("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<voi
       if (capacity) return { error: capacity };
     }
     const [updated] = await tx.update(adsTable).set(updates).where(eq(adsTable.id, adId)).returning();
+    if (updates.status === "pending") {
+      const isRenewal = effectiveStatus === "ended";
+      const notificationSubject = isRenewal
+        ? `طلب إعادة تشغيل إعلان — ${branch.name}`
+        : `طلب مراجعة تعديل إعلان — ${branch.name}`;
+      const notificationBody = isRenewal
+        ? `قدّمت المنشأة «${branch.name}» طلب إعادة تشغيل الإعلان «${updated.title}» للفترة من ${updated.startDate} إلى ${updated.endDate}.\n\nيرجى مراجعة الإعلانات المعلّقة لاتخاذ الإجراء المناسب.`
+        : `عدّلت المنشأة «${branch.name}» الإعلان «${updated.title}» وأُعيد للمراجعة للفترة من ${updated.startDate} إلى ${updated.endDate}.\n\nيرجى مراجعة الإعلانات المعلّقة لاتخاذ الإجراء المناسب.`;
+      // Keep the ad update and admin inbox alert atomic using legacy-compatible shared columns.
+      await tx.execute(sql`
+        INSERT INTO set_menu_owner_to_admin_messages (restaurant_id, subject, body, is_read)
+        VALUES (${ad.restaurantId}, ${notificationSubject}, ${notificationBody}, false)
+      `);
+    }
     return { updated };
   });
   const updated = result.updated;
   if (!updated) { res.status(409).json({ error: result.error }); return; }
-  if (!updated) { res.status(409).json({ error: "تم تغيير الإعلان. حدّث القائمة وحاول مجدداً." }); return; }
-  await logAudit(req, "owner_update_ad", { targetType: "restaurant", targetId: ad.restaurantId, targetName: branch.name, details: `تعديل إعلان #${adId}` })
-    .catch((err) => req.log.warn({ err }, "Ad updated; audit failed"));
+  await logAudit(req, "owner_update_ad", {
+    targetType: "restaurant",
+    targetId: ad.restaurantId,
+    targetName: branch.name,
+    details: effectiveStatus === "ended" ? `طلب إعادة تشغيل إعلان #${adId}` : `تعديل إعلان #${adId}`,
+  }).catch((err) => req.log.warn({ err }, "Ad updated; audit failed"));
   res.json(UpdateAdResponse.parse(updated));
 });
 

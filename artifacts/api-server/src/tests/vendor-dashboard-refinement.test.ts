@@ -192,11 +192,45 @@ describe("Vendor dashboard persistence and review", () => {
       const renewed = await patch("/owner/ads/401", { startDate: today, endDate: today, isActive: true });
       expect(renewed.status).toBe(200);
       expect(await renewed.json()).toMatchObject({ status: "pending", isActive: false });
+      const inboxAlerts = await db.query(
+        "SELECT subject, body, is_read FROM set_menu_owner_to_admin_messages WHERE restaurant_id=10 AND subject LIKE '%إعادة تشغيل إعلان%' ORDER BY id DESC LIMIT 1",
+      );
+      expect(inboxAlerts.rows[0]).toMatchObject({
+        is_read: false,
+        subject: expect.stringContaining("إعادة تشغيل إعلان"),
+        body: expect.stringContaining(today),
+      });
       const waiting = await (await fetch(`${base}/ads?restaurantId=10`)).json() as { id: number }[];
       expect(waiting.map(({ id }) => id)).not.toContain(401);
       expect((await patch("/owner/ads/401", { isActive: true })).status).toBe(409);
     } finally {
+      await db.query("DELETE FROM set_menu_owner_to_admin_messages WHERE restaurant_id=10 AND subject LIKE '%إعادة تشغيل إعلان%'");
       await db.query("DELETE FROM set_menu_ads WHERE id BETWEEN 401 AND 405");
+    }
+  });
+
+  it("notifies admin inbox when an owner requests renewal of an expired ad", async () => {
+    const today = businessDate();
+    const yesterday = addDays(today, -1);
+    const db = state.connection!;
+    await db.query(`INSERT INTO set_menu_ads
+      (id,restaurant_id,city_id,image_url,title,start_date,end_date,status,is_active)
+      VALUES (406,10,1,'https://example.test/ad.png','Saved Offer',$1,$1,'active',true)`, [yesterday]);
+    try {
+      const renewed = await patch("/owner/ads/406", { startDate: today, endDate: today });
+      expect(renewed.status).toBe(200);
+      expect(await renewed.json()).toMatchObject({ status: "pending", isActive: false });
+      const inbox = await db.query(
+        "SELECT subject, body, is_read FROM set_menu_owner_to_admin_messages WHERE restaurant_id=10 AND subject LIKE '%إعادة تشغيل إعلان%' ORDER BY id DESC LIMIT 1",
+      );
+      expect(inbox.rows[0]).toMatchObject({
+        is_read: false,
+        subject: expect.stringContaining("إعادة تشغيل إعلان"),
+        body: expect.stringContaining("Saved Offer"),
+      });
+    } finally {
+      await db.query("DELETE FROM set_menu_owner_to_admin_messages WHERE restaurant_id=10 AND subject LIKE '%إعادة تشغيل إعلان%'");
+      await db.query("DELETE FROM set_menu_ads WHERE id=406");
     }
   });
 
