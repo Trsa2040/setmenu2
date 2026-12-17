@@ -4276,6 +4276,7 @@ export const ListAdInvoicesResponseItem = zod.object({
   dueDate: zod.coerce.date(),
   paidAt: zod.coerce.date().nullish(),
   notes: zod.string(),
+  notesEn: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
 export const ListAdInvoicesResponse = zod.array(ListAdInvoicesResponseItem);
@@ -4357,6 +4358,7 @@ export const CreateAdInvoiceResponse = zod.object({
   dueDate: zod.coerce.date(),
   paidAt: zod.coerce.date().nullish(),
   notes: zod.string(),
+  notesEn: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
 
@@ -4499,6 +4501,7 @@ export const UpdateAdInvoiceResponse = zod.object({
   dueDate: zod.coerce.date(),
   paidAt: zod.coerce.date().nullish(),
   notes: zod.string(),
+  notesEn: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
 

@@ -4108,6 +4108,9 @@ components:
           nullable: true
         notes:
           type: string
+        notesEn:
+          type: string
+          nullable: true
         createdAt:
           type: string
           format: date-time

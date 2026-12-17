@@ -254,6 +254,7 @@ type InvoicePDFData = InvoiceUsage & {
   dueDate: string | Date;
   paidAt?: string | null;
   notes?: string | null;
+  notesEn?: string | null;
   createdAt: string;
   type: "AD" | "SUB";
 };
@@ -272,7 +273,8 @@ function buildInvoiceHTML(invoice: InvoicePDFData, lang: Lang): string {
     invoice.status === "paid" ? "#d1fae5" : invoice.status === "cancelled" ? "#f1f5f9" : "#fef3c7";
   const statusClr =
     invoice.status === "paid" ? "#059669" : invoice.status === "cancelled" ? "#6b7280" : "#d97706";
-  const desc = escape(usageLine(invoice, lang) || invoice.notes || (invoice.type === "AD" ? tr("فاتورة إعلان", "Advertising invoice") : tr("اشتراك في منصة سيت منيو", "Set Menu subscription")));
+  const localizedNotes = en && invoice.notesEn !== undefined ? invoice.notesEn : invoice.notes;
+  const desc = escape(usageLine(invoice, lang) || localizedNotes || (invoice.type === "AD" ? tr("فاتورة إعلان", "Advertising invoice") : tr("اشتراك في منصة سيت منيو", "Set Menu subscription")));
   const amountStr = usd(invoice.discount?.subtotal ?? invoice.amount, invoice.currency);
   const dates = [
     { label: tr("تاريخ الإصدار", "Issue date"), val: fmt(invoice.issueDate ?? invoice.createdAt) },
@@ -2273,6 +2275,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 dueDate: created.dueDate,
                 paidAt: created.paidAt ?? null,
                 notes: created.notes,
+                notesEn: created.notesEn,
                 createdAt: created.createdAt,
                 type: "AD",
               });
@@ -4187,7 +4190,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                         {adminDate(inv.paidAt, undefined, invoiceLanguage)}
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground max-w-[120px] truncate">{inv.notes || "—"}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground max-w-[120px] truncate"><span {...noTranslate}>{(invoiceLanguage === "en" ? inv.notesEn : inv.notes) || "—"}</span></TableCell>
                       <TableCell>
                         {inv.status === "paid" ? (
                           <Badge className="bg-emerald-100 text-emerald-700 border-none rounded-full gap-1">
@@ -4232,6 +4235,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                               dueDate: inv.dueDate,
                               paidAt: inv.paidAt ?? null,
                               notes: inv.notes,
+                              notesEn: inv.notesEn,
                               createdAt: inv.createdAt,
                               type: "AD",
                             })}

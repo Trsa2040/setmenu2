@@ -12,6 +12,7 @@ import { requireAdmin } from "../middlewares/requireAdmin";
 import { logAudit } from "../lib/adminAuditLog";
 import { isAllowedImageUrl } from "../lib/uploadValidation";
 import { calculateInvoiceDiscount, effectiveInvoiceAmount, invoiceAmount, pendingInvoiceUpdate } from "../lib/invoice-discounts";
+import { invoiceNote } from "../lib/invoice-language";
 import {
   CreateAdBody,
   CreateAdInvoiceBody,
@@ -703,6 +704,7 @@ router.get("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"])
     ownerName: r.ownerName ?? null,
     ownerEmail: r.ownerEmail ?? null,
     ownerPhone: r.ownerPhone ?? null,
+    notesEn: invoiceNote(r.notes, "en", r.adTitle, r.adTitleEn),
     dueDate: r.dueDate ? String(r.dueDate).slice(0, 10) : null,
     createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt,
     paidAt: r.paidAt instanceof Date ? r.paidAt.toISOString() : r.paidAt,
@@ -879,6 +881,7 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
     .where(eq(adInvoicesTable.id, invoice.id));
 
   res.status(201).json(UpdateAdInvoiceResponse.parse({ ...row, amount: invoiceAmount(invoice), discount: discount ?? undefined,
+    notesEn: invoiceNote(row?.notes ?? null, "en", row?.adTitle, row?.adTitleEn),
     paidAt: row?.paidAt instanceof Date ? row.paidAt.toISOString() : row?.paidAt,
     createdAt: row?.createdAt instanceof Date ? row.createdAt.toISOString() : row?.createdAt }));
 });

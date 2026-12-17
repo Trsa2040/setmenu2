@@ -14,7 +14,7 @@ export function invoiceAdText(original: string | null | undefined, english: stri
   return invoiceDigits(english?.trim() || (!arabicScript.test(local) ? local : ""));
 }
 
-export function invoiceNote(value: string | null, language: InvoiceLanguage, adTitle?: string | null) {
+export function invoiceNote(value: string | null, language: InvoiceLanguage, adTitle?: string | null, adTitleEn?: string | null) {
   const note = value?.trim();
   if (!note) return null;
   // Older ad invoices repeat the ad title in a generated note; it already appears on the line item.
@@ -23,6 +23,13 @@ export function invoiceNote(value: string | null, language: InvoiceLanguage, adT
   const displayNote = invoiceDigits(note);
   if (language === "ar" || !arabicScript.test(displayNote)) return displayNote;
   const translated = displayNote
+    .replaceAll(adTitle?.trim() || "\u0000", adTitleEn?.trim() || adTitle?.trim() || "\u0000")
+    .replace(/^فاتورة\s+إعلان\s*:/, "Advertising invoice:")
+    .replace(/^نوع الإعلان\s*:/m, "Ad type:")
+    .replaceAll("إعلان الظهور الأول", "Top listing ad")
+    .replaceAll("إعلان الخريطة", "Map ad")
+    .replaceAll("إعلان الصفحة", "Page ad")
+    .replaceAll("تفعيل مجاني معتمد من المشرف العام", "Complimentary activation approved by the Super Admin")
     .replace(/^فاتورة تلقائية عند اعتماد طلب التسجيل/, "Automatic invoice on registration approval")
     .replace(/^فاتورة تلقائية عند الاعتماد/, "Automatic invoice on approval")
     .replace(/^فاتورة تسجيل أولية/, "Initial registration invoice")

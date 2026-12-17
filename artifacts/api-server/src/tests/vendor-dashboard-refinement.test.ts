@@ -138,6 +138,8 @@ describe("Vendor dashboard persistence and review", () => {
 
   it("localizes system notes without inventing translations of custom notes", () => {
     expect(invoiceNote("فاتورة إعلان: عرض", "en", "عرض")).toBeNull();
+    expect(invoiceNote("فاتورة إعلان: عرض\nنوع الإعلان: إعلان الصفحة", "en", "عرض", "Page offer"))
+      .toBe("Advertising invoice: Page offer\nAd type: Page ad");
     expect(invoiceNote("فاتورة تلقائية عند الاعتماد | تاريخ الاعتماد: ٢٠٢٦-١١-٢١", "en"))
       .toBe("Automatic invoice on approval | Approval date: 2026-11-21");
     expect(invoiceNote("تفاصيل نهائية", "en")).toBe("The original note is available in Arabic.");

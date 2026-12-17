@@ -37,5 +37,7 @@ export interface AdInvoiceWithDetails {
   /** @nullable */
   paidAt?: Date | null;
   notes: string;
+  /** @nullable */
+  notesEn?: string | null;
   createdAt: Date;
 }
