@@ -1930,10 +1930,10 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
   // Per-account conversation data
   const accountList = useMemo(() => {
-    const map = new Map<number, { id: number; name: string; phone?: string | null; cityNameAr?: string | null; subscriptionStatus?: string | null; unread: number; latestAt: string; latestPreview: string }>();
+    const map = new Map<number, { id: number; name: string; nameEn?: string | null; phone?: string | null; cityNameAr?: string | null; cityNameEn?: string | null; subscriptionStatus?: string | null; unread: number; latestAt: string; latestPreview: string }>();
     const allR = overview?.restaurants ?? [];
     for (const r of allR) {
-      map.set(r.id, { id: r.id, name: r.name, phone: r.phone ?? null, cityNameAr: r.cityNameAr ?? null, subscriptionStatus: r.subscriptionStatus ?? null, unread: 0, latestAt: "", latestPreview: "" });
+      map.set(r.id, { id: r.id, name: r.name, nameEn: r.nameEn ?? null, phone: r.phone ?? null, cityNameAr: r.cityNameAr ?? null, cityNameEn: r.cityNameEn ?? null, subscriptionStatus: r.subscriptionStatus ?? null, unread: 0, latestAt: "", latestPreview: "" });
     }
     for (const m of adminInbox) {
       const entry = map.get(m.restaurantId);
@@ -1959,6 +1959,14 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       return b.latestAt.localeCompare(a.latestAt);
     });
   }, [overview, adminInbox, adminMessages]);
+
+  const filteredAccountList = useMemo(() => {
+    const search = messagesSearch.trim().toLowerCase();
+    return accountList.filter((account) =>
+      (!search || [account.name, account.nameEn].some((name) => name?.toLowerCase().includes(search))) &&
+      (!messagesUnreadOnly || account.unread > 0)
+    );
+  }, [accountList, messagesSearch, messagesUnreadOnly]);
 
   const convThread = useMemo(() => {
     if (selectedConvId === null) return [];
@@ -4575,11 +4583,11 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               </div>
             </CardHeader>
             <div className="divide-y max-h-[600px] overflow-y-auto">
-              {accountList.filter((a) => (!messagesSearch.trim() || a.name.toLowerCase().includes(messagesSearch.trim().toLowerCase())) && (!messagesUnreadOnly || a.unread > 0)).length === 0 ? (
+              {filteredAccountList.length === 0 ? (
                 <div className="text-center py-10">
                   <p className="text-sm text-muted-foreground font-medium">{accountList.length === 0 ? "لا يوجد حسابات" : "لا توجد نتائج"}</p>
                 </div>
-              ) : accountList.filter((a) => (!messagesSearch.trim() || a.name.toLowerCase().includes(messagesSearch.trim().toLowerCase())) && (!messagesUnreadOnly || a.unread > 0)).map((acc) => (
+              ) : filteredAccountList.map((acc) => (
                 <button
                   key={acc.id}
                   onClick={() => {
@@ -4598,7 +4606,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-1">
-                      <span className="font-black text-sm truncate">{acc.name}</span>
+                      <span {...noTranslate} dir="auto" className="font-black text-sm truncate">{localized(acc.name, acc.nameEn, invoiceLanguage)}</span>
                       {acc.unread > 0 && (
                         <span className="min-w-[18px] h-[18px] rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center px-1 shrink-0">
                           {acc.unread}
@@ -4644,10 +4652,10 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           <Store className="h-4 w-4 text-primary" />
                         </div>
                         <div>
-                          <p className="font-black text-base">{acc?.name}</p>
+                          <p {...noTranslate} dir="auto" className="font-black text-base">{localized(acc?.name, acc?.nameEn, invoiceLanguage)}</p>
                           <div className="flex items-center gap-2 flex-wrap mt-0.5">
                             {acc?.phone && <span className="text-[10px] text-muted-foreground font-mono" dir="ltr">{acc.phone}</span>}
-                            {acc?.cityNameAr && <span className="text-[10px] text-muted-foreground" data-no-translate>📍 {cityLabel(acc.cityNameAr)}</span>}
+                            {acc?.cityNameAr && <span className="text-[10px] text-muted-foreground" data-no-translate>📍 {cityLabel(acc.cityNameAr, acc.cityNameEn)}</span>}
                             {acc?.subscriptionStatus && (
                               <span className={`text-[10px] font-bold ${acc.subscriptionStatus === "active" ? "text-emerald-600" : "text-red-500"}`}>
                                 {acc.subscriptionStatus === "active" ? "✓ نشط" : acc.subscriptionStatus === "expired" ? "منتهٍ" : "غير نشط"}
