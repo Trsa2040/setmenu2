@@ -122,7 +122,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-[#f8f8f8]" dir={direction}>
-      {/* Mobile Top Bar — Menu (right), slim Search (center), Cities (left) */}
+      {/* Mobile Top Bar — Menu (right), slim full-width Search */}
       <div data-testid="visitor-mobile-top-bar" className="relative md:hidden sticky top-0 z-40 mx-3 pt-1.5">
         <div
           data-testid="visitor-mobile-header-row"
@@ -135,7 +135,7 @@ export default function Home() {
             countryId={countryId}
             selectedCountryLabel={selectedCountryLabel}
             onSelectCountry={(id) => { setCountryId(id); setCityId(undefined); }}
-            onOpenChange={(isOpen) => { if (isOpen) { setCityOpen(false); setCountryOpen(false); } }}
+            onOpenChange={(isOpen) => { if (isOpen) { setCityOpen(false); setCountryOpen(false); setFilterOpen(null); } }}
           />
 
           <div dir={direction} className="relative flex min-w-0 flex-1 items-center rounded-full border border-gray-200/80 bg-white/95 shadow-sm backdrop-blur-sm">
@@ -155,42 +155,7 @@ export default function Home() {
               </button>
             )}
           </div>
-
-          <button
-            data-testid="button-city-select-mobile"
-            onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }}
-            className={cn(
-              "flex h-7 max-w-[96px] shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border px-2.5 text-[11px] font-extrabold shadow-sm backdrop-blur-sm transition-colors",
-              cityId !== undefined
-                ? "border-primary/35 bg-primary/10 text-primary"
-                : "border-gray-200/80 bg-white/95 text-foreground hover:border-primary/35 hover:bg-primary/5",
-            )}
-            title={selectedCityLabel}
-          >
-            <MapPin className="h-3 w-3 shrink-0 text-primary" />
-            <span className="truncate">{selectedCityLabel}</span>
-            <ChevronLeft className={cn("h-3 w-3 shrink-0 text-gray-500 transition-transform", cityOpen ? "rotate-90" : "-rotate-90")} />
-          </button>
         </div>
-
-        {(countryOpen || cityOpen) && (
-          <div className="absolute top-full right-0 left-0 mt-1.5 max-h-[50dvh] overflow-y-auto overscroll-contain bg-white rounded-2xl shadow-xl border border-gray-100 z-50">
-            {(countryOpen ? countryOptions : cityOptions).map((item) => (
-              <button
-                key={item.id ?? "all"}
-                onClick={() => {
-                  if (countryOpen) { setCountryId(item.id); setCityId(undefined); setCountryOpen(false); }
-                  else { setCityId(item.id); setCityOpen(false); }
-                }}
-                className="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-0"
-              >
-                <span className="font-bold text-sm">{"flagEmoji" in item ? `${item.flagEmoji} ` : ""}{language === "en" ? item.nameEn : item.nameAr}</span>
-                {(countryOpen ? countryId : cityId) === item.id && <Check className="h-4 w-4 text-primary" />}
-              </button>
-            ))}
-          </div>
-        )}
-
       </div>
       {/* Desktop header */}
       <div className="hidden md:block bg-white border-b border-gray-100 px-8 py-5">
@@ -274,13 +239,44 @@ export default function Home() {
 
         {/* Visitor filters */}
         <section className="space-y-2 md:space-y-5">
-        <div data-testid="visitor-filter-sort-row" className="grid grid-cols-4 items-center gap-1.5">
+        <div data-testid="visitor-filter-sort-row" className="grid grid-cols-5 md:grid-cols-4 items-center gap-1 md:gap-1.5">
+          <div className="relative min-w-0 md:hidden">
+            <button
+              data-testid="button-city-select-mobile"
+              onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); setFilterOpen(null); }}
+              className={cn(
+                "flex h-7 w-full min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border px-1 text-[10px] font-bold shadow-xs transition-colors",
+                cityId !== undefined || cityOpen
+                  ? "border-primary/35 bg-primary/10 font-black text-primary"
+                  : "border-gray-200/80 bg-white text-gray-700 hover:border-primary/35 hover:text-primary",
+              )}
+              title={selectedCityLabel}
+            >
+              <MapPin className="h-3 w-3 shrink-0" />
+              <span className="min-w-0 truncate">{selectedCityLabel}</span>
+            </button>
+            {cityOpen && (
+              <div className="absolute top-full start-0 mt-1.5 w-48 max-h-[50dvh] overflow-y-auto overscroll-contain rounded-xl border border-gray-100 bg-white shadow-xl z-40">
+                {cityOptions.map((item) => (
+                  <button
+                    key={item.id ?? "all"}
+                    onClick={() => { setCityId(item.id); setCityOpen(false); }}
+                    className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-gray-50 border-b border-gray-50 last:border-0"
+                  >
+                    <span>{language === "en" ? item.nameEn : item.nameAr}</span>
+                    {cityId === item.id && <Check className="h-4 w-4 text-primary" />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="relative min-w-0">
             <button
               data-testid="button-category-select"
-              onClick={() => setFilterOpen(filterOpen === "cuisine" ? null : "cuisine")}
+              onClick={() => { setFilterOpen(filterOpen === "cuisine" ? null : "cuisine"); setCityOpen(false); }}
               className={cn(
-                "flex h-7 w-full min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border px-1.5 text-[10px] font-bold shadow-xs transition-colors",
+                "flex h-7 w-full min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border px-1 md:px-1.5 text-[10px] font-bold shadow-xs transition-colors",
                 cuisine !== "all" || filterOpen === "cuisine"
                   ? "border-primary/35 bg-primary/10 font-black text-primary"
                   : "border-gray-200/80 bg-white text-gray-700 hover:border-primary/35 hover:text-primary",
@@ -293,7 +289,7 @@ export default function Home() {
               </span>
             </button>
             {filterOpen === "cuisine" && (
-              <div className="absolute top-full start-0 mt-1.5 w-44 max-h-64 overflow-y-auto rounded-xl border border-gray-100 bg-white shadow-xl z-30">
+              <div className="absolute top-full start-0 mt-1.5 w-44 max-h-64 overflow-y-auto rounded-xl border border-gray-100 bg-white shadow-xl z-40">
                 {cuisineCategories.map((cat) => (
                   <button
                     key={cat.value}
@@ -327,7 +323,7 @@ export default function Home() {
                   trackEvent("venue_sort_changed", { sort_by: opt.value, listing: "restaurants" });
                 }}
                 className={cn(
-                  "flex h-7 w-full min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border px-1.5 text-[10px] font-bold shadow-xs transition-colors",
+                  "flex h-7 w-full min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border px-1 md:px-1.5 text-[10px] font-bold shadow-xs transition-colors",
                   sortBy === opt.value
                     ? "border-primary/35 bg-primary/10 font-black text-primary"
                     : "border-gray-200/80 bg-white text-gray-700 hover:border-primary/35 hover:text-primary",
