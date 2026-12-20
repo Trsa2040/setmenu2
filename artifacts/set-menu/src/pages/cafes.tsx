@@ -5,7 +5,7 @@ import { useActivePromotions } from "@/hooks/use-active-promotions";
 import { prioritizeVenues } from "@/lib/ad-placement";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
-import { Heart, Star, Check, Navigation, X, Search, ChevronLeft } from "lucide-react";
+import { Heart, Star, Check, Navigation, X, Search, ChevronLeft, MapPin } from "lucide-react";
 import { trackEvent } from "@/lib/analytics";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
@@ -113,34 +113,65 @@ export default function Cafes() {
     <div className="min-h-screen bg-[#f8f8f8]" dir={direction}>
 
       {/* Mobile Top Bar */}
-      <div data-testid="visitor-mobile-top-bar" className="relative md:hidden sticky top-0 z-40 mx-3 h-16 rounded-2xl bg-white px-4 shadow-sm">
-        <div data-testid="visitor-mobile-header-row" className="grid h-full grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] items-center gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-              {showCountries && <button data-testid="button-country-select-mobile" onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }} className="max-w-full truncate font-black text-xs leading-5 text-foreground" title={selectedCountryLabel}>{selectedCountryLabel}</button>}
-              <button data-testid="button-city-select-mobile" onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }} className="max-w-full truncate font-black text-xs leading-5 text-foreground" title={selectedCityLabel}>{selectedCityLabel}</button>
+      <div data-testid="visitor-mobile-top-bar" className="relative md:hidden sticky top-0 z-40 mx-3 rounded-2xl border border-gray-100 bg-white/95 px-3.5 pt-3 pb-3.5 shadow-sm backdrop-blur-sm">
+        <div data-testid="visitor-mobile-header-row" className="flex flex-col gap-2.5">
+          <div className="flex h-10 items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              {showCountries && (
+                <button
+                  data-testid="button-country-select-mobile"
+                  onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }}
+                  className={cn(
+                    "inline-flex h-9 max-w-[140px] items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition-colors",
+                    countryId
+                      ? "border-primary/30 bg-primary/10 text-primary"
+                      : "border-gray-200/80 bg-gray-50/90 text-foreground hover:border-primary/35 hover:bg-primary/5",
+                  )}
+                  title={selectedCountryLabel}
+                >
+                  <span className="truncate">{selectedCountryLabel}</span>
+                  <ChevronLeft className={cn("h-3.5 w-3.5 shrink-0 text-gray-500 transition-transform", countryOpen ? "rotate-90" : "-rotate-90")} />
+                </button>
+              )}
+              <button
+                data-testid="button-city-select-mobile"
+                onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }}
+                className={cn(
+                  "inline-flex h-9 max-w-[165px] items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition-colors",
+                  cityId !== undefined
+                    ? "border-primary/30 bg-primary/10 text-primary"
+                    : "border-gray-200/80 bg-gray-50/90 text-foreground hover:border-primary/35 hover:bg-primary/5",
+                )}
+                title={selectedCityLabel}
+              >
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span className="truncate">{selectedCityLabel}</span>
+                <ChevronLeft className={cn("h-3.5 w-3.5 shrink-0 text-gray-500 transition-transform", cityOpen ? "rotate-90" : "-rotate-90")} />
+              </button>
             </div>
+            <div className="w-24 shrink-0" aria-hidden="true" />
+          </div>
 
-        <div className="relative z-10 min-w-0">
-          <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500" />
-          <input
-            type="text"
-            placeholder={language === "en" ? "Search" : "بحث"}
-            className="h-8 w-full rounded-2xl border border-gray-200 bg-white ps-8 pe-6 text-xs font-medium shadow-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/30"
-            aria-label={language === "en" ? "Search cafes" : "البحث عن كفيه"}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button onClick={() => setSearch("")} aria-label={language === "en" ? "Clear search" : "مسح البحث"} className="absolute end-1.5 top-1/2 -translate-y-1/2">
-              <X className="h-3.5 w-3.5 text-gray-500" />
-            </button>
-          )}
-        </div>
-        <div aria-hidden="true" />
+          <div className="relative z-10 w-full">
+            <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <input
+              type="text"
+              placeholder={language === "en" ? "Search cafes..." : "ابحث عن كفيه..."}
+              className="h-11 w-full rounded-xl border border-gray-200/90 bg-gray-50/90 ps-10 pe-9 text-sm font-medium text-foreground placeholder:text-gray-400 transition-all focus:border-primary/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+              aria-label={language === "en" ? "Search cafes" : "البحث عن كفيه"}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button onClick={() => setSearch("")} aria-label={language === "en" ? "Clear search" : "مسح البحث"} className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 hover:bg-gray-200/60 hover:text-gray-600">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         </div>
 
         {(countryOpen || cityOpen) && (
-          <div className="absolute top-full right-4 left-4 max-h-[50dvh] overflow-y-auto overscroll-contain bg-white rounded-2xl shadow-xl border border-gray-100 z-50">
+          <div className="absolute top-full right-0 left-0 mt-1.5 max-h-[50dvh] overflow-y-auto overscroll-contain bg-white rounded-2xl shadow-xl border border-gray-100 z-50">
             {(countryOpen ? countryOptions : cityOptions).map((item) => (
               <button
                 key={item.id ?? "all"}

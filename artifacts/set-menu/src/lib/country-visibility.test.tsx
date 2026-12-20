@@ -92,12 +92,13 @@ describe("compact mobile visitor layouts", () => {
       host.innerHTML = renderToStaticMarkup(<Page />);
       const bar = host.querySelector<HTMLElement>('[data-testid="visitor-mobile-top-bar"]')!;
       headerClasses.push(bar.className);
-      expect(bar.classList.contains("h-16")).toBe(true);
       const headerRow = bar.querySelector('[data-testid="visitor-mobile-header-row"]')!;
-      expect(headerRow.children).toHaveLength(3);
+      expect(headerRow.children).toHaveLength(2);
       expect(bar.classList.contains("top-0")).toBe(true);
       expect(headerRow.children[0].contains(bar.querySelector('[data-testid="button-city-select-mobile"]'))).toBe(true);
-      expect(headerRow.children[1].querySelector("input")).not.toBeNull();
+      const searchInput = headerRow.children[1].querySelector("input");
+      expect(searchInput).not.toBeNull();
+      expect(searchInput?.classList.contains("h-11")).toBe(true);
       const row = host.querySelector<HTMLElement>('[data-testid="visitor-filter-sort-row"]')!;
       expect(row.classList.contains("flex")).toBe(true);
       expect(row.classList.contains("flex-wrap")).toBe(false);
