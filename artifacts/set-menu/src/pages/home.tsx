@@ -240,46 +240,15 @@ export default function Home() {
         {/* Visitor filters */}
         <section className="space-y-2 md:space-y-5">
         <div data-testid="visitor-filter-sort-row" className="grid grid-cols-5 md:grid-cols-4 items-center gap-1 md:gap-1.5">
-          <div className="relative min-w-0 md:hidden">
-            <button
-              data-testid="button-city-select-mobile"
-              onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); setFilterOpen(null); }}
-              className={cn(
-                "flex h-7 w-full min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border px-1 text-[10px] font-bold shadow-xs transition-colors",
-                cityId !== undefined || cityOpen
-                  ? "border-primary/35 bg-primary/10 font-black text-primary"
-                  : "border-gray-200/80 bg-white text-gray-700 hover:border-primary/35 hover:text-primary",
-              )}
-              title={selectedCityLabel}
-            >
-              <MapPin className="h-3 w-3 shrink-0" />
-              <span className="min-w-0 truncate">{selectedCityLabel}</span>
-            </button>
-            {cityOpen && (
-              <div className="absolute top-full start-0 mt-1.5 w-48 max-h-[50dvh] overflow-y-auto overscroll-contain rounded-xl border border-gray-100 bg-white shadow-xl z-40">
-                {cityOptions.map((item) => (
-                  <button
-                    key={item.id ?? "all"}
-                    onClick={() => { setCityId(item.id); setCityOpen(false); }}
-                    className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-gray-50 border-b border-gray-50 last:border-0"
-                  >
-                    <span>{language === "en" ? item.nameEn : item.nameAr}</span>
-                    {cityId === item.id && <Check className="h-4 w-4 text-primary" />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
           <div className="relative min-w-0">
             <button
               data-testid="button-category-select"
               onClick={() => { setFilterOpen(filterOpen === "cuisine" ? null : "cuisine"); setCityOpen(false); }}
               className={cn(
-                "flex h-7 w-full min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border px-1 md:px-1.5 text-[10px] font-bold shadow-xs transition-colors",
+                "flex h-7 w-full min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border border-gray-200/80 bg-white px-1 md:px-1.5 text-[10px] font-bold shadow-xs transition-colors hover:text-primary",
                 cuisine !== "all" || filterOpen === "cuisine"
-                  ? "border-primary/35 bg-primary/10 font-black text-primary"
-                  : "border-gray-200/80 bg-white text-gray-700 hover:border-primary/35 hover:text-primary",
+                  ? "font-black text-primary"
+                  : "text-gray-700",
               )}
               title={`${t("المطبخ")}: ${t(cuisineCategories.find((item) => item.value === cuisine)?.label ?? "")}`}
             >
@@ -298,6 +267,37 @@ export default function Home() {
                   >
                     <span>{t(cat.label)}</span>
                     {cuisine === cat.value && <Check className="h-4 w-4 text-primary" />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="relative min-w-0 md:hidden">
+            <button
+              data-testid="button-city-select-mobile"
+              onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); setFilterOpen(null); }}
+              className={cn(
+                "flex h-7 w-full min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border border-gray-200/80 bg-white px-1 text-[10px] font-bold shadow-xs transition-colors hover:text-primary",
+                cityId !== undefined || cityOpen
+                  ? "font-black text-primary"
+                  : "text-gray-700",
+              )}
+              title={selectedCityLabel}
+            >
+              <MapPin className="h-3 w-3 shrink-0" />
+              <span className="min-w-0 truncate">{selectedCityLabel}</span>
+            </button>
+            {cityOpen && (
+              <div className="absolute top-full start-0 mt-1.5 w-48 max-h-[50dvh] overflow-y-auto overscroll-contain rounded-xl border border-gray-100 bg-white shadow-xl z-40">
+                {cityOptions.map((item) => (
+                  <button
+                    key={item.id ?? "all"}
+                    onClick={() => { setCityId(item.id); setCityOpen(false); }}
+                    className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-gray-50 border-b border-gray-50 last:border-0"
+                  >
+                    <span>{language === "en" ? item.nameEn : item.nameAr}</span>
+                    {cityId === item.id && <Check className="h-4 w-4 text-primary" />}
                   </button>
                 ))}
               </div>
@@ -323,10 +323,10 @@ export default function Home() {
                   trackEvent("venue_sort_changed", { sort_by: opt.value, listing: "restaurants" });
                 }}
                 className={cn(
-                  "flex h-7 w-full min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border px-1 md:px-1.5 text-[10px] font-bold shadow-xs transition-colors",
+                  "flex h-7 w-full min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border border-gray-200/80 bg-white px-1 md:px-1.5 text-[10px] font-bold shadow-xs transition-colors hover:text-primary",
                   sortBy === opt.value
-                    ? "border-primary/35 bg-primary/10 font-black text-primary"
-                    : "border-gray-200/80 bg-white text-gray-700 hover:border-primary/35 hover:text-primary",
+                    ? "font-black text-primary"
+                    : "text-gray-700",
                   "needsGeo" in opt && opt.needsGeo && !coords && sortBy !== opt.value && "opacity-75",
                 )}
                 title={"needsGeo" in opt && opt.needsGeo && !coords ? (language === "en" ? "Requires location access" : "يتطلب تفعيل الموقع") : t(opt.label)}

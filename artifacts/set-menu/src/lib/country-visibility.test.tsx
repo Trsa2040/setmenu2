@@ -111,8 +111,8 @@ describe("compact mobile visitor layouts", () => {
       expect(row.classList.contains("grid")).toBe(true);
       expect(row.classList.contains("grid-cols-5")).toBe(true);
       expect(row.children).toHaveLength(5);
-      expect(row.children[0].querySelector('[data-testid="button-city-select-mobile"]')).not.toBeNull();
-      expect(row.children[1].querySelector('[data-testid="button-category-select"]')).not.toBeNull();
+      expect(row.children[0].querySelector('[data-testid="button-category-select"]')).not.toBeNull();
+      expect(row.children[1].querySelector('[data-testid="button-city-select-mobile"]')).not.toBeNull();
       expect(row.querySelectorAll('[data-testid^="button-sort-"]')).toHaveLength(3);
       expect(row.querySelector('[data-testid="button-sort-default"]')?.getAttribute("aria-pressed")).toBe("true");
       const heading = [...host.querySelectorAll("h2")].find((element) => element.textContent?.startsWith("تصفية"));
