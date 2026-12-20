@@ -5,7 +5,7 @@ import { useActivePromotions } from "@/hooks/use-active-promotions";
 import { prioritizeVenues } from "@/lib/ad-placement";
 import { useMemo, useState, useEffect } from "react";
 import { Link } from "wouter";
-import { Heart, Star, Check, Navigation, X, Search, ChevronLeft, MapPin } from "lucide-react";
+import { Heart, Star, Check, Navigation, X, Search, ChevronLeft, MapPin, UtensilsCrossed, Sparkles } from "lucide-react";
 import { trackEvent } from "@/lib/analytics";
 import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
@@ -270,69 +270,72 @@ export default function Home() {
 
         {/* Visitor filters */}
         <section className="space-y-2 md:space-y-5">
-        <div data-testid="visitor-filter-sort-row" className="flex min-w-0 items-center justify-between gap-1.5">
-        <div className="min-w-0 flex-1 md:max-w-xs">
-          <div className="grid grid-cols-1 gap-2">
-            <div className="relative min-w-0">
-              <button
-                data-testid="button-category-select"
-                onClick={() => setFilterOpen(filterOpen === "cuisine" ? null : "cuisine")}
-                className="flex h-8 w-full min-w-0 items-center justify-between gap-1 rounded-full border border-gray-200 bg-white px-2 text-[10px] font-bold text-gray-700 shadow-sm transition-colors hover:border-gray-300 min-[360px]:text-[11px] md:px-3 min-[390px]:text-xs md:text-xs"
-              >
-                <span className="min-w-0 truncate">{t("المطبخ")}: {t(cuisineCategories.find((item) => item.value === cuisine)?.label ?? "")}</span>
-                <ChevronLeft className={cn("h-3 w-3 shrink-0 text-gray-500 transition-transform duration-200", filterOpen === "cuisine" && "-rotate-90")} />
-              </button>
-              {filterOpen === "cuisine" && (
-                <div className="absolute top-full start-0 mt-2 w-44 max-h-64 overflow-y-auto rounded-xl border border-gray-100 bg-white shadow-xl z-30">
-                  {cuisineCategories.map((cat) => (
-                    <button
-                      key={cat.value}
-                      onClick={() => { setCuisine(cat.value); setFilterOpen(null); }}
-                      className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-gray-50 border-b border-gray-50 last:border-0"
-                    >
-                      <span>{t(cat.label)}</span>
-                      {cuisine === cat.value && <Check className="h-4 w-4 text-primary" />}
-                    </button>
-                  ))}
-                </div>
+        <div data-testid="visitor-filter-sort-row" className="grid grid-cols-4 items-center gap-1.5">
+          <div className="relative min-w-0">
+            <button
+              data-testid="button-category-select"
+              onClick={() => setFilterOpen(filterOpen === "cuisine" ? null : "cuisine")}
+              className={cn(
+                "flex h-7 w-full min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border px-1.5 text-[10px] font-bold shadow-xs transition-colors",
+                cuisine !== "all" || filterOpen === "cuisine"
+                  ? "border-primary/35 bg-primary/10 font-black text-primary"
+                  : "border-gray-200/80 bg-white text-gray-700 hover:border-primary/35 hover:text-primary",
               )}
-            </div>
-
+              title={`${t("المطبخ")}: ${t(cuisineCategories.find((item) => item.value === cuisine)?.label ?? "")}`}
+            >
+              <UtensilsCrossed className="h-3 w-3 shrink-0" />
+              <span className="min-w-0 truncate">
+                {cuisine === "all" ? t("المطبخ") : t(cuisineCategories.find((item) => item.value === cuisine)?.label ?? "")}
+              </span>
+            </button>
+            {filterOpen === "cuisine" && (
+              <div className="absolute top-full start-0 mt-1.5 w-44 max-h-64 overflow-y-auto rounded-xl border border-gray-100 bg-white shadow-xl z-30">
+                {cuisineCategories.map((cat) => (
+                  <button
+                    key={cat.value}
+                    onClick={() => { setCuisine(cat.value); setFilterOpen(null); }}
+                    className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold hover:bg-gray-50 border-b border-gray-50 last:border-0"
+                  >
+                    <span>{t(cat.label)}</span>
+                    {cuisine === cat.value && <Check className="h-4 w-4 text-primary" />}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        </div>
 
-        {/* Sort controls share the cuisine row on mobile and desktop. */}
-        <div className="shrink-0">
-          <div data-testid="visitor-sort-controls" className="flex items-center bg-white border border-gray-200 rounded-full p-0.5 gap-0.5 text-[10px] font-bold shadow-sm min-[390px]:text-xs">
-              {([
-                { value: "default", label: "افتراضي" },
-                { value: "rating", label: "الأعلى تقييماً" },
-                { value: "nearest", label: "الأقرب", needsGeo: true },
-              ] as const).map((opt) => (
-                <button
-                  key={opt.value}
-                  data-testid={`button-sort-${opt.value}`}
-                  aria-pressed={sortBy === opt.value}
-                  onClick={() => {
-                    if ("needsGeo" in opt && opt.needsGeo && !coords) {
-                      requestLocation();
-                    }
-                    setSortBy(opt.value);
-                    trackEvent("venue_sort_changed", { sort_by: opt.value, listing: "restaurants" });
-                  }}
-                  className={cn(
-                    "h-7 px-1.5 rounded-full transition-all whitespace-nowrap flex items-center gap-1 text-[10px] md:px-3 min-[390px]:text-xs",
-                    sortBy === opt.value ? "font-black text-primary" : "text-gray-600 hover:text-gray-800",
-                    "needsGeo" in opt && opt.needsGeo && !coords && "opacity-60"
-                  )}
-                  title={"needsGeo" in opt && opt.needsGeo && !coords ? (language === "en" ? "Requires location access" : "يتطلب تفعيل الموقع") : undefined}
-                >
-                  {t(opt.label)}
-                  {"needsGeo" in opt && opt.needsGeo && !coords && <Navigation className="h-2.5 w-2.5" />}
-                </button>
-              ))}
-          </div>
-        </div>
+          {([
+            { value: "default", label: "افتراضي", Icon: Sparkles },
+            { value: "rating", label: "الأعلى تقييماً", Icon: Star },
+            { value: "nearest", label: "الأقرب", Icon: Navigation, needsGeo: true },
+          ] as const).map((opt) => {
+            const Icon = opt.Icon;
+            return (
+              <button
+                key={opt.value}
+                data-testid={`button-sort-${opt.value}`}
+                aria-pressed={sortBy === opt.value}
+                onClick={() => {
+                  if ("needsGeo" in opt && opt.needsGeo && !coords) {
+                    requestLocation();
+                  }
+                  setSortBy(opt.value);
+                  trackEvent("venue_sort_changed", { sort_by: opt.value, listing: "restaurants" });
+                }}
+                className={cn(
+                  "flex h-7 w-full min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border px-1.5 text-[10px] font-bold shadow-xs transition-colors",
+                  sortBy === opt.value
+                    ? "border-primary/35 bg-primary/10 font-black text-primary"
+                    : "border-gray-200/80 bg-white text-gray-700 hover:border-primary/35 hover:text-primary",
+                  "needsGeo" in opt && opt.needsGeo && !coords && sortBy !== opt.value && "opacity-75",
+                )}
+                title={"needsGeo" in opt && opt.needsGeo && !coords ? (language === "en" ? "Requires location access" : "يتطلب تفعيل الموقع") : t(opt.label)}
+              >
+                <Icon className="h-3 w-3 shrink-0" />
+                <span className="min-w-0 truncate">{t(opt.label)}</span>
+              </button>
+            );
+          })}
         </div>
         </section>
 

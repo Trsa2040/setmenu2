@@ -110,16 +110,15 @@ describe("compact mobile visitor layouts", () => {
       expect(headerRow.children[2].getAttribute("data-testid")).toBe("button-city-select-mobile");
       expect(headerRow.children[2].classList.contains("h-7")).toBe(true);
       const row = host.querySelector<HTMLElement>('[data-testid="visitor-filter-sort-row"]')!;
-      expect(row.classList.contains("flex")).toBe(true);
-      expect(row.classList.contains("flex-wrap")).toBe(false);
-      expect(row.children).toHaveLength(2);
+      expect(row.classList.contains("grid")).toBe(true);
+      expect(row.classList.contains("grid-cols-4")).toBe(true);
+      expect(row.children).toHaveLength(4);
       expect(row.children[0].querySelector('[data-testid="button-category-select"]')).not.toBeNull();
-      expect(row.children[1].querySelectorAll('[data-testid^="button-sort-"]')).toHaveLength(3);
+      expect(row.querySelectorAll('[data-testid^="button-sort-"]')).toHaveLength(3);
       expect(row.querySelector('[data-testid="button-sort-default"]')?.getAttribute("aria-pressed")).toBe("true");
       const heading = [...host.querySelectorAll("h2")].find((element) => element.textContent?.startsWith("تصفية"));
       expect(heading).toBeUndefined();
       expect(row.classList.contains("md:block")).toBe(false);
-      expect(row.classList.contains("justify-between")).toBe(true);
     }
     expect(new Set(headerClasses).size).toBe(1);
   });
