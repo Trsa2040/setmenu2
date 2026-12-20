@@ -134,8 +134,8 @@ export default function Cafes() {
           />
 
           <div className="flex flex-1 justify-center pe-7">
-            <div dir={direction} className="relative flex w-full max-w-[210px] items-center rounded-full border border-gray-200/80 bg-white/95 shadow-sm backdrop-blur-sm">
-              <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-gray-400" />
+            <div dir={direction} className="relative flex w-full max-w-[210px] items-center rounded-full border border-gray-300/70 bg-transparent backdrop-blur-md">
+              <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-gray-500" />
               <input
                 type="text"
                 placeholder={language === "en" ? "Search cafes..." : "ابحث عن كفيه..."}
@@ -162,7 +162,7 @@ export default function Cafes() {
             <input
               type="text"
               placeholder={t("ابحث عن كفيه...")}
-               className="w-full h-10 rounded-full bg-gray-100 border-0 pr-10 pl-4 text-sm font-medium placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/30"
+               className="w-full h-10 rounded-full bg-transparent border border-gray-300/80 pr-10 pl-4 text-sm font-medium placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/30"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
