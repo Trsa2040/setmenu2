@@ -29,6 +29,12 @@ export function VisitorLayout({ children }: LayoutProps) {
     { href: "/contact", icon: LifeBuoy, label: t("اتصل بنا") },
   ];
 
+  const mobileNavItems = [
+    { href: "/", icon: UtensilsCrossed, label: t("مطاعم"), isCenterMap: false },
+    { href: "/map", icon: MapPin, label: direction === "rtl" ? "الخريطة" : "Map", isCenterMap: true },
+    { href: "/cafes", icon: Coffee, label: t("كفيهات"), isCenterMap: false },
+  ];
+
   const isActive = (href: string) =>
     href === "/" ? location === "/" : location.startsWith(href);
 
@@ -119,38 +125,48 @@ export function VisitorLayout({ children }: LayoutProps) {
         {children}
       </main>
       {showMapButton && <Link href="/map" data-testid="link-visitor-map"
-        className="fixed bottom-24 right-4 z-30 flex h-11 min-w-[104px] items-center justify-center gap-2 rounded-full border border-primary/35 bg-white px-4 text-sm font-bold text-primary shadow-lg shadow-black/10 hover:bg-primary/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary md:bottom-6">
+        className="hidden md:flex fixed bottom-6 right-4 z-30 h-11 min-w-[104px] items-center justify-center gap-2 rounded-full border border-primary/35 bg-white px-4 text-sm font-bold text-primary shadow-lg shadow-black/10 hover:bg-primary/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
         <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />{direction === "rtl" ? "الخريطة" : "Map"}
       </Link>}
 
       {/* Mobile bottom nav */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-100 shadow-[0_-4px_20px_rgba(0,0,0,0.07)]">
-        <div className="flex items-center justify-around h-[68px] px-1">
-          {navItems.map((item) => {
+        <div data-testid="visitor-mobile-bottom-nav" className="grid grid-cols-3 items-center h-[64px] px-2">
+          {mobileNavItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
-            const isFav = item.href === "/favorites";
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                data-testid={item.isCenterMap ? "link-visitor-map-mobile" : undefined}
                 className="flex flex-col items-center justify-center w-full h-full gap-1"
               >
                 <div className={cn(
-                  "w-11 h-7 flex items-center justify-center rounded-full transition-all relative",
-                   ""
+                  "flex items-center justify-center rounded-full transition-all relative",
+                  item.isCenterMap
+                    ? cn(
+                        "w-11 h-8",
+                        active
+                          ? "bg-primary text-primary-foreground shadow-md shadow-primary/25"
+                          : "bg-primary/10 text-primary",
+                      )
+                    : "w-11 h-7",
                 )}>
                   <Icon
-                    className={cn("h-5 w-5 transition-colors", active ? "text-primary" : "text-gray-600")}
+                    className={cn(
+                      "h-5 w-5 transition-colors",
+                      item.isCenterMap
+                        ? (active ? "text-primary-foreground" : "text-primary")
+                        : (active ? "text-primary" : "text-gray-600"),
+                    )}
                     strokeWidth={active ? 2.5 : 2}
                   />
-                  {isFav && favCount > 0 && (
-                    <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-primary text-primary-foreground text-[9px] font-black flex items-center justify-center">
-                      {favCount > 9 ? "9+" : favCount}
-                    </span>
-                  )}
                 </div>
-                <span className={cn("text-[10px] min-[390px]:text-[11px] transition-colors", active ? "font-black text-primary" : "font-bold text-gray-600")}>
+                <span className={cn(
+                  "text-[10px] min-[390px]:text-[11px] transition-colors",
+                  active || item.isCenterMap ? "font-black text-primary" : "font-bold text-gray-600",
+                )}>
                   {item.label}
                 </span>
               </Link>

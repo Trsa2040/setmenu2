@@ -39,6 +39,8 @@ describe.each(["ar", "en"])("visitor preference placement in %s", (language) => 
     }
     expect(html).toContain("w-full grid h-16 grid-cols-[1fr_auto_1fr] items-center px-4 lg:px-6");
     expect(html).toContain('data-testid="link-visitor-map"');
+    expect(html).toContain('data-testid="link-visitor-map-mobile"');
+    expect(html).toContain('data-testid="visitor-mobile-bottom-nav"');
   });
   it.each(["/restaurant/151", "/favorites", "/contact"])("keeps preference controls off %s", (location) => {
     state.location = location;
