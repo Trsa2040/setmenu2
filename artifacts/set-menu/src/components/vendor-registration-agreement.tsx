@@ -26,7 +26,7 @@ export function VendorRegistrationAgreement({ open, onOpenChange }: {
     const doc = printWindow.document;
     const logoUrl = `${window.location.origin}${import.meta.env.BASE_URL}set-menu-logo.png`;
     doc.open();
-    doc.write('<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:18mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Tajawal,Arial,sans-serif;color:#2b2118;line-height:1.9;max-width:800px;margin:24px auto;padding:0 16px}header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:16px;margin-bottom:20px;border-bottom:2.5px solid #F59E2D}header img{height:56px;width:auto;display:block;object-fit:contain}.meta{text-align:end}h1{font-size:20px;color:#3B2414;margin:0}p{font-size:12px;color:#6b5d4f;margin:4px 0 0}article{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}footer{margin-top:28px;padding-top:10px;border-top:1px solid #eadfce;font-size:11px;color:#6b5d4f;text-align:center}@media print{body{margin:0;padding:0;max-width:none}}</style></head><body><header><img alt="سيت منيو - Set Menu" /><div class="meta"><h1></h1><p></p></div></header><article dir="auto"></article><footer>سيت منيو — Set Menu · باقاتك وقائمتك.. في مكان واحد</footer></body></html>');
+    doc.write('<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:18mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Tajawal,Arial,sans-serif;color:#2b2118;line-height:1.9;max-width:800px;margin:24px auto;padding:0 16px}header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:16px;margin-bottom:20px;border-bottom:2.5px solid #F59E2D}header img{height:56px;width:auto;display:block;object-fit:contain}.meta{text-align:end}h1{font-size:20px;color:#3B2414;margin:0}p{font-size:12px;color:#6b5d4f;margin:4px 0 0}article{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}footer{margin-top:28px;padding-top:10px;border-top:1px solid #eadfce;font-size:11px;color:#6b5d4f;text-align:center}@media print{body{margin:0;padding:0;max-width:none}}</style></head><body><header dir="rtl"><img alt="سيت منيو - Set Menu" /><div class="meta"><h1></h1><p></p></div></header><article dir="auto"></article><footer>سيت منيو — Set Menu · باقاتك وقائمتك.. في مكان واحد</footer></body></html>');
     doc.close();
     doc.documentElement.lang = en ? "en" : "ar";
     doc.documentElement.dir = en ? "ltr" : "rtl";
@@ -48,7 +48,7 @@ export function VendorRegistrationAgreement({ open, onOpenChange }: {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl" dir={en ? "ltr" : "rtl"} data-testid="dialog-registration-agreement">
         <DialogHeader className="shrink-0 text-start">
-          <Logo variant="invoice" className="mb-1" />
+          <div dir="rtl" className="flex justify-start"><Logo variant="invoice" className="mb-1" /></div>
           <DialogTitle className="flex items-center gap-2 pe-6">
             <FileText className="h-5 w-5 text-primary shrink-0" />
             {en ? "Registration agreement" : "اتفاقية التسجيل"}

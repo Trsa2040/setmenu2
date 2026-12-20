@@ -603,9 +603,11 @@ function ClassicInvoiceSheet({ inv }: { inv: OwnerInvoiceItem }) {
     <div className="p-4 md:p-8">
       <article data-testid={`invoice-document-${inv.type}-${inv.id}`}
         className="mx-auto max-w-[720px] bg-[#fffdf8] text-[#2b2118] border border-[#d9cbb5] shadow-[0_20px_50px_-30px_rgba(60,40,20,0.5)] px-6 md:px-12 py-10 font-serif">
+        <div dir="rtl" className="flex justify-start items-center pb-4 mb-4 border-b-2 border-[#F59E2D]">
+          <Logo variant="invoice" />
+        </div>
         <header className="flex flex-wrap items-start justify-between gap-4 border-b-4 border-double border-[#3B2414] pb-5">
           <div>
-            <Logo variant="invoice" className="mb-2.5" />
             <h2 className="text-2xl font-black tracking-tight text-[#3B2414]">{pick(lang, "فاتورة", "INVOICE")}</h2>
             <p className="text-xs mt-0.5 text-[#6b5d4f]">{isSub ? pick(lang, "فاتورة اشتراك", "Subscription invoice") : pick(lang, "فاتورة إعلان", "Advertising invoice")}</p>
           </div>

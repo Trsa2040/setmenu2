@@ -300,7 +300,7 @@ function buildInvoiceHTML(invoice: InvoicePDFData, lang: Lang): string {
 </style>
 </head>
 <body>
-<div style="display:flex;justify-content:flex-start;align-items:center;padding-bottom:18px;border-bottom:2px solid #F59E2D;margin-bottom:18px">
+<div dir="rtl" style="display:flex;justify-content:flex-start;align-items:center;padding-bottom:18px;border-bottom:2px solid #F59E2D;margin-bottom:18px">
   <img src="${logoUrl}" alt="سيت منيو - Set Menu" style="height:64px;width:auto;display:block;object-fit:contain" />
 </div>
 <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:20px">
@@ -421,7 +421,7 @@ function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: 
           <div className="p-8 space-y-6" id="invoice-body">
 
             {/* header */}
-            <div className="flex justify-start items-center pb-5 border-b-2 border-[#F59E2D]">
+            <div dir="rtl" className="flex justify-start items-center pb-5 border-b-2 border-[#F59E2D]">
               <Logo variant="invoice" />
             </div>
 

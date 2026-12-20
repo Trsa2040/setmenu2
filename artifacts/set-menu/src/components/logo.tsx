@@ -34,6 +34,7 @@ export function Logo({ variant = "full", subtitle, className }: LogoProps) {
   if (variant === "invoice") {
     return (
       <div
+        dir="rtl"
         data-testid="invoice-brand-logo"
         data-no-translate
         className={cn("flex items-center justify-start select-none [print-color-adjust:exact] [-webkit-print-color-adjust:exact]", className)}

@@ -36,13 +36,14 @@ export async function createInvoicePdf(data: InvoicePdfData, language: "ar" | "e
     pdf.setR2L(false);
   };
   // High-resolution official Set Menu brand logo (1000x268 -> 194x52pt, ~371 DPI)
+  // Always pinned to the physical right side of the page in both Arabic and English.
   const logoW = 194;
   const logoH = 52;
-  const logoX = ar ? 559 - logoW : 36;
+  const logoX = 559 - logoW;
   pdf.addImage(`data:image/png;base64,${logoBuf.toString("base64")}`, "PNG", logoX, 28, logoW, logoH, "set-menu-logo", "FAST");
-  // Invoice label and number on the opposite side of the header
-  text(ar ? "فاتورة" : "INVOICE", 792, 22, !ar, dark);
-  text(data.number, 768, 13, !ar, muted);
+  // Invoice label and number on the opposite (left) side of the header
+  text(ar ? "فاتورة" : "INVOICE", 792, 22, false, dark);
+  text(data.number, 768, 13, false, muted);
   pdf.setDrawColor(orange);
   pdf.setLineWidth(2);
   pdf.line(36, 94, 559, 94);
