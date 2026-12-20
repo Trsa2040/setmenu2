@@ -138,34 +138,36 @@ export default function Home() {
             onOpenChange={(isOpen) => { if (isOpen) { setCityOpen(false); setCountryOpen(false); setFilterOpen(null); } }}
           />
 
-          <div dir={direction} className="relative flex min-w-0 flex-1 items-center rounded-full border border-gray-200/80 bg-white/95 shadow-sm backdrop-blur-sm">
-            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder={language === "en" ? "Search restaurants..." : "ابحث عن مطعم..."}
-              className="h-7 w-full rounded-full bg-transparent ps-7 pe-6 text-[11px] font-medium text-foreground placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/25"
-              aria-label={language === "en" ? "Search restaurants" : "البحث عن مطعم"}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              data-testid="input-search"
-            />
-            {search && (
-              <button onClick={() => setSearch("")} aria-label={language === "en" ? "Clear search" : "مسح البحث"} className="absolute end-1.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600">
-                <X className="h-3 w-3" />
-              </button>
-            )}
+          <div className="flex flex-1 justify-center pe-7">
+            <div dir={direction} className="relative flex w-full max-w-[210px] items-center rounded-full border border-gray-200/80 bg-white/95 shadow-sm backdrop-blur-sm">
+              <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                placeholder={language === "en" ? "Search restaurants..." : "ابحث عن مطعم..."}
+                className="h-7 w-full rounded-full bg-transparent ps-7 pe-6 text-[11px] font-medium text-foreground placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/25"
+                aria-label={language === "en" ? "Search restaurants" : "البحث عن مطعم"}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                data-testid="input-search"
+              />
+              {search && (
+                <button onClick={() => setSearch("")} aria-label={language === "en" ? "Clear search" : "مسح البحث"} className="absolute end-1.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
       {/* Desktop header */}
-      <div className="hidden md:block bg-white border-b border-gray-100 px-8 py-5">
+      <div className="hidden md:block bg-white border-b border-gray-100 px-8 py-3">
         <div className="max-w-7xl mx-auto flex items-center gap-4">
-          <div className="relative flex-1 max-w-xl">
-             <Search className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
+          <div className="relative flex-1 max-w-md">
+             <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500" />
             <input
               type="text"
               placeholder={t("ابحث عن مطعم...")}
-               className="w-full h-12 rounded-2xl bg-gray-100 border-0 pr-11 pl-4 text-sm font-medium placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/30"
+               className="w-full h-10 rounded-full bg-gray-100 border-0 pr-10 pl-4 text-sm font-medium placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary/30"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               data-testid="input-search"
