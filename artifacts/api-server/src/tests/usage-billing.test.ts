@@ -128,7 +128,12 @@ describe("Persisted arrears billing and authorization", () => {
     const response = await adInvoice(adId, { approveAd: true, discount: { method: "percentage", value: 10 } });
     expect(response.status).toBe(201);
     const created = await response.json() as { id: number };
-    expect(created).toMatchObject({ currency: "SAR", amount: 90, discount: { subtotal: 100, total: 90 } });
+    expect(created).toMatchObject({ status: "pending", currency: "SAR", amount: 90, discount: { subtotal: 100, total: 90 } });
+    // Before payment is settled, only the legacy paid USD invoice appears in paid totals
+    expect(await paidInvoiceCurrencyTotals(branchId)).toEqual([
+      { currency: "USD", amount: 125 },
+    ]);
+    await db.update(adInvoicesTable).set({ status: "paid", paidAt: new Date() }).where(eq(adInvoicesTable.id, created.id));
     expect(await paidInvoiceCurrencyTotals(branchId)).toEqual([
       { currency: "SAR", amount: 90 }, { currency: "USD", amount: 125 },
     ]);
@@ -157,13 +162,13 @@ describe("Persisted arrears billing and authorization", () => {
       const adId = await pendingAd();
       const response = await adInvoice(adId, { approveAd: true, discount: { method, value } });
       expect(response.status).toBe(201);
-      expect(await response.json()).toMatchObject({ status: "paid", currency: "SAR", amount: total, discount: { method, value, subtotal: 100, total } });
+      expect(await response.json()).toMatchObject({ status: "pending", currency: "SAR", amount: total, discount: { method, value, subtotal: 100, total } });
       const [ad] = await db.select().from(adsTable).where(eq(adsTable.id, adId));
       const [invoice] = await db.select().from(adInvoicesTable).where(eq(adInvoicesTable.adId, adId));
       expect(ad).toMatchObject({ status: "active", isActive: true });
       expect(invoice.amount).toBe(100);
       expect(invoice.discount?.total).toBe(total);
-      expect(invoice.paidAt).toBeInstanceOf(Date);
+      expect(invoice.paidAt).toBeNull();
       expect((await adInvoice(adId, { approveAd: true })).status).toBe(409);
       expect(await db.select().from(adInvoicesTable).where(eq(adInvoicesTable.adId, adId))).toHaveLength(1);
     },

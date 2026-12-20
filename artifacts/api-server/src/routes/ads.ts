@@ -788,10 +788,11 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
     res.status(409).json({ error: "يوجد فاتورة إعلان معلقة بالفعل لهذا المطعم في نفس فترة الفوترة" }); return;
   }
 
-  // Allow admin to create an already-paid ad invoice (e.g. retroactive billing)
+  // Allow admin to create an already-paid ad invoice (e.g. retroactive billing) or 0 SAR complimentary approval.
+  // Standard paid ad approvals issue a pending invoice awaiting payment.
   const rawAdInvStatus = typeof (req.body as Record<string, unknown>).status === "string" ? (req.body as Record<string, unknown>).status as string : null;
-  const adInvStatus = body.data.approveAd || rawAdInvStatus === "paid" ? "paid" : rawAdInvStatus === "cancelled" ? "cancelled" : "pending";
-  const adInvPaidAt = adInvStatus === "paid" ? new Date() : null;
+  const adInvStatus = body.data.isComplimentary || rawAdInvStatus === "paid" ? "paid" : rawAdInvStatus === "cancelled" ? "cancelled" : "pending";
+  const adInvPaidAt = !body.data.isComplimentary && adInvStatus === "paid" ? new Date() : null;
 
   const result = await db.transaction(async tx => {
     // Serialize issuance per venue, and lock the ad before approving it.

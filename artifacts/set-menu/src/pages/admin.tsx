@@ -266,7 +266,9 @@ function buildInvoiceHTML(invoice: InvoicePDFData, lang: Lang): string {
   const prefix = invoice.type === "AD" ? "AD" : "SUB";
   const invoiceNo = `${prefix}-${String(invoice.id).padStart(4, "0")}`;
   const fmt = (d: string | Date) =>
-    new Date(d).toLocaleDateString(en ? "en-US" : "ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" });
+    new Date(d).toLocaleDateString(en ? "en-US" : "ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" }).replace(/[\u200e\u200f\u061c]/g, "");
+  const fmtTime = (d: string | Date) =>
+    new Date(d).toLocaleTimeString(en ? "en-US" : "ar-SA-u-ca-gregory-nu-latn", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Riyadh" }).replace(/[\u200e\u200f\u061c]/g, "");
   const statusLabel =
     invoice.status === "paid" ? tr("مدفوعة", "Paid") : invoice.status === "cancelled" ? tr("ملغاة", "Cancelled") : tr("معلقة", "Pending");
   const statusBg =
@@ -274,10 +276,13 @@ function buildInvoiceHTML(invoice: InvoicePDFData, lang: Lang): string {
   const statusClr =
     invoice.status === "paid" ? "#059669" : invoice.status === "cancelled" ? "#6b7280" : "#d97706";
   const localizedNotes = en && invoice.notesEn !== undefined ? invoice.notesEn : invoice.notes;
-  const desc = escape(usageLine(invoice, lang) || localizedNotes || (invoice.type === "AD" ? tr("فاتورة إعلان", "Advertising invoice") : tr("اشتراك في منصة سيت منيو", "Set Menu subscription")));
-  const amountStr = usd(invoice.discount?.subtotal ?? invoice.amount, invoice.currency);
+  const rawDesc = usageLine(invoice, lang) || localizedNotes || (invoice.type === "AD" ? tr("فاتورة إعلان", "Advertising invoice") : tr("اشتراك في منصة سيت منيو", "Set Menu subscription"));
+  const desc = escape(rawDesc)
+    .replace(/(\d{4}-\d{2}-\d{2}\s*(?:→|–|-)\s*\d{4}-\d{2}-\d{2})/g, '<span dir="ltr" style="display:inline-block;white-space:nowrap">$1</span>')
+    .replace(/\n/g, "<br/>");
+  const issuedAt = invoice.issueDate ?? invoice.createdAt;
   const dates = [
-    { label: tr("تاريخ الإصدار", "Issue date"), val: fmt(invoice.issueDate ?? invoice.createdAt) },
+    { label: tr("تاريخ الإصدار", "Issue date"), val: fmt(issuedAt) },
     { label: tr("تاريخ الاستحقاق", "Due date"), val: fmt(invoice.dueDate) },
     { label: tr("تاريخ الدفع", "Paid on"), val: invoice.paidAt ? fmt(invoice.paidAt) : "—" },
   ];
@@ -287,52 +292,51 @@ function buildInvoiceHTML(invoice: InvoicePDFData, lang: Lang): string {
 <html dir="${en ? "ltr" : "rtl"}" lang="${lang}">
 <head>
 <meta charset="UTF-8">
-<title>${tr("فاتورة", "Invoice")} #${invoiceNo}</title>
+<title> </title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  body{font-family:'Cairo','Tajawal','Tahoma','Arial',sans-serif;color:#1e293b;background:#fff;padding:32px}
-  @media print{@page{margin:15mm;size:A4}body{padding:0}}
+  body{font-family:'Cairo','Tajawal','Tahoma','Arial',sans-serif;color:#1e293b;background:#ffffff;padding:36px}
+  @media print{@page{margin:0;size:A4}body{padding:18mm 18mm 16mm}}
 </style>
 </head>
 <body>
-<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:20px;border-bottom:2px solid #F59E2D;margin-bottom:24px">
+<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-top:12px;padding-bottom:20px;border-bottom:2px solid #F59E2D;margin-bottom:24px">
   <div>
-    <img src="${logoUrl}" alt="سيت منيو - Set Menu" style="height:62px;width:auto;display:block;object-fit:contain" />
+    <img src="${logoUrl}" alt="سيت منيو - Set Menu" style="height:64px;width:auto;display:block;object-fit:contain" />
   </div>
-  <div style="text-align:end">
-    <p style="font-size:11px;color:#94a3b8;margin:0">${tr("رقم الفاتورة", "Invoice number")}</p>
-    <p style="font-size:22px;font-weight:900;margin:4px 0">#${invoiceNo}</p>
+  <div style="text-align:end;padding-top:8px">
+    <p style="font-size:11px;color:#64748b;margin:0">${tr("رقم الفاتورة", "Invoice number")}</p>
+    <p style="font-size:20px;font-weight:900;margin:4px 0" dir="ltr">#${invoiceNo}</p>
+    <p style="font-size:11px;color:#64748b;margin:0 0 6px 0" dir="ltr">${fmt(issuedAt)} · ${fmtTime(issuedAt)}</p>
     <span style="display:inline-block;padding:2px 12px;border-radius:999px;font-size:11px;font-weight:700;background:${statusBg};color:${statusClr}">${statusLabel}</span>
   </div>
 </div>
 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:24px">
-  ${dates.map(({ label, val }) => `<div style="background:#f8fafc;border-radius:12px;padding:12px"><p style="font-size:11px;color:#94a3b8;margin:0 0 4px 0">${label}</p><p style="font-weight:700;font-size:13px;margin:0">${val}</p></div>`).join("")}
+  ${dates.map(({ label, val }) => `<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:12px"><p style="font-size:11px;color:#64748b;margin:0 0 4px 0">${label}</p><p style="font-weight:700;font-size:13px;margin:0">${val}</p></div>`).join("")}
 </div>
 <div style="margin-bottom:24px">
-  <p style="font-size:11px;font-weight:700;color:#94a3b8;margin:0 0 8px 0">${tr("إلى", "Bill to")}</p>
-  <div style="background:#f8fafc;border-radius:12px;padding:16px">
+  <p style="font-size:11px;font-weight:700;color:#64748b;margin:0 0 8px 0">${tr("إلى", "Bill to")}</p>
+  <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:16px">
     <p style="font-weight:900;font-size:18px;margin:0"><bdi>${escape(invoice.restaurantName)}</bdi></p>
-    <p style="font-size:13px;color:#94a3b8;margin:4px 0 0 0">${tr("رقم الحساب:", "Account:")} <bdi dir="ltr">#RST-${String(invoice.restaurantId).padStart(4, "0")}</bdi></p>
+    <p style="font-size:13px;color:#64748b;margin:4px 0 0 0">${tr("رقم الحساب:", "Account:")} <bdi dir="ltr">#RST-${String(invoice.restaurantId).padStart(4, "0")}</bdi></p>
   </div>
 </div>
 <table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:24px">
   <thead><tr style="border-bottom:2px solid #e2e8f0">
-    <th style="text-align:start;font-weight:700;color:#94a3b8;padding-bottom:8px;font-size:11px">${tr("الوصف", "Description")}</th>
-    <th style="text-align:end;font-weight:700;color:#94a3b8;padding-bottom:8px;font-size:11px">${tr("المبلغ", "Amount")}</th>
+    <th style="text-align:start;font-weight:700;color:#64748b;padding-bottom:8px;font-size:11px">${tr("الوصف", "Description")}</th>
   </tr></thead>
   <tbody><tr style="border-bottom:1px solid #e2e8f0">
-    <td style="padding:16px 0;line-height:1.6">${desc}</td>
-    <td style="padding:16px 0;text-align:end;font-weight:900;white-space:nowrap"><bdi dir="ltr">${amountStr}</bdi></td>
+    <td style="padding:16px 0;line-height:1.8">${desc}</td>
   </tr></tbody>
 </table>
 <div style="display:flex;justify-content:flex-end;margin-bottom:24px">
-  <div style="background:#fff7ed;border-radius:12px;padding:16px 24px;min-width:200px">
-    ${invoice.taxInclusive ? `<p>${tr("الإجمالي شامل الضريبة.", "Total includes tax.")}</p>` : ""}
+  <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:16px 24px;min-width:240px">
+    ${invoice.taxInclusive ? `<p style="font-size:11px;color:#64748b;margin:0 0 8px 0">${tr("الإجمالي شامل الضريبة.", "Total includes tax.")}</p>` : ""}
     ${invoiceTotalLines(invoice.amount, invoice.discount, lang, invoice.currency).map(({ label, value }) =>
       `<div style="display:flex;justify-content:space-between;gap:32px;padding:4px 0"><strong>${label}</strong><bdi dir="ltr">${value}</bdi></div>`).join("")}
   </div>
 </div>
-<div style="border-top:1px solid #e2e8f0;padding-top:20px;text-align:center;font-size:11px;color:#94a3b8">
+<div style="border-top:1px solid #e2e8f0;padding-top:20px;text-align:center;font-size:11px;color:#64748b">
   <p style="font-weight:700;color:#1e293b;margin:0 0 4px 0">سيت منيو — Set Menu</p>
   <p style="font-size:10px;color:#64748b;margin:0">${tr("هذه الفاتورة صادرة إلكترونياً ولا تحتاج إلى توقيع", "This invoice was issued electronically and does not require a signature.")}</p>
 </div>
@@ -345,11 +349,26 @@ function openInvoicePrintWindow(invoice: InvoicePDFData) {
   if (!win) return;
   win.document.write(html);
   win.document.close();
-  // Wait for content to render, then open print dialog (user saves as PDF)
+  // Wait for logo & all images to finish loading before printing
   let started = false;
   const doPrint = () => { if (!started && !win.closed) { started = true; win.focus(); win.print(); } };
-  win.onload = doPrint;
-  setTimeout(doPrint, 600);
+  const waitForImages = () => {
+    const imgs = Array.from(win.document.images);
+    if (imgs.length === 0) { doPrint(); return; }
+    Promise.all(
+      imgs.map((img) =>
+        img.complete && img.naturalWidth > 0
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => {
+              img.addEventListener("load", () => resolve(), { once: true });
+              img.addEventListener("error", () => resolve(), { once: true });
+            }),
+      ),
+    ).then(doPrint);
+  };
+  win.onload = waitForImages;
+  if (win.document.readyState === "complete") waitForImages();
+  setTimeout(doPrint, 2500);
 }
 
 function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: () => void }) {
@@ -418,7 +437,7 @@ function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: 
                 { label: "تاريخ الاستحقاق", val: fmt(invoice.dueDate) },
                 { label: "تاريخ الدفع", val: invoice.paidAt ? fmt(invoice.paidAt) : "—" },
               ].map(({ label, val }) => (
-                <div key={label} className="bg-muted/30 rounded-xl p-3">
+                <div key={label} className="bg-white border border-border/70 rounded-xl p-3">
                   <p className="text-xs text-muted-foreground mb-1">{label}</p>
                   <p className="font-bold text-sm">{val}</p>
                 </div>
@@ -428,7 +447,7 @@ function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: 
             {/* bill to */}
             <div>
               <p className="text-xs font-bold text-muted-foreground mb-2">إلى</p>
-              <div className="bg-muted/20 rounded-xl p-4">
+              <div className="bg-white border border-border/70 rounded-xl p-4">
                 <p className="font-black text-lg">{invoice.restaurantName}</p>
                 <p className="text-sm text-muted-foreground">رقم الحساب: #RST-{String(invoice.restaurantId).padStart(4, "0")}</p>
               </div>
@@ -439,20 +458,18 @@ function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: 
               <thead>
                 <tr className="border-b-2">
                   <th className="text-right font-bold text-muted-foreground pb-2 text-xs">الوصف</th>
-                  <th className="text-left font-bold text-muted-foreground pb-2 text-xs">المبلغ</th>
                 </tr>
               </thead>
               <tbody>
                 <tr className="border-b">
-                  <td className="py-4 leading-relaxed text-sm max-w-xs">{usageLine(invoice, language) || invoice.notes || pick(language, "اشتراك في منصة سيت منيو", "Set Menu subscription")}</td>
-                  <td className="py-4 text-left font-black whitespace-nowrap" dir="ltr" data-no-translate>{usd(invoice.discount?.subtotal ?? invoice.amount, invoice.currency)}</td>
+                  <td className="py-4 leading-relaxed text-sm whitespace-pre-line">{usageLine(invoice, language) || invoice.notes || pick(language, "اشتراك في منصة سيت منيو", "Set Menu subscription")}</td>
                 </tr>
               </tbody>
             </table>
 
             {/* total */}
             <div className="flex justify-end">
-              <div className="bg-primary/5 rounded-xl px-6 py-4 min-w-52">
+              <div className="bg-white border border-border/70 rounded-xl px-6 py-4 min-w-52">
                 {invoice.taxInclusive && <p>{pick(language, "الإجمالي شامل الضريبة.", "Total includes tax.")}</p>}
                 {invoiceTotalLines(invoice.amount, invoice.discount, language, invoice.currency).map(({ label, value }) => (
                   <div className="flex justify-between items-center gap-8" key={label}>
@@ -4123,13 +4140,6 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                               </SelectContent>
                             </Select>
                             <button
-                              onClick={() => setInvoiceDialog({ adId: ad.id, restaurantId: ad.restaurantId, title: ad.title, titleEn: ad.titleEn, amount: defaultAdPrice || ((ad.currency ?? "USD") === platformCurrency ? String(ad.price) : "") })}
-                              className="h-8 px-2 text-xs bg-blue-50 text-blue-600 rounded-xl font-bold border border-blue-100 hover:bg-blue-100 transition-colors whitespace-nowrap"
-                            >
-                              <FileText className="h-3 w-3 inline ml-1" />
-                              فاتورة
-                            </button>
-                            <button
                               onClick={() => handleDeleteAd(ad.id)}
                               className="h-8 w-8 flex items-center justify-center rounded-xl bg-red-50 text-red-500 hover:bg-red-100 transition-colors border border-red-100"
                             >
@@ -5329,8 +5339,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 </div>
               )}
               <p data-no-translate className="text-xs text-muted-foreground">{pick(invoiceLanguage,
-                previewComplimentary ? "عند التأكيد يُعتمد الإعلان وتصدر فاتورة بقيمة 0 SAR توثق التفعيل المجاني." : "عند التأكيد يُعتمد الإعلان وتُصدر فاتورة مدفوعة بالمبلغ النهائي بعد الخصم.",
-                previewComplimentary ? "Confirmation schedules the ad with a 0 SAR complimentary invoice." : "Confirmation approves the ad and issues a paid invoice for the final discounted amount.")}</p>
+                previewComplimentary ? "عند التأكيد يُعتمد الإعلان وتصدر فاتورة بقيمة 0 SAR توثق التفعيل المجاني." : "عند التأكيد يُعتمد الإعلان وتُصدر فاتورة بانتظار السداد بالمبلغ النهائي بعد الخصم.",
+                previewComplimentary ? "Confirmation schedules the ad with a 0 SAR complimentary invoice." : "Confirmation approves the ad and issues a pending invoice for the final discounted amount.")}</p>
               <div className="flex gap-3 pt-1">
                 <button
                   onClick={() => {

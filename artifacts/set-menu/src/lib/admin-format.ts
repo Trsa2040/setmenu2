@@ -21,7 +21,7 @@ export function adminDate(
   return new Intl.DateTimeFormat(language === "en" ? ADMIN_ENGLISH_LOCALE : ADMIN_LOCALE, {
     year: "numeric", month: "2-digit", day: "2-digit",
     timeZone: "Asia/Riyadh", ...options, calendar: "gregory", numberingSystem: "latn",
-  }).format(date);
+  }).format(date).replace(/[\u200e\u200f\u061c]/g, "");
 }
 
 export function adminDateTime(value: string | Date | null | undefined, language: "ar" | "en" = "ar"): string {
