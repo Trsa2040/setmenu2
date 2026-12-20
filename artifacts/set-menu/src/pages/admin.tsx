@@ -4088,13 +4088,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             <Badge className="bg-emerald-100 text-emerald-700 border-none rounded-full gap-1">
                               <CheckCircle className="w-3 h-3" /> نشط
                             </Badge>
-                          ) : ad.status === "pending" ? (
+                          ) : isAdPendingReview(ad.status) ? (
                             <Badge data-no-translate className="bg-amber-100 text-amber-800 border-none rounded-full gap-1">
                               <Bell className="w-3 h-3" /> {pick(invoiceLanguage, "قيد المراجعة", "Pending review")}
-                            </Badge>
-                          ) : ad.status === "paused" ? (
-                            <Badge className="bg-amber-100 text-amber-700 border-none rounded-full gap-1">
-                              <PauseCircle className="w-3 h-3" /> موقوف
                             </Badge>
                           ) : ad.status === "ended" ? (
                             <Badge data-no-translate variant="secondary" className="rounded-full gap-1">
@@ -5239,13 +5235,9 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   <Badge className="bg-emerald-100 text-emerald-700 border-none rounded-full gap-1 shrink-0">
                     <CheckCircle className="w-3 h-3" /> نشط
                   </Badge>
-                ) : previewAd.status === "pending" ? (
+                ) : isAdPendingReview(previewAd.status) ? (
                   <Badge data-no-translate className="bg-amber-100 text-amber-800 border-none rounded-full gap-1 shrink-0">
                     <Bell className="w-3 h-3" /> {pick(invoiceLanguage, "قيد المراجعة", "Pending review")}
-                  </Badge>
-                ) : previewAd.status === "paused" ? (
-                  <Badge className="bg-amber-100 text-amber-700 border-none rounded-full gap-1 shrink-0">
-                    <PauseCircle className="w-3 h-3" /> موقوف
                   </Badge>
                 ) : previewAd.status === "ended" ? (
                   <Badge data-no-translate variant="secondary" className="rounded-full gap-1 shrink-0">
