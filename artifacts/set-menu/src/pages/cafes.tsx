@@ -271,7 +271,6 @@ export default function Cafes() {
 
         {/* Cafe filters */}
         <section className="space-y-2 md:space-y-5">
-        <h2 className="font-black text-lg">{t("الكفيهات")}</h2>
         <div data-testid="visitor-filter-sort-row" className="flex min-w-0 items-center justify-between gap-1.5">
         <div className="min-w-0 flex-1 md:max-w-xs">
           <div className="grid grid-cols-1 gap-2">
