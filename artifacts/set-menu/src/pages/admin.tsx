@@ -5269,17 +5269,45 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 </div>
                 <div className="rounded-xl bg-muted/40 p-3">
                   <div className="text-xs text-muted-foreground mb-1">{pick(invoiceLanguage, `التكلفة (${platformCurrency})`, `Cost (${platformCurrency})`)}</div>
-                  <div className="flex items-center gap-1">
-                    <input
-                      type="text" inputMode="decimal" lang="en"
-                      min="0"
-                      value={previewAdAmount}
-                      onChange={(e) => setPreviewAdAmount(normalizeDigits(e.target.value).replace(/[\u066b,]/g, "."))}
-                      className="w-full bg-transparent font-black text-primary text-base outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                      placeholder="0"
-                    />
-                    <span className="text-xs text-muted-foreground shrink-0">SAR</span>
-                  </div>
+                  {previewComplimentary ? (
+                    <div className="space-y-0.5">
+                      <div className="font-black text-primary text-base" dir="ltr" data-no-translate>{usd(0, "SAR")}</div>
+                      {Number(previewAdAmount) > 0 && (
+                        <div className="text-[11px] text-muted-foreground line-through" dir="ltr" data-no-translate>
+                          {usd(Number(previewAdAmount), "SAR")}
+                        </div>
+                      )}
+                    </div>
+                  ) : previewDiscount.valid && previewDiscount.deducted > 0 && previewDiscount.total !== null ? (
+                    <div className="space-y-1">
+                      <div className="font-black text-primary text-base" dir="ltr" data-no-translate data-testid="preview-ad-discounted-cost">
+                        {usd(previewDiscount.total, "SAR")}
+                      </div>
+                      <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                        <span className="shrink-0">{pick(invoiceLanguage, "قبل الخصم:", "Before discount:")}</span>
+                        <input
+                          type="text" inputMode="decimal" lang="en"
+                          min="0"
+                          value={previewAdAmount}
+                          onChange={(e) => setPreviewAdAmount(normalizeDigits(e.target.value).replace(/[\u066b,]/g, "."))}
+                          className="w-16 bg-transparent font-bold text-muted-foreground line-through outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          placeholder="0"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="text" inputMode="decimal" lang="en"
+                        min="0"
+                        value={previewAdAmount}
+                        onChange={(e) => setPreviewAdAmount(normalizeDigits(e.target.value).replace(/[\u066b,]/g, "."))}
+                        className="w-full bg-transparent font-black text-primary text-base outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        placeholder="0"
+                      />
+                      <span className="text-xs text-muted-foreground shrink-0">SAR</span>
+                    </div>
+                  )}
                 </div>
               </div>
               {me.role === "super_admin" && previewAd.status !== "active" && (

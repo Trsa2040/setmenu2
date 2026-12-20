@@ -837,12 +837,12 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
       ...(!body.data.isComplimentary && adInvPaidAt ? { paidAt: adInvPaidAt } : {}),
     })
     .returning();
+    const amount = invoiceAmount(invoice);
     if (body.data.approveAd) {
       await tx.update(adsTable).set({ status: "active", isActive: true, startDate, approvedStartDate: startDate, approvedEndDate: currentAd.endDate,
-        cityId: venue.cityId, kind: venue.kind, currency: "SAR", price: body.data.isComplimentary ? 0 : body.data.amount }).where(eq(adsTable.id, currentAd.id));
+        cityId: venue.cityId, kind: venue.kind, currency: "SAR", price: body.data.isComplimentary ? 0 : Math.round(amount) }).where(eq(adsTable.id, currentAd.id));
       await logAudit(req, "update_ad", { targetType: "ad", targetId: currentAd.id, targetName: currentAd.title, details: "اعتماد الإعلان وإصدار فاتورته في عملية واحدة" }, tx);
     }
-    const amount = invoiceAmount(invoice);
     const subject = adInvStatus === "paid" ? "تمت تسوية فاتورة إعلانك" : adInvStatus === "cancelled" ? "تم إلغاء فاتورة إعلانك" : "فاتورة إعلان جديدة";
     const message = `فاتورة إعلان «${currentAd.title}» لمنشأتك «${venue.name}».\nالمبلغ النهائي: ${amount.toFixed(2)} ${invoice.currency}\nتاريخ الاستحقاق: ${firstOfNextMonth()}`;
     // Explicit shared columns also support legacy message tables.
