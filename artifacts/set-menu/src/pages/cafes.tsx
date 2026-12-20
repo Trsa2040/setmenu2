@@ -133,20 +133,20 @@ export default function Cafes() {
             onOpenChange={(isOpen) => { if (isOpen) { setCityOpen(false); setCountryOpen(false); setFilterOpen(null); } }}
           />
 
-          <div className="flex flex-1 justify-center pe-7">
-            <div dir={direction} className="relative flex w-full max-w-[210px] items-center rounded-full border border-gray-200/80 bg-white/95 shadow-sm backdrop-blur-sm">
-              <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-gray-400" />
+          <div className="flex flex-1 justify-start">
+            <div dir={direction} className="relative flex w-full max-w-[265px] items-center rounded-full border border-gray-200/80 bg-white/95 shadow-sm backdrop-blur-sm">
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
                 placeholder={language === "en" ? "Search cafes..." : "ابحث عن كفيه..."}
-                className="h-7 w-full rounded-full bg-transparent ps-7 pe-6 text-[11px] font-medium text-foreground placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/25"
+                className="h-8 w-full rounded-full bg-transparent ps-8 pe-7 text-xs font-medium text-foreground placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/25"
                 aria-label={language === "en" ? "Search cafes" : "البحث عن كفيه"}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
               {search && (
-                <button onClick={() => setSearch("")} aria-label={language === "en" ? "Clear search" : "مسح البحث"} className="absolute end-1.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600">
-                  <X className="h-3 w-3" />
+                <button onClick={() => setSearch("")} aria-label={language === "en" ? "Clear search" : "مسح البحث"} className="absolute end-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+                  <X className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>

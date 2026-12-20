@@ -51,13 +51,11 @@ export function MobileVisitorMenu({
         aria-expanded={open}
         onClick={() => toggleOpen(!open)}
         className={cn(
-          "relative flex h-7 w-7 items-center justify-center rounded-full border shadow-sm backdrop-blur-sm transition-colors",
-          open
-            ? "border-primary/40 bg-primary/10 text-primary"
-            : "border-gray-200/80 bg-white/95 text-foreground hover:border-primary/35 hover:text-primary",
+          "relative flex h-8 w-8 items-center justify-center rounded-full border border-gray-200/80 bg-white/95 shadow-sm backdrop-blur-sm transition-colors",
+          open ? "text-primary" : "text-foreground hover:text-primary",
         )}
       >
-        {open ? <X className="h-3.5 w-3.5" /> : <Menu className="h-3.5 w-3.5" />}
+        {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
         {!open && favCount > 0 && (
           <span className="absolute -top-0.5 -left-0.5 h-2 w-2 rounded-full bg-primary ring-2 ring-white" />
         )}

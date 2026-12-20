@@ -106,7 +106,7 @@ describe("compact mobile visitor layouts", () => {
       expect(headerRow.children[0].querySelector('[data-testid="button-mobile-visitor-menu"]')).not.toBeNull();
       const searchInput = headerRow.children[1].querySelector("input");
       expect(searchInput).not.toBeNull();
-      expect(searchInput?.classList.contains("h-7")).toBe(true);
+      expect(searchInput?.classList.contains("h-8")).toBe(true);
       const row = host.querySelector<HTMLElement>('[data-testid="visitor-filter-sort-row"]')!;
       expect(row.classList.contains("grid")).toBe(true);
       expect(row.classList.contains("grid-cols-5")).toBe(true);
