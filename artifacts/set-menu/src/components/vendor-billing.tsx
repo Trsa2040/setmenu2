@@ -12,7 +12,7 @@ import {
 } from "@workspace/api-client-react";
 import {
   CalendarClock, CalendarRange, Download, Eye, FileText, Loader2, Printer, Receipt,
-  RefreshCw, X, ChevronLeft, ChevronRight, Infinity as InfinityIcon, AlertTriangle,
+  RefreshCw, X, ChevronLeft, ChevronRight, ChevronDown, Infinity as InfinityIcon, AlertTriangle, Megaphone,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/logo";
@@ -198,22 +198,17 @@ function Stat({ label, value, hint }: { label: string; value: React.ReactNode; h
 
 /* ───────────── Invoices center ───────────── */
 /**
- * Pass `branchId` only from a branch management page: the server filters to that branch.
- * The main dashboard omits it and selects the invoice type for each panel.
+ * Pass `branchId` only from a branch management page: the server filters to that branch
+ * and groups invoices under dedicated Subscription and Advertising icon cards.
+ * The main dashboard omits `branchId` and passes an explicit `type` for each panel.
  */
 export function InvoicesCenter({ branches: allBranches, branchId, type }: { branches: (LocalizableBranch & { id: number })[]; branchId?: number; type?: OwnerInvoiceItem["type"] }) {
   const { language } = useLanguage();
   const lang = language as Lang;
   const branches = branchId ? allBranches.filter((b) => b.id === branchId) : allBranches;
-  const [offset, setOffset] = useState(0);
   const [prefsBranch, setPrefsBranch] = useState<number>(branchId ?? branches[0]?.id ?? 0);
-  const [previewKey, setPreviewKey] = useState<string | null>(null);
-  const params: ListOwnerInvoicesParams = { type, limit: OWNER_INVOICE_PAGE_SIZE, offset, branchId };
-  const q = useListOwnerInvoices(params, { query: { queryKey: getListOwnerInvoicesQueryKey(params), ...FRESH } });
-  const rows = q.data ?? [];
-  const preview = rows.find((invoice) => `${invoice.type}-${invoice.id}` === previewKey);
-  const hasNext = rows.length === OWNER_INVOICE_PAGE_SIZE;
   const adsOnly = type === "ad";
+  const groupedBranchMode = branchId !== undefined && type === undefined;
 
   return (
     <div className="space-y-5" data-testid={adsOnly ? "ad-invoices-center" : "invoices-center"}>
@@ -232,49 +227,200 @@ export function InvoicesCenter({ branches: allBranches, branchId, type }: { bran
         </div>
       )}
 
-      <div className="space-y-2">
-        <h3 className="font-black text-sm flex items-center gap-1.5"><Receipt className="h-4 w-4 text-primary" />{adsOnly ? pick(lang, "فواتير الإعلانات", "Advertising invoices") : pick(lang, "الفواتير", "Invoices")}</h3>
-        {q.isLoading ? (
-          <div className="space-y-2" data-testid="invoices-loading">
-            {[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-2xl bg-muted animate-pulse" />)}
-          </div>
-        ) : q.isError ? (
-          <div className="rounded-2xl border border-red-200 bg-red-50/60 p-6 text-center space-y-3" data-testid="invoices-error">
-            <AlertTriangle className="h-8 w-8 text-red-400 mx-auto" />
-            <p className="text-sm font-bold text-red-700">{pick(lang, "تعذر تحميل الفواتير", "Could not load invoices")}</p>
-            <button onClick={() => void q.refetch()} className="h-9 px-4 rounded-xl border bg-background text-xs font-bold inline-flex items-center gap-1.5" data-testid="button-retry-invoices">
-              <RefreshCw className="h-3.5 w-3.5" /> {pick(lang, "إعادة المحاولة", "Retry")}
+      {groupedBranchMode ? (
+        <BranchInvoiceCategories branchId={branchId} />
+      ) : (
+        <InvoiceListSection branchId={branchId} type={type} showHeading />
+      )}
+    </div>
+  );
+}
+
+function BranchInvoiceCategories({ branchId }: { branchId: number }) {
+  const { language } = useLanguage();
+  const lang = language as Lang;
+  const [openType, setOpenType] = useState<OwnerInvoiceItem["type"] | null>(null);
+
+  const subParams: ListOwnerInvoicesParams = { type: "subscription", limit: OWNER_INVOICE_PAGE_SIZE, offset: 0, branchId };
+  const adParams: ListOwnerInvoicesParams = { type: "ad", limit: OWNER_INVOICE_PAGE_SIZE, offset: 0, branchId };
+  const subQ = useListOwnerInvoices(subParams, { query: { queryKey: getListOwnerInvoicesQueryKey(subParams), ...FRESH } });
+  const adQ = useListOwnerInvoices(adParams, { query: { queryKey: getListOwnerInvoicesQueryKey(adParams), ...FRESH } });
+
+  const subRows = subQ.data ?? [];
+  const adRows = adQ.data ?? [];
+  const subPending = subRows.filter((inv) => invoiceStatus(inv) === "pending").length;
+  const adPending = adRows.filter((inv) => invoiceStatus(inv) === "pending").length;
+
+  const formatCount = (rows: OwnerInvoiceItem[], loading: boolean) =>
+    loading ? "…" : rows.length === OWNER_INVOICE_PAGE_SIZE ? `${rows.length}+` : String(rows.length);
+
+  const cards = [
+    {
+      type: "subscription" as const,
+      icon: Receipt,
+      title: pick(lang, "فواتير الاشتراكات", "Subscription invoices"),
+      subtitle: pick(lang, "الفواتير المرتبطة باشتراك الفرع", "Invoices linked to branch subscriptions"),
+      count: formatCount(subRows, subQ.isLoading),
+      pending: subPending,
+    },
+    {
+      type: "ad" as const,
+      icon: Megaphone,
+      title: pick(lang, "فواتير الإعلانات", "Advertising invoices"),
+      subtitle: pick(lang, "الفواتير المرتبطة بإعلانات الفرع", "Invoices linked to branch advertising"),
+      count: formatCount(adRows, adQ.isLoading),
+      pending: adPending,
+    },
+  ];
+
+  const activeCard = cards.find((c) => c.type === openType);
+
+  return (
+    <div className="space-y-3" data-testid="branch-invoices-categories">
+      <h3 className="font-black text-sm flex items-center gap-1.5">
+        <Receipt className="h-4 w-4 text-primary" />
+        {pick(lang, "الفواتير", "Invoices")}
+      </h3>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {cards.map((card) => {
+          const Icon = card.icon;
+          const isOpen = openType === card.type;
+          return (
+            <button
+              key={card.type}
+              type="button"
+              data-testid={`button-branch-invoices-${card.type}`}
+              aria-expanded={isOpen}
+              onClick={() => setOpenType(isOpen ? null : card.type)}
+              className={cn(
+                "w-full rounded-2xl border bg-card p-4 text-start transition-all flex items-center justify-between gap-3 hover:border-primary/40 hover:shadow-sm",
+                isOpen ? "border-primary ring-2 ring-primary/15 shadow-sm" : "border-border",
+              )}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className={cn(
+                  "h-11 w-11 rounded-xl flex items-center justify-center shrink-0 transition-colors",
+                  isOpen ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary",
+                )}>
+                  <Icon className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-black text-sm text-foreground truncate">{card.title}</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{card.subtitle}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-col items-end gap-1">
+                  <span
+                    data-testid={`count-branch-invoices-${card.type}`}
+                    className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-muted px-2 text-xs font-black tabular-nums text-foreground"
+                    dir="ltr"
+                    data-no-translate
+                  >
+                    {card.count}
+                  </span>
+                  {card.pending > 0 && (
+                    <span className="inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-black text-amber-800 whitespace-nowrap">
+                      {pick(lang, `${card.pending} بانتظار السداد`, `${card.pending} unpaid`)}
+                    </span>
+                  )}
+                </div>
+                <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", isOpen && "rotate-180 text-primary")} />
+              </div>
             </button>
-          </div>
-        ) : rows.length === 0 ? (
-          <div className="rounded-2xl border-2 border-dashed p-8 text-center space-y-2" data-testid="invoices-empty">
-            <FileText className="h-9 w-9 text-muted-foreground/40 mx-auto" />
-            <p className="font-bold text-muted-foreground">{offset > 0
-              ? pick(lang, "لا مزيد من الفواتير", "No more invoices")
-              : adsOnly ? pick(lang, "لا توجد فواتير إعلانات بعد", "No advertising invoices yet") : pick(lang, "لا توجد فواتير بعد", "No invoices yet")}</p>
-            {offset === 0 && !adsOnly && (
-              <p className="text-xs text-muted-foreground/70 max-w-xs mx-auto leading-relaxed">
-                {pick(lang, "تظهر هنا فواتير الاشتراك العادي عن أيام الاستخدام الفعلي في أول الشهر التالي.", "Standard invoices for actual days of use appear here on the 1st of the following month.")}
-              </p>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {rows.map((inv) => <InvoiceRow key={`${inv.type}-${inv.id}`} inv={inv} onPreview={() => setPreviewKey(`${inv.type}-${inv.id}`)} />)}
-          </div>
-        )}
-        {(offset > 0 || hasNext) && (
-          <div className="flex items-center justify-between pt-2" data-testid="invoices-pagination">
-            <button disabled={offset === 0 || q.isFetching} onClick={() => setOffset(Math.max(0, offset - OWNER_INVOICE_PAGE_SIZE))} className="h-9 px-3 rounded-xl border text-xs font-bold disabled:opacity-40 flex items-center gap-1" data-testid="button-invoices-prev">
-              <ChevronRight className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" /> {pick(lang, "السابق", "Previous")}
-            </button>
-            {rows.length > 0 && <span className="text-[11px] text-muted-foreground" dir="ltr" data-no-translate>{offset + 1}–{offset + rows.length}</span>}
-            <button disabled={!hasNext || q.isFetching} onClick={() => setOffset(offset + OWNER_INVOICE_PAGE_SIZE)} className="h-9 px-3 rounded-xl border text-xs font-bold disabled:opacity-40 flex items-center gap-1" data-testid="button-invoices-next">
-              {pick(lang, "التالي", "Next")} <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" />
-            </button>
-          </div>
-        )}
+          );
+        })}
       </div>
+
+      {openType && activeCard && (
+        <div
+          data-testid={`branch-invoices-panel-${openType}`}
+          className="rounded-2xl border bg-card p-4 space-y-3 animate-in fade-in slide-in-from-top-1 duration-200"
+        >
+          <div className="flex items-center justify-between gap-2 pb-2 border-b">
+            <h4 className="font-black text-sm flex items-center gap-2">
+              <activeCard.icon className="h-4 w-4 text-primary" />
+              {activeCard.title}
+            </h4>
+            <button
+              type="button"
+              data-testid="button-close-branch-invoices"
+              onClick={() => setOpenType(null)}
+              aria-label={pick(lang, "إغلاق", "Close")}
+              className="h-7 w-7 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <InvoiceListSection key={openType} branchId={branchId} type={openType} showHeading={false} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function InvoiceListSection({ branchId, type, showHeading }: { branchId?: number; type?: OwnerInvoiceItem["type"]; showHeading: boolean }) {
+  const { language } = useLanguage();
+  const lang = language as Lang;
+  const [offset, setOffset] = useState(0);
+  const [previewKey, setPreviewKey] = useState<string | null>(null);
+  const params: ListOwnerInvoicesParams = { type, limit: OWNER_INVOICE_PAGE_SIZE, offset, branchId };
+  const q = useListOwnerInvoices(params, { query: { queryKey: getListOwnerInvoicesQueryKey(params), ...FRESH } });
+  const rows = q.data ?? [];
+  const preview = rows.find((invoice) => `${invoice.type}-${invoice.id}` === previewKey);
+  const hasNext = rows.length === OWNER_INVOICE_PAGE_SIZE;
+  const adsOnly = type === "ad";
+
+  return (
+    <div className="space-y-2">
+      {showHeading && (
+        <h3 className="font-black text-sm flex items-center gap-1.5">
+          <Receipt className="h-4 w-4 text-primary" />
+          {adsOnly ? pick(lang, "فواتير الإعلانات", "Advertising invoices") : pick(lang, "الفواتير", "Invoices")}
+        </h3>
+      )}
+      {q.isLoading ? (
+        <div className="space-y-2" data-testid="invoices-loading">
+          {[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-2xl bg-muted animate-pulse" />)}
+        </div>
+      ) : q.isError ? (
+        <div className="rounded-2xl border border-red-200 bg-red-50/60 p-6 text-center space-y-3" data-testid="invoices-error">
+          <AlertTriangle className="h-8 w-8 text-red-400 mx-auto" />
+          <p className="text-sm font-bold text-red-700">{pick(lang, "تعذر تحميل الفواتير", "Could not load invoices")}</p>
+          <button onClick={() => void q.refetch()} className="h-9 px-4 rounded-xl border bg-background text-xs font-bold inline-flex items-center gap-1.5" data-testid="button-retry-invoices">
+            <RefreshCw className="h-3.5 w-3.5" /> {pick(lang, "إعادة المحاولة", "Retry")}
+          </button>
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="rounded-2xl border-2 border-dashed p-8 text-center space-y-2" data-testid="invoices-empty">
+          <FileText className="h-9 w-9 text-muted-foreground/40 mx-auto" />
+          <p className="font-bold text-muted-foreground">{offset > 0
+            ? pick(lang, "لا مزيد من الفواتير", "No more invoices")
+            : adsOnly ? pick(lang, "لا توجد فواتير إعلانات بعد", "No advertising invoices yet") : pick(lang, "لا توجد فواتير اشتراكات بعد", "No subscription invoices yet")}</p>
+          {offset === 0 && !adsOnly && (
+            <p className="text-xs text-muted-foreground/70 max-w-xs mx-auto leading-relaxed">
+              {pick(lang, "تظهر هنا فواتير الاشتراك العادي عن أيام الاستخدام الفعلي في أول الشهر التالي.", "Standard invoices for actual days of use appear here on the 1st of the following month.")}
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {rows.map((inv) => <InvoiceRow key={`${inv.type}-${inv.id}`} inv={inv} onPreview={() => setPreviewKey(`${inv.type}-${inv.id}`)} />)}
+        </div>
+      )}
+      {(offset > 0 || hasNext) && (
+        <div className="flex items-center justify-between pt-2" data-testid="invoices-pagination">
+          <button disabled={offset === 0 || q.isFetching} onClick={() => setOffset(Math.max(0, offset - OWNER_INVOICE_PAGE_SIZE))} className="h-9 px-3 rounded-xl border text-xs font-bold disabled:opacity-40 flex items-center gap-1" data-testid="button-invoices-prev">
+            <ChevronRight className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" /> {pick(lang, "السابق", "Previous")}
+          </button>
+          {rows.length > 0 && <span className="text-[11px] text-muted-foreground" dir="ltr" data-no-translate>{offset + 1}–{offset + rows.length}</span>}
+          <button disabled={!hasNext || q.isFetching} onClick={() => setOffset(offset + OWNER_INVOICE_PAGE_SIZE)} className="h-9 px-3 rounded-xl border text-xs font-bold disabled:opacity-40 flex items-center gap-1" data-testid="button-invoices-next">
+            {pick(lang, "التالي", "Next")} <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" />
+          </button>
+        </div>
+      )}
       {preview && <InvoicePreviewDialog inv={preview} onClose={() => setPreviewKey(null)} />}
     </div>
   );
