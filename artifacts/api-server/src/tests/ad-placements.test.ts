@@ -133,7 +133,7 @@ describe("advertising placement approval and invoices", () => {
     const response = await issue(id, 1, { amount: 0, approveAd: true, isComplimentary: true });
     expect(response.status).toBe(201);
     expect(await response.json()).toMatchObject({ amount: 0, currency: "SAR", placement: "map", isComplimentary: true, paidAt: null });
-    expect(await (await fetch(`${base}/visitor/promotions`)).json()).toEqual([
+    expect(await (await fetch(`${base}/visitor/promotions`)).json()).toMatchObject([
       { restaurantId: 1, cityId: 1, kind: "restaurant", placement: "map", startDate: today, endDate: end },
     ]);
     await client.query("UPDATE set_menu_ads SET end_date=$1 WHERE id=$2", [addDays(today, -1), id]);

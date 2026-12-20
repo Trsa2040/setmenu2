@@ -3,9 +3,17 @@ import { getListPublicPromotionsQueryKey, useListPublicPromotions, type PublicPr
 import { useAdBusinessDate } from "@/lib/ad-schedule";
 import { isPromotionActiveOn } from "@/lib/map-filters";
 
-const EMPTY: PublicPromotion[] = [];
+export type RichPublicPromotion = PublicPromotion & {
+  title?: string | null;
+  titleEn?: string | null;
+  description?: string | null;
+  descriptionEn?: string | null;
+  imageUrl?: string | null;
+};
 
-/** Visitor promotions active on today's Asia/Riyadh business day (inclusive), refreshed every 60s and on focus. */
+const EMPTY: RichPublicPromotion[] = [];
+
+/** Visitor promotions active on today's Asia/Riyadh business day (inclusive), refreshed immediately on mount, focus, and every 60s. */
 export function useActivePromotions() {
   const today = useAdBusinessDate();
   const query = useListPublicPromotions({
@@ -13,10 +21,11 @@ export function useActivePromotions() {
       queryKey: getListPublicPromotionsQueryKey(),
       refetchInterval: 60_000,
       refetchOnWindowFocus: true,
-      staleTime: 30_000,
+      refetchOnMount: "always",
+      staleTime: 0,
     },
   });
-  const raw = query.data ?? EMPTY;
+  const raw = (query.data ?? EMPTY) as RichPublicPromotion[];
   const data = useMemo(() => raw.filter((p) => isPromotionActiveOn(p, today)), [raw, today]);
   return { ...query, data, today };
 }

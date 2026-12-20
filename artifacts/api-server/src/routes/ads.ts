@@ -40,9 +40,19 @@ router.get("/visitor/promotions", async (req, res): Promise<void> => {
   const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   if (!allowRequest(ipKey("visitor_promotions", ip), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
   const today = businessDate();
+  await expireOverdueAds().catch(() => {});
   const rows = await db.select({
-    restaurantId: adsTable.restaurantId, cityId: adsTable.cityId, kind: adsTable.kind,
-    placement: adsTable.placement, startDate: adsTable.startDate, endDate: adsTable.endDate,
+    restaurantId: adsTable.restaurantId,
+    cityId: adsTable.cityId,
+    kind: adsTable.kind,
+    placement: adsTable.placement,
+    startDate: adsTable.startDate,
+    endDate: adsTable.endDate,
+    title: adsTable.title,
+    titleEn: adsTable.titleEn,
+    description: adsTable.description,
+    descriptionEn: adsTable.descriptionEn,
+    imageUrl: adsTable.imageUrl,
   }).from(adsTable)
     .innerJoin(restaurantsTable, eq(restaurantsTable.id, adsTable.restaurantId))
     .innerJoin(citiesTable, eq(citiesTable.id, restaurantsTable.cityId))
@@ -55,6 +65,7 @@ router.get("/visitor/promotions", async (req, res): Promise<void> => {
       gte(restaurantsTable.subscriptionEndsAt, today),
       isNull(restaurantsTable.deletedAt), eq(citiesTable.isActive, true), publicationStartedSql(),
       sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.isActive} = true)`,
+      sql`(${adsTable.placement} <> 'map' OR (${restaurantsTable.latitude} IS NOT NULL AND ${restaurantsTable.longitude} IS NOT NULL))`,
     ));
   res.setHeader("Cache-Control", "no-store");
   res.json(rows);

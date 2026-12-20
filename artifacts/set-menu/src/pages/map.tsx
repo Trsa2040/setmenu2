@@ -5,7 +5,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "./map.css";
 import { getListRestaurantsQueryKey, listRestaurants, useListCities, type RestaurantCard } from "@workspace/api-client-react";
-import { Coffee, Crosshair, LocateFixed, MapPin, Minus, Plus, RefreshCw, Star, UtensilsCrossed, WifiOff, X } from "lucide-react";
+import { Coffee, Crosshair, LocateFixed, MapPin, Minus, Plus, RefreshCw, Sparkles, Star, UtensilsCrossed, WifiOff, X } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import { trackEvent } from "@/lib/analytics";
 import { useCurrency } from "@/lib/currency-context";
@@ -34,12 +34,27 @@ async function fetchAllRestaurants(signal: AbortSignal): Promise<RestaurantCard[
 const ICON_FORK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 2v9M4 2v5a3 3 0 0 0 6 0V2M7 11v11M17 2c-2 2-3 5-3 8h3v12"/></svg>';
 const ICON_CUP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8zM16 10h2a2 2 0 0 1 0 4h-2"/></svg>';
 
-function pinIcon(kind: string, promo: boolean, selected: boolean, badge: string) {
+function safeAvatarUrl(url?: string | null): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!/^(\/|https?:\/\/)[^"'<>`\s]+$/.test(trimmed)) return null;
+  return trimmed.replace(/&/g, "&amp;");
+}
+
+function pinIcon(kind: string, promo: boolean, selected: boolean, badge: string, avatarUrl?: string | null) {
   const cafe = kind === "cafe";
   const cls = ["sm-pin", cafe ? "sm-pin--cafe" : "sm-pin--restaurant", promo ? "sm-pin--promo" : "", selected ? "sm-pin--selected" : ""].join(" ");
-  // Static markup only; no venue data is interpolated.
-  const html = `<div class="${cls}"><div class="sm-pin__body">${cafe ? ICON_CUP : ICON_FORK}</div>${promo ? `<span class="sm-pin__badge">${badge}</span>` : ""}</div>`;
-  return L.divIcon({ html, className: "", iconSize: [34, 42], iconAnchor: [17, 40] });
+  const safeImg = safeAvatarUrl(avatarUrl);
+  const inner = safeImg
+    ? `<img class="sm-pin__avatar" src="${safeImg}" alt="" loading="lazy" />`
+    : `<div class="sm-pin__fallback">${cafe ? ICON_CUP : ICON_FORK}</div>`;
+  const html = `<div class="${cls}"><div class="sm-pin__ring">${inner}</div><div class="sm-pin__tip"></div>${promo ? `<span class="sm-pin__badge">${badge}</span>` : ""}</div>`;
+  return L.divIcon({
+    html,
+    className: "",
+    iconSize: promo ? [54, 62] : [44, 52],
+    iconAnchor: promo ? [27, 56] : [22, 46],
+  });
 }
 
 type GeoState = { status: "idle" | "loading" | "ok" | "denied" | "unavailable"; pos?: LatLng };
@@ -65,7 +80,8 @@ export default function MapPage() {
   const venuesQ = useQuery({
     queryKey: [...getListRestaurantsQueryKey({ limit: PAGE }), "map-all-pages"],
     queryFn: ({ signal }) => fetchAllRestaurants(signal),
-    staleTime: 60_000,
+    staleTime: 10_000,
+    refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });
   const promos = useActivePromotions();
@@ -80,6 +96,13 @@ export default function MapPage() {
   const all = useMemo(() => venuesQ.data ?? [], [venuesQ.data]);
   const mapped = useMemo(() => mappableVenues(all), [all]);
   const promoted = useMemo(() => mapPromotedIds(promos.data, promos.today), [promos.data, promos.today]);
+  const mapPromoByVenue = useMemo(() => {
+    const m = new Map<number, (typeof promos.data)[number]>();
+    for (const p of promos.data) {
+      if (p.placement === "map" && !m.has(p.restaurantId)) m.set(p.restaurantId, p);
+    }
+    return m;
+  }, [promos.data]);
   const cuisines = useMemo(() => {
     const s = new Map<string, string>();
     for (const v of mapped) { const k = cuisineKey(v); if (k) s.set(k, visitorText(v.cuisineType, v.cuisineTypeEn, language)); }
@@ -124,8 +147,9 @@ export default function MapPage() {
     layer.clearLayers();
     for (const v of list) {
       const promo = promoted.has(v.id);
+      const avatar = v.logoUrl || v.coverImageUrl || activePackage(v)?.imageUrl || null;
       const m = L.marker([v.position.lat, v.position.lng], {
-        icon: pinIcon(v.kind, promo, v.id === selectedId, en ? "Promo" : "مُروَّج"),
+        icon: pinIcon(v.kind, promo, v.id === selectedId, en ? "Ad" : "إعلان", avatar),
         keyboard: true,
         title: visitorText(v.name, v.nameEn, language),
         zIndexOffset: v.id === selectedId ? 1000 : promo ? 200 : 0,
@@ -295,32 +319,111 @@ export default function MapPage() {
             const pkg = activePackage(selected);
             const price = pkg ? sarPrice(Number(pkg.price), pkg.currencyCode) : null;
             const name = visitorText(selected.name, selected.nameEn, language);
+            const specialty = visitorText(selected.cuisineType, selected.cuisineTypeEn, language);
             const city = en ? selected.cityNameEn || selected.cityNameAr : selected.cityNameAr;
+            const mapAd = mapPromoByVenue.get(selected.id);
+            const isPromoted = promoted.has(selected.id);
+            const adHeadline = mapAd ? visitorText(mapAd.title ?? "", mapAd.titleEn ?? "", language) : "";
+            const bannerUrl = (isPromoted && mapAd?.imageUrl) || selected.coverImageUrl || pkg?.imageUrl || null;
             return (
-              <article key={selected.id} className="sm-sheet-enter fixed inset-x-3 bottom-[calc(68px+env(safe-area-inset-bottom)+12px)] z-[600] max-h-[calc(100dvh-10rem)] overflow-y-auto rounded-2xl border border-border bg-card p-4 shadow-xl md:absolute md:inset-x-auto md:bottom-14 md:start-3 md:w-80" data-testid={`card-selected-${selected.id}`} aria-live="polite">
-                <button type="button" onClick={() => setSelectedId(null)} aria-label={tr("إغلاق", "Close")} className="absolute end-2 top-2 grid h-8 w-8 place-items-center rounded-full hover:bg-muted" data-testid="button-close-card"><X className="h-4 w-4" /></button>
-                <div className="flex items-center gap-3 pe-8">
-                  {selected.logoUrl ? <img src={selected.logoUrl} alt="" className="h-11 w-11 rounded-xl border border-border object-cover" /> : <div className="grid h-11 w-11 place-items-center rounded-xl bg-muted">{selected.kind === "cafe" ? <Coffee className="h-5 w-5" /> : <UtensilsCrossed className="h-5 w-5" />}</div>}
-                  <div className="min-w-0">
-                    <h2 className="truncate text-base font-extrabold" data-testid="text-venue-name">{name}</h2>
-                    <p className="text-xs text-muted-foreground">{city}{selected.distanceKm != null && <span className="tabular-nums"> · {normalizeDigits(selected.distanceKm.toFixed(1))} {tr("كم", "km")}</span>}</p>
+              <article
+                key={selected.id}
+                className="sm-sheet-enter fixed inset-x-3 bottom-[calc(64px+env(safe-area-inset-bottom)+10px)] z-[600] max-h-[calc(100dvh-9rem)] overflow-y-auto rounded-2xl border border-border/80 bg-card shadow-[0_20px_48px_-16px_hsl(22_30%_12%/.38)] md:absolute md:inset-x-auto md:bottom-14 md:start-3 md:w-[340px]"
+                data-testid={`card-selected-${selected.id}`}
+                aria-live="polite"
+              >
+                {/* Banner header */}
+                <div className="relative h-36 w-full overflow-hidden rounded-t-2xl bg-gradient-to-br from-primary/15 via-amber-50 to-muted">
+                  {bannerUrl ? (
+                    <img src={bannerUrl} alt={name} className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="grid h-full w-full place-items-center text-primary/40">
+                      {selected.kind === "cafe" ? <Coffee className="h-10 w-10" /> : <UtensilsCrossed className="h-10 w-10" />}
+                    </div>
+                  )}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/45 to-transparent" />
+
+                  {/* Subtle status / offer badge */}
+                  <div className="absolute start-3 top-3 flex items-center gap-1.5">
+                    {isPromoted ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-extrabold text-primary-foreground shadow-sm">
+                        <Sparkles className="h-3 w-3" />
+                        {tr("عرض مميز", "Featured ad")}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-background/90 px-2.5 py-1 text-[11px] font-bold text-foreground shadow-sm backdrop-blur-sm">
+                        {selected.kind === "cafe" ? tr("مقهى", "Cafe") : tr("مطعم", "Restaurant")}
+                      </span>
+                    )}
                   </div>
+
+                  {/* Sleek close button */}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(null)}
+                    aria-label={tr("إغلاق", "Close")}
+                    data-testid="button-close-card"
+                    className="absolute end-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-background"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
-                <div className="mt-2 flex items-center gap-2 text-xs font-bold">
-                  {promoted.has(selected.id) && <span className="rounded bg-[hsl(22_30%_12%)] px-1.5 py-0.5 text-[hsl(40_33%_98%)]">{tr("مُروَّج", "Promoted")}</span>}
-                  {selected.ratingCount > 0 ? <span className="inline-flex items-center gap-1 tabular-nums"><Star className="h-3.5 w-3.5 fill-primary text-primary" />{normalizeDigits(Number(selected.rating).toFixed(1))} <span className="text-muted-foreground">({selected.ratingCount})</span></span>
-                    : <span className="text-muted-foreground">{tr("لا توجد تقييمات بعد", "No ratings yet")}</span>}
-                </div>
-                {pkg ? (
-                  <div className="mt-3 flex items-center gap-3 rounded-xl bg-muted/60 p-2">
-                    <img src={pkg.imageUrl} alt="" className="h-12 w-12 rounded-lg object-cover" />
-                    <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{packageText(pkg, language).title}</p>
-                      <p className="text-sm font-extrabold tabular-nums text-primary" dir="ltr" data-testid="text-package-price">{price ?? tr("السعر بالريال غير متاح", "SAR price unavailable")}</p></div>
+
+                {/* Card body */}
+                <div className="space-y-3 p-4">
+                  <div className="flex items-start gap-3">
+                    {selected.logoUrl ? (
+                      <img src={selected.logoUrl} alt="" className="h-11 w-11 shrink-0 rounded-full border-2 border-background bg-background object-cover shadow-sm" />
+                    ) : (
+                      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                        {selected.kind === "cafe" ? <Coffee className="h-5 w-5" /> : <UtensilsCrossed className="h-5 w-5" />}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <h2 className="truncate text-base font-black leading-snug text-foreground" data-testid="text-venue-name">{name}</h2>
+                      <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
+                        {[specialty, city].filter(Boolean).join(" · ")}
+                        {selected.distanceKm != null && (
+                          <span className="tabular-nums"> · {normalizeDigits(selected.distanceKm.toFixed(1))} {tr("كم", "km")}</span>
+                        )}
+                      </p>
+                    </div>
+                    {selected.ratingCount > 0 && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-extrabold text-amber-800 tabular-nums">
+                        <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+                        {normalizeDigits(Number(selected.rating).toFixed(1))}
+                      </span>
+                    )}
                   </div>
-                ) : <p className="mt-3 text-sm text-muted-foreground">{tr("لا توجد باقة نشطة حاليًا", "No active package right now")}</p>}
-                <Link href={`/restaurant/${selected.id}`} data-testid="link-venue-details" className="mt-3 flex h-10 items-center justify-center rounded-full bg-primary text-sm font-extrabold text-primary-foreground hover:opacity-90">
-                  {tr("تفاصيل المكان", "Venue details")}
-                </Link>
+
+                  {isPromoted && adHeadline && (
+                    <div className="rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-bold leading-relaxed text-foreground">
+                      {adHeadline}
+                    </div>
+                  )}
+
+                  {pkg ? (
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/40 px-3 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-medium text-muted-foreground">{tr("باقة متاحة", "Available package")}</p>
+                        <p className="truncate text-sm font-bold text-foreground">{packageText(pkg, language).title}</p>
+                      </div>
+                      <p className="shrink-0 text-sm font-black tabular-nums text-primary" dir="ltr" data-testid="text-package-price">
+                        {price ?? tr("غير متاح", "N/A")}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">{tr("لا توجد باقة نشطة حاليًا", "No active package right now")}</p>
+                  )}
+
+                  <Link
+                    href={`/restaurant/${selected.id}`}
+                    data-testid="link-venue-details"
+                    className="flex h-11 w-full items-center justify-center rounded-xl bg-primary text-sm font-black text-primary-foreground shadow-sm transition-opacity hover:opacity-95"
+                  >
+                    {tr("عرض المنشأة", "View venue")}
+                  </Link>
+                </div>
               </article>
             );
           })()}

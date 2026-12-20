@@ -9,7 +9,8 @@ const NUM = /^\s*-?\d{1,3}(?:\.\d+)?\s*$/;
 
 /** Only real stored coordinates qualify. Blank, 0/0, out of range and malformed values are rejected. */
 export function venueCoordinates(v: Pick<RestaurantCard, "latitude" | "longitude">): LatLng | null {
-  const la = v.latitude, lo = v.longitude;
+  const la = typeof v.latitude === "number" ? String(v.latitude) : v.latitude;
+  const lo = typeof v.longitude === "number" ? String(v.longitude) : v.longitude;
   if (typeof la !== "string" || typeof lo !== "string" || !NUM.test(la) || !NUM.test(lo)) return null;
   const lat = Number(la), lng = Number(lo);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;

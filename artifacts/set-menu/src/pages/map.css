@@ -4,30 +4,132 @@
 .sm-map .leaflet-control-attribution { font-size: 10px; direction: ltr; background: hsl(40 33% 98% / .85); }
 .sm-map .leaflet-tile-pane { filter: saturate(.72) sepia(.08); }
 
-.sm-pin { position: relative; width: 34px; height: 42px; }
-.sm-pin__body {
-  position: absolute; inset: 0 0 8px 0; display: grid; place-items: center;
-  border-radius: 50% 50% 50% 4px; transform: rotate(-45deg);
-  border: 2px solid hsl(40 33% 98%); box-shadow: 0 3px 8px hsl(var(--sm-ink) / .28);
-  transition: transform .2s ease;
+/* ── Modern circular Map Pin ── */
+.sm-pin {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 44px;
+  height: 52px;
+  cursor: pointer;
 }
-.sm-pin__body svg { transform: rotate(45deg); width: 15px; height: 15px; color: hsl(40 33% 98%); }
-.sm-pin--restaurant .sm-pin__body { background: hsl(var(--sm-o)); }
-.sm-pin--cafe .sm-pin__body { background: hsl(var(--sm-cafe)); border-radius: 50% 50% 50% 4px; }
-.sm-pin--cafe .sm-pin__body::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; border: 1px dashed hsl(40 33% 98% / .6); }
-.sm-pin--selected .sm-pin__body { transform: rotate(-45deg) scale(1.18); box-shadow: 0 0 0 3px hsl(var(--sm-ink)), 0 4px 10px hsl(var(--sm-ink) / .35); }
+.sm-pin--promo {
+  width: 54px;
+  height: 62px;
+}
+.sm-pin__ring {
+  position: relative;
+  z-index: 2;
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  padding: 2.5px;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 2px solid hsl(var(--sm-o));
+  box-shadow: 0 6px 14px -4px hsl(var(--sm-ink) / .32), 0 2px 4px hsl(var(--sm-ink) / .14);
+  display: grid;
+  place-items: center;
+  transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s ease;
+}
+.sm-pin--cafe .sm-pin__ring {
+  border-color: hsl(var(--sm-cafe));
+}
+.sm-pin--promo .sm-pin__ring {
+  width: 48px;
+  height: 48px;
+  padding: 3px;
+  border: 2.5px solid hsl(var(--sm-o));
+  box-shadow: 0 8px 20px -4px hsl(var(--sm-o) / .45), 0 3px 8px hsl(var(--sm-ink) / .2);
+}
+.sm-pin__avatar {
+  width: 30px !important;
+  height: 30px !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  border-radius: 9999px;
+  object-fit: cover;
+  display: block;
+  background: hsl(40 33% 97%);
+}
+.sm-pin--promo .sm-pin__avatar {
+  width: 38px !important;
+  height: 38px !important;
+}
+.sm-pin__fallback {
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  background: hsl(var(--sm-o));
+}
+.sm-pin--cafe .sm-pin__fallback {
+  background: hsl(var(--sm-cafe));
+}
+.sm-pin__fallback svg {
+  width: 16px;
+  height: 16px;
+}
+.sm-pin--promo .sm-pin__fallback svg {
+  width: 20px;
+  height: 20px;
+}
+.sm-pin__tip {
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  z-index: 1;
+  background: hsl(var(--sm-o));
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  transform: rotate(45deg);
+  border-radius: 0 0 2px 0;
+  box-shadow: 2px 2px 4px hsl(var(--sm-ink) / .18);
+}
+.sm-pin--cafe .sm-pin__tip {
+  background: hsl(var(--sm-cafe));
+}
+.sm-pin--selected .sm-pin__ring {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 3px hsl(var(--sm-ink)), 0 10px 22px -4px hsl(var(--sm-ink) / .38);
+}
 .sm-pin--promo::before {
-  content: ""; position: absolute; left: 50%; top: 40%; width: 40px; height: 40px; margin: -20px 0 0 -20px;
-  border-radius: 50%; background: radial-gradient(circle, hsl(var(--sm-o) / .38), hsl(var(--sm-o) / 0) 70%);
-  pointer-events: none; animation: sm-glow 2.8s ease-in-out infinite;
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 24px;
+  width: 62px;
+  height: 62px;
+  margin: -31px 0 0 -31px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, hsl(var(--sm-o) / .34), hsl(var(--sm-o) / 0) 70%);
+  pointer-events: none;
+  animation: sm-glow 2.8s ease-in-out infinite;
 }
 .sm-pin__badge {
-  position: absolute; top: -9px; inset-inline-start: 50%; transform: translateX(-50%);
-  max-width: 44px; overflow: hidden; white-space: nowrap; font-size: 8.5px; line-height: 1; font-weight: 800;
-  padding: 2px 4px; border-radius: 4px; background: hsl(var(--sm-ink)); color: hsl(40 33% 98%); pointer-events: none;
+  position: absolute;
+  top: -7px;
+  inset-inline-end: -4px;
+  z-index: 3;
+  white-space: nowrap;
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  padding: 3px 6px;
+  border-radius: 9999px;
+  background: hsl(var(--sm-ink));
+  color: hsl(40 33% 98%);
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 2px 6px hsl(var(--sm-ink) / .28);
+  pointer-events: none;
 }
-.sm-pin:focus-visible { outline: 3px solid hsl(var(--sm-ink)); outline-offset: 3px; border-radius: 8px; }
-@keyframes sm-glow { 0%,100% { opacity: .55; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.05); } }
+.sm-pin:focus-visible { outline: 3px solid hsl(var(--sm-ink)); outline-offset: 3px; border-radius: 9999px; }
+@keyframes sm-glow { 0%,100% { opacity: .55; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.06); } }
 @media (prefers-reduced-motion: reduce) { .sm-pin--promo::before { animation: none; } }
-.sm-sheet-enter { animation: sm-up .28s cubic-bezier(.2,.8,.2,1); }
+.sm-sheet-enter { animation: sm-up .26s cubic-bezier(.2,.8,.2,1); }
 @keyframes sm-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }

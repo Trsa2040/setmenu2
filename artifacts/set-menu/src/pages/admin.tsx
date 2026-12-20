@@ -52,6 +52,7 @@ import {
   getGetAdminRestaurantFullQueryKey,
   getListAdminRestaurantsQueryKey,
   getListAdminAdsQueryKey,
+  getListPublicPromotionsQueryKey,
   getListAdInvoicesQueryKey,
   getListSubscriptionInvoicesQueryKey,
   getGetArchivedRestaurantsQueryKey,
@@ -2031,6 +2032,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListAdminAdsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getListPublicPromotionsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListAdInvoicesQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListSubscriptionInvoicesQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAdminMonthlyStatisticsQueryKey() });
