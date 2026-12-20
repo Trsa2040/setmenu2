@@ -300,16 +300,16 @@ function buildInvoiceHTML(invoice: InvoicePDFData, lang: Lang): string {
 </style>
 </head>
 <body>
-<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-top:12px;padding-bottom:20px;border-bottom:2px solid #F59E2D;margin-bottom:24px">
+<div style="display:flex;justify-content:flex-start;align-items:center;padding-bottom:18px;border-bottom:2px solid #F59E2D;margin-bottom:18px">
+  <img src="${logoUrl}" alt="سيت منيو - Set Menu" style="height:64px;width:auto;display:block;object-fit:contain" />
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:20px">
   <div>
-    <img src="${logoUrl}" alt="سيت منيو - Set Menu" style="height:64px;width:auto;display:block;object-fit:contain" />
-  </div>
-  <div style="text-align:end;padding-top:8px">
     <p style="font-size:11px;color:#64748b;margin:0">${tr("رقم الفاتورة", "Invoice number")}</p>
-    <p style="font-size:20px;font-weight:900;margin:4px 0" dir="ltr">#${invoiceNo}</p>
-    <p style="font-size:11px;color:#64748b;margin:0 0 6px 0" dir="ltr">${fmt(issuedAt)} · ${fmtTime(issuedAt)}</p>
-    <span style="display:inline-block;padding:2px 12px;border-radius:999px;font-size:11px;font-weight:700;background:${statusBg};color:${statusClr}">${statusLabel}</span>
+    <p style="font-size:20px;font-weight:900;margin:2px 0"><bdi dir="ltr">#${invoiceNo}</bdi></p>
+    <p style="font-size:11px;color:#64748b;margin:0">${fmt(issuedAt)} · <bdi dir="ltr">${fmtTime(issuedAt)}</bdi></p>
   </div>
+  <span style="display:inline-block;padding:4px 14px;border-radius:999px;font-size:12px;font-weight:700;background:${statusBg};color:${statusClr}">${statusLabel}</span>
 </div>
 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:24px">
   ${dates.map(({ label, val }) => `<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:12px"><p style="font-size:11px;color:#64748b;margin:0 0 4px 0">${label}</p><p style="font-weight:700;font-size:13px;margin:0">${val}</p></div>`).join("")}
@@ -421,13 +421,17 @@ function PrintableInvoice({ invoice, onClose }: { invoice: SubInvoice; onClose: 
           <div className="p-8 space-y-6" id="invoice-body">
 
             {/* header */}
-            <div className="flex justify-between items-start gap-4 pb-6 border-b-2 border-[#F59E2D]">
+            <div className="flex justify-start items-center pb-5 border-b-2 border-[#F59E2D]">
               <Logo variant="invoice" />
-              <div className="text-left">
+            </div>
+
+            {/* invoice number & status below divider */}
+            <div className="flex justify-between items-center gap-4">
+              <div>
                 <p className="text-xs text-muted-foreground">رقم الفاتورة</p>
-                <p className="text-2xl font-black text-[#3B2414]">#{invoiceNo}</p>
-                <span className="inline-block mt-1 px-3 py-0.5 rounded-full text-xs font-black" style={{ background: `${statusColor}18`, color: statusColor }}>{statusLabel}</span>
+                <p className="text-2xl font-black text-[#3B2414]"><bdi dir="ltr">#{invoiceNo}</bdi></p>
               </div>
+              <span className="inline-block px-3.5 py-1 rounded-full text-xs font-black" style={{ background: `${statusColor}18`, color: statusColor }}>{statusLabel}</span>
             </div>
 
             {/* dates */}
