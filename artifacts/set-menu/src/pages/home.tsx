@@ -45,11 +45,11 @@ export default function Home() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  // Reset to first page AND immediately clear accumulated results when any filter changes
+  // Reset pagination when server-side query filters change (sorting is client-side)
   useEffect(() => {
     setPage(0);
     setAllRestaurants([]);
-  }, [countryId, cityId, debouncedSearch, cuisine, sortBy]);
+  }, [countryId, cityId, debouncedSearch, cuisine]);
 
   const { data: cities } = useListCities();
 
@@ -62,19 +62,23 @@ export default function Home() {
   const [allRestaurants, setAllRestaurants] = useState<NonNullable<ListRestaurantsQueryResult>>([]);
   const { data: pageData, isLoading, isFetching, isError, refetch } = useListRestaurants(params, { request: { cache: "no-cache" } });
 
-  // Accumulate pages (reset on filter change = page === 0)
+  // Accumulate pages when loading beyond page 0; page 0 reads directly from pageData so cached queries never stall on []
   useEffect(() => {
     if (pageData) {
       if (page === 0) {
         setAllRestaurants(pageData);
       } else {
-        setAllRestaurants((prev) => [...prev, ...pageData]);
+        setAllRestaurants((prev) => {
+          const seen = new Set(prev.map((item) => item.id));
+          const next = pageData.filter((item) => !seen.has(item.id));
+          return next.length > 0 ? [...prev, ...next] : prev;
+        });
       }
     }
   }, [pageData, page]);
 
   const hasMore = (pageData?.length ?? 0) === PAGE_SIZE;
-  const restaurants = allRestaurants;
+  const restaurants = page === 0 ? (pageData ?? []) : allRestaurants;
   const ads = useCurrentVisitorAds({ cityId, kind: "restaurant" });
   const { data: promotions } = useActivePromotions();
   const priorityIds = useMemo(() => new Set(promotions.filter(p => p.placement === "priority").map(p => p.restaurantId)), [promotions]);
@@ -386,7 +390,7 @@ export default function Home() {
                 </>
               )}
               <button
-                onClick={() => { setSearch(""); setCityId(undefined); setCuisine("all"); setSortBy("default"); }}
+                onClick={() => { setSearch(""); setDebouncedSearch(""); setCountryId(undefined); setCityId(undefined); setCuisine("all"); setSortBy("default"); }}
                 className="mx-auto flex items-center gap-1.5 px-4 py-2 rounded-full border border-gray-300 text-sm font-bold text-gray-600 hover:bg-gray-50 transition-colors"
               >
                 مسح جميع الفلاتر

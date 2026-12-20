@@ -42,11 +42,11 @@ export default function Cafes() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  // Reset to first page AND immediately clear accumulated results when any filter changes
+  // Reset pagination when server-side query filters change (sorting is client-side)
   useEffect(() => {
     setPage(0);
     setAllCafes([]);
-  }, [countryId, cityId, debouncedSearch, cuisine, sortBy]);
+  }, [countryId, cityId, debouncedSearch, cuisine]);
 
   const { data: cities } = useListCities();
 
@@ -64,13 +64,17 @@ export default function Cafes() {
       if (page === 0) {
         setAllCafes(pageData);
       } else {
-        setAllCafes((prev) => [...prev, ...pageData]);
+        setAllCafes((prev) => {
+          const seen = new Set(prev.map((item) => item.id));
+          const next = pageData.filter((item) => !seen.has(item.id));
+          return next.length > 0 ? [...prev, ...next] : prev;
+        });
       }
     }
   }, [pageData, page]);
 
   const hasMore = (pageData?.length ?? 0) === CAFE_PAGE_SIZE;
-  const cafes = allCafes;
+  const cafes = page === 0 ? (pageData ?? []) : allCafes;
 
   const ads = useCurrentVisitorAds({ cityId, kind: "cafe" });
   const { data: promotions } = useActivePromotions();
@@ -370,7 +374,7 @@ export default function Cafes() {
                 </>
               )}
               <button
-                onClick={() => { setSearch(""); setCityId(undefined); setCuisine("all"); setSortBy("default"); }}
+                onClick={() => { setSearch(""); setDebouncedSearch(""); setCountryId(undefined); setCityId(undefined); setCuisine("all"); setSortBy("default"); }}
                 className="mx-auto flex items-center gap-1.5 px-4 py-2 rounded-full border border-gray-300 text-sm font-bold text-gray-600 hover:bg-gray-50 transition-colors"
               >
                 مسح جميع الفلاتر
