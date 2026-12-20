@@ -131,7 +131,7 @@ export function VisitorLayout({ children }: LayoutProps) {
 
       {/* Mobile bottom nav */}
       <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-gray-100 shadow-[0_-4px_20px_rgba(0,0,0,0.07)]">
-        <div data-testid="visitor-mobile-bottom-nav" className="grid grid-cols-3 items-center h-[64px] px-2">
+        <div data-testid="visitor-mobile-bottom-nav" className="grid grid-cols-3 items-center h-[50px] px-2">
           {mobileNavItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
@@ -140,22 +140,22 @@ export function VisitorLayout({ children }: LayoutProps) {
                 key={item.href}
                 href={item.href}
                 data-testid={item.isCenterMap ? "link-visitor-map-mobile" : undefined}
-                className="flex flex-col items-center justify-center w-full h-full gap-1"
+                className="flex flex-col items-center justify-center w-full h-full gap-0.5"
               >
                 <div className={cn(
                   "flex items-center justify-center rounded-full transition-all relative",
                   item.isCenterMap
                     ? cn(
-                        "w-11 h-8",
+                        "w-9 h-6",
                         active
-                          ? "bg-primary text-primary-foreground shadow-md shadow-primary/25"
+                          ? "bg-primary text-primary-foreground shadow-sm shadow-primary/25"
                           : "bg-primary/10 text-primary",
                       )
-                    : "w-11 h-7",
+                    : "w-9 h-5",
                 )}>
                   <Icon
                     className={cn(
-                      "h-5 w-5 transition-colors",
+                      "h-4 w-4 transition-colors",
                       item.isCenterMap
                         ? (active ? "text-primary-foreground" : "text-primary")
                         : (active ? "text-primary" : "text-gray-600"),
@@ -164,7 +164,7 @@ export function VisitorLayout({ children }: LayoutProps) {
                   />
                 </div>
                 <span className={cn(
-                  "text-[10px] min-[390px]:text-[11px] transition-colors",
+                  "text-[10px] leading-tight transition-colors",
                   active || item.isCenterMap ? "font-black text-primary" : "font-bold text-gray-600",
                 )}>
                   {item.label}
