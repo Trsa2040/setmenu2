@@ -20,8 +20,16 @@ vi.mock("@/hooks/use-current-visitor-ads", () => ({ useCurrentVisitorAds: () => 
 vi.mock("@/hooks/use-favorites", () => ({ useFavorites: () => ({ isFavorite: () => false, toggleFavorite: () => {} }) }));
 vi.mock("@/hooks/use-geolocation", () => ({ useGeolocation: () => ({}), distanceKm: () => 0 }));
 vi.mock("@/lib/currency-context", () => ({ useCurrency: () => ({ formatPrice: String }) }));
+vi.mock("@/lib/currency", () => ({
+  CurrencySwitcher: ({ compact, className }: { compact?: boolean; className?: string }) => (
+    <div data-testid="currency-switcher" data-compact={String(!!compact)} className={className}>SAR</div>
+  ),
+}));
 vi.mock("@/lib/i18n", () => ({
   useLanguage: () => ({ language: fixtures.language, direction: fixtures.language === "ar" ? "rtl" : "ltr", t: (text: string) => text }),
+  LanguageToggle: ({ compact, className }: { compact?: boolean; className?: string }) => (
+    <button data-testid="language-toggle" data-compact={String(!!compact)} className={className}>EN</button>
+  ),
 }));
 import Home from "@/pages/home";
 import Cafes from "@/pages/cafes";
@@ -93,12 +101,18 @@ describe("compact mobile visitor layouts", () => {
       const bar = host.querySelector<HTMLElement>('[data-testid="visitor-mobile-top-bar"]')!;
       headerClasses.push(bar.className);
       const headerRow = bar.querySelector('[data-testid="visitor-mobile-header-row"]')!;
-      expect(headerRow.children).toHaveLength(2);
       expect(bar.classList.contains("top-0")).toBe(true);
-      expect(headerRow.children[0].contains(bar.querySelector('[data-testid="button-city-select-mobile"]'))).toBe(true);
-      const searchInput = headerRow.children[1].querySelector("input");
+      const searchInput = headerRow.querySelector("input");
       expect(searchInput).not.toBeNull();
-      expect(searchInput?.classList.contains("h-11")).toBe(true);
+      expect(searchInput?.classList.contains("h-9")).toBe(true);
+      expect(bar.querySelector('[data-testid="button-city-select-mobile"]')).toBeNull();
+      const controlsRow = host.querySelector<HTMLElement>('[data-testid="visitor-mobile-controls-row"]')!;
+      expect(controlsRow).not.toBeNull();
+      const controlsGrid = controlsRow.firstElementChild as HTMLElement;
+      expect(controlsGrid.classList.contains("auto-cols-fr")).toBe(true);
+      expect(controlsRow.querySelector('[data-testid="button-city-select-mobile"]')).not.toBeNull();
+      expect(controlsRow.querySelector('[data-testid="language-toggle"]')).not.toBeNull();
+      expect(controlsRow.querySelector('[data-testid="currency-switcher"]')).not.toBeNull();
       const row = host.querySelector<HTMLElement>('[data-testid="visitor-filter-sort-row"]')!;
       expect(row.classList.contains("flex")).toBe(true);
       expect(row.classList.contains("flex-wrap")).toBe(false);

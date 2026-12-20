@@ -11,7 +11,8 @@ import { useFavorites } from "@/hooks/use-favorites";
 import { useGeolocation, distanceKm } from "@/hooks/use-geolocation";
 import { cn } from "@/lib/utils";
 import { branchCuisine, branchName, branchSummary, noTranslate } from "@/lib/branch-locale";
-import { useLanguage } from "@/lib/i18n";
+import { LanguageToggle, useLanguage } from "@/lib/i18n";
+import { CurrencySwitcher } from "@/lib/currency";
 import { PackageCardRow, PackageViewer, VisitorAdCard, type PackageGroupSelection } from "@/components/package-viewer";
 import { groupPackages } from "@/lib/visitor-packages";
 import { VisitorImage } from "@/components/visitor-image";
@@ -117,63 +118,69 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-[#f8f8f8]" dir={direction}>
-      {/* Mobile Top Bar */}
-      <div data-testid="visitor-mobile-top-bar" className="relative md:hidden sticky top-0 z-40 mx-3 rounded-2xl border border-gray-100 bg-white/95 px-3.5 pt-3 pb-3.5 shadow-sm backdrop-blur-sm">
-        <div data-testid="visitor-mobile-header-row" className="flex flex-col gap-2.5">
-          <div className="flex h-10 items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              {showCountries && (
-                <button
-                  data-testid="button-country-select-mobile"
-                  onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }}
-                  className={cn(
-                    "inline-flex h-9 max-w-[140px] items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition-colors",
-                    countryId
-                      ? "border-primary/30 bg-primary/10 text-primary"
-                      : "border-gray-200/80 bg-gray-50/90 text-foreground hover:border-primary/35 hover:bg-primary/5",
-                  )}
-                  title={selectedCountryLabel}
-                >
-                  <span className="truncate">{selectedCountryLabel}</span>
-                  <ChevronLeft className={cn("h-3.5 w-3.5 shrink-0 text-gray-500 transition-transform", countryOpen ? "rotate-90" : "-rotate-90")} />
-                </button>
-              )}
-              <button
-                data-testid="button-city-select-mobile"
-                onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }}
-                className={cn(
-                  "inline-flex h-9 max-w-[165px] items-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition-colors",
-                  cityId !== undefined
-                    ? "border-primary/30 bg-primary/10 text-primary"
-                    : "border-gray-200/80 bg-gray-50/90 text-foreground hover:border-primary/35 hover:bg-primary/5",
-                )}
-                title={selectedCityLabel}
-              >
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
-                <span className="truncate">{selectedCityLabel}</span>
-                <ChevronLeft className={cn("h-3.5 w-3.5 shrink-0 text-gray-500 transition-transform", cityOpen ? "rotate-90" : "-rotate-90")} />
-              </button>
-            </div>
-            <div className="w-24 shrink-0" aria-hidden="true" />
-          </div>
+      {/* Mobile Top Bar — slim search-only */}
+      <div data-testid="visitor-mobile-top-bar" className="relative md:hidden sticky top-0 z-40 mx-3 pt-2">
+        <div data-testid="visitor-mobile-header-row" className="relative flex items-center rounded-2xl border border-gray-200/80 bg-white/95 shadow-sm backdrop-blur-sm">
+          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            placeholder={language === "en" ? "Search restaurants..." : "ابحث عن مطعم..."}
+            className="h-9 w-full rounded-2xl bg-transparent ps-9 pe-8 text-xs font-medium text-foreground placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/25"
+            aria-label={language === "en" ? "Search restaurants" : "البحث عن مطعم"}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            data-testid="input-search"
+          />
+          {search && (
+            <button onClick={() => setSearch("")} aria-label={language === "en" ? "Clear search" : "مسح البحث"} className="absolute end-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
 
-          <div className="relative z-10 w-full">
-            <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder={language === "en" ? "Search restaurants..." : "ابحث عن مطعم..."}
-              className="h-11 w-full rounded-xl border border-gray-200/90 bg-gray-50/90 ps-10 pe-9 text-sm font-medium text-foreground placeholder:text-gray-400 transition-all focus:border-primary/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
-              aria-label={language === "en" ? "Search restaurants" : "البحث عن مطعم"}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              data-testid="input-search"
-            />
-            {search && (
-              <button onClick={() => setSearch("")} aria-label={language === "en" ? "Clear search" : "مسح البحث"} className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 hover:bg-gray-200/60 hover:text-gray-600">
-                <X className="h-4 w-4" />
-              </button>
+      {/* Mobile Uniform Controls Row — below search bar */}
+      <div data-testid="visitor-mobile-controls-row" className="relative md:hidden mx-3 mt-2 z-30">
+        <div className="grid grid-flow-col auto-cols-fr gap-2">
+          {showCountries && (
+            <button
+              data-testid="button-country-select-mobile"
+              onClick={() => { setCountryOpen(!countryOpen); setCityOpen(false); }}
+              className={cn(
+                "flex h-9 w-full min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-xl border px-2.5 text-xs font-extrabold shadow-xs transition-colors",
+                countryId
+                  ? "border-primary/30 bg-primary/10 text-primary"
+                  : "border-gray-200/80 bg-white text-foreground hover:border-primary/35 hover:bg-primary/5",
+              )}
+              title={selectedCountryLabel}
+            >
+              <span className="truncate">{selectedCountryLabel}</span>
+              <ChevronLeft className={cn("h-3.5 w-3.5 shrink-0 text-gray-500 transition-transform", countryOpen ? "rotate-90" : "-rotate-90")} />
+            </button>
+          )}
+          <button
+            data-testid="button-city-select-mobile"
+            onClick={() => { setCityOpen(!cityOpen); setCountryOpen(false); }}
+            className={cn(
+              "flex h-9 w-full min-w-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-xl border px-2.5 text-xs font-extrabold shadow-xs transition-colors",
+              cityId !== undefined
+                ? "border-primary/30 bg-primary/10 text-primary"
+                : "border-gray-200/80 bg-white text-foreground hover:border-primary/35 hover:bg-primary/5",
             )}
-          </div>
+            title={selectedCityLabel}
+          >
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span className="truncate">{selectedCityLabel}</span>
+            <ChevronLeft className={cn("h-3.5 w-3.5 shrink-0 text-gray-500 transition-transform", cityOpen ? "rotate-90" : "-rotate-90")} />
+          </button>
+          <LanguageToggle
+            compact
+            className="flex h-9 w-full min-w-0 items-center justify-center overflow-hidden whitespace-nowrap rounded-xl border border-gray-200/80 bg-white px-2.5 text-xs font-extrabold text-foreground shadow-xs hover:border-primary/35 hover:bg-primary/5"
+          />
+          <CurrencySwitcher
+            compact
+            className="block w-full min-w-0 [&>summary]:flex [&>summary]:h-9 [&>summary]:w-full [&>summary]:min-w-0 [&>summary]:items-center [&>summary]:justify-center [&>summary]:gap-1 [&>summary]:overflow-hidden [&>summary]:whitespace-nowrap [&>summary]:rounded-xl [&>summary]:border [&>summary]:border-gray-200/80 [&>summary]:bg-white [&>summary]:px-2.5 [&>summary]:text-xs [&>summary]:font-extrabold [&>summary]:text-foreground [&>summary]:shadow-xs [&>summary]:hover:border-primary/35 [&>summary]:hover:bg-primary/5 [&>div]:top-11"
+          />
         </div>
 
         {(countryOpen || cityOpen) && (

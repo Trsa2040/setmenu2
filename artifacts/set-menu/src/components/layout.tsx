@@ -34,21 +34,6 @@ export function VisitorLayout({ children }: LayoutProps) {
 
   return (
     <div data-testid="visitor-layout" className="relative min-h-[100dvh] flex flex-col bg-[#f8f8f8] text-foreground font-sans" dir={direction}>
-      {showVisitorPreferences && <LanguageToggle
-        compact
-        className={cn(
-          "fixed top-4 z-[70] md:hidden",
-          language === "ar" ? "left-16" : "right-16",
-        )}
-      />}
-      {showVisitorPreferences && <CurrencySwitcher
-        compact
-        className={cn(
-          "fixed top-4 z-[70] md:hidden",
-          language === "ar" ? "left-3" : "right-3",
-        )}
-      />}
-
       {/* Desktop header */}
       <header className="hidden md:flex sticky top-0 z-50 w-full bg-white border-b border-[#3B2414]/10 shadow-sm">
         <div

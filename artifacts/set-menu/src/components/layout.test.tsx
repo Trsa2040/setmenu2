@@ -29,17 +29,14 @@ it("shares the existing orange brand palette on every visitor route without a ve
 });
 
 describe.each(["ar", "en"])("visitor preference placement in %s", (language) => {
-  it.each(["/", "/cafes"])("shows one mobile and one desktop control pair on %s", (location) => {
+  it.each(["/", "/cafes"])("shows the desktop preference control pair on %s", (location) => {
     state.location = location;
     state.language = language;
     const html = renderToStaticMarkup(<VisitorLayout>Listing</VisitorLayout>);
     for (const id of ["language-toggle", "currency-switcher"]) {
-      expect(html.match(new RegExp(`data-testid="${id}"`, "g"))).toHaveLength(2);
-      expect(html).toContain(`data-testid="${id}" data-compact="true"`);
+      expect(html.match(new RegExp(`data-testid="${id}"`, "g"))).toHaveLength(1);
       expect(html).toContain(`data-testid="${id}" data-compact="false"`);
     }
-    expect(html).toContain(language === "ar" ? "left-16" : "right-16");
-    expect(html).toContain(language === "ar" ? "left-3" : "right-3");
     expect(html).toContain("w-full grid h-16 grid-cols-[1fr_auto_1fr] items-center px-4 lg:px-6");
     expect(html).toContain('data-testid="link-visitor-map"');
   });
