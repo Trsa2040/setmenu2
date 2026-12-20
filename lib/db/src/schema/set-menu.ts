@@ -204,6 +204,45 @@ export type StoredInvoiceDiscount = {
   total: number;
 };
 
+export const adPlacementConfigsTable = pgTable("ad_placement_configs", {
+  id: serial("id").primaryKey(),
+  placementType: text("placement_type").notNull(), // 'FIRST_APPEARANCE' | 'PAGE'
+  placementKey: text("placement_key").notNull(), // e.g. 'city:1:kind:restaurant'
+  maxSlots: integer("max_slots").notNull().default(3),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("uq_ad_placement_configs_type_key").on(t.placementType, t.placementKey),
+]);
+
+export const adDailyBookingsTable = pgTable("ad_daily_bookings", {
+  id: serial("id").primaryKey(),
+  configId: integer("config_id").notNull().references(() => adPlacementConfigsTable.id),
+  adId: integer("ad_id").notNull().references(() => adsTable.id, { onDelete: "cascade" }),
+  restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
+  bookingDate: date("booking_date").notNull(),
+  slotOrder: integer("slot_order"),
+  status: text("status").notNull(), // 'CONFIRMED' | 'WAITLISTED' | 'CANCELLED'
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+}, (t) => [
+  index("idx_ad_daily_bookings_config_date_status").on(t.configId, t.bookingDate, t.status),
+  index("idx_ad_daily_bookings_ad_id").on(t.adId),
+  index("idx_ad_daily_bookings_restaurant_date").on(t.restaurantId, t.bookingDate),
+]);
+
+export const adSlotAuditLogsTable = pgTable("ad_slot_audit_logs", {
+  id: serial("id").primaryKey(),
+  configId: integer("config_id").notNull().references(() => adPlacementConfigsTable.id),
+  bookingDate: date("booking_date").notNull(),
+  actorId: text("actor_id").notNull(),
+  action: text("action").notNull(), // 'AUTO_ASSIGN' | 'PROMOTE_FROM_WAITLIST' | 'CANCEL'
+  reason: text("reason"),
+  diffJson: jsonb("diff_json").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("idx_ad_slot_audit_logs_config_date").on(t.configId, t.bookingDate),
+]);
+
 export const adInvoicesTable = pgTable("set_menu_ad_invoices", {
   placement: text("placement").notNull().default("page"),
   isComplimentary: boolean("is_complimentary").notNull().default(false),

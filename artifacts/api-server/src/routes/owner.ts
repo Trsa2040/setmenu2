@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { priorityCapacityError } from "../lib/ad-placements";
+import { bookAdSlotsForRange, cancelAdBookingsAndRebalance, getAdSlotSummaries } from "../lib/ad-slots";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { adsTable, adInvoicesTable, adminAuditLogTable, agreementsTable, billingSessionsTable, monthlyBillingInvoicesTable, branchMessagesTable, citiesTable, companySettingsTable, db, menuItemsTable, pool, mealPackagesTable, ownerAccountsTable, ownerToAdminMessagesTable, restaurantAnalyticsTable, restaurantAnalyticsDailyTable, restaurantImagesTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
@@ -2025,6 +2025,7 @@ router.patch("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<voi
     }
   }
 
+  const ownerActorId = `owner:${req.session.ownerAccountId ?? "unknown"}`;
   const result = await db.transaction(async tx => {
     const [current] = await tx.select().from(adsTable).where(eq(adsTable.id, adId)).for("update");
     if (!current || current.status !== ad.status || current.startDate !== ad.startDate || current.endDate !== ad.endDate) return { error: "تم تغيير الإعلان. حدّث القائمة وحاول مجدداً." };
@@ -2035,8 +2036,23 @@ router.patch("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<voi
       const [settled] = await tx.select({ id: adInvoicesTable.id }).from(adInvoicesTable)
         .where(and(eq(adInvoicesTable.adId, adId), eq(adInvoicesTable.status, "paid"))).limit(1);
       if (!settled) return { error: "يتطلب الإعلان اعتماد الإدارة وإصدار فاتورته أولاً" };
-      const capacity = await priorityCapacityError(tx, current);
-      if (capacity) return { error: capacity };
+      const bookingResult = await bookAdSlotsForRange(tx, {
+        adId: current.id,
+        restaurantId: current.restaurantId,
+        cityId: current.cityId,
+        kind: current.kind,
+        placement: current.placement,
+        startDate: current.startDate,
+        endDate: current.endDate,
+        actorId: ownerActorId,
+      });
+      if (bookingResult.error) return { error: bookingResult.error };
+    } else if (updates.isActive === false || updates.status === "paused" || updates.status === "pending") {
+      await cancelAdBookingsAndRebalance(tx, {
+        adId: current.id,
+        actorId: ownerActorId,
+        reason: updates.status === "pending" ? "تعديل الإعلان وإعادته للمراجعة من المالك" : "إيقاف الإعلان من المالك",
+      });
     }
     const [updated] = await tx.update(adsTable).set(updates).where(eq(adsTable.id, adId)).returning();
     if (updates.status === "pending") {
@@ -2095,7 +2111,13 @@ router.delete("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<vo
 
   // Soft deletion removes the ad from all public/owner views while retaining
   // financial history and foreign keys. Never rewrite paid invoices.
+  const ownerDelActorId = `owner:${req.session.ownerAccountId ?? "unknown"}`;
   await db.transaction(async (tx) => {
+    await cancelAdBookingsAndRebalance(tx, {
+      adId,
+      actorId: ownerDelActorId,
+      reason: "حذف الإعلان من المالك",
+    });
     await tx.update(adInvoicesTable).set({ status: "cancelled" })
       .where(and(eq(adInvoicesTable.adId, adId), eq(adInvoicesTable.status, "pending")));
     await tx.update(adsTable).set({ status: "deleted", isActive: false }).where(eq(adsTable.id, adId));
@@ -2199,11 +2221,14 @@ router.get("/owner/ads", ownerSessionOnly, async (req, res): Promise<void> => {
       .where(and(...ownerAdBaseConditions)),
   ]);
 
+  const ownerSlotSummaries = await getAdSlotSummaries(ads.map((a) => a.id), today);
+
   res.setHeader("X-Total-Count", String(adTotal));
   res.json(ads.map((a) => ({
     ...withOwnerAdStatus(a, today),
     invoiceStatus: a.invoiceStatus ?? null,
     invoiceId: a.invoiceId ?? null,
+    slotSummary: ownerSlotSummaries[a.id] ?? null,
     startDate: (a.startDate as unknown) instanceof Date ? (a.startDate as unknown as Date).toISOString() : a.startDate,
     endDate:   (a.endDate   as unknown) instanceof Date ? (a.endDate   as unknown as Date).toISOString() : a.endDate,
     createdAt: (a.createdAt as unknown) instanceof Date ? (a.createdAt as unknown as Date).toISOString() : a.createdAt,

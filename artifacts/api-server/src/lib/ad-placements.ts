@@ -54,9 +54,22 @@ export async function priorityCapacityError(tx: Transaction, ad: {
 }
 
 export function priorityRankSql(day: string) {
-  return sql`EXISTS (SELECT 1 FROM set_menu_ads priority_ad
-    WHERE priority_ad.restaurant_id = set_menu_restaurants.id
-      AND priority_ad.city_id = set_menu_restaurants.city_id AND priority_ad.kind = set_menu_restaurants.kind
-      AND priority_ad.placement = 'priority' AND priority_ad.status = 'active' AND priority_ad.is_active = true
-      AND priority_ad.start_date <= ${day}::date AND priority_ad.end_date >= ${day}::date) DESC`;
+  return sql`COALESCE((
+    SELECT MIN(b.slot_order)
+    FROM ad_daily_bookings b
+    INNER JOIN ad_placement_configs c ON c.id = b.config_id
+    INNER JOIN set_menu_ads priority_ad ON priority_ad.id = b.ad_id
+    WHERE b.restaurant_id = set_menu_restaurants.id
+      AND c.placement_type = 'FIRST_APPEARANCE'
+      AND b.booking_date = ${day}::date
+      AND b.status = 'CONFIRMED'
+      AND b.slot_order IS NOT NULL
+      AND priority_ad.city_id = set_menu_restaurants.city_id
+      AND priority_ad.kind = set_menu_restaurants.kind
+      AND priority_ad.placement = 'priority'
+      AND priority_ad.status = 'active'
+      AND priority_ad.is_active = true
+      AND priority_ad.start_date <= ${day}::date
+      AND priority_ad.end_date >= ${day}::date
+  ), 9999) ASC`;
 }

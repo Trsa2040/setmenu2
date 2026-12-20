@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { AdPlacementSelect } from "@/components/ad-placement-select";
+import { AdSlotAvailability, AdSlotBadge, type AdSlotSummary } from "@/components/ad-slot-availability";
 import { adPlacementLabel } from "@/lib/ad-placement";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 import { useLocation } from "wouter";
@@ -1081,7 +1082,10 @@ function MainAccountDashboard({
                             <bdi {...noTranslate} className="text-xs text-muted-foreground truncate">{venue}</bdi>
                           </div>
                           <p className="font-bold text-sm truncate"><bdi {...noTranslate}>{title}</bdi></p>
-                          <p className="text-xs text-muted-foreground">{adPlacementLabel(ad.placement, en)}</p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-xs text-muted-foreground">{adPlacementLabel(ad.placement, en)}</p>
+                            <AdSlotBadge summary={(ad as { slotSummary?: AdSlotSummary | null }).slotSummary} placement={ad.placement} en={en} />
+                          </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <span dir="ltr" data-no-translate className="text-[10px] text-muted-foreground whitespace-nowrap tabular-nums">
@@ -1295,7 +1299,7 @@ function BranchSwitcher({
   );
 }
 
-function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigger: React.ReactNode; onSuccess?: () => void }) {
+function AddAdDialog({ branchId, cityId, kind, trigger, onSuccess }: { branchId: number; cityId?: number | null; kind?: string | null; trigger: React.ReactNode; onSuccess?: () => void }) {
   const { t, direction, language } = useLanguage();
   const today = useAdBusinessDate();
   const [open, setOpen] = useState(false);
@@ -1397,6 +1401,15 @@ function AddAdDialog({ branchId, trigger, onSuccess }: { branchId: number; trigg
         </DialogHeader>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
           <div className="sm:col-span-2"><AdPlacementSelect value={placement} onChange={setPlacement} /></div>
+          <div className="sm:col-span-2">
+            <AdSlotAvailability
+              placement={placement}
+              cityId={cityId}
+              kind={kind}
+              fromDate={form.startDate || undefined}
+              en={language === "en"}
+            />
+          </div>
           {placement !== "priority" && (
             <>
               <div className="space-y-1.5 sm:col-span-2">
@@ -2236,6 +2249,8 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
         </div>
         <AddAdDialog
           branchId={restaurantId}
+          cityId={restaurant.cityId}
+          kind={restaurant.kind}
           trigger={
             <Button data-testid="button-add-ad" disabled={isNotApproved} className="w-full sm:w-auto h-12 px-6 rounded-xl font-black text-base gap-2 shadow-md shadow-primary/20 disabled:opacity-50 disabled:cursor-not-allowed">
               <Megaphone className="h-5 w-5" /> {t("ads.add")}

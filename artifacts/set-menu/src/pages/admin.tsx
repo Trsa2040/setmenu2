@@ -1,5 +1,6 @@
 import React from "react";
 import { AdPlacementSelect } from "@/components/ad-placement-select";
+import { AdSlotAvailability, AdSlotBadge, type AdSlotSummary } from "@/components/ad-slot-availability";
 import { AdminArchivePanel } from "@/components/admin-archive-panel";
 import { AdminVisitorReportsPanel } from "@/components/admin-visitor-reports-panel";
 import { Logo } from "@/components/logo";
@@ -2033,6 +2034,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     queryClient.invalidateQueries({ queryKey: getGetAdminOverviewQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListAdminAdsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListPublicPromotionsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: ["ad-slot-availability"] });
     queryClient.invalidateQueries({ queryKey: getListAdInvoicesQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListSubscriptionInvoicesQueryKey() });
     queryClient.invalidateQueries({ queryKey: getGetAdminMonthlyStatisticsQueryKey() });
@@ -3899,6 +3901,15 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       </SelectContent>
                     </Select>
                   </div>
+                  <div className="md:col-span-2 lg:col-span-3">
+                    <AdSlotAvailability
+                      placement={adForm.placement}
+                      cityId={adForm.cityId}
+                      kind={adForm.kind}
+                      fromDate={adForm.startDate || undefined}
+                      en={invoiceLanguage === "en"}
+                    />
+                  </div>
                   {adForm.placement !== "priority" && (
                     <>
                       <div className="space-y-1 md:col-span-2">
@@ -4115,7 +4126,13 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             </button>
                           )}
                         </TableCell>
-                        <TableCell className="font-bold max-w-[190px]"><span {...noTranslate} className="block truncate">{localized(ad.title, ad.titleEn, invoiceLanguage)}</span><span className="text-xs font-normal text-muted-foreground">{adPlacementLabel(ad.placement, invoiceLanguage === "en")}</span></TableCell>
+                        <TableCell className="font-bold max-w-[190px]">
+                          <span {...noTranslate} className="block truncate">{localized(ad.title, ad.titleEn, invoiceLanguage)}</span>
+                          <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                            <span className="text-xs font-normal text-muted-foreground">{adPlacementLabel(ad.placement, invoiceLanguage === "en")}</span>
+                            <AdSlotBadge summary={(ad as { slotSummary?: AdSlotSummary | null }).slotSummary} placement={ad.placement} en={invoiceLanguage === "en"} />
+                          </div>
+                        </TableCell>
                         <TableCell className="text-muted-foreground whitespace-nowrap">
                           <button
                             onClick={() => { setAdminDetailId(ad.restaurantId); setTab("restaurants"); }}

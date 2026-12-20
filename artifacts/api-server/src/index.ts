@@ -10,6 +10,7 @@ import { ensureOwnerProfileReviewsSchema } from "./lib/ownerProfileReviews";
 import { ensureBranchSetupSchema } from "./lib/branchSetup";
 import { ensureInvoiceDiscountSchema } from "./lib/invoice-discounts";
 import { ensureAdPlacementsSchema } from "./lib/ad-placements";
+import { ensureAdSlotsSchema } from "./lib/ad-slots";
 
 const rawPort = process.env["PORT"];
 
@@ -34,6 +35,7 @@ async function startServer(): Promise<void> {
   await ensureBillingSchema();
   await ensureInvoiceDiscountSchema();
   await ensureAdPlacementsSchema();
+  await ensureAdSlotsSchema();
   await runDailySubscriptionMaintenance();
 
   app.listen(port, (err) => {

@@ -5,7 +5,7 @@ import { adInvoicesTable, adsTable, branchMessagesTable, citiesTable, db, monthl
 import { expireOverdueAds, firstOfNextMonth } from "../lib/billingCron";
 import { ownerAdStatusSql, withOwnerAdStatus } from "../lib/ad-schedule";
 import { businessDate } from "../lib/billing-calendar";
-import { priorityCapacityError } from "../lib/ad-placements";
+import { bookAdSlotsForRange, cancelAdBookingsAndRebalance, getAdSlotSummaries, getFiveDayAvailability } from "../lib/ad-slots";
 import { publicationStartedSql } from "../lib/venue-publication";
 import { subscriptionPlan } from "../lib/usage-billing";
 import { validatePriceCurrency } from "../lib/priceCurrency";
@@ -36,6 +36,50 @@ import {
 
 const router: IRouter = Router();
 
+router.get("/ad-slots/availability", async (req, res): Promise<void> => {
+  const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("ad_slots_availability", ip), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  if (!req.session?.adminAccountId && !req.session?.ownerAccountId) {
+    res.status(401).json({ error: "يجب تسجيل الدخول أولاً" });
+    return;
+  }
+
+  const rawPlacement = typeof req.query.placement === "string" ? req.query.placement.trim() : "";
+  const cityId = parseInt(String(req.query.cityId ?? ""), 10);
+  const kind = typeof req.query.kind === "string" ? req.query.kind.trim() : "";
+  const rawFromDate = typeof req.query.fromDate === "string" ? req.query.fromDate.trim() : undefined;
+
+  if (!["priority", "page", "FIRST_APPEARANCE", "PAGE"].includes(rawPlacement)) {
+    res.status(400).json({ error: "نوع الإعلان غير صالح (priority أو page)" });
+    return;
+  }
+  if (!Number.isInteger(cityId) || cityId <= 0) {
+    res.status(400).json({ error: "معرّف المدينة غير صالح" });
+    return;
+  }
+  if (!["restaurant", "cafe"].includes(kind)) {
+    res.status(400).json({ error: "القسم غير صالح (restaurant أو cafe)" });
+    return;
+  }
+  if (rawFromDate && !/^\d{4}-\d{2}-\d{2}$/.test(rawFromDate)) {
+    res.status(400).json({ error: "fromDate يجب أن يكون بصيغة YYYY-MM-DD" });
+    return;
+  }
+
+  const availability = await getFiveDayAvailability({
+    placement: rawPlacement,
+    cityId,
+    kind,
+    fromDate: rawFromDate,
+  });
+  if (!availability) {
+    res.status(400).json({ error: "نوع الإعلان غير مدعوم في جدول الخانات" });
+    return;
+  }
+  res.setHeader("Cache-Control", "no-store");
+  res.json(availability);
+});
+
 router.get("/visitor/promotions", async (req, res): Promise<void> => {
   const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
   if (!allowRequest(ipKey("visitor_promotions", ip), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
@@ -53,6 +97,7 @@ router.get("/visitor/promotions", async (req, res): Promise<void> => {
     description: adsTable.description,
     descriptionEn: adsTable.descriptionEn,
     imageUrl: adsTable.imageUrl,
+    slotOrder: sql<number | null>`(SELECT MIN(b.slot_order) FROM ad_daily_bookings b WHERE b.ad_id = ${adsTable.id} AND b.booking_date = ${today}::date AND b.status = 'CONFIRMED')`,
   }).from(adsTable)
     .innerJoin(restaurantsTable, eq(restaurantsTable.id, adsTable.restaurantId))
     .innerJoin(citiesTable, eq(citiesTable.id, restaurantsTable.cityId))
@@ -66,7 +111,14 @@ router.get("/visitor/promotions", async (req, res): Promise<void> => {
       isNull(restaurantsTable.deletedAt), eq(citiesTable.isActive, true), publicationStartedSql(),
       sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.isActive} = true)`,
       sql`(${adsTable.placement} <> 'map' OR (${restaurantsTable.latitude} IS NOT NULL AND ${restaurantsTable.longitude} IS NOT NULL))`,
-    ));
+      sql`(${adsTable.placement} <> 'priority' OR EXISTS (
+        SELECT 1 FROM ad_daily_bookings b
+        WHERE b.ad_id = ${adsTable.id} AND b.booking_date = ${today}::date AND b.status = 'CONFIRMED' AND b.slot_order IS NOT NULL
+      ) OR NOT EXISTS (
+        SELECT 1 FROM ad_daily_bookings b WHERE b.ad_id = ${adsTable.id}
+      ))`,
+    ))
+    .orderBy(sql`COALESCE((SELECT MIN(b.slot_order) FROM ad_daily_bookings b WHERE b.ad_id = ${adsTable.id} AND b.booking_date = ${today}::date AND b.status = 'CONFIRMED'), 9999) ASC`);
   res.setHeader("Cache-Control", "no-store");
   res.json(rows);
 });
@@ -88,6 +140,15 @@ router.get("/ads", async (req, res): Promise<void> => {
   const today = businessDate();
   const conditions = [eq(adsTable.status, "active"), eq(adsTable.isActive, true), lte(adsTable.startDate, today), gte(adsTable.endDate, today)];
   conditions.push(eq(adsTable.placement, "page"));
+  conditions.push(sql`(
+    EXISTS (
+      SELECT 1 FROM ad_daily_bookings b
+      WHERE b.ad_id = ${adsTable.id} AND b.booking_date = ${today}::date AND b.status = 'CONFIRMED' AND b.slot_order IS NOT NULL
+    )
+    OR NOT EXISTS (
+      SELECT 1 FROM ad_daily_bookings b WHERE b.ad_id = ${adsTable.id}
+    )
+  )`);
   conditions.push(sql`EXISTS (SELECT 1 FROM ${restaurantsTable}
     WHERE ${restaurantsTable.id} = ${adsTable.restaurantId}
     AND ${restaurantsTable.approvalStatus} = 'approved'
@@ -100,7 +161,10 @@ router.get("/ads", async (req, res): Promise<void> => {
   if (query.data.restaurantId) conditions.push(eq(adsTable.restaurantId, query.data.restaurantId));
 
   const [ads, [{ total }]] = await Promise.all([
-    db.select().from(adsTable).where(and(...conditions)).orderBy(desc(adsTable.createdAt)).limit(limit).offset(offset),
+    db.select().from(adsTable).where(and(...conditions)).orderBy(
+      sql`COALESCE((SELECT MIN(b.slot_order) FROM ad_daily_bookings b WHERE b.ad_id = ${adsTable.id} AND b.booking_date = ${today}::date AND b.status = 'CONFIRMED'), 9999) ASC`,
+      desc(adsTable.createdAt),
+    ).limit(limit).offset(offset),
     db.select({ total: count() }).from(adsTable).where(and(...conditions)),
   ]);
 
@@ -216,6 +280,8 @@ router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {
       .where(whereClause),
   ]);
 
+  const slotSummaries = await getAdSlotSummaries(rows.map((r) => r.id), today);
+
   res.setHeader("X-Total-Count", String(total));
   res.json(rows.map((r) => {
     const startDate = (r.startDate as unknown) instanceof Date ? (r.startDate as unknown as Date).toISOString().slice(0, 10) : String(r.startDate);
@@ -225,6 +291,7 @@ router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {
       ...effective,
       invoiceStatus: r.invoiceStatus ?? null,
       invoiceId: r.invoiceId ?? null,
+      slotSummary: slotSummaries[r.id] ?? null,
       startDate: (r.startDate as unknown) instanceof Date ? (r.startDate as unknown as Date).toISOString() : r.startDate,
       endDate: (r.endDate as unknown) instanceof Date ? (r.endDate as unknown as Date).toISOString() : r.endDate,
       createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt,
@@ -393,6 +460,7 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
     updates.isActive = (body.data.status ?? existing.status) === "active" && effectiveEnd >= today;
   }
 
+  const actorId = `admin:${req.session.adminAccountId ?? "unknown"}`;
   const outcome = await db.transaction(async tx => {
     const [current] = await tx.select().from(adsTable).where(eq(adsTable.id, existing.id)).for("update");
     if (!current || current.updatedAt.getTime() !== existing.updatedAt.getTime()) return { error: "تغير الإعلان، حدّث القائمة وحاول مجدداً" };
@@ -404,8 +472,23 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
       const [settled] = await tx.select({ id: adInvoicesTable.id }).from(adInvoicesTable)
         .where(and(eq(adInvoicesTable.adId, current.id), eq(adInvoicesTable.status, "paid"))).limit(1);
       if (!settled) return { error: "اعتمد الإعلان من إجراء إصدار الفاتورة أو التفعيل المجاني أولاً" };
-      const capacity = await priorityCapacityError(tx, { ...current, startDate: effectiveStart, endDate: effectiveEnd });
-      if (capacity) return { error: capacity };
+      const bookingResult = await bookAdSlotsForRange(tx, {
+        adId: current.id,
+        restaurantId: current.restaurantId,
+        cityId: current.cityId,
+        kind: current.kind,
+        placement: current.placement,
+        startDate: effectiveStart,
+        endDate: effectiveEnd,
+        actorId,
+      });
+      if (bookingResult.error) return { error: bookingResult.error };
+    } else if (body.data.status !== undefined || body.data.isActive === false) {
+      await cancelAdBookingsAndRebalance(tx, {
+        adId: current.id,
+        actorId,
+        reason: body.data.status === "paused" ? "إيقاف الإعلان مؤقتاً من الإدارة" : "إنهاء أو تعطيل الإعلان من الإدارة",
+      });
     }
     const [ad] = await tx.update(adsTable).set(updates).where(eq(adsTable.id, current.id)).returning();
     return { ad };
@@ -476,7 +559,13 @@ router.delete("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"]
     .limit(1);
   if (!existingAd || existingAd.status === "deleted") { res.status(404).json({ error: "الإعلان غير موجود" }); return; }
 
+  const delActorId = `admin:${req.session.adminAccountId ?? "unknown"}`;
   await db.transaction(async (tx) => {
+    await cancelAdBookingsAndRebalance(tx, {
+      adId: params.data.adId,
+      actorId: delActorId,
+      reason: "أرشفة الإعلان من الإدارة",
+    });
     await tx
       .update(adInvoicesTable)
       .set({ status: "cancelled" })
@@ -830,9 +919,27 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
       (venue.latitude == null || venue.longitude == null || !Number.isFinite(Number(venue.latitude)) || !Number.isFinite(Number(venue.longitude)) || Math.abs(Number(venue.latitude)) > 90 || Math.abs(Number(venue.longitude)) > 180)) {
       return { error: "أضف إحداثيات صحيحة للمنشأة قبل اعتماد إعلان الخريطة", status: 409 as const };
     }
+    const invoiceActorId = `admin:${req.session.adminAccountId ?? "unknown"}`;
+    let slotBookingInfo: { confirmedDays: number; waitlistedDays: number; firstSlotOrder: number | null } | null = null;
     if (body.data.approveAd) {
-      const capacity = await priorityCapacityError(tx, { ...currentAd, cityId: venue.cityId, kind: venue.kind, startDate });
-      if (capacity) return { error: capacity, status: 409 as const };
+      const bookingResult = await bookAdSlotsForRange(tx, {
+        adId: currentAd.id,
+        restaurantId: currentAd.restaurantId,
+        cityId: venue.cityId,
+        kind: venue.kind,
+        placement: currentAd.placement,
+        startDate,
+        endDate: currentAd.endDate,
+        actorId: invoiceActorId,
+      });
+      if (bookingResult.error) return { error: bookingResult.error, status: 409 as const };
+      if (bookingResult.booked) {
+        slotBookingInfo = {
+          confirmedDays: bookingResult.confirmedDays,
+          waitlistedDays: bookingResult.waitlistedDays,
+          firstSlotOrder: bookingResult.firstSlotOrder,
+        };
+      }
     }
     const [duplicate] = await tx.select({ id: adInvoicesTable.id }).from(adInvoicesTable).where(and(
       eq(adInvoicesTable.restaurantId, body.data.restaurantId), eq(adInvoicesTable.status, "pending"),
@@ -864,7 +971,19 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
       await logAudit(req, "update_ad", { targetType: "ad", targetId: currentAd.id, targetName: currentAd.title, details: "اعتماد الإعلان وإصدار فاتورته في عملية واحدة" }, tx);
     }
     const subject = adInvStatus === "paid" ? "تمت تسوية فاتورة إعلانك" : adInvStatus === "cancelled" ? "تم إلغاء فاتورة إعلانك" : "فاتورة إعلان جديدة";
-    const message = `فاتورة إعلان «${currentAd.title}» لمنشأتك «${venue.name}».\nالمبلغ النهائي: ${amount.toFixed(2)} ${invoice.currency}\nتاريخ الاستحقاق: ${firstOfNextMonth()}`;
+    const slotLine = slotBookingInfo
+      ? (slotBookingInfo.waitlistedDays > 0 && slotBookingInfo.confirmedDays === 0
+          ? "الحالة: في قائمة الانتظار — سيُرقّى تلقائياً فور شغور خانة"
+          : slotBookingInfo.waitlistedDays > 0
+            ? `الخانة المؤكدة: #${slotBookingInfo.firstSlotOrder ?? 1} (${slotBookingInfo.confirmedDays} يوم) + قائمة انتظار (${slotBookingInfo.waitlistedDays} يوم)`
+            : `الخانة المؤكدة: #${slotBookingInfo.firstSlotOrder ?? 1}`)
+      : null;
+    const message = [
+      `فاتورة إعلان «${currentAd.title}» لمنشأتك «${venue.name}».`,
+      `المبلغ النهائي: ${amount.toFixed(2)} ${invoice.currency}`,
+      `تاريخ الاستحقاق: ${firstOfNextMonth()}`,
+      ...(slotLine ? [slotLine] : []),
+    ].join("\n");
     // Explicit shared columns also support legacy message tables.
     await tx.execute(sql`INSERT INTO set_menu_branch_messages (restaurant_id, subject, body, is_read)
       VALUES (${body.data.restaurantId}, ${subject}, ${message}, false)`);

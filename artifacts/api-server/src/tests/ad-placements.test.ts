@@ -64,9 +64,47 @@ beforeAll(async () => {
       currency text NOT NULL DEFAULT 'SAR', status text NOT NULL DEFAULT 'pending', due_date date,
       paid_at timestamptz, notes text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now());
     CREATE TABLE set_menu_branch_messages (id serial, restaurant_id integer, subject text, body text, is_read boolean);
+    CREATE TABLE ad_placement_configs (
+      id serial PRIMARY KEY,
+      placement_type text NOT NULL CHECK (placement_type IN ('FIRST_APPEARANCE', 'PAGE')),
+      placement_key varchar(100) NOT NULL,
+      max_slots integer NOT NULL DEFAULT 3 CHECK (max_slots > 0),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      CONSTRAINT uq_ad_placement_configs_type_key UNIQUE (placement_type, placement_key)
+    );
+    CREATE TABLE ad_daily_bookings (
+      id serial PRIMARY KEY,
+      config_id integer NOT NULL REFERENCES ad_placement_configs(id),
+      ad_id integer NOT NULL REFERENCES set_menu_ads(id) ON DELETE CASCADE,
+      restaurant_id integer NOT NULL REFERENCES set_menu_restaurants(id),
+      booking_date date NOT NULL,
+      slot_order integer,
+      status text NOT NULL CHECK (status IN ('CONFIRMED', 'WAITLISTED', 'CANCELLED')),
+      created_at timestamptz NOT NULL DEFAULT now(),
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      CONSTRAINT uq_active_slot UNIQUE (config_id, booking_date, slot_order) DEFERRABLE INITIALLY DEFERRED
+    );
+    CREATE TABLE ad_slot_audit_logs (
+      id serial PRIMARY KEY,
+      config_id integer NOT NULL REFERENCES ad_placement_configs(id),
+      booking_date date NOT NULL,
+      actor_id text NOT NULL,
+      action varchar(40) NOT NULL,
+      reason text,
+      diff_json jsonb NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
   `);
   const app = express();
-  app.use(express.json(), router);
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    const role = req.header("x-test-role");
+    if (role) {
+      req.session = { adminRole: role, adminAccountId: 1 } as express.Request["session"];
+    }
+    next();
+  });
+  app.use(router);
   app.use((_error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     res.status(500).json({ error: "Transaction failed" });
   });
@@ -76,7 +114,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   vi.clearAllMocks();
-  await client.query("TRUNCATE set_menu_ads, set_menu_ad_invoices, set_menu_restaurants, set_menu_cities, set_menu_owner_accounts, set_menu_branch_messages RESTART IDENTITY");
+  await client.query("TRUNCATE ad_slot_audit_logs, ad_daily_bookings, ad_placement_configs, set_menu_ads, set_menu_ad_invoices, set_menu_restaurants, set_menu_cities, set_menu_owner_accounts, set_menu_branch_messages RESTART IDENTITY");
   await client.query("INSERT INTO set_menu_cities VALUES (1,true,'الرياض','Riyadh'),(2,true,'جدة','Jeddah')");
   for (let id = 1; id <= 5; id++) {
     await client.query(`INSERT INTO set_menu_restaurants
@@ -147,12 +185,81 @@ describe("advertising placement approval and invoices", () => {
       .toEqual({ start, status: "active", is_active: true });
     expect(await (await fetch(`${base}/visitor/promotions`)).json()).toEqual([]);
   });
-  it("enforces three overlapping priority venues and rolls back the fourth invoice", async () => {
-    for (let id = 1; id <= 3; id++) expect((await issue(await ad("priority", id), id, { approveAd: true })).status).toBe(201);
-    const fourth = await ad("priority", 4);
-    expect((await issue(fourth, 4, { approveAd: true })).status).toBe(409);
-    expect((await client.query("SELECT count(*) FROM set_menu_ad_invoices")).rows[0].count).toBe("3");
-    expect((await client.query("SELECT status FROM set_menu_ads WHERE id=$1", [fourth])).rows[0].status).toBe("paused");
+  it("assigns slots 1..3 sequentially, waitlists the 4th, and auto-promotes with contiguous renumbering on cancel", async () => {
+    const adIds: number[] = [];
+    for (let id = 1; id <= 4; id++) {
+      const adId = await ad("priority", id, today, addDays(today, 2));
+      adIds.push(adId);
+      expect((await issue(adId, id, { approveAd: true })).status).toBe(201);
+    }
+
+    // Verify today's slots: venues 1,2,3 are CONFIRMED in slots 1,2,3; venue 4 is WAITLISTED (null)
+    const beforeCancel = await client.query<{ ad_id: number; slot_order: number | null; status: string }>(
+      "SELECT ad_id, slot_order, status FROM ad_daily_bookings WHERE booking_date=$1 ORDER BY id",
+      [today],
+    );
+    expect(beforeCancel.rows).toEqual([
+      { ad_id: adIds[0], slot_order: 1, status: "CONFIRMED" },
+      { ad_id: adIds[1], slot_order: 2, status: "CONFIRMED" },
+      { ad_id: adIds[2], slot_order: 3, status: "CONFIRMED" },
+      { ad_id: adIds[3], slot_order: null, status: "WAITLISTED" },
+    ]);
+
+    // Public visitor promotions must expose ONLY the 3 confirmed priority venues in slot order (1, 2, 3)
+    const promosBefore = await (await fetch(`${base}/visitor/promotions`)).json() as Array<{ restaurantId: number; slotOrder: number }>;
+    expect(promosBefore.map((p) => ({ restaurantId: p.restaurantId, slotOrder: p.slotOrder }))).toEqual([
+      { restaurantId: 1, slotOrder: 1 },
+      { restaurantId: 2, slotOrder: 2 },
+      { restaurantId: 3, slotOrder: 3 },
+    ]);
+
+    // 5-day availability must show FULL for the 3 booked days with waitlistCount = 1, and AVAILABLE for days 4-5
+    const availRes = await fetch(`${base}/ad-slots/availability?placement=priority&cityId=1&kind=restaurant&fromDate=${today}`, {
+      headers: { "x-test-role": "super_admin" },
+    });
+    expect(availRes.status).toBe(200);
+    const avail = await availRes.json() as {
+      placementType: string;
+      canBookFullRange: boolean;
+      days: Array<{ date: string; state: string; openSlots: number[]; waitlistCount: number }>;
+    };
+    expect(avail.placementType).toBe("FIRST_APPEARANCE");
+    expect(avail.canBookFullRange).toBe(false);
+    expect(avail.days).toHaveLength(5);
+    expect(avail.days[0]).toMatchObject({ date: today, state: "FULL", openSlots: [], waitlistCount: 1 });
+    expect(avail.days[3]).toMatchObject({ date: addDays(today, 3), state: "AVAILABLE", openSlots: [1, 2, 3], waitlistCount: 0 });
+
+    // Archive ad #1 (slot 1) -> ad #2 becomes slot 1, ad #3 becomes slot 2, waitlisted ad #4 is auto-promoted to slot 3!
+    const delRes = await fetch(`${base}/admin/ads/${adIds[0]}`, {
+      method: "DELETE",
+      headers: { "x-test-role": "super_admin" },
+    });
+    expect(delRes.status).toBe(200);
+
+    const afterCancel = await client.query<{ ad_id: number; slot_order: number | null; status: string }>(
+      "SELECT ad_id, slot_order, status FROM ad_daily_bookings WHERE booking_date=$1 AND status <> 'CANCELLED' ORDER BY slot_order ASC",
+      [today],
+    );
+    expect(afterCancel.rows).toEqual([
+      { ad_id: adIds[1], slot_order: 1, status: "CONFIRMED" },
+      { ad_id: adIds[2], slot_order: 2, status: "CONFIRMED" },
+      { ad_id: adIds[3], slot_order: 3, status: "CONFIRMED" },
+    ]);
+
+    // Audit log recorded AUTO_ASSIGN, PROMOTE_FROM_WAITLIST, and CANCEL
+    const auditActions = await client.query<{ action: string }>(
+      "SELECT DISTINCT action FROM ad_slot_audit_logs ORDER BY action",
+    );
+    expect(auditActions.rows.map((r) => r.action)).toEqual(["AUTO_ASSIGN", "CANCEL", "PROMOTE_FROM_WAITLIST"]);
+
+    // PAGE scope is completely independent from FIRST_APPEARANCE scope
+    const pageAvailRes = await fetch(`${base}/ad-slots/availability?placement=page&cityId=1&kind=restaurant&fromDate=${today}`, {
+      headers: { "x-test-role": "super_admin" },
+    });
+    expect(pageAvailRes.status).toBe(200);
+    const pageAvail = await pageAvailRes.json() as { placementType: string; canBookFullRange: boolean };
+    expect(pageAvail.placementType).toBe("PAGE");
+    expect(pageAvail.canBookFullRange).toBe(true);
   });
   it("does not approve a map ad without usable venue coordinates", async () => {
     await client.query("UPDATE set_menu_restaurants SET latitude=NULL WHERE id=1");
