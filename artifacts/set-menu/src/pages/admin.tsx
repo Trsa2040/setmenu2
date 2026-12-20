@@ -161,6 +161,7 @@ function RestaurantInvoicesTab({ restaurantId, restaurantName, adminRole, onDisc
   const { data: subInvoices, isLoading: subLoading } = useListSubscriptionInvoices({ restaurantId });
   const { data: adInvoices, isLoading: adLoading } = useListAdInvoices({ restaurantId });
   const SUB_STATUS: Record<string, string> = { pending: "معلقة", paid: "مدفوعة", cancelled: "ملغية" };
+  const AD_STATUS: Record<string, string> = { pending: pick(language, "لم يدفع", "Unpaid"), paid: pick(language, "مدفوعة", "Paid"), cancelled: pick(language, "ملغاة", "Cancelled") };
   const SUB_STATUS_COLOR: Record<string, string> = { pending: "text-amber-700 bg-amber-50 border-amber-200", paid: "text-green-700 bg-green-50 border-green-200", cancelled: "text-gray-500 bg-gray-50 border-gray-200" };
   const fmt = (d?: string | null) => d ? new Date(d).toLocaleDateString(language === "en" ? "en-US" : "ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "short", day: "numeric" }) : "—";
   return (
@@ -211,7 +212,7 @@ function RestaurantInvoicesTab({ restaurantId, restaurantName, adminRole, onDisc
                       </div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-black text-sm" dir="ltr" data-no-translate>{usd(inv.amount, inv.currency)}</span>
-                        <span className={`px-2 py-0.5 rounded-full border font-bold ${SUB_STATUS_COLOR[inv.status] ?? ""}`}>{SUB_STATUS[inv.status] ?? inv.status}</span>
+                        <span className={`px-2 py-0.5 rounded-full border font-bold ${SUB_STATUS_COLOR[inv.status] ?? ""}`}>{AD_STATUS[inv.status] ?? inv.status}</span>
                         {adminRole === "super_admin" && inv.status === "pending" && (
                           <button type="button" data-no-translate data-testid={`profile-discount-ad-${inv.id}`}
                             onClick={() => onDiscount({ ...inv, type: "ad" })}
@@ -270,7 +271,13 @@ function buildInvoiceHTML(invoice: InvoicePDFData, lang: Lang): string {
   const fmtTime = (d: string | Date) =>
     new Date(d).toLocaleTimeString(en ? "en-US" : "ar-SA-u-ca-gregory-nu-latn", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Riyadh" }).replace(/[\u200e\u200f\u061c]/g, "");
   const statusLabel =
-    invoice.status === "paid" ? tr("مدفوعة", "Paid") : invoice.status === "cancelled" ? tr("ملغاة", "Cancelled") : tr("معلقة", "Pending");
+    invoice.status === "paid"
+      ? tr("مدفوعة", "Paid")
+      : invoice.status === "cancelled"
+        ? tr("ملغاة", "Cancelled")
+        : invoice.type === "AD"
+          ? tr("لم يدفع", "Unpaid")
+          : tr("معلقة", "Pending");
   const statusBg =
     invoice.status === "paid" ? "#d1fae5" : invoice.status === "cancelled" ? "#f1f5f9" : "#fef3c7";
   const statusClr =
@@ -1769,6 +1776,18 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const { data: allAds, isLoading: adsLoading } = useListAdminAds(undefined, {
     query: { queryKey: getListAdminAdsQueryKey(), refetchInterval: 15_000, refetchOnWindowFocus: true },
   });
+  const riyadhToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+  const effectiveAdStatus = (ad: { status?: string | null; endDate?: string | null }) => {
+    if (ad.status && ad.status !== "deleted" && ad.endDate && String(ad.endDate).slice(0, 10) < riyadhToday) {
+      return "ended";
+    }
+    return ad.status ?? "";
+  };
+  const adSortGroup = (status?: string | null) => {
+    if (status === "active") return 0;
+    if (status === "ended" || status === "expired") return 2;
+    return 1;
+  };
   const isAdPendingReview = (status?: string | null) => status === "pending" || status === "paused";
   const matchesAdsListFilter = (status?: string | null, filter: typeof adsListFilter = adsListFilter) => {
     if (filter === "all") return true;
@@ -2515,7 +2534,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     setAdsListSearch("");
   };
 
-  const pendingAdsCount = (allAds ?? []).filter((a) => isAdPendingReview(a.status)).length;
+  const pendingAdsCount = (allAds ?? []).filter((a) => isAdPendingReview(effectiveAdStatus(a))).length;
   const openPendingAds = () => {
     if (!canAccessAds) return;
     setAdsPlacementTab("all");
@@ -2900,7 +2919,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         const invoiceKpis = [
           { label: "فواتير اشتراك معلقة", value: overview.pendingSubscriptionRequests, icon: FileText, action: "subscription-invoices-pending", color: "bg-purple-100 text-purple-600", numColor: "text-purple-600", format: "number" as const },
           { label: "فواتير اشتراك متأخرة", value: (overview as { overdueSubscriptionInvoicesCount?: number }).overdueSubscriptionInvoicesCount ?? 0, icon: AlertTriangle, action: "subscription-invoices-overdue", color: "bg-red-100 text-red-600", numColor: "text-red-700", format: "number" as const },
-          { label: "فواتير إعلانات معلقة", value: (overview as { pendingAdInvoices?: number }).pendingAdInvoices ?? 0, icon: Megaphone, action: "ad-invoices-pending", color: "bg-rose-50 text-rose-700", numColor: "text-rose-700", format: "number" as const },
+          { label: pick(invoiceLanguage, "فواتير إعلانات (لم يدفع)", "Unpaid ad invoices"), value: (overview as { pendingAdInvoices?: number }).pendingAdInvoices ?? 0, icon: Megaphone, action: "ad-invoices-pending", color: "bg-rose-50 text-rose-700", numColor: "text-rose-700", format: "number" as const },
           { label: "فواتير إعلانات متأخرة", value: (overview as { overdueAdInvoicesCount?: number }).overdueAdInvoicesCount ?? 0, icon: AlertTriangle, action: "ad-invoices-overdue", color: "bg-red-50 text-red-700", numColor: "text-red-700", format: "number" as const },
           { label: pick(invoiceLanguage, `إيرادات اشتراك معلقة (${platformCurrency})`, `Pending subscription revenue (${platformCurrency})`), value: overview.pendingSubscriptionRevenueByCurrency?.find(total => total.currency === platformCurrency)?.amount ?? 0, icon: Banknote, action: "subscription-invoices-pending", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "sar" as const },
           { label: pick(invoiceLanguage, `إجمالي الإيرادات اليومية للاشتراك (${platformCurrency})`, `Daily subscription revenue (${platformCurrency})`), value: overview.dailySubscriptionRevenueByCurrency?.find(total => total.currency === platformCurrency)?.amount ?? 0, icon: Banknote, action: "subscription-invoices", color: "bg-emerald-100 text-emerald-700", numColor: "text-emerald-700", format: "sar" as const },
@@ -3801,7 +3820,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   const sectionAds = (allAds ?? []).filter((a) =>
                     section.key === "all" ? true : (a.placement ?? "page") === section.key
                   );
-                  const pendingCnt = sectionAds.filter((a) => isAdPendingReview(a.status)).length;
+                  const pendingCnt = sectionAds.filter((a) => isAdPendingReview(effectiveAdStatus(a))).length;
                   const active = adsPlacementTab === section.key;
                   return (
                     <button
@@ -4028,7 +4047,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 <span className="text-xs text-muted-foreground">
                   {(allAds ?? [])
                     .filter((a) => adsPlacementTab === "all" || (a.placement ?? "page") === adsPlacementTab)
-                    .filter((a) => matchesAdsListFilter(a.status))
+                    .filter((a) => matchesAdsListFilter(effectiveAdStatus(a)))
                     .filter((a) => !adsListSearch.trim() || [a.title, a.titleEn, a.restaurantName, a.restaurantNameEn].some((value) => value?.toLowerCase().includes(adsListSearch.trim().toLowerCase())))
                     .length} / {(allAds ?? []).filter((a) => adsPlacementTab === "all" || (a.placement ?? "page") === adsPlacementTab).length}
                 </span>
@@ -4056,10 +4075,19 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                   <TableBody>
                     {(allAds ?? [])
                       .filter((a) => adsPlacementTab === "all" || (a.placement ?? "page") === adsPlacementTab)
-                      .filter((a) => matchesAdsListFilter(a.status))
+                      .filter((a) => matchesAdsListFilter(effectiveAdStatus(a)))
                       .filter((a) => !adsListSearch.trim() || [a.title, a.titleEn, a.restaurantName, a.restaurantNameEn].some((value) => value?.toLowerCase().includes(adsListSearch.trim().toLowerCase())))
-                      .slice().sort((a, b) => { if (adsListSort === "oldest") return new Date(a.startDate).getTime() - new Date(b.startDate).getTime(); if (adsListSort === "price_desc") return Number(b.price ?? 0) - Number(a.price ?? 0); if (adsListSort === "price_asc") return Number(a.price ?? 0) - Number(b.price ?? 0); return new Date(b.startDate).getTime() - new Date(a.startDate).getTime(); })
-                      .map((ad) => (
+                      .slice().sort((a, b) => {
+                        const groupDiff = adSortGroup(effectiveAdStatus(a)) - adSortGroup(effectiveAdStatus(b));
+                        if (groupDiff !== 0) return groupDiff;
+                        if (adsListSort === "oldest") return new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
+                        if (adsListSort === "price_desc") return Number(b.price ?? 0) - Number(a.price ?? 0);
+                        if (adsListSort === "price_asc") return Number(a.price ?? 0) - Number(b.price ?? 0);
+                        return new Date(b.startDate).getTime() - new Date(a.startDate).getTime();
+                      })
+                      .map((ad) => {
+                        const adStatus = effectiveAdStatus(ad);
+                        return (
                       <TableRow key={ad.id} className="hover:bg-muted/20 transition-colors">
                         <TableCell>
                           {ad.imageUrl ? (
@@ -4105,15 +4133,15 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         </TableCell>
                         <TableCell className="font-black text-primary whitespace-nowrap"><bdi dir="ltr" data-no-translate>{usd(ad.price, ad.currency)}</bdi></TableCell>
                         <TableCell>
-                          {ad.status === "active" ? (
+                          {adStatus === "active" ? (
                             <Badge className="bg-emerald-100 text-emerald-700 border-none rounded-full gap-1">
                               <CheckCircle className="w-3 h-3" /> نشط
                             </Badge>
-                          ) : isAdPendingReview(ad.status) ? (
+                          ) : isAdPendingReview(adStatus) ? (
                             <Badge data-no-translate className="bg-amber-100 text-amber-800 border-none rounded-full gap-1">
                               <Bell className="w-3 h-3" /> {pick(invoiceLanguage, "قيد المراجعة", "Pending review")}
                             </Badge>
-                          ) : ad.status === "ended" ? (
+                          ) : adStatus === "ended" || adStatus === "expired" ? (
                             <Badge data-no-translate variant="secondary" className="rounded-full gap-1">
                               <XCircle className="w-3 h-3" /> {pick(invoiceLanguage, "منتهي", "Expired")}
                             </Badge>
@@ -4132,7 +4160,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             >
                               <Eye className="h-3.5 w-3.5" />
                             </button>
-                            <Select onValueChange={(v: string) => handleAdStatus(ad.id, v as "active" | "paused" | "ended" | "pending")} value={ad.status}>
+                            <Select onValueChange={(v: string) => handleAdStatus(ad.id, v as "active" | "paused" | "ended" | "pending")} value={adStatus}>
                               <SelectTrigger className="h-8 w-28 text-xs rounded-xl border-2">
                                 <SelectValue />
                               </SelectTrigger>
@@ -4152,11 +4180,12 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           </div>
                         </TableCell>
                       </TableRow>
-                    ))}
+                        );
+                      })}
                     {(() => {
                       const filtered = (allAds ?? [])
                         .filter((a) => adsPlacementTab === "all" || (a.placement ?? "page") === adsPlacementTab)
-                        .filter((a) => matchesAdsListFilter(a.status))
+                        .filter((a) => matchesAdsListFilter(effectiveAdStatus(a)))
                         .filter((a) => !adsListSearch.trim() || [a.title, a.titleEn, a.restaurantName, a.restaurantNameEn].some((value) => value?.toLowerCase().includes(adsListSearch.trim().toLowerCase())));
                       if (filtered.length === 0) return (
                         <TableRow>
@@ -4203,7 +4232,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 dir="rtl"
               >
                 <option value="all">جميع الفواتير</option>
-                <option value="pending">معلقة فقط</option>
+                <option value="pending">{pick(invoiceLanguage, "لم يدفع فقط", "Unpaid only")}</option>
                 <option value="overdue">متأخرة فقط</option>
                 <option value="paid">مدفوعة</option>
                 <option value="cancelled">ملغاة</option>
@@ -4276,7 +4305,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                             <XCircle className="w-3 h-3" /> ملغاة
                           </Badge>
                         ) : (
-                          (() => { const od = inv.dueDate && new Date(inv.dueDate).getTime() < Date.now(); return od ? <Badge className="bg-red-100 text-red-700 border-none rounded-full">متأخرة</Badge> : <Badge className="bg-amber-100 text-amber-700 border-none rounded-full">معلقة</Badge>; })()
+                          (() => { const od = inv.dueDate && new Date(inv.dueDate).getTime() < Date.now(); return od ? <Badge className="bg-red-100 text-red-700 border-none rounded-full">متأخرة</Badge> : <Badge data-no-translate className="bg-amber-100 text-amber-700 border-none rounded-full">{pick(invoiceLanguage, "لم يدفع", "Unpaid")}</Badge>; })()
                         )}
                       </TableCell>
                       <TableCell>
@@ -5245,15 +5274,15 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
             <div className="p-6 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <h3 {...noTranslate} className="font-black text-xl">{localized(previewAd.title, previewAd.titleEn, invoiceLanguage)}</h3>
-                {previewAd.status === "active" ? (
+                {effectiveAdStatus(previewAd) === "active" ? (
                   <Badge className="bg-emerald-100 text-emerald-700 border-none rounded-full gap-1 shrink-0">
                     <CheckCircle className="w-3 h-3" /> نشط
                   </Badge>
-                ) : isAdPendingReview(previewAd.status) ? (
+                ) : isAdPendingReview(effectiveAdStatus(previewAd)) ? (
                   <Badge data-no-translate className="bg-amber-100 text-amber-800 border-none rounded-full gap-1 shrink-0">
                     <Bell className="w-3 h-3" /> {pick(invoiceLanguage, "قيد المراجعة", "Pending review")}
                   </Badge>
-                ) : previewAd.status === "ended" ? (
+                ) : effectiveAdStatus(previewAd) === "ended" || effectiveAdStatus(previewAd) === "expired" ? (
                   <Badge data-no-translate variant="secondary" className="rounded-full gap-1 shrink-0">
                     <XCircle className="w-3 h-3" /> {pick(invoiceLanguage, "منتهي", "Expired")}
                   </Badge>

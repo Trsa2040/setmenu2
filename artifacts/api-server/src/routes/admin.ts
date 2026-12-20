@@ -2586,6 +2586,7 @@ router.get("/admin/export/invoices", requireAdmin(["super_admin", "finance_manag
   const headers = ["type", "id", "restaurantId", "restaurantName", "ownerName", "ownerEmail", "amount", "status", "dueDate", "paidAt", "notes", "createdAt", "invoiceNumber", "currency", "restaurantNameEn", "subtotal", "discountMethod", "discountValue", "discountDeducted"] as const;
   sendAdminCsv(res, "invoices", adminCsv(headers, rows.map((row) => ({
     ...row,
+    status: row.type === "ad" && row.status === "pending" ? "Unpaid" : row.status,
     invoiceNumber: `SM-${row.type === "subscription" ? "SUB" : "AD"}-${String(row.id).padStart(6, "0")}`,
     currency: "currency" in row ? row.currency : "USD",
     subtotal: row.discount?.subtotal ?? row.amount,

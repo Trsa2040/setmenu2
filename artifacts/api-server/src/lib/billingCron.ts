@@ -1,6 +1,6 @@
 import cron from "node-cron";
 import { eq, and, isNull, lt, sql } from "drizzle-orm";
-import { db, restaurantsTable, branchMessagesTable } from "@workspace/db";
+import { db, adsTable, restaurantsTable, branchMessagesTable } from "@workspace/db";
 import { logger } from "./logger";
 import { settleUsageBilling } from "./usage-billing";
 import { businessDate, DAILY_RATE_USD, nextMonth } from "./billing-calendar";
@@ -36,15 +36,42 @@ export async function expireOverdueSubscriptions(): Promise<void> {
   }
 }
 
+export async function expireOverdueAds(): Promise<number> {
+  const expired = await db
+    .update(adsTable)
+    .set({ status: "ended", isActive: false })
+    .where(and(
+      eq(adsTable.status, "active"),
+      lt(adsTable.endDate, businessDate()),
+    ))
+    .returning({ id: adsTable.id });
+
+  if (expired.length > 0) {
+    logger.info({ count: expired.length }, "billingCron: expired overdue ads");
+  }
+  return expired.length;
+}
+
 export async function runDailySubscriptionMaintenance(): Promise<void> {
   // Monthly arrears invoices are emitted only for completed months.
   // Reentrant catch-up also covers downtime over a month boundary.
   await settleUsageBilling();
   await expireOverdueSubscriptions();
+  await expireOverdueAds();
   logger.info("billingCron: daily subscription maintenance completed");
 }
 
 export function startBillingCron(): void {
+  // Expire any overdue ads immediately on startup and hourly thereafter.
+  expireOverdueAds().catch((err) =>
+    logger.error({ err }, "billingCron: startup ad expiration failed")
+  );
+  cron.schedule("0 * * * *", () => {
+    expireOverdueAds().catch((err) =>
+      logger.error({ err }, "billingCron: hourly ad expiration failed")
+    );
+  }, { timezone: "Asia/Riyadh" });
+
   // Runs daily shortly after midnight in Riyadh.
   cron.schedule("5 0 * * *", () => {
     logger.info("billingCron: starting daily subscription maintenance");
@@ -53,5 +80,5 @@ export function startBillingCron(): void {
     );
   }, { timezone: "Asia/Riyadh" });
 
-  logger.info("billingCron: scheduled daily at 00:05 AST");
+  logger.info("billingCron: scheduled daily at 00:05 AST and hourly ad expiry");
 }

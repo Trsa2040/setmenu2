@@ -2,7 +2,8 @@ import { Router, type IRouter } from "express";
 import { and, asc, count, desc, eq, gte, isNull, lte, ne, sql } from "drizzle-orm";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { adInvoicesTable, adsTable, branchMessagesTable, citiesTable, db, monthlyBillingInvoicesTable, ownerAccountsTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
-import { firstOfNextMonth } from "../lib/billingCron";
+import { expireOverdueAds, firstOfNextMonth } from "../lib/billingCron";
+import { ownerAdStatusSql, withOwnerAdStatus } from "../lib/ad-schedule";
 import { businessDate } from "../lib/billing-calendar";
 import { priorityCapacityError } from "../lib/ad-placements";
 import { publicationStartedSql } from "../lib/venue-publication";
@@ -142,11 +143,13 @@ router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {
   }
   const adListOrderBy = validAdListSorts[rawAdListSort] ?? validAdListSorts.createdAt;
 
+  const today = businessDate();
+  await expireOverdueAds().catch(() => {});
+
   const adConditions = [sql`${adsTable.status} <> 'deleted'`];
   if (filterRestaurantId !== null) adConditions.push(eq(adsTable.restaurantId, filterRestaurantId));
   if (filterCityId !== null) adConditions.push(eq(adsTable.cityId, filterCityId));
-  if (filterStatus) adConditions.push(eq(adsTable.status, filterStatus));
-  const today = businessDate();
+  if (filterStatus) adConditions.push(eq(ownerAdStatusSql(today), filterStatus));
   if (filterIsActive === true)  adConditions.push(sql`${adsTable.startDate} <= ${today}::date AND ${adsTable.endDate} >= ${today}::date`);
   if (filterIsActive === false) adConditions.push(sql`NOT (${adsTable.startDate} <= ${today}::date AND ${adsTable.endDate} >= ${today}::date)`);
   if (escapedSearch) adConditions.push(sql`(${adsTable.title} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\' OR ${restaurantsTable.name} ILIKE ${"%" + escapedSearch + "%"} ESCAPE '\\')`);
@@ -203,14 +206,19 @@ router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {
   ]);
 
   res.setHeader("X-Total-Count", String(total));
-  res.json(rows.map((r) => ({
-    ...r,
-    invoiceStatus: r.invoiceStatus ?? null,
-    invoiceId: r.invoiceId ?? null,
-    startDate:  (r.startDate  as unknown) instanceof Date ? (r.startDate  as unknown as Date).toISOString() : r.startDate,
-    endDate:    (r.endDate    as unknown) instanceof Date ? (r.endDate    as unknown as Date).toISOString() : r.endDate,
-    createdAt:  r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt,
-  })));
+  res.json(rows.map((r) => {
+    const startDate = (r.startDate as unknown) instanceof Date ? (r.startDate as unknown as Date).toISOString().slice(0, 10) : String(r.startDate);
+    const endDate = (r.endDate as unknown) instanceof Date ? (r.endDate as unknown as Date).toISOString().slice(0, 10) : String(r.endDate);
+    const effective = withOwnerAdStatus({ ...r, startDate, endDate }, today);
+    return {
+      ...effective,
+      invoiceStatus: r.invoiceStatus ?? null,
+      invoiceId: r.invoiceId ?? null,
+      startDate: (r.startDate as unknown) instanceof Date ? (r.startDate as unknown as Date).toISOString() : r.startDate,
+      endDate: (r.endDate as unknown) instanceof Date ? (r.endDate as unknown as Date).toISOString() : r.endDate,
+      createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : r.createdAt,
+    };
+  }));
 });
 
 router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async (req, res): Promise<void> => {

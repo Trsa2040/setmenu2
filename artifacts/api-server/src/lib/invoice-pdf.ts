@@ -98,7 +98,10 @@ export async function createInvoicePdf(data: InvoicePdfData, language: "ar" | "e
   row(ar ? "تاريخ الاستحقاق" : "Due date", date(data.dueDate));
   if (data.periodStart && data.periodEnd) row(ar ? "فترة الاستخدام" : "Usage period", `${date(data.periodStart)} — ${date(data.periodEnd)}`);
   if (data.usageDays != null && (data.dailyRate ?? data.dailyRateUsd) != null) row(ar ? "تفاصيل الاحتساب — الأيام × سعر اليوم" : "Calculation — days × daily rate", `${data.usageDays} × ${data.dailyRate ?? data.dailyRateUsd} ${currency} = ${(data.discount?.subtotal ?? data.amount).toFixed(2)} ${currency}`);
-  const states: Record<string, string> = ar ? { paid: "مدفوعة", pending: "مستحقة", cancelled: "ملغاة", overdue: "متأخرة" } : { paid: "Paid", pending: "Due", cancelled: "Cancelled", overdue: "Overdue" };
+  const pendingLabel = type === "ad" ? (ar ? "لم يدفع" : "Unpaid") : (ar ? "مستحقة" : "Due");
+  const states: Record<string, string> = ar
+    ? { paid: "مدفوعة", pending: pendingLabel, cancelled: "ملغاة", overdue: "متأخرة" }
+    : { paid: "Paid", pending: pendingLabel, cancelled: "Cancelled", overdue: "Overdue" };
   row(ar ? "حالة الفاتورة" : "Invoice status", states[data.status] ?? data.status);
   if (data.discount) {
     row(ar ? "الإجمالي قبل الخصم" : "Subtotal", `${data.discount.subtotal.toFixed(2)} ${currency}`);
