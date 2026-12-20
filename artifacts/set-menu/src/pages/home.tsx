@@ -119,21 +119,21 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-[#f8f8f8]" dir={direction}>
       {/* Mobile Top Bar — slim search-only */}
-      <div data-testid="visitor-mobile-top-bar" className="relative md:hidden sticky top-0 z-40 mx-3 pt-2">
-        <div data-testid="visitor-mobile-header-row" className="relative flex items-center rounded-2xl border border-gray-200/80 bg-white/95 shadow-sm backdrop-blur-sm">
-          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+      <div data-testid="visitor-mobile-top-bar" className="relative md:hidden sticky top-0 z-40 mx-3 pt-1.5">
+        <div data-testid="visitor-mobile-header-row" className="relative flex items-center rounded-full border border-gray-200/80 bg-white/95 shadow-sm backdrop-blur-sm">
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
             placeholder={language === "en" ? "Search restaurants..." : "ابحث عن مطعم..."}
-            className="h-9 w-full rounded-2xl bg-transparent ps-9 pe-8 text-xs font-medium text-foreground placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/25"
+            className="h-7 w-full rounded-full bg-transparent ps-7 pe-6 text-[11px] font-medium text-foreground placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/25"
             aria-label={language === "en" ? "Search restaurants" : "البحث عن مطعم"}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             data-testid="input-search"
           />
           {search && (
-            <button onClick={() => setSearch("")} aria-label={language === "en" ? "Clear search" : "مسح البحث"} className="absolute end-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600">
-              <X className="h-3.5 w-3.5" />
+            <button onClick={() => setSearch("")} aria-label={language === "en" ? "Clear search" : "مسح البحث"} className="absolute end-1.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+              <X className="h-3 w-3" />
             </button>
           )}
         </div>
