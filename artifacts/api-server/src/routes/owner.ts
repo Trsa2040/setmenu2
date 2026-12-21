@@ -1866,7 +1866,7 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
     return;
   }
 
-  // Rate-limit: max 15 active/pending ad creation requests per branch per 24 hours (exclude ended/deleted ads)
+  // Rate-limit: max 5 active/pending ad creation requests per branch per 24 hours (exclude ended/deleted ads)
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const [{ recentAdCount }] = await db
     .select({ recentAdCount: count() })
@@ -1874,10 +1874,11 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
     .where(and(
       eq(adsTable.restaurantId, branchId),
       sql`${adsTable.status} NOT IN ('deleted', 'ended')`,
+      gte(adsTable.endDate, today),
       sql`${adsTable.createdAt} >= ${oneDayAgo.toISOString()}::timestamptz`,
     ));
-  if (recentAdCount >= 15) {
-    res.status(429).json({ error: "تجاوزت الحد المسموح به لإنشاء الإعلانات (15 إعلاناً كل 24 ساعة)" });
+  if (recentAdCount >= 5) {
+    res.status(429).json({ error: "تجاوزت الحد المسموح به لإنشاء الإعلانات (5 إعلانات كل 24 ساعة)" });
     return;
   }
 
