@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { AdPlacementSelect } from "@/components/ad-placement-select";
 import { AdSlotAvailability, AdSlotBadge, type AdSlotSummary } from "@/components/ad-slot-availability";
+import { AdSlotPricingGuide } from "@/components/ad-slot-pricing-guide";
 import { adPlacementLabel } from "@/lib/ad-placement";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 import { useLocation } from "wouter";
@@ -1314,12 +1315,14 @@ function AddAdDialog({ branchId, cityId, kind, trigger, onSuccess }: { branchId:
   });
   const [imageUrl, setImageUrl] = useState("");
   const [placement, setPlacement] = useState<"page" | "map" | "priority">("page");
+  const [selectedSlot, setSelectedSlot] = useState<1 | 2 | 3>(1);
   const createAd = useCreateOwnerAd();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const resetForm = () => {
     setPlacement("page");
+    setSelectedSlot(1);
     setForm({ title: "", titleEn: "", description: "", descriptionEn: "", startDate: "", endDate: "" });
     setImageUrl("");
   };
@@ -1356,6 +1359,7 @@ function AddAdDialog({ branchId, cityId, kind, trigger, onSuccess }: { branchId:
         branchId,
         data: {
           placement,
+          ...(placement === "map" ? {} : { preferredSlot: selectedSlot }),
           ...(isPriority ? {} : {
             imageUrl,
             title: trimmedTitle,
@@ -1405,6 +1409,16 @@ function AddAdDialog({ branchId, cityId, kind, trigger, onSuccess }: { branchId:
         </DialogHeader>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
           <div className="sm:col-span-2"><AdPlacementSelect value={placement} onChange={setPlacement} /></div>
+          <div className="sm:col-span-2">
+            <AdSlotPricingGuide
+              placement={placement}
+              selectedSlot={selectedSlot}
+              onSelectSlot={setSelectedSlot}
+              startDate={form.startDate || undefined}
+              endDate={form.endDate || undefined}
+              en={language === "en"}
+            />
+          </div>
           <div className="sm:col-span-2">
             <AdSlotAvailability
               placement={placement}

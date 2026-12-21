@@ -7,6 +7,7 @@ import { Building2, ExternalLink, FileSignature, Pencil, Plus, Printer, Save, Tr
 import { useToast } from "@/hooks/use-toast";
 import { adminDate, adminDateTime } from "@/lib/admin-format";
 import { AgreementDateField } from "@/components/agreement-date-field";
+import { AdPricingSettingsCard } from "@/components/ad-pricing-settings";
 import { isMatch } from "date-fns";
 import {
   getGetAdminCompanySettingsQueryKey,
@@ -602,6 +603,7 @@ export function CompanySettingsAndAgreementsTab({
 
   return (
     <div className="space-y-8" dir="rtl">
+      <AdPricingSettingsCard en={language === "en"} />
       <section className="rounded-[1.5rem] border bg-card p-5 shadow-sm md:p-6">
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">

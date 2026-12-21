@@ -1,6 +1,9 @@
 import React from "react";
 import { AdPlacementSelect } from "@/components/ad-placement-select";
 import { AdSlotAvailability, AdSlotBadge, type AdSlotSummary } from "@/components/ad-slot-availability";
+import { AdSlotPricingGuide } from "@/components/ad-slot-pricing-guide";
+import { AdPricingSettingsCard } from "@/components/ad-pricing-settings";
+import { computeEstimatedAdPrice, useAdPricing } from "@/lib/ad-pricing";
 import { AdminArchivePanel } from "@/components/admin-archive-panel";
 import { AdminVisitorReportsPanel } from "@/components/admin-visitor-reports-panel";
 import { Logo } from "@/components/logo";
@@ -1748,12 +1751,15 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [ownerCreatedSince, setOwnerCreatedSince] = useState<string | null>(null);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showAdForm, setShowAdForm] = useState(false);
+  const [showAdPricingEditor, setShowAdPricingEditor] = useState(false);
   const [previewId, setPreviewId] = useState<number | null>(null);
   const [adminDetailId, setAdminDetailId] = useState<number | null>(null);
   const [approvalFocusId, setApprovalFocusId] = useState<number | null>(null);
+  const { data: adPricing } = useAdPricing();
 
   const [adForm, setAdForm] = useState({
     placement: "page" as "page" | "map" | "priority",
+    preferredSlot: 1 as 1 | 2 | 3,
     restaurantId: "",
     cityId: "",
     kind: "restaurant" as "restaurant" | "cafe",
@@ -2185,6 +2191,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           cityId: Number(adForm.cityId),
           kind: adForm.kind,
           placement: adForm.placement,
+          ...(adForm.placement === "map" ? {} : { preferredSlot: adForm.preferredSlot }),
           ...(isPriority ? {} : {
             imageUrl: adForm.imageUrl,
             title: trimmedTitle,
@@ -2201,7 +2208,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         onSuccess: () => {
           invalidateAll();
           setShowAdForm(false);
-          setAdForm({ placement: "page", restaurantId: "", cityId: "", kind: "restaurant", imageUrl: "", title: "", titleEn: "", description: "", descriptionEn: "", startDate: "", endDate: "", price: "" });
+          setAdForm({ placement: "page", preferredSlot: 1, restaurantId: "", cityId: "", kind: "restaurant", imageUrl: "", title: "", titleEn: "", description: "", descriptionEn: "", startDate: "", endDate: "", price: "" });
           toast({ title: "تم إنشاء الإعلان", description: "بانتظار الاعتماد وإصدار الفاتورة" });
         },
         onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إنشاء الإعلان، يرجى المحاولة مرة أخرى" }),
@@ -3796,6 +3803,21 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                       حفظ
                     </button>
                   </div>
+                  {me.role === "super_admin" && (
+                    <button
+                      type="button"
+                      data-testid="button-toggle-ad-pricing"
+                      onClick={() => setShowAdPricingEditor((v) => !v)}
+                      className={`flex items-center gap-1.5 h-9 px-3.5 rounded-xl text-xs font-bold border transition-colors ${
+                        showAdPricingEditor
+                          ? "bg-amber-500 text-white border-amber-500"
+                          : "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
+                      }`}
+                    >
+                      <Star className="h-3.5 w-3.5" />
+                      {pick(invoiceLanguage, "تعديل أسعار الخانات", "Edit Slot Pricing")}
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       if (!showAdForm && adsPlacementTab !== "all") {
@@ -3861,6 +3883,22 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               </div>
             </CardHeader>
 
+            {me.role === "super_admin" && showAdPricingEditor && (
+              <div className="p-6 border-b bg-amber-50/30">
+                <AdPricingSettingsCard en={invoiceLanguage === "en"} />
+              </div>
+            )}
+
+            {adsPlacementTab !== "all" && !showAdForm && (
+              <div className="px-6 pt-4 pb-2 border-b bg-muted/5">
+                <AdSlotPricingGuide
+                  placement={adsPlacementTab}
+                  readOnly
+                  en={invoiceLanguage === "en"}
+                />
+              </div>
+            )}
+
             {showAdForm && (
               <div className="p-6 border-b bg-muted/10">
                 <h3 className="font-black text-base mb-4">بيانات الإعلان الجديد</h3>
@@ -3900,6 +3938,19 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         <SelectItem value="cafe">كفيهات</SelectItem>
                       </SelectContent>
                     </Select>
+                  </div>
+                  <div className="md:col-span-2 lg:col-span-3">
+                    <AdSlotPricingGuide
+                      placement={adForm.placement}
+                      selectedSlot={adForm.preferredSlot}
+                      onSelectSlot={(slot) => {
+                        const est = computeEstimatedAdPrice(adPricing, adForm.placement, adForm.startDate, adForm.endDate, slot);
+                        setAdForm((f) => ({ ...f, preferredSlot: slot, price: est.total > 0 ? String(est.total) : f.price }));
+                      }}
+                      startDate={adForm.startDate || undefined}
+                      endDate={adForm.endDate || undefined}
+                      en={invoiceLanguage === "en"}
+                    />
                   </div>
                   <div className="md:col-span-2 lg:col-span-3">
                     <AdSlotAvailability
@@ -4131,6 +4182,15 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                             <span className="text-xs font-normal text-muted-foreground">{adPlacementLabel(ad.placement, invoiceLanguage === "en")}</span>
                             <AdSlotBadge summary={(ad as { slotSummary?: AdSlotSummary | null }).slotSummary} placement={ad.placement} en={invoiceLanguage === "en"} />
+                            {!(ad as { slotSummary?: AdSlotSummary | null }).slotSummary?.bookingStatus &&
+                              (ad as { preferredSlot?: number | null }).preferredSlot &&
+                              ad.placement !== "map" && (
+                                <span data-no-translate className="inline-flex items-center rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-bold">
+                                  {invoiceLanguage === "en"
+                                    ? `Requested #${(ad as { preferredSlot?: number | null }).preferredSlot}`
+                                    : `الخانة المطلوبة #${(ad as { preferredSlot?: number | null }).preferredSlot}`}
+                                </span>
+                              )}
                           </div>
                         </TableCell>
                         <TableCell className="text-muted-foreground whitespace-nowrap">

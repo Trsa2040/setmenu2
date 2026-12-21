@@ -2,6 +2,7 @@ import { and, asc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import {
   adDailyBookingsTable,
   adPlacementConfigsTable,
+  adPricingConfigTable,
   adSlotAuditLogsTable,
   adsTable,
   db,
@@ -36,6 +37,160 @@ export interface AdSlotSummary {
   confirmedDays: number;
   waitlistedDays: number;
   bookingStatus: "CONFIRMED" | "WAITLISTED" | "MIXED" | null;
+}
+
+export interface AdSlotTierPricing {
+  slot1: number;
+  slot2: number;
+  slot3: number;
+  noteAr: string;
+  noteEn: string;
+}
+
+export interface AdPricingConfig {
+  currency: "SAR";
+  priority: AdSlotTierPricing;
+  page: AdSlotTierPricing;
+  map: {
+    dailyPrice: number;
+    noteAr: string;
+    noteEn: string;
+  };
+  updatedAt: string;
+}
+
+export const DEFAULT_AD_PRICING: Omit<AdPricingConfig, "updatedAt"> = {
+  currency: "SAR",
+  priority: {
+    slot1: 150,
+    slot2: 120,
+    slot3: 90,
+    noteAr: "تتصدر منشأتك أعلى قائمة المدينة والقسم حسب رقم الخانة المختارة (الخانة #1 في الصدارة ثم #2 ثم #3) بحد أقصى 3 منشآت يومياً.",
+    noteEn: "Your venue ranks at the top of its city & section by chosen slot (#1 first, then #2, then #3), capped at 3 venues per day.",
+  },
+  page: {
+    slot1: 100,
+    slot2: 80,
+    slot3: 60,
+    noteAr: "بانر إعلاني بارز بصورة وعرض مخصص في صفحة المدينة والقسم، يُعرض حسب ترتيب الخانة المختارة (#1 ثم #2 ثم #3) بحد 3 إعلانات يومياً.",
+    noteEn: "Featured banner with custom visual & offer on the city/section page, ordered by slot (#1, #2, #3), up to 3 ads per day.",
+  },
+  map: {
+    dailyPrice: 75,
+    noteAr: "دبوس مميز بشعار المنشأة مع توهج وشارة «إعلان» وبطاقة عرض منبثقة فورية على الخريطة التفاعلية.",
+    noteEn: "Highlighted circular venue pin with glow, Ad badge, and instant promo popup card on the interactive map.",
+  },
+};
+
+export function parsePreferredSlot(raw: unknown): 1 | 2 | 3 | null {
+  if (raw === null || raw === undefined || raw === "") return null;
+  const n = Number(raw);
+  if (n === 1 || n === 2 || n === 3) return n;
+  return null;
+}
+
+function normalizePricingPayload(raw: unknown, updatedAt?: Date | string | null): AdPricingConfig {
+  const obj = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const prio = (obj.priority && typeof obj.priority === "object" ? obj.priority : {}) as Record<string, unknown>;
+  const page = (obj.page && typeof obj.page === "object" ? obj.page : {}) as Record<string, unknown>;
+  const map = (obj.map && typeof obj.map === "object" ? obj.map : {}) as Record<string, unknown>;
+  const posNum = (v: unknown, fallback: number) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 && n <= 1_000_000 ? Math.round(n * 100) / 100 : fallback;
+  };
+  const str = (v: unknown, fallback: string) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 400) : fallback);
+
+  return {
+    currency: "SAR",
+    priority: {
+      slot1: posNum(prio.slot1, DEFAULT_AD_PRICING.priority.slot1),
+      slot2: posNum(prio.slot2, DEFAULT_AD_PRICING.priority.slot2),
+      slot3: posNum(prio.slot3, DEFAULT_AD_PRICING.priority.slot3),
+      noteAr: str(prio.noteAr, DEFAULT_AD_PRICING.priority.noteAr),
+      noteEn: str(prio.noteEn, DEFAULT_AD_PRICING.priority.noteEn),
+    },
+    page: {
+      slot1: posNum(page.slot1, DEFAULT_AD_PRICING.page.slot1),
+      slot2: posNum(page.slot2, DEFAULT_AD_PRICING.page.slot2),
+      slot3: posNum(page.slot3, DEFAULT_AD_PRICING.page.slot3),
+      noteAr: str(page.noteAr, DEFAULT_AD_PRICING.page.noteAr),
+      noteEn: str(page.noteEn, DEFAULT_AD_PRICING.page.noteEn),
+    },
+    map: {
+      dailyPrice: posNum(map.dailyPrice, DEFAULT_AD_PRICING.map.dailyPrice),
+      noteAr: str(map.noteAr, DEFAULT_AD_PRICING.map.noteAr),
+      noteEn: str(map.noteEn, DEFAULT_AD_PRICING.map.noteEn),
+    },
+    updatedAt: updatedAt instanceof Date ? updatedAt.toISOString() : typeof updatedAt === "string" ? updatedAt : new Date().toISOString(),
+  };
+}
+
+export async function getAdPricingConfig(): Promise<AdPricingConfig> {
+  const [row] = await db
+    .select()
+    .from(adPricingConfigTable)
+    .where(eq(adPricingConfigTable.id, 1))
+    .limit(1);
+  if (!row) {
+    return normalizePricingPayload(DEFAULT_AD_PRICING, new Date());
+  }
+  return normalizePricingPayload(row.pricingJson, row.updatedAt);
+}
+
+export async function updateAdPricingConfig(
+  input: unknown,
+  actorId: string,
+): Promise<AdPricingConfig> {
+  const normalized = normalizePricingPayload(input, new Date());
+  const { updatedAt: _omit, ...storedJson } = normalized;
+  const now = new Date();
+  await db
+    .insert(adPricingConfigTable)
+    .values({
+      id: 1,
+      currency: "SAR",
+      pricingJson: storedJson,
+      updatedBy: actorId,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: adPricingConfigTable.id,
+      set: {
+        currency: "SAR",
+        pricingJson: storedJson,
+        updatedBy: actorId,
+        updatedAt: now,
+      },
+    });
+  return { ...storedJson, updatedAt: now.toISOString() };
+}
+
+export function getAdDailyPrice(
+  config: AdPricingConfig,
+  placement: string,
+  slotOrder?: number | null,
+): number {
+  if (placement === "map") return config.map.dailyPrice;
+  const tier = placement === "priority" || placement === "FIRST_APPEARANCE" ? config.priority : config.page;
+  if (slotOrder === 2) return tier.slot2;
+  if (slotOrder === 3) return tier.slot3;
+  return tier.slot1;
+}
+
+export function calculateAdEstimatedPrice(
+  config: AdPricingConfig,
+  placement: string,
+  startDate: string,
+  endDate: string,
+  slotOrder?: number | null,
+): { days: number; dailyPrice: number; total: number } {
+  const days = Math.max(1, enumerateDates(startDate, endDate).length);
+  const dailyPrice = getAdDailyPrice(config, placement, slotOrder);
+  return {
+    days,
+    dailyPrice,
+    total: Math.round(dailyPrice * days),
+  };
 }
 
 export const DEFAULT_MAX_SLOTS = 3;
@@ -111,6 +266,29 @@ export async function ensureAdSlotsSchema(): Promise<void> {
   `);
 
   await db.execute(sql`CREATE INDEX IF NOT EXISTS idx_ad_slot_audit_logs_config_date ON ad_slot_audit_logs (config_id, booking_date)`);
+
+  await db.execute(sql`ALTER TABLE set_menu_ads ADD COLUMN IF NOT EXISTS preferred_slot integer`);
+
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS ad_pricing_config (
+      id integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+      currency text NOT NULL DEFAULT 'SAR',
+      pricing_json jsonb NOT NULL,
+      updated_by text,
+      updated_at timestamptz NOT NULL DEFAULT now()
+    )
+  `);
+
+  await db
+    .insert(adPricingConfigTable)
+    .values({
+      id: 1,
+      currency: "SAR",
+      pricingJson: DEFAULT_AD_PRICING,
+      updatedBy: "system:default",
+      updatedAt: new Date(),
+    })
+    .onConflictDoNothing();
 
   await backfillActiveAdBookings();
 }
@@ -200,6 +378,7 @@ export async function bookAdSlotsForRange(
     startDate: string;
     endDate: string;
     actorId: string;
+    preferredSlot?: 1 | 2 | 3 | null;
   },
 ): Promise<
   | { error: string; booked?: undefined }
@@ -285,10 +464,17 @@ export async function bookAdSlotsForRange(
     );
 
     let assignedSlot: number | null = null;
-    for (let slot = 1; slot <= config.maxSlots; slot++) {
-      if (!usedSlots.has(slot)) {
-        assignedSlot = slot;
-        break;
+    const requestedSlot = parsePreferredSlot(input.preferredSlot);
+    if (requestedSlot !== null && requestedSlot <= config.maxSlots) {
+      if (!usedSlots.has(requestedSlot)) {
+        assignedSlot = requestedSlot;
+      }
+    } else {
+      for (let slot = 1; slot <= config.maxSlots; slot++) {
+        if (!usedSlots.has(slot)) {
+          assignedSlot = slot;
+          break;
+        }
       }
     }
 

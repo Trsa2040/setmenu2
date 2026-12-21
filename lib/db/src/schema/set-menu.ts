@@ -171,6 +171,7 @@ export const restaurantAnalyticsTable = pgTable("set_menu_restaurant_analytics",
 
 export const adsTable = pgTable("set_menu_ads", {
   placement: text("placement").notNull().default("page"),
+  preferredSlot: integer("preferred_slot"),
   approvedStartDate: date("approved_start_date"),
   approvedEndDate: date("approved_end_date"),
   currency: text("currency").notNull().default("SAR"),
@@ -242,6 +243,14 @@ export const adSlotAuditLogsTable = pgTable("ad_slot_audit_logs", {
 }, (t) => [
   index("idx_ad_slot_audit_logs_config_date").on(t.configId, t.bookingDate),
 ]);
+
+export const adPricingConfigTable = pgTable("ad_pricing_config", {
+  id: integer("id").primaryKey().default(1),
+  currency: text("currency").notNull().default("SAR"),
+  pricingJson: jsonb("pricing_json").notNull(),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const adInvoicesTable = pgTable("set_menu_ad_invoices", {
   placement: text("placement").notNull().default("page"),

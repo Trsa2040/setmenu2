@@ -53,7 +53,7 @@ beforeAll(async () => {
     CREATE TABLE set_menu_owner_accounts (id integer PRIMARY KEY, is_active boolean);
     CREATE TABLE set_menu_ads (
       id serial PRIMARY KEY, restaurant_id integer NOT NULL, city_id integer NOT NULL, kind text NOT NULL,
-      placement text NOT NULL DEFAULT 'page', approved_start_date date, approved_end_date date,
+      placement text NOT NULL DEFAULT 'page', preferred_slot integer, approved_start_date date, approved_end_date date,
       image_url text NOT NULL, title text NOT NULL, title_en text, description text NOT NULL DEFAULT '', description_en text,
       start_date date NOT NULL, end_date date NOT NULL, price integer NOT NULL DEFAULT 0, currency text NOT NULL DEFAULT 'SAR',
       status text NOT NULL DEFAULT 'active', is_active boolean NOT NULL DEFAULT true,
@@ -93,6 +93,13 @@ beforeAll(async () => {
       reason text,
       diff_json jsonb NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE ad_pricing_config (
+      id integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+      currency text NOT NULL DEFAULT 'SAR',
+      pricing_json jsonb NOT NULL,
+      updated_by text,
+      updated_at timestamptz NOT NULL DEFAULT now()
     );
   `);
   const app = express();
@@ -260,6 +267,51 @@ describe("advertising placement approval and invoices", () => {
     const pageAvail = await pageAvailRes.json() as { placementType: string; canBookFullRange: boolean };
     expect(pageAvail.placementType).toBe("PAGE");
     expect(pageAvail.canBookFullRange).toBe(true);
+  });
+
+  it("honors explicit preferred_slot selection and enforces Super Admin ad pricing updates", async () => {
+    // Only Super Admin may update ad slot pricing
+    const forbidden = await fetch(`${base}/admin/ad-pricing`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-test-role": "ads_specialist" },
+      body: JSON.stringify({ priority: { slot1: 200, slot2: 150, slot3: 100 } }),
+    });
+    expect(forbidden.status).toBe(403);
+
+    const updated = await fetch(`${base}/admin/ad-pricing`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
+      body: JSON.stringify({
+        priority: { slot1: 250, slot2: 180, slot3: 110 },
+        page: { slot1: 140, slot2: 95, slot3: 65 },
+        map: { dailyPrice: 85 },
+      }),
+    });
+    expect(updated.status).toBe(200);
+    expect(await (await fetch(`${base}/ad-pricing`)).json()).toMatchObject({
+      priority: { slot1: 250, slot2: 180, slot3: 110 },
+      page: { slot1: 140, slot2: 95, slot3: 65 },
+      map: { dailyPrice: 85 },
+    });
+
+    // Venue 1 explicitly selects Slot #3 -> gets Slot #3 directly even when Slot #1 is open
+    const ad1 = await ad("page", 1, today, today);
+    await client.query("UPDATE set_menu_ads SET preferred_slot = 3 WHERE id = $1", [ad1]);
+    expect((await issue(ad1, 1, { approveAd: true })).status).toBe(201);
+
+    // Venue 2 also requests Slot #3 on the same day -> waitlisted without bumping Venue 1
+    const ad2 = await ad("page", 2, today, today);
+    await client.query("UPDATE set_menu_ads SET preferred_slot = 3 WHERE id = $1", [ad2]);
+    expect((await issue(ad2, 2, { approveAd: true })).status).toBe(201);
+
+    const rows = await client.query<{ ad_id: number; slot_order: number | null; status: string }>(
+      "SELECT ad_id, slot_order, status FROM ad_daily_bookings WHERE booking_date=$1 ORDER BY id",
+      [today],
+    );
+    expect(rows.rows).toEqual([
+      { ad_id: ad1, slot_order: 3, status: "CONFIRMED" },
+      { ad_id: ad2, slot_order: null, status: "WAITLISTED" },
+    ]);
   });
   it("does not approve a map ad without usable venue coordinates", async () => {
     await client.query("UPDATE set_menu_restaurants SET latitude=NULL WHERE id=1");

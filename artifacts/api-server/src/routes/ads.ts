@@ -5,7 +5,7 @@ import { adInvoicesTable, adsTable, branchMessagesTable, citiesTable, db, monthl
 import { expireOverdueAds, firstOfNextMonth } from "../lib/billingCron";
 import { ownerAdStatusSql, withOwnerAdStatus } from "../lib/ad-schedule";
 import { businessDate } from "../lib/billing-calendar";
-import { bookAdSlotsForRange, cancelAdBookingsAndRebalance, getAdSlotSummaries, getFiveDayAvailability } from "../lib/ad-slots";
+import { bookAdSlotsForRange, cancelAdBookingsAndRebalance, getAdPricingConfig, getAdSlotSummaries, getFiveDayAvailability, parsePreferredSlot, updateAdPricingConfig } from "../lib/ad-slots";
 import { publicationStartedSql } from "../lib/venue-publication";
 import { subscriptionPlan } from "../lib/usage-billing";
 import { validatePriceCurrency } from "../lib/priceCurrency";
@@ -35,6 +35,34 @@ import {
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
+
+router.get("/ad-pricing", async (req, res): Promise<void> => {
+  const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("ad_pricing_get", ip), 120, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const config = await getAdPricingConfig();
+  res.setHeader("Cache-Control", "no-store");
+  res.json(config);
+});
+
+router.patch("/admin/ad-pricing", requireAdmin(["super_admin"]), async (req, res): Promise<void> => {
+  const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
+  if (!allowRequest(ipKey("admin_ad_pricing_patch", ip), 30, 60_000)) { res.status(429).json({ error: "طلبات كثيرة جداً" }); return; }
+  const body = req.body as Record<string, unknown> | null;
+  if (!body || typeof body !== "object") {
+    res.status(400).json({ error: "بيانات التسعير غير صالحة" });
+    return;
+  }
+  const actorId = `admin:${req.session.adminAccountId ?? "unknown"}`;
+  const updated = await updateAdPricingConfig(body, actorId);
+  await logAudit(req, "update_ad_pricing", {
+    targetType: "settings",
+    targetId: 1,
+    targetName: "أسعار الإعلانات والخانات",
+    details: JSON.stringify(updated),
+  });
+  res.setHeader("Cache-Control", "no-store");
+  res.json(updated);
+});
 
 router.get("/ad-slots/availability", async (req, res): Promise<void> => {
   const ip = (req.ip ?? req.socket.remoteAddress ?? "unknown").replace(/^::ffff:/, "");
@@ -237,6 +265,7 @@ router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {
       .select({
         id: adsTable.id,
         placement: adsTable.placement,
+        preferredSlot: adsTable.preferredSlot,
         restaurantId: adsTable.restaurantId,
         cityId: adsTable.cityId,
         kind: adsTable.kind,
@@ -362,6 +391,7 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
     if (!city) { res.status(400).json({ error: "المدينة المختارة غير موجودة" }); return; }
   }
 
+  const requestedSlot = placement === "map" ? null : parsePreferredSlot((req.body as Record<string, unknown>)?.preferredSlot);
   const [ad] = await db
     .insert(adsTable)
     .values({
@@ -369,6 +399,7 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
       cityId: body.data.cityId,
       kind: body.data.kind,
       placement,
+      preferredSlot: requestedSlot,
       imageUrl: resolvedImageUrl,
       title: trimTitle,
       titleEn: isPriority ? "Top listing ad" : (body.data.titleEn?.trim() || null),
@@ -481,6 +512,7 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
         startDate: effectiveStart,
         endDate: effectiveEnd,
         actorId,
+        preferredSlot: parsePreferredSlot(current.preferredSlot),
       });
       if (bookingResult.error) return { error: bookingResult.error };
     } else if (body.data.status !== undefined || body.data.isActive === false) {
@@ -931,6 +963,7 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
         startDate,
         endDate: currentAd.endDate,
         actorId: invoiceActorId,
+        preferredSlot: parsePreferredSlot(currentAd.preferredSlot),
       });
       if (bookingResult.error) return { error: bookingResult.error, status: 409 as const };
       if (bookingResult.booked) {

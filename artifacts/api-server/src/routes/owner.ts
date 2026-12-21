@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { bookAdSlotsForRange, cancelAdBookingsAndRebalance, getAdSlotSummaries } from "../lib/ad-slots";
+import { bookAdSlotsForRange, calculateAdEstimatedPrice, cancelAdBookingsAndRebalance, getAdPricingConfig, getAdSlotSummaries, parsePreferredSlot } from "../lib/ad-slots";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { adsTable, adInvoicesTable, adminAuditLogTable, agreementsTable, billingSessionsTable, monthlyBillingInvoicesTable, branchMessagesTable, citiesTable, companySettingsTable, db, menuItemsTable, pool, mealPackagesTable, ownerAccountsTable, ownerToAdminMessagesTable, restaurantAnalyticsTable, restaurantAnalyticsDailyTable, restaurantImagesTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
@@ -1882,6 +1882,10 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
     return;
   }
 
+  const requestedSlot = placement === "map" ? null : parsePreferredSlot((req.body as Record<string, unknown>)?.preferredSlot);
+  const pricingConfig = await getAdPricingConfig();
+  const estimated = calculateAdEstimatedPrice(pricingConfig, placement, startDay, endDay, requestedSlot);
+
   const ad = await db.transaction(async (tx) => {
     const [created] = await tx
       .insert(adsTable)
@@ -1890,6 +1894,7 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
         cityId: branch.cityId,
         kind: branch.kind,
         placement,
+        preferredSlot: requestedSlot,
         imageUrl: resolvedImageUrl,
         title: trimTitle,
         titleEn,
@@ -1897,7 +1902,7 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
         descriptionEn,
         startDate: startDay,
         endDate: endDay,
-        price: 0,
+        price: estimated.total,
         currency: "SAR",
         status: "paused",
         isActive: false,
@@ -2054,6 +2059,7 @@ router.patch("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<voi
         startDate: current.startDate,
         endDate: current.endDate,
         actorId: ownerActorId,
+        preferredSlot: parsePreferredSlot(current.preferredSlot),
       });
       if (bookingResult.error) return { error: bookingResult.error };
     } else if (updates.isActive === false || updates.status === "paused" || updates.status === "pending") {
@@ -2197,6 +2203,7 @@ router.get("/owner/ads", ownerSessionOnly, async (req, res): Promise<void> => {
         restaurantName: restaurantsTable.name,
         restaurantNameEn: restaurantsTable.nameEn,
         placement: adsTable.placement,
+        preferredSlot: adsTable.preferredSlot,
         title: adsTable.title,
         titleEn: adsTable.titleEn,
         description: adsTable.description,
