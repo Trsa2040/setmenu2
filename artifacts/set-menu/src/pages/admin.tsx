@@ -3,6 +3,7 @@ import { AdPlacementSelect } from "@/components/ad-placement-select";
 import { AdSlotAvailability, AdSlotBadge, type AdSlotSummary } from "@/components/ad-slot-availability";
 import { AdSlotPricingGuide } from "@/components/ad-slot-pricing-guide";
 import { AdPricingSettingsCard } from "@/components/ad-pricing-settings";
+import { IsoDateInput } from "@/components/iso-date-input";
 import { computeEstimatedAdPrice, useAdPricing } from "@/lib/ad-pricing";
 import { AdminArchivePanel } from "@/components/admin-archive-panel";
 import { AdminVisitorReportsPanel } from "@/components/admin-visitor-reports-panel";
@@ -1931,10 +1932,49 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [previewAdDiscount, setPreviewAdDiscount] = useState<DiscountDraft>(null);
   const [previewComplimentary, setPreviewComplimentary] = useState(false);
   const [previewStartDate, setPreviewStartDate] = useState("");
+  const getPreviewAdSlot = (ad: NonNullable<typeof allAds>[number]): 1 | 2 | 3 | null => {
+    if (ad.placement === "map") return null;
+    const preferred = (ad as { preferredSlot?: number | null }).preferredSlot;
+    if (preferred === 1 || preferred === 2 || preferred === 3) return preferred;
+    const summary = (ad as { slotSummary?: AdSlotSummary | null }).slotSummary;
+    const activeSlot = summary?.todaySlot ?? summary?.nextSlot;
+    if (activeSlot === 1 || activeSlot === 2 || activeSlot === 3) return activeSlot;
+    return 1;
+  };
+  const resolveAdCalculatedPricing = (
+    ad: NonNullable<typeof allAds>[number],
+    startOverride?: string,
+  ) => {
+    const placement: "priority" | "page" | "map" =
+      ad.placement === "priority" ? "priority" : ad.placement === "map" ? "map" : "page";
+    const slot = getPreviewAdSlot(ad);
+    const effectiveStart = (startOverride && /^\d{4}-\d{2}-\d{2}$/.test(startOverride))
+      ? startOverride
+      : ad.startDate.slice(0, 10);
+    const effectiveEnd = ad.endDate.slice(0, 10);
+    const est = computeEstimatedAdPrice(adPricing, placement, effectiveStart, effectiveEnd, slot);
+    return { placement, slot, effectiveStart, effectiveEnd, ...est };
+  };
+  const openPreviewAd = (ad: NonNullable<typeof allAds>[number]) => {
+    setPreviewAdDiscount(null);
+    setPreviewComplimentary(false);
+    const startStr = ad.startDate.slice(0, 10);
+    setPreviewStartDate(startStr);
+    setPreviewAd(ad);
+    const calc = resolveAdCalculatedPricing(ad, startStr);
+    if (adPricing && calc.days > 0) {
+      setPreviewAdAmount(String(calc.total));
+    } else if ((ad.currency ?? "SAR") === "SAR" && Number(ad.price) > 0) {
+      setPreviewAdAmount(String(ad.price));
+    } else {
+      setPreviewAdAmount(defaultAdPrice || "0");
+    }
+  };
   useEffect(() => {
     setPreviewComplimentary(false);
     setPreviewStartDate(previewAd?.startDate.slice(0, 10) ?? "");
   }, [previewAd?.id]);
+  const previewCalculated = previewAd ? resolveAdCalculatedPricing(previewAd, previewStartDate) : null;
   const previewDiscount = calculateDiscountDraft(Number(previewAdAmount), me.role === "super_admin" ? previewAdDiscount : null);
   const [showMsgForm, setShowMsgForm] = useState(false);
   const [msgForm, setMsgForm] = useState({ restaurantId: "", subject: "", body: "" });
@@ -4157,7 +4197,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           {ad.imageUrl ? (
                             <button
                               type="button"
-                              onClick={() => { setPreviewAdDiscount(null); setPreviewAd(ad); setPreviewAdAmount(defaultAdPrice || ((ad.currency ?? "SAR") === "SAR" ? String(ad.price) : "")); }}
+                              onClick={() => openPreviewAd(ad)}
                               className="w-20 rounded-lg overflow-hidden block relative group"
                               style={{ aspectRatio: "406/136" }}
                             >
@@ -4169,7 +4209,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           ) : (
                             <button
                               type="button"
-                              onClick={() => { setPreviewAdDiscount(null); setPreviewAd(ad); setPreviewAdAmount(defaultAdPrice || ((ad.currency ?? "SAR") === "SAR" ? String(ad.price) : "")); }}
+                              onClick={() => openPreviewAd(ad)}
                               className="w-12 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/15 transition-colors"
                               title="معاينة الإعلان"
                             >
@@ -4233,7 +4273,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                         <TableCell>
                           <div className="flex items-center gap-1.5">
                             <button
-                              onClick={() => { setPreviewAdDiscount(null); setPreviewAd(ad); setPreviewAdAmount(defaultAdPrice || ((ad.currency ?? "SAR") === "SAR" ? String(ad.price) : "")); }}
+                              onClick={() => openPreviewAd(ad)}
                               className="h-8 w-8 flex items-center justify-center rounded-xl bg-muted text-foreground hover:bg-muted/70 transition-colors border"
                               title="معاينة الإعلان"
                             >
@@ -5386,11 +5426,13 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                 <div className="rounded-xl bg-muted/40 p-3">
                   <div className="text-xs text-muted-foreground">الفترة</div>
                   <div className="font-bold">
-                    <bdi dir="ltr" data-no-translate>{adminDate(previewAd.startDate, undefined, invoiceLanguage)} – {adminDate(previewAd.endDate, undefined, invoiceLanguage)}</bdi>
+                    <bdi dir="ltr" data-no-translate>
+                      {adminDate(previewCalculated?.effectiveStart ?? previewAd.startDate, undefined, invoiceLanguage)} – {adminDate(previewAd.endDate, undefined, invoiceLanguage)}
+                    </bdi>
                   </div>
                 </div>
                 <div className="rounded-xl bg-muted/40 p-3">
-                  <div className="text-xs text-muted-foreground mb-1">{pick(invoiceLanguage, `التكلفة (${platformCurrency})`, `Cost (${platformCurrency})`)}</div>
+                  <div className="text-xs text-muted-foreground mb-1">{pick(invoiceLanguage, "التكلفة (SAR)", "Cost (SAR)")}</div>
                   {previewComplimentary ? (
                     <div className="space-y-0.5">
                       <div className="font-black text-primary text-base" dir="ltr" data-no-translate>{usd(0, "SAR")}</div>
@@ -5431,15 +5473,54 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                     </div>
                   )}
                 </div>
+                {previewCalculated && (
+                  <div className="col-span-2 rounded-xl border border-primary/20 bg-primary/[0.04] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="space-y-0.5">
+                      <div className="font-black text-foreground flex items-center gap-1.5 flex-wrap">
+                        <span>{adPlacementLabel(previewCalculated.placement, invoiceLanguage === "en")}</span>
+                        {previewCalculated.slot !== null && (
+                          <span data-no-translate className="rounded-full bg-primary/15 text-primary px-2 py-0.5 text-[10px] font-black">
+                            {invoiceLanguage === "en" ? `Slot #${previewCalculated.slot}` : `الخانة #${previewCalculated.slot}`}
+                          </span>
+                        )}
+                      </div>
+                      <p dir="ltr" data-no-translate className="text-[11px] text-muted-foreground tabular-nums">
+                        {previewCalculated.days > 0
+                          ? `${previewCalculated.days} × ${previewCalculated.dailyPrice} SAR = ${previewCalculated.total} SAR`
+                          : `${previewCalculated.dailyPrice} SAR / day`}
+                      </p>
+                    </div>
+                    {!previewComplimentary && previewCalculated.days > 0 && Number(previewAdAmount) !== previewCalculated.total && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewAdAmount(String(previewCalculated.total))}
+                        className="text-[11px] font-black text-primary underline hover:opacity-80"
+                      >
+                        {pick(invoiceLanguage, `تطبيق السعر المحسوب (${previewCalculated.total} SAR)`, `Use calculated (${previewCalculated.total} SAR)`)}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
               {me.role === "super_admin" && previewAd.status !== "active" && (
                 <div className="space-y-3">
-                  <label className="block text-sm font-bold">{pick(invoiceLanguage, "تاريخ بداية النشر", "Publication start date")}
-                    <input data-testid="input-ad-approval-start" type="date" lang="en-GB" dir="ltr"
-                      value={previewStartDate} onChange={event => setPreviewStartDate(event.target.value)}
-                      max={previewAd.endDate.slice(0, 10)} disabled={createInvoice.isPending}
-                      className="mt-1 h-10 w-full rounded-xl border bg-background px-3 font-normal" />
-                  </label>
+                  <div className="space-y-1">
+                    <label className="block text-sm font-bold">{pick(invoiceLanguage, "تاريخ بداية النشر", "Publication start date")}</label>
+                    <IsoDateInput
+                      testId="input-ad-approval-start"
+                      value={previewStartDate}
+                      max={previewAd.endDate.slice(0, 10)}
+                      onChange={(nextStart) => {
+                        setPreviewStartDate(nextStart);
+                        if (previewAd && adPricing && /^\d{4}-\d{2}-\d{2}$/.test(nextStart)) {
+                          const nextCalc = resolveAdCalculatedPricing(previewAd, nextStart);
+                          if (nextCalc.days > 0) {
+                            setPreviewAdAmount(String(nextCalc.total));
+                          }
+                        }
+                      }}
+                    />
+                  </div>
                   <label className="flex items-center gap-2 text-sm">
                     <input data-testid="checkbox-ad-complimentary" type="checkbox" checked={previewComplimentary} disabled={createInvoice.isPending}
                       onChange={event => setPreviewComplimentary(event.target.checked)} />
