@@ -1377,7 +1377,11 @@ function AddAdDialog({ branchId, cityId, kind, trigger, onSuccess }: { branchId:
           resetForm();
           onSuccess?.();
         },
-        onError: () => toast({ variant: "destructive", title: "خطأ", description: "تعذّر إرسال الإعلان" }),
+        onError: (err) => toast({
+          variant: "destructive",
+          title: language === "en" ? "Could not submit ad" : "خطأ",
+          description: apiErrorMessage(err, language === "en" ? "Could not submit the ad" : "تعذّر إرسال الإعلان"),
+        }),
       }
     );
   };

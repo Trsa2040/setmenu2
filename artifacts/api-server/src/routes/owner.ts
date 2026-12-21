@@ -1850,27 +1850,34 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
     return;
   }
 
-  // Enforce max total active ads per branch (cap at 10)
+  const today = businessDate();
+
+  // Enforce max total active/pending ads per branch (cap at 10; exclude ended/deleted history)
   const [{ totalAdCount }] = await db
     .select({ totalAdCount: count() })
     .from(adsTable)
-    .where(eq(adsTable.restaurantId, branchId));
+    .where(and(
+      eq(adsTable.restaurantId, branchId),
+      sql`${adsTable.status} NOT IN ('deleted', 'ended')`,
+      gte(adsTable.endDate, today),
+    ));
   if (totalAdCount >= 10) {
-    res.status(400).json({ error: "لا يمكن إضافة أكثر من 10 إعلانات لكل فرع" });
+    res.status(400).json({ error: "لا يمكن إضافة أكثر من 10 إعلانات نشطة أو معلّقة لكل فرع" });
     return;
   }
 
-  // Rate-limit: max 5 ad creation requests per branch per 24 hours
+  // Rate-limit: max 15 active/pending ad creation requests per branch per 24 hours (exclude ended/deleted ads)
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const [{ recentAdCount }] = await db
     .select({ recentAdCount: count() })
     .from(adsTable)
     .where(and(
       eq(adsTable.restaurantId, branchId),
+      sql`${adsTable.status} NOT IN ('deleted', 'ended')`,
       sql`${adsTable.createdAt} >= ${oneDayAgo.toISOString()}::timestamptz`,
     ));
-  if (recentAdCount >= 5) {
-    res.status(429).json({ error: "تجاوزت الحد المسموح به لإنشاء الإعلانات (5 إعلانات كل 24 ساعة)" });
+  if (recentAdCount >= 15) {
+    res.status(429).json({ error: "تجاوزت الحد المسموح به لإنشاء الإعلانات (15 إعلاناً كل 24 ساعة)" });
     return;
   }
 
@@ -1892,6 +1899,7 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
         price: 0,
         currency: "SAR",
         status: "paused",
+        isActive: false,
       })
       .returning();
 
