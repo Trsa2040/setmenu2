@@ -53,7 +53,7 @@ beforeAll(async () => {
     CREATE TABLE set_menu_owner_accounts (id integer PRIMARY KEY, is_active boolean);
     CREATE TABLE set_menu_ads (
       id serial PRIMARY KEY, restaurant_id integer NOT NULL, city_id integer NOT NULL, kind text NOT NULL,
-      placement text NOT NULL DEFAULT 'page', preferred_slot integer, approved_start_date date, approved_end_date date,
+      placement text NOT NULL DEFAULT 'page', preferred_slot integer, media_slides jsonb, approved_start_date date, approved_end_date date,
       image_url text NOT NULL, title text NOT NULL, title_en text, description text NOT NULL DEFAULT '', description_en text,
       start_date date NOT NULL, end_date date NOT NULL, price integer NOT NULL DEFAULT 0, currency text NOT NULL DEFAULT 'SAR',
       status text NOT NULL DEFAULT 'active', is_active boolean NOT NULL DEFAULT true,
@@ -312,6 +312,19 @@ describe("advertising placement approval and invoices", () => {
       { ad_id: ad1, slot_order: 3, status: "CONFIRMED" },
       { ad_id: ad2, slot_order: null, status: "WAITLISTED" },
     ]);
+  });
+
+  it("exposes multi-slide mediaSlides for approved map ads in visitor promotions", async () => {
+    const mapAdId = await ad("map", 1, today, end);
+    const slides = [
+      { imageUrl: "/api/storage/objects/uploads/slide1.webp", title: "عرض الغداء", description: "خصم 20% على الوجبات" },
+      { imageUrl: "/api/storage/objects/uploads/slide2.webp", title: "عرض العشاء", description: "مشروب مجاني مع كل طلب" },
+    ];
+    await client.query("UPDATE set_menu_ads SET media_slides = $1::jsonb WHERE id = $2", [JSON.stringify(slides), mapAdId]);
+    expect((await issue(mapAdId, 1, { approveAd: true })).status).toBe(201);
+
+    const promos = await (await fetch(`${base}/visitor/promotions`)).json() as Array<{ restaurantId: number; placement: string; mediaSlides: unknown }>;
+    expect(promos).toMatchObject([{ restaurantId: 1, placement: "map", mediaSlides: slides }]);
   });
   it("does not approve a map ad without usable venue coordinates", async () => {
     await client.query("UPDATE set_menu_restaurants SET latitude=NULL WHERE id=1");

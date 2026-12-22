@@ -5,7 +5,7 @@ import { adInvoicesTable, adsTable, branchMessagesTable, citiesTable, db, monthl
 import { expireOverdueAds, firstOfNextMonth } from "../lib/billingCron";
 import { ownerAdStatusSql, withOwnerAdStatus } from "../lib/ad-schedule";
 import { businessDate } from "../lib/billing-calendar";
-import { bookAdSlotsForRange, cancelAdBookingsAndRebalance, getAdPricingConfig, getAdSlotSummaries, getFiveDayAvailability, parsePreferredSlot, updateAdPricingConfig } from "../lib/ad-slots";
+import { bookAdSlotsForRange, cancelAdBookingsAndRebalance, getAdPricingConfig, getAdSlotSummaries, getFiveDayAvailability, parseMapAdMediaSlides, parsePreferredSlot, updateAdPricingConfig } from "../lib/ad-slots";
 import { publicationStartedSql } from "../lib/venue-publication";
 import { subscriptionPlan } from "../lib/usage-billing";
 import { validatePriceCurrency } from "../lib/priceCurrency";
@@ -125,6 +125,7 @@ router.get("/visitor/promotions", async (req, res): Promise<void> => {
     description: adsTable.description,
     descriptionEn: adsTable.descriptionEn,
     imageUrl: adsTable.imageUrl,
+    mediaSlides: adsTable.mediaSlides,
     slotOrder: sql<number | null>`(SELECT MIN(b.slot_order) FROM ad_daily_bookings b WHERE b.ad_id = ${adsTable.id} AND b.booking_date = ${today}::date AND b.status = 'CONFIRMED')`,
   }).from(adsTable)
     .innerJoin(restaurantsTable, eq(restaurantsTable.id, adsTable.restaurantId))
@@ -270,6 +271,7 @@ router.get("/admin/ads", requireAdmin(), async (req, res): Promise<void> => {
         cityId: adsTable.cityId,
         kind: adsTable.kind,
         imageUrl: adsTable.imageUrl,
+        mediaSlides: adsTable.mediaSlides,
         title: adsTable.title,
         titleEn: adsTable.titleEn,
         description: adsTable.description,
@@ -392,6 +394,10 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
   }
 
   const requestedSlot = placement === "map" ? null : parsePreferredSlot((req.body as Record<string, unknown>)?.preferredSlot);
+  const parsedSlides = placement === "map"
+    ? parseMapAdMediaSlides((req.body as Record<string, unknown>)?.mediaSlides, isAllowedImageUrl)
+    : { slides: null };
+  if (parsedSlides.error) { res.status(400).json({ error: parsedSlides.error }); return; }
   const [ad] = await db
     .insert(adsTable)
     .values({
@@ -400,6 +406,7 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
       kind: body.data.kind,
       placement,
       preferredSlot: requestedSlot,
+      mediaSlides: parsedSlides.slides,
       imageUrl: resolvedImageUrl,
       title: trimTitle,
       titleEn: isPriority ? "Top listing ad" : (body.data.titleEn?.trim() || null),

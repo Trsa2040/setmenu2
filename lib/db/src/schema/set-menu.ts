@@ -169,9 +169,18 @@ export const restaurantAnalyticsTable = pgTable("set_menu_restaurant_analytics",
   shareClicks: integer("share_clicks").notNull().default(0),
 });
 
+export type AdMediaSlide = {
+  imageUrl: string;
+  title?: string | null;
+  titleEn?: string | null;
+  description?: string | null;
+  descriptionEn?: string | null;
+};
+
 export const adsTable = pgTable("set_menu_ads", {
   placement: text("placement").notNull().default("page"),
   preferredSlot: integer("preferred_slot"),
+  mediaSlides: jsonb("media_slides").$type<AdMediaSlide[]>(),
   approvedStartDate: date("approved_start_date"),
   approvedEndDate: date("approved_end_date"),
   currency: text("currency").notNull().default("SAR"),

@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "./map.css";
-import { getListRestaurantsQueryKey, listRestaurants, useListCities, type RestaurantCard } from "@workspace/api-client-react";
-import { Coffee, Crosshair, LocateFixed, MapPin, Minus, Plus, RefreshCw, Sparkles, Star, UtensilsCrossed, WifiOff, X } from "lucide-react";
+import { getListRestaurantsQueryKey, listRestaurants, useGetRestaurant, useListCities, type RestaurantCard } from "@workspace/api-client-react";
+import { ChevronLeft, ChevronRight, Coffee, Crosshair, LocateFixed, MapPin, Minus, Plus, RefreshCw, UtensilsCrossed, WifiOff, X } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import { trackEvent } from "@/lib/analytics";
 import { useCurrency } from "@/lib/currency-context";
@@ -92,6 +92,13 @@ export default function MapPage() {
   const [nearest, setNearest] = useState(false);
   const [geo, setGeo] = useState<GeoState>({ status: "idle" });
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [slideIdx, setSlideIdx] = useState(0);
+  const selectedDetailQ = useGetRestaurant(selectedId ?? 0, {
+    query: { enabled: selectedId !== null, staleTime: 60_000 },
+  });
+  useEffect(() => {
+    setSlideIdx(0);
+  }, [selectedId]);
 
   const all = useMemo(() => venuesQ.data ?? [], [venuesQ.data]);
   const mapped = useMemo(() => mappableVenues(all), [all]);
@@ -316,48 +323,182 @@ export default function MapPage() {
           )}
 
           {selected && (() => {
-            const pkg = activePackage(selected);
-            const price = pkg ? sarPrice(Number(pkg.price), pkg.currencyCode) : null;
             const name = visitorText(selected.name, selected.nameEn, language);
-            const specialty = visitorText(selected.cuisineType, selected.cuisineTypeEn, language);
-            const city = en ? selected.cityNameEn || selected.cityNameAr : selected.cityNameAr;
             const mapAd = mapPromoByVenue.get(selected.id);
-            const isPromoted = promoted.has(selected.id);
-            const adHeadline = mapAd ? visitorText(mapAd.title ?? "", mapAd.titleEn ?? "", language) : "";
-            const bannerUrl = (isPromoted && mapAd?.imageUrl) || selected.coverImageUrl || pkg?.imageUrl || null;
+            const isPromoted = promoted.has(selected.id) && !!mapAd;
+
+            if (isPromoted && mapAd) {
+              const rawSlides = Array.isArray(mapAd.mediaSlides) && mapAd.mediaSlides.length > 0
+                ? mapAd.mediaSlides
+                : [{
+                    imageUrl: mapAd.imageUrl || selected.coverImageUrl || "",
+                    title: mapAd.title,
+                    titleEn: mapAd.titleEn,
+                    description: mapAd.description,
+                    descriptionEn: mapAd.descriptionEn,
+                  }];
+              const adSlides = rawSlides.filter((s) => !!s.imageUrl || !!s.title || !!s.description);
+              const totalSlides = adSlides.length;
+              const safeIdx = totalSlides > 0 ? ((slideIdx % totalSlides) + totalSlides) % totalSlides : 0;
+              const currentSlide = adSlides[safeIdx];
+              const slideTitle = currentSlide ? visitorText(currentSlide.title ?? "", currentSlide.titleEn ?? "", language) : "";
+              const slideDesc = currentSlide ? visitorText(currentSlide.description ?? "", currentSlide.descriptionEn ?? "", language) : "";
+              const slideImg = currentSlide?.imageUrl || mapAd.imageUrl || selected.coverImageUrl || null;
+
+              return (
+                <article
+                  key={selected.id}
+                  className="sm-sheet-enter fixed inset-x-3 bottom-[calc(64px+env(safe-area-inset-bottom)+10px)] z-[600] max-h-[calc(100dvh-9rem)] overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_20px_48px_-16px_hsl(22_30%_12%/.38)] md:absolute md:inset-x-auto md:bottom-14 md:start-3 md:w-[350px]"
+                  data-testid={`card-selected-${selected.id}`}
+                  aria-live="polite"
+                >
+                  {/* Ad image with description INSIDE the image */}
+                  <div className="relative h-64 w-full overflow-hidden bg-gradient-to-br from-primary/15 via-amber-50 to-muted">
+                    {slideImg ? (
+                      <img src={slideImg} alt={slideTitle || name} className="h-full w-full object-cover transition-opacity duration-200" />
+                    ) : (
+                      <div className="grid h-full w-full place-items-center text-primary/40">
+                        {selected.kind === "cafe" ? <Coffee className="h-12 w-12" /> : <UtensilsCrossed className="h-12 w-12" />}
+                      </div>
+                    )}
+
+                    {/* Bottom dark gradient for crisp description inside the image */}
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/85 via-black/45 to-transparent" />
+
+                    {/* Slide counter when multi-slide */}
+                    {totalSlides > 1 && (
+                      <span
+                        dir="ltr"
+                        data-no-translate
+                        data-testid="ad-slide-counter"
+                        className="absolute start-3 top-3 rounded-full bg-black/60 px-2.5 py-0.5 text-[11px] font-black text-white backdrop-blur-sm tabular-nums"
+                      >
+                        {safeIdx + 1} / {totalSlides}
+                      </span>
+                    )}
+
+                    {/* Close button */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(null)}
+                      aria-label={tr("إغلاق", "Close")}
+                      data-testid="button-close-card"
+                      className="absolute end-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-background"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+
+                    {/* Prev / Next arrows for multi-slide Map Ad */}
+                    {totalSlides > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setSlideIdx((i) => (i - 1 + totalSlides) % totalSlides)}
+                          aria-label={tr("السابق", "Previous")}
+                          data-testid="button-slide-prev"
+                          className="absolute start-2.5 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm transition-colors hover:bg-black/75"
+                        >
+                          {en ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSlideIdx((i) => (i + 1) % totalSlides)}
+                          aria-label={tr("التالي", "Next")}
+                          data-testid="button-slide-next"
+                          className="absolute end-2.5 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm transition-colors hover:bg-black/75"
+                        >
+                          {en ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+                        </button>
+                      </>
+                    )}
+
+                    {/* Ad description & title overlaid INSIDE the image */}
+                    {(slideTitle || slideDesc || totalSlides > 1) && (
+                      <div className="absolute inset-x-0 bottom-0 p-3.5 text-white space-y-1">
+                        {slideTitle && (
+                          <p className="text-sm font-black leading-snug drop-shadow-sm line-clamp-1" data-testid="text-ad-title">
+                            {slideTitle}
+                          </p>
+                        )}
+                        {slideDesc && (
+                          <p className="text-xs font-medium text-white/95 leading-relaxed drop-shadow-sm line-clamp-3" data-testid="text-ad-description">
+                            {slideDesc}
+                          </p>
+                        )}
+                        {totalSlides > 1 && (
+                          <div className="flex items-center justify-center gap-1.5 pt-1.5">
+                            {adSlides.map((_, idx) => (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => setSlideIdx(idx)}
+                                aria-label={`${idx + 1}`}
+                                className={`h-1.5 rounded-full transition-all ${idx === safeIdx ? "w-5 bg-white" : "w-1.5 bg-white/50 hover:bg-white/80"}`}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Clean venue name footer (no "عرض مميز", no "عرض المنشأة", no package) */}
+                  <div className="flex items-center gap-3 px-4 py-3 bg-card">
+                    {selected.logoUrl ? (
+                      <img src={selected.logoUrl} alt="" className="h-9 w-9 shrink-0 rounded-full border border-border bg-background object-cover shadow-sm" />
+                    ) : (
+                      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                        {selected.kind === "cafe" ? <Coffee className="h-4 w-4" /> : <UtensilsCrossed className="h-4 w-4" />}
+                      </div>
+                    )}
+                    <h2 className="min-w-0 flex-1 truncate text-base font-black text-foreground" data-testid="text-venue-name">
+                      {name}
+                    </h2>
+                  </div>
+                </article>
+              );
+            }
+
+            // Standard venue popup: ONLY all multiple venue photos + venue name (NO package)
+            const galleryUrls = (selectedDetailQ.data?.venueGallery ?? [])
+              .map((img) => img.url)
+              .filter((u): u is string => Boolean(u));
+            const venuePhotos = [...new Set([
+              ...galleryUrls,
+              ...(selected.coverImageUrl ? [selected.coverImageUrl] : []),
+            ])];
+            const totalPhotos = venuePhotos.length;
+            const safePhotoIdx = totalPhotos > 0 ? ((slideIdx % totalPhotos) + totalPhotos) % totalPhotos : 0;
+            const currentPhoto = venuePhotos[safePhotoIdx] ?? null;
+
             return (
               <article
                 key={selected.id}
-                className="sm-sheet-enter fixed inset-x-3 bottom-[calc(64px+env(safe-area-inset-bottom)+10px)] z-[600] max-h-[calc(100dvh-9rem)] overflow-y-auto rounded-2xl border border-border/80 bg-card shadow-[0_20px_48px_-16px_hsl(22_30%_12%/.38)] md:absolute md:inset-x-auto md:bottom-14 md:start-3 md:w-[340px]"
+                className="sm-sheet-enter fixed inset-x-3 bottom-[calc(64px+env(safe-area-inset-bottom)+10px)] z-[600] max-h-[calc(100dvh-9rem)] overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_20px_48px_-16px_hsl(22_30%_12%/.38)] md:absolute md:inset-x-auto md:bottom-14 md:start-3 md:w-[350px]"
                 data-testid={`card-selected-${selected.id}`}
                 aria-live="polite"
               >
-                {/* Banner header */}
-                <div className="relative h-36 w-full overflow-hidden rounded-t-2xl bg-gradient-to-br from-primary/15 via-amber-50 to-muted">
-                  {bannerUrl ? (
-                    <img src={bannerUrl} alt={name} className="h-full w-full object-cover" />
+                {/* All venue photos carousel */}
+                <div className="relative h-56 w-full overflow-hidden bg-gradient-to-br from-primary/15 via-amber-50 to-muted">
+                  {currentPhoto ? (
+                    <img src={currentPhoto} alt={name} className="h-full w-full object-cover transition-opacity duration-200" />
                   ) : (
                     <div className="grid h-full w-full place-items-center text-primary/40">
                       {selected.kind === "cafe" ? <Coffee className="h-10 w-10" /> : <UtensilsCrossed className="h-10 w-10" />}
                     </div>
                   )}
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/45 to-transparent" />
 
-                  {/* Subtle status / offer badge */}
-                  <div className="absolute start-3 top-3 flex items-center gap-1.5">
-                    {isPromoted ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-extrabold text-primary-foreground shadow-sm">
-                        <Sparkles className="h-3 w-3" />
-                        {tr("عرض مميز", "Featured ad")}
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-background/90 px-2.5 py-1 text-[11px] font-bold text-foreground shadow-sm backdrop-blur-sm">
-                        {selected.kind === "cafe" ? tr("مقهى", "Cafe") : tr("مطعم", "Restaurant")}
-                      </span>
-                    )}
-                  </div>
+                  {totalPhotos > 1 && (
+                    <span
+                      dir="ltr"
+                      data-no-translate
+                      data-testid="venue-photo-counter"
+                      className="absolute start-3 top-3 rounded-full bg-black/60 px-2.5 py-0.5 text-[11px] font-black text-white backdrop-blur-sm tabular-nums"
+                    >
+                      {safePhotoIdx + 1} / {totalPhotos}
+                    </span>
+                  )}
 
-                  {/* Sleek close button */}
                   <button
                     type="button"
                     onClick={() => setSelectedId(null)}
@@ -367,61 +508,58 @@ export default function MapPage() {
                   >
                     <X className="h-4 w-4" />
                   </button>
+
+                  {totalPhotos > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setSlideIdx((i) => (i - 1 + totalPhotos) % totalPhotos)}
+                        aria-label={tr("الصورة السابقة", "Previous photo")}
+                        data-testid="button-photo-prev"
+                        className="absolute start-2.5 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm transition-colors hover:bg-black/75"
+                      >
+                        {en ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSlideIdx((i) => (i + 1) % totalPhotos)}
+                        aria-label={tr("الصورة التالية", "Next photo")}
+                        data-testid="button-photo-next"
+                        className="absolute end-2.5 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm transition-colors hover:bg-black/75"
+                      >
+                        {en ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+                      </button>
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/55 to-transparent" />
+                      <div className="absolute inset-x-0 bottom-2.5 flex items-center justify-center gap-1.5">
+                        {venuePhotos.map((_, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setSlideIdx(idx)}
+                            aria-label={`${idx + 1}`}
+                            className={`h-1.5 rounded-full transition-all ${idx === safePhotoIdx ? "w-5 bg-white" : "w-1.5 bg-white/55 hover:bg-white/85"}`}
+                          />
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </div>
 
-                {/* Card body */}
-                <div className="space-y-3 p-4">
-                  <div className="flex items-start gap-3">
-                    {selected.logoUrl ? (
-                      <img src={selected.logoUrl} alt="" className="h-11 w-11 shrink-0 rounded-full border-2 border-background bg-background object-cover shadow-sm" />
-                    ) : (
-                      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
-                        {selected.kind === "cafe" ? <Coffee className="h-5 w-5" /> : <UtensilsCrossed className="h-5 w-5" />}
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <h2 className="truncate text-base font-black leading-snug text-foreground" data-testid="text-venue-name">{name}</h2>
-                      <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
-                        {[specialty, city].filter(Boolean).join(" · ")}
-                        {selected.distanceKm != null && (
-                          <span className="tabular-nums"> · {normalizeDigits(selected.distanceKm.toFixed(1))} {tr("كم", "km")}</span>
-                        )}
-                      </p>
-                    </div>
-                    {selected.ratingCount > 0 && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-extrabold text-amber-800 tabular-nums">
-                        <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
-                        {normalizeDigits(Number(selected.rating).toFixed(1))}
-                      </span>
-                    )}
-                  </div>
-
-                  {isPromoted && adHeadline && (
-                    <div className="rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-bold leading-relaxed text-foreground">
-                      {adHeadline}
-                    </div>
-                  )}
-
-                  {pkg ? (
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/40 px-3 py-2.5">
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-medium text-muted-foreground">{tr("باقة متاحة", "Available package")}</p>
-                        <p className="truncate text-sm font-bold text-foreground">{packageText(pkg, language).title}</p>
-                      </div>
-                      <p className="shrink-0 text-sm font-black tabular-nums text-primary" dir="ltr" data-testid="text-package-price">
-                        {price ?? tr("غير متاح", "N/A")}
-                      </p>
-                    </div>
+                {/* Clean venue name only (no package) */}
+                <div className="flex items-center gap-3 px-4 py-3.5 bg-card">
+                  {selected.logoUrl ? (
+                    <img src={selected.logoUrl} alt="" className="h-10 w-10 shrink-0 rounded-full border border-border bg-background object-cover shadow-sm" />
                   ) : (
-                    <p className="text-xs text-muted-foreground">{tr("لا توجد باقة نشطة حاليًا", "No active package right now")}</p>
+                    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                      {selected.kind === "cafe" ? <Coffee className="h-5 w-5" /> : <UtensilsCrossed className="h-5 w-5" />}
+                    </div>
                   )}
-
                   <Link
                     href={`/restaurant/${selected.id}`}
                     data-testid="link-venue-details"
-                    className="flex h-11 w-full items-center justify-center rounded-xl bg-primary text-sm font-black text-primary-foreground shadow-sm transition-opacity hover:opacity-95"
+                    className="min-w-0 flex-1 truncate text-base font-black text-foreground hover:text-primary transition-colors"
                   >
-                    {tr("عرض المنشأة", "View venue")}
+                    <span data-testid="text-venue-name">{name}</span>
                   </Link>
                 </div>
               </article>

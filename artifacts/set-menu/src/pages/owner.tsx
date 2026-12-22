@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { AdPlacementSelect } from "@/components/ad-placement-select";
 import { AdSlotAvailability, AdSlotBadge, type AdSlotSummary } from "@/components/ad-slot-availability";
 import { AdSlotPricingGuide } from "@/components/ad-slot-pricing-guide";
+import { MapAdSlidesEditor, type MapAdSlideDraft } from "@/components/map-ad-slides-editor";
 import { adPlacementLabel } from "@/lib/ad-placement";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 import { useLocation } from "wouter";
@@ -1316,6 +1317,7 @@ function AddAdDialog({ branchId, cityId, kind, trigger, onSuccess }: { branchId:
   const [imageUrl, setImageUrl] = useState("");
   const [placement, setPlacement] = useState<"page" | "map" | "priority">("page");
   const [selectedSlot, setSelectedSlot] = useState<1 | 2 | 3>(1);
+  const [mapExtraSlides, setMapExtraSlides] = useState<MapAdSlideDraft[]>([]);
   const createAd = useCreateOwnerAd();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -1323,6 +1325,7 @@ function AddAdDialog({ branchId, cityId, kind, trigger, onSuccess }: { branchId:
   const resetForm = () => {
     setPlacement("page");
     setSelectedSlot(1);
+    setMapExtraSlides([]);
     setForm({ title: "", titleEn: "", description: "", descriptionEn: "", startDate: "", endDate: "" });
     setImageUrl("");
   };
@@ -1341,6 +1344,28 @@ function AddAdDialog({ branchId, cityId, kind, trigger, onSuccess }: { branchId:
       toast({ variant: "destructive", title: "خطأ", description: "يرجى رفع صورة الإعلان" });
       return;
     }
+    if (placement === "map" && mapExtraSlides.some((s) => !s.imageUrl.trim())) {
+      toast({ variant: "destructive", title: "خطأ", description: "يرجى رفع صورة لكل شريحة مضافة في إعلان الخريطة أو حذف الشريحة الفارغة" });
+      return;
+    }
+    const builtMediaSlides = placement === "map" && mapExtraSlides.length > 0
+      ? [
+          {
+            imageUrl,
+            title: trimmedTitle || null,
+            titleEn: form.titleEn.trim() || null,
+            description: form.description.trim() || null,
+            descriptionEn: form.descriptionEn.trim() || null,
+          },
+          ...mapExtraSlides.map((s) => ({
+            imageUrl: s.imageUrl.trim(),
+            title: s.title.trim() || null,
+            titleEn: s.titleEn.trim() || null,
+            description: s.description.trim() || null,
+            descriptionEn: s.descriptionEn.trim() || null,
+          })),
+        ]
+      : undefined;
     if (!Number.isFinite(startTs) || !Number.isFinite(endTs)) {
       toast({ variant: "destructive", title: "تاريخ غير صالح", description: "يرجى إدخال تواريخ صحيحة" });
       return;
@@ -1360,6 +1385,7 @@ function AddAdDialog({ branchId, cityId, kind, trigger, onSuccess }: { branchId:
         data: {
           placement,
           ...(placement === "map" ? {} : { preferredSlot: selectedSlot }),
+          ...(builtMediaSlides ? { mediaSlides: builtMediaSlides } : {}),
           ...(isPriority ? {} : {
             imageUrl,
             title: trimmedTitle,
@@ -1478,6 +1504,15 @@ function AddAdDialog({ branchId, cityId, kind, trigger, onSuccess }: { branchId:
                 <Label htmlFor="ad-description-en" className="font-bold text-sm">{t("وصف الإعلان بالإنجليزية")}</Label>
                 <Textarea id="ad-description-en" data-testid="input-ad-description-en" dir="ltr" lang="en" value={form.descriptionEn} maxLength={300} onChange={(e) => setForm((f) => ({ ...f, descriptionEn: e.target.value }))} placeholder="Ad description (English)" className="rounded-xl min-h-24 border-2" />
               </div>
+              {placement === "map" && (
+                <div className="sm:col-span-2">
+                  <MapAdSlidesEditor
+                    slides={mapExtraSlides}
+                    onChange={setMapExtraSlides}
+                    en={language === "en"}
+                  />
+                </div>
+              )}
             </>
           )}
           <div className="grid grid-cols-1 items-start gap-4 sm:col-span-2 sm:grid-cols-2">

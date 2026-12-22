@@ -82,6 +82,43 @@ export const DEFAULT_AD_PRICING: Omit<AdPricingConfig, "updatedAt"> = {
   },
 };
 
+export interface ParsedAdMediaSlide {
+  imageUrl: string;
+  title?: string | null;
+  titleEn?: string | null;
+  description?: string | null;
+  descriptionEn?: string | null;
+}
+
+export function parseMapAdMediaSlides(
+  raw: unknown,
+  isAllowedUrl: (url: string) => boolean,
+): { slides: ParsedAdMediaSlide[] | null; error?: string } {
+  if (raw === undefined || raw === null) return { slides: null };
+  if (!Array.isArray(raw)) return { slides: null, error: "شرائح إعلان الخريطة يجب أن تكون قائمة صالحة" };
+  if (raw.length === 0) return { slides: null };
+  if (raw.length > 10) return { slides: null, error: "الحد الأقصى هو 10 صور/شرائح في إعلان الخريطة الواحد" };
+
+  const slides: ParsedAdMediaSlide[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i];
+    if (!item || typeof item !== "object") {
+      return { slides: null, error: `بيانات الشريحة #${i + 1} غير صالحة` };
+    }
+    const obj = item as Record<string, unknown>;
+    const imageUrl = typeof obj.imageUrl === "string" ? obj.imageUrl.trim() : "";
+    if (!imageUrl || imageUrl.length > 1000 || !isAllowedUrl(imageUrl)) {
+      return { slides: null, error: `صورة الشريحة #${i + 1} مطلوبة وبرابط صالح` };
+    }
+    const title = typeof obj.title === "string" ? obj.title.trim().slice(0, 100) || null : null;
+    const titleEn = typeof obj.titleEn === "string" ? obj.titleEn.trim().slice(0, 100) || null : null;
+    const description = typeof obj.description === "string" ? obj.description.trim().slice(0, 300) || null : null;
+    const descriptionEn = typeof obj.descriptionEn === "string" ? obj.descriptionEn.trim().slice(0, 300) || null : null;
+    slides.push({ imageUrl, title, titleEn, description, descriptionEn });
+  }
+  return { slides };
+}
+
 export function parsePreferredSlot(raw: unknown): 1 | 2 | 3 | null {
   if (raw === null || raw === undefined || raw === "") return null;
   const n = Number(raw);
@@ -268,6 +305,7 @@ export async function ensureAdSlotsSchema(): Promise<void> {
   await db.execute(sql`CREATE INDEX IF NOT EXISTS idx_ad_slot_audit_logs_config_date ON ad_slot_audit_logs (config_id, booking_date)`);
 
   await db.execute(sql`ALTER TABLE set_menu_ads ADD COLUMN IF NOT EXISTS preferred_slot integer`);
+  await db.execute(sql`ALTER TABLE set_menu_ads ADD COLUMN IF NOT EXISTS media_slides jsonb`);
 
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS ad_pricing_config (

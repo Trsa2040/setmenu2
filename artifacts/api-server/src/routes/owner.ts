@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { bookAdSlotsForRange, calculateAdEstimatedPrice, cancelAdBookingsAndRebalance, getAdPricingConfig, getAdSlotSummaries, parsePreferredSlot } from "../lib/ad-slots";
+import { bookAdSlotsForRange, calculateAdEstimatedPrice, cancelAdBookingsAndRebalance, getAdPricingConfig, getAdSlotSummaries, parseMapAdMediaSlides, parsePreferredSlot } from "../lib/ad-slots";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { adsTable, adInvoicesTable, adminAuditLogTable, agreementsTable, billingSessionsTable, monthlyBillingInvoicesTable, branchMessagesTable, citiesTable, companySettingsTable, db, menuItemsTable, pool, mealPackagesTable, ownerAccountsTable, ownerToAdminMessagesTable, restaurantAnalyticsTable, restaurantAnalyticsDailyTable, restaurantImagesTable, restaurantsTable, subscriptionInvoicesTable } from "@workspace/db";
@@ -1883,6 +1883,13 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
   }
 
   const requestedSlot = placement === "map" ? null : parsePreferredSlot((req.body as Record<string, unknown>)?.preferredSlot);
+  const parsedSlides = placement === "map"
+    ? parseMapAdMediaSlides((req.body as Record<string, unknown>)?.mediaSlides, isAllowedImageUrl)
+    : { slides: null };
+  if (parsedSlides.error) {
+    res.status(400).json({ error: parsedSlides.error });
+    return;
+  }
   const pricingConfig = await getAdPricingConfig();
   const estimated = calculateAdEstimatedPrice(pricingConfig, placement, startDay, endDay, requestedSlot);
 
@@ -1895,6 +1902,7 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
         kind: branch.kind,
         placement,
         preferredSlot: requestedSlot,
+        mediaSlides: parsedSlides.slides,
         imageUrl: resolvedImageUrl,
         title: trimTitle,
         titleEn,
@@ -2209,6 +2217,7 @@ router.get("/owner/ads", ownerSessionOnly, async (req, res): Promise<void> => {
         description: adsTable.description,
         descriptionEn: adsTable.descriptionEn,
         imageUrl: adsTable.imageUrl,
+        mediaSlides: adsTable.mediaSlides,
         cityId: adsTable.cityId,
         cityNameAr: citiesTable.nameAr,
         kind: adsTable.kind,

@@ -3,6 +3,7 @@ import { AdPlacementSelect } from "@/components/ad-placement-select";
 import { AdSlotAvailability, AdSlotBadge, type AdSlotSummary } from "@/components/ad-slot-availability";
 import { AdSlotPricingGuide } from "@/components/ad-slot-pricing-guide";
 import { AdPricingSettingsCard } from "@/components/ad-pricing-settings";
+import { MapAdSlidesEditor, type MapAdSlideDraft } from "@/components/map-ad-slides-editor";
 import { IsoDateInput } from "@/components/iso-date-input";
 import { computeEstimatedAdPrice, useAdPricing } from "@/lib/ad-pricing";
 import { AdminArchivePanel } from "@/components/admin-archive-panel";
@@ -1753,6 +1754,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showAdForm, setShowAdForm] = useState(false);
   const [showAdPricingEditor, setShowAdPricingEditor] = useState(false);
+  const [adminMapExtraSlides, setAdminMapExtraSlides] = useState<MapAdSlideDraft[]>([]);
   const [previewId, setPreviewId] = useState<number | null>(null);
   const [adminDetailId, setAdminDetailId] = useState<number | null>(null);
   const [approvalFocusId, setApprovalFocusId] = useState<number | null>(null);
@@ -2224,6 +2226,28 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       toast({ variant: "destructive", title: "تاريخ البداية في الماضي", description: "تاريخ بداية الإعلان لا يمكن أن يكون في الماضي" });
       return;
     }
+    if (adForm.placement === "map" && adminMapExtraSlides.some((s) => !s.imageUrl.trim())) {
+      toast({ variant: "destructive", title: "خطأ", description: "يرجى رفع صورة لكل شريحة مضافة في إعلان الخريطة أو حذف الشريحة الفارغة" });
+      return;
+    }
+    const adminMediaSlides = adForm.placement === "map" && adminMapExtraSlides.length > 0
+      ? [
+          {
+            imageUrl: adForm.imageUrl,
+            title: trimmedTitle || null,
+            titleEn: adForm.titleEn.trim() || null,
+            description: adForm.description.trim() || null,
+            descriptionEn: adForm.descriptionEn.trim() || null,
+          },
+          ...adminMapExtraSlides.map((s) => ({
+            imageUrl: s.imageUrl.trim(),
+            title: s.title.trim() || null,
+            titleEn: s.titleEn.trim() || null,
+            description: s.description.trim() || null,
+            descriptionEn: s.descriptionEn.trim() || null,
+          })),
+        ]
+      : undefined;
     createAd.mutate(
       {
         data: {
@@ -2232,6 +2256,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           kind: adForm.kind,
           placement: adForm.placement,
           ...(adForm.placement === "map" ? {} : { preferredSlot: adForm.preferredSlot }),
+          ...(adminMediaSlides ? { mediaSlides: adminMediaSlides } : {}),
           ...(isPriority ? {} : {
             imageUrl: adForm.imageUrl,
             title: trimmedTitle,
@@ -2248,6 +2273,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         onSuccess: () => {
           invalidateAll();
           setShowAdForm(false);
+          setAdminMapExtraSlides([]);
           setAdForm({ placement: "page", preferredSlot: 1, restaurantId: "", cityId: "", kind: "restaurant", imageUrl: "", title: "", titleEn: "", description: "", descriptionEn: "", startDate: "", endDate: "", price: "" });
           toast({ title: "تم إنشاء الإعلان", description: "بانتظار الاعتماد وإصدار الفاتورة" });
         },
@@ -4057,6 +4083,15 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
                           maxLength={300}
                         />
                       </div>
+                      {adForm.placement === "map" && (
+                        <div className="md:col-span-2 lg:col-span-3">
+                          <MapAdSlidesEditor
+                            slides={adminMapExtraSlides}
+                            onChange={setAdminMapExtraSlides}
+                            en={invoiceLanguage === "en"}
+                          />
+                        </div>
+                      )}
                     </>
                   )}
                   <div className="space-y-1">
