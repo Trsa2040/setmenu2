@@ -63,6 +63,7 @@ import {
 import { sendOwnerRegistrationDecisionEmail } from "../lib/ownerRegistrationDecisionEmail";
 import { adminCsv, sendAdminCsv } from "../lib/admin-csv";
 import { calculateInvoiceDiscount, effectiveInvoiceAmount, invoiceAmount, paidInvoiceCurrencyTotals, pendingInvoiceUpdate } from "../lib/invoice-discounts";
+import { computeAdminRevenueMetrics } from "../lib/revenue-metrics";
 import { UpdateAdminInvoiceDiscountBody, UpdateAdminInvoiceDiscountParams } from "@workspace/api-zod";
 
 const AGREEMENT_STATUSES = ["draft", "pending_signature", "active", "expired", "cancelled"] as const;
@@ -354,18 +355,14 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
     .orderBy(sql`DATE(${ownerAccountsTable.createdAt})`),
   ]);
 
-  // Total revenue: sum of all paid subscription + ad invoices
-  // Analytics totals: DB-level SUM to avoid 2000-row in-memory cap
-  const [[revenueRow], [adRevenueRow], [pendingSubRevRow], [analyticsRow], [menuItemsCountRow]] = await Promise.all([
+  const activePlan = await subscriptionPlan();
+  const planCurrency = activePlan.currency || "SAR";
+
+  // Analytics totals & pending subscription revenue: DB-level SUM to avoid 2000-row in-memory cap
+  const [[pendingSubRevRow], [analyticsRow], [menuItemsCountRow]] = await Promise.all([
     db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)` })
       .from(subscriptionInvoicesTable)
-      .where(and(eq(subscriptionInvoicesTable.status, "paid"), eq(subscriptionInvoicesTable.currency, "USD"))),
-    db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(adInvoicesTable)}), 0)` })
-      .from(adInvoicesTable)
-      .where(and(eq(adInvoicesTable.status, "paid"), eq(adInvoicesTable.currency, "USD"))),
-    db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)` })
-      .from(subscriptionInvoicesTable)
-      .where(and(eq(subscriptionInvoicesTable.status, "pending"), eq(subscriptionInvoicesTable.currency, "USD"))),
+      .where(and(eq(subscriptionInvoicesTable.status, "pending"), eq(subscriptionInvoicesTable.currency, planCurrency))),
     db.select({
       visitClicks:    sql<string>`COALESCE(SUM(${restaurantAnalyticsTable.visitClicks}), 0)`,
       callClicks:     sql<string>`COALESCE(SUM(${restaurantAnalyticsTable.callClicks}), 0)`,
@@ -447,15 +444,16 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
       .from(subscriptionInvoicesTable)
       .where(and(
         eq(subscriptionInvoicesTable.status, "paid"),
-        eq(subscriptionInvoicesTable.currency, "USD"),
-        sql`${subscriptionInvoicesTable.paidAt}::date >= ${startOfMonthStr}::date`,
+        eq(subscriptionInvoicesTable.currency, planCurrency),
+        sql`(${subscriptionInvoicesTable.paidAt} AT TIME ZONE 'Asia/Riyadh')::date >= ${startOfMonthStr}::date`,
       )),
     // Revenue from ad invoices paid this month
     db.select({ total: sql<string>`COALESCE(SUM(${effectiveInvoiceAmount(adInvoicesTable)}), 0)` })
       .from(adInvoicesTable)
       .where(and(
         eq(adInvoicesTable.status, "paid"),
-        sql`${adInvoicesTable.paidAt}::date >= ${startOfMonthStr}::date`,
+        eq(adInvoicesTable.currency, planCurrency),
+        sql`(${adInvoicesTable.paidAt} AT TIME ZONE 'Asia/Riyadh')::date >= ${startOfMonthStr}::date`,
       )),
     // Analytics events tracked today (sum of all event types recorded today)
     db.select({ total: sql<string>`COALESCE(SUM(visit_clicks + call_clicks + location_clicks + share_clicks), 0)` })
@@ -479,6 +477,11 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
       inArray(visitorReportsTable.status, ["pending", "in_review"]),
     ),
   ]);
+
+  const revenueMetrics = await computeAdminRevenueMetrics(todayDateStr);
+  const subTotalInPlanCurrency = revenueMetrics.subscriptionRevenueByCurrency.find((r) => r.currency === planCurrency)?.amount ?? 0;
+  const adTotalInPlanCurrency = revenueMetrics.adRevenueByCurrency.find((r) => r.currency === planCurrency)?.amount ?? 0;
+  const uninvoicedSubInPlanCurrency = revenueMetrics.uninvoicedSubscriptionRevenueByCurrency.find((r) => r.currency === planCurrency)?.amount ?? 0;
 
   const overview = {
     pendingOwnerApprovals: Number((await db.select({ cnt: count() })
@@ -507,43 +510,28 @@ router.get("/admin/overview", async (req, res): Promise<void> => {
     totalLocationClicks: Number(analyticsRow?.locationClicks ?? 0),
     totalShareClicks: Number(analyticsRow?.shareClicks ?? 0),
     totalActiveAds: activeAdsRow?.cnt ?? 0,
-    subscriptionRevenueByCurrency: await db.select({
-      currency: subscriptionInvoicesTable.currency,
-      amount: sql<number>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)`.mapWith(Number),
-    }).from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.status, "paid")).groupBy(subscriptionInvoicesTable.currency),
-    dailySubscriptionRevenueByCurrency: await db.select({
-      currency: subscriptionInvoicesTable.currency,
-      amount: sql<number>`COALESCE(SUM(${effectiveInvoiceAmount(subscriptionInvoicesTable)}), 0)`.mapWith(Number),
-    }).from(subscriptionInvoicesTable).where(and(
-      eq(subscriptionInvoicesTable.status, "paid"),
-      sql`(${subscriptionInvoicesTable.paidAt} AT TIME ZONE 'Asia/Riyadh')::date = ${todayDateStr}::date`,
-    )).groupBy(subscriptionInvoicesTable.currency),
-    dailyAdRevenueByCurrency: await db.select({
-      currency: adInvoicesTable.currency,
-      amount: sql<number>`COALESCE(SUM(${effectiveInvoiceAmount(adInvoicesTable)}), 0)`.mapWith(Number),
-    }).from(adInvoicesTable).where(and(
-      eq(adInvoicesTable.status, "paid"),
-      sql`(${adInvoicesTable.paidAt} AT TIME ZONE 'Asia/Riyadh')::date = ${todayDateStr}::date`,
-    )).groupBy(adInvoicesTable.currency),
-    totalRevenue: Number(revenueRow?.total ?? 0) + Number(adRevenueRow?.total ?? 0),
-    revenueByCurrency: await paidInvoiceCurrencyTotals(),
+    subscriptionRevenueByCurrency: revenueMetrics.subscriptionRevenueByCurrency,
+    dailySubscriptionRevenueByCurrency: revenueMetrics.dailySubscriptionRevenueByCurrency,
+    dailyAdRevenueByCurrency: revenueMetrics.dailyAdRevenueByCurrency,
+    totalRevenue: Math.round((subTotalInPlanCurrency + adTotalInPlanCurrency) * 100) / 100,
+    revenueByCurrency: revenueMetrics.revenueByCurrency,
     revenueBreakdown: {
-      subscriptions: Number(revenueRow?.total ?? 0),
-      ads: Number(adRevenueRow?.total ?? 0),
+      subscriptions: subTotalInPlanCurrency,
+      ads: adTotalInPlanCurrency,
     },
     newRestaurantsThisMonth: Number(newRestaurantsThisMonthRow?.cnt ?? 0),
     newOwnersThisMonth: Number(newOwnersThisMonthRow?.cnt ?? 0),
-    totalRevenueThisMonth: Number(revSubThisMonthRow?.total ?? 0) + Number(revAdThisMonthRow?.total ?? 0),
+    totalRevenueThisMonth: Math.round((Number(revSubThisMonthRow?.total ?? 0) + uninvoicedSubInPlanCurrency + Number(revAdThisMonthRow?.total ?? 0)) * 100) / 100,
     revenueThisMonthBreakdown: {
-      subscriptions: Number(revSubThisMonthRow?.total ?? 0),
+      subscriptions: Math.round((Number(revSubThisMonthRow?.total ?? 0) + uninvoicedSubInPlanCurrency) * 100) / 100,
       ads: Number(revAdThisMonthRow?.total ?? 0),
     },
     totalMenuItems: Number(menuItemsCountRow?.cnt ?? 0),
     todayEvents: Number(todayEventsRow?.total ?? 0),
     subscriptionPriceUsd: DAILY_SUBSCRIPTION_PRICE_USD,
-    subscriptionDailyRate: (await subscriptionPlan()).dailyRate,
-    subscriptionCurrency: (await subscriptionPlan()).currency,
-    subscriptionTaxInclusive: (await subscriptionPlan()).taxInclusive,
+    subscriptionDailyRate: activePlan.dailyRate,
+    subscriptionCurrency: planCurrency,
+    subscriptionTaxInclusive: activePlan.taxInclusive,
     expiring7DaysCount: Number(expiring7DaysRow?.cnt ?? 0),
     churnedThisMonth: Number(churnedThisMonthRow?.cnt ?? 0),
     pendingSubscriptionRevenue: Number(pendingSubRevRow?.total ?? 0),
