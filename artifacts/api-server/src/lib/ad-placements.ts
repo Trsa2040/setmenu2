@@ -1,7 +1,7 @@
 import { and, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { adsTable, db } from "@workspace/db";
 
-export const PRIORITY_LIMIT = 3;
+export const PRIORITY_LIMIT = 5;
 export type AdPlacement = "page" | "map" | "priority";
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -49,7 +49,7 @@ export async function priorityCapacityError(tx: Transaction, ad: {
     ));
   if (rows.some(row => row.restaurantId === ad.restaurantId)) return "يوجد ظهور أول نشط لهذه المنشأة خلال الفترة نفسها";
   return exceedsPriorityCapacity(rows, ad.startDate, ad.endDate)
-    ? "اكتمل حد الظهور الأول (3 منشآت) لهذه المدينة والقسم خلال الفترة المحددة"
+    ? `اكتمل حد الظهور الأول (${PRIORITY_LIMIT} منشآت) لهذه المدينة والقسم خلال الفترة المحددة`
     : null;
 }
 

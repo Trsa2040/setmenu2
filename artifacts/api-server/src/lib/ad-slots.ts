@@ -39,18 +39,40 @@ export interface AdSlotSummary {
   bookingStatus: "CONFIRMED" | "WAITLISTED" | "MIXED" | null;
 }
 
-export interface AdSlotTierPricing {
+export const FIRST_APPEARANCE_MAX_SLOTS = 5;
+export const PAGE_MAX_SLOTS = 8;
+
+export function getDefaultMaxSlots(placementType: AdPlacementSlotType): number {
+  return placementType === "FIRST_APPEARANCE" ? FIRST_APPEARANCE_MAX_SLOTS : PAGE_MAX_SLOTS;
+}
+
+export interface PrioritySlotTierPricing {
   slot1: number;
   slot2: number;
   slot3: number;
+  slot4: number;
+  slot5: number;
+  noteAr: string;
+  noteEn: string;
+}
+
+export interface PageSlotTierPricing {
+  slot1: number;
+  slot2: number;
+  slot3: number;
+  slot4: number;
+  slot5: number;
+  slot6: number;
+  slot7: number;
+  slot8: number;
   noteAr: string;
   noteEn: string;
 }
 
 export interface AdPricingConfig {
   currency: "SAR";
-  priority: AdSlotTierPricing;
-  page: AdSlotTierPricing;
+  priority: PrioritySlotTierPricing;
+  page: PageSlotTierPricing;
   map: {
     dailyPrice: number;
     noteAr: string;
@@ -59,21 +81,33 @@ export interface AdPricingConfig {
   updatedAt: string;
 }
 
+const LEGACY_PRIORITY_NOTE_AR = "تتصدر منشأتك أعلى قائمة المدينة والقسم حسب رقم الخانة المختارة (الخانة #1 في الصدارة ثم #2 ثم #3) بحد أقصى 3 منشآت يومياً.";
+const LEGACY_PRIORITY_NOTE_EN = "Your venue ranks at the top of its city & section by chosen slot (#1 first, then #2, then #3), capped at 3 venues per day.";
+const LEGACY_PAGE_NOTE_AR = "بانر إعلاني بارز بصورة وعرض مخصص في صفحة المدينة والقسم، يُعرض حسب ترتيب الخانة المختارة (#1 ثم #2 ثم #3) بحد 3 إعلانات يومياً.";
+const LEGACY_PAGE_NOTE_EN = "Featured banner with custom visual & offer on the city/section page, ordered by slot (#1, #2, #3), up to 3 ads per day.";
+
 export const DEFAULT_AD_PRICING: Omit<AdPricingConfig, "updatedAt"> = {
   currency: "SAR",
   priority: {
     slot1: 150,
     slot2: 120,
     slot3: 90,
-    noteAr: "تتصدر منشأتك أعلى قائمة المدينة والقسم حسب رقم الخانة المختارة (الخانة #1 في الصدارة ثم #2 ثم #3) بحد أقصى 3 منشآت يومياً.",
-    noteEn: "Your venue ranks at the top of its city & section by chosen slot (#1 first, then #2, then #3), capped at 3 venues per day.",
+    slot4: 70,
+    slot5: 50,
+    noteAr: "تتصدر منشأتك أعلى قائمة المدينة والقسم حسب رقم الخانة المختارة (من الخانة #1 في الصدارة وحتى #5) بحد أقصى 5 منشآت يومياً.",
+    noteEn: "Your venue ranks at the top of its city & section by chosen slot (#1 to #5), capped at 5 venues per day.",
   },
   page: {
     slot1: 100,
-    slot2: 80,
-    slot3: 60,
-    noteAr: "بانر إعلاني بارز بصورة وعرض مخصص في صفحة المدينة والقسم، يُعرض حسب ترتيب الخانة المختارة (#1 ثم #2 ثم #3) بحد 3 إعلانات يومياً.",
-    noteEn: "Featured banner with custom visual & offer on the city/section page, ordered by slot (#1, #2, #3), up to 3 ads per day.",
+    slot2: 85,
+    slot3: 70,
+    slot4: 60,
+    slot5: 50,
+    slot6: 45,
+    slot7: 40,
+    slot8: 35,
+    noteAr: "بانر إعلاني بارز بصورة وعرض مخصص في صفحة المدينة والقسم، يُعرض حسب ترتيب الخانة المختارة (من #1 وحتى #8) بحد أقصى 8 إعلانات يومياً.",
+    noteEn: "Featured banner with custom visual & offer on the city/section page, ordered by slot (#1 to #8), up to 8 ads per day.",
   },
   map: {
     dailyPrice: 75,
