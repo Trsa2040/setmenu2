@@ -18,11 +18,18 @@ export function AdPricingSettingsCard({ en = false }: AdPricingSettingsCardProps
     prioritySlot1: "150",
     prioritySlot2: "120",
     prioritySlot3: "90",
+    prioritySlot4: "70",
+    prioritySlot5: "50",
     priorityNoteAr: "",
     priorityNoteEn: "",
     pageSlot1: "100",
-    pageSlot2: "80",
-    pageSlot3: "60",
+    pageSlot2: "85",
+    pageSlot3: "70",
+    pageSlot4: "60",
+    pageSlot5: "50",
+    pageSlot6: "45",
+    pageSlot7: "40",
+    pageSlot8: "35",
     pageNoteAr: "",
     pageNoteEn: "",
     mapDailyPrice: "75",
@@ -36,11 +43,18 @@ export function AdPricingSettingsCard({ en = false }: AdPricingSettingsCardProps
       prioritySlot1: String(data.priority.slot1),
       prioritySlot2: String(data.priority.slot2),
       prioritySlot3: String(data.priority.slot3),
+      prioritySlot4: String(data.priority.slot4),
+      prioritySlot5: String(data.priority.slot5),
       priorityNoteAr: data.priority.noteAr,
       priorityNoteEn: data.priority.noteEn,
       pageSlot1: String(data.page.slot1),
       pageSlot2: String(data.page.slot2),
       pageSlot3: String(data.page.slot3),
+      pageSlot4: String(data.page.slot4),
+      pageSlot5: String(data.page.slot5),
+      pageSlot6: String(data.page.slot6),
+      pageSlot7: String(data.page.slot7),
+      pageSlot8: String(data.page.slot8),
       pageNoteAr: data.page.noteAr,
       pageNoteEn: data.page.noteEn,
       mapDailyPrice: String(data.map.dailyPrice),
@@ -64,6 +78,8 @@ export function AdPricingSettingsCard({ en = false }: AdPricingSettingsCardProps
           slot1: num(form.prioritySlot1),
           slot2: num(form.prioritySlot2),
           slot3: num(form.prioritySlot3),
+          slot4: num(form.prioritySlot4),
+          slot5: num(form.prioritySlot5),
           noteAr: form.priorityNoteAr.trim(),
           noteEn: form.priorityNoteEn.trim(),
         },
@@ -71,6 +87,11 @@ export function AdPricingSettingsCard({ en = false }: AdPricingSettingsCardProps
           slot1: num(form.pageSlot1),
           slot2: num(form.pageSlot2),
           slot3: num(form.pageSlot3),
+          slot4: num(form.pageSlot4),
+          slot5: num(form.pageSlot5),
+          slot6: num(form.pageSlot6),
+          slot7: num(form.pageSlot7),
+          slot8: num(form.pageSlot8),
           noteAr: form.pageNoteAr.trim(),
           noteEn: form.pageNoteEn.trim(),
         },
@@ -153,18 +174,22 @@ export function AdPricingSettingsCard({ en = false }: AdPricingSettingsCardProps
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* First Appearance */}
+        {/* First Appearance — 5 slots */}
         <div className="rounded-xl border bg-muted/15 p-4 space-y-3">
           <div className="flex items-center gap-2">
             <Star className="h-4 w-4 text-primary" />
-            <h4 className="font-black text-sm">{en ? "First Appearance (SAR/day)" : "إعلان الظهور الأول (SAR / يوم)"}</h4>
+            <h4 className="font-black text-sm">
+              {en ? "First Appearance — 5 Slots (SAR/day)" : "إعلان الظهور الأول — 5 خانات (SAR / يوم)"}
+            </h4>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 gap-2">
             {(
               [
                 ["prioritySlot1", en ? "Slot #1" : "الخانة #1"],
                 ["prioritySlot2", en ? "Slot #2" : "الخانة #2"],
                 ["prioritySlot3", en ? "Slot #3" : "الخانة #3"],
+                ["prioritySlot4", en ? "Slot #4" : "الخانة #4"],
+                ["prioritySlot5", en ? "Slot #5" : "الخانة #5"],
               ] as const
             ).map(([key, label]) => (
               <label key={key} className="space-y-1 block">
@@ -194,18 +219,25 @@ export function AdPricingSettingsCard({ en = false }: AdPricingSettingsCardProps
           </label>
         </div>
 
-        {/* Page Ad */}
+        {/* Page Ad — 8 slots */}
         <div className="rounded-xl border bg-muted/15 p-4 space-y-3">
           <div className="flex items-center gap-2">
             <Megaphone className="h-4 w-4 text-primary" />
-            <h4 className="font-black text-sm">{en ? "Page Ad (SAR/day)" : "إعلان الصفحة (SAR / يوم)"}</h4>
+            <h4 className="font-black text-sm">
+              {en ? "Page Ad — 8 Slots (SAR/day)" : "إعلان الصفحة — 8 خانات (SAR / يوم)"}
+            </h4>
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {(
               [
                 ["pageSlot1", en ? "Slot #1" : "الخانة #1"],
                 ["pageSlot2", en ? "Slot #2" : "الخانة #2"],
                 ["pageSlot3", en ? "Slot #3" : "الخانة #3"],
+                ["pageSlot4", en ? "Slot #4" : "الخانة #4"],
+                ["pageSlot5", en ? "Slot #5" : "الخانة #5"],
+                ["pageSlot6", en ? "Slot #6" : "الخانة #6"],
+                ["pageSlot7", en ? "Slot #7" : "الخانة #7"],
+                ["pageSlot8", en ? "Slot #8" : "الخانة #8"],
               ] as const
             ).map(([key, label]) => (
               <label key={key} className="space-y-1 block">

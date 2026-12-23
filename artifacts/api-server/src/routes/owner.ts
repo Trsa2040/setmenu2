@@ -1882,7 +1882,7 @@ router.post("/owner/branches/:branchId/ads", ownerSessionOnly, async (req, res):
     return;
   }
 
-  const requestedSlot = placement === "map" ? null : parsePreferredSlot((req.body as Record<string, unknown>)?.preferredSlot);
+  const requestedSlot = placement === "map" ? null : parsePreferredSlot((req.body as Record<string, unknown>)?.preferredSlot, placement);
   const parsedSlides = placement === "map"
     ? parseMapAdMediaSlides((req.body as Record<string, unknown>)?.mediaSlides, isAllowedImageUrl)
     : { slides: null };
@@ -2067,7 +2067,7 @@ router.patch("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<voi
         startDate: current.startDate,
         endDate: current.endDate,
         actorId: ownerActorId,
-        preferredSlot: parsePreferredSlot(current.preferredSlot),
+        preferredSlot: parsePreferredSlot(current.preferredSlot, current.placement),
       });
       if (bookingResult.error) return { error: bookingResult.error };
     } else if (updates.isActive === false || updates.status === "paused" || updates.status === "pending") {

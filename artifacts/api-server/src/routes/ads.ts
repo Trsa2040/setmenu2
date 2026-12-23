@@ -393,7 +393,7 @@ router.post("/admin/ads", requireAdmin(["super_admin", "ads_specialist"]), async
     if (!city) { res.status(400).json({ error: "المدينة المختارة غير موجودة" }); return; }
   }
 
-  const requestedSlot = placement === "map" ? null : parsePreferredSlot((req.body as Record<string, unknown>)?.preferredSlot);
+  const requestedSlot = placement === "map" ? null : parsePreferredSlot((req.body as Record<string, unknown>)?.preferredSlot, placement);
   const parsedSlides = placement === "map"
     ? parseMapAdMediaSlides((req.body as Record<string, unknown>)?.mediaSlides, isAllowedImageUrl)
     : { slides: null };
@@ -519,7 +519,7 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
         startDate: effectiveStart,
         endDate: effectiveEnd,
         actorId,
-        preferredSlot: parsePreferredSlot(current.preferredSlot),
+        preferredSlot: parsePreferredSlot(current.preferredSlot, current.placement),
       });
       if (bookingResult.error) return { error: bookingResult.error };
     } else if (body.data.status !== undefined || body.data.isActive === false) {
@@ -970,7 +970,7 @@ router.post("/admin/ad-invoices", requireAdmin(["super_admin", "ads_specialist"]
         startDate,
         endDate: currentAd.endDate,
         actorId: invoiceActorId,
-        preferredSlot: parsePreferredSlot(currentAd.preferredSlot),
+        preferredSlot: parsePreferredSlot(currentAd.preferredSlot, currentAd.placement),
       });
       if (bookingResult.error) return { error: bookingResult.error, status: 409 as const };
       if (bookingResult.booked) {

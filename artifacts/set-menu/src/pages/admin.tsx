@@ -1762,7 +1762,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
 
   const [adForm, setAdForm] = useState({
     placement: "page" as "page" | "map" | "priority",
-    preferredSlot: 1 as 1 | 2 | 3,
+    preferredSlot: 1 as number,
     restaurantId: "",
     cityId: "",
     kind: "restaurant" as "restaurant" | "cafe",
@@ -1934,13 +1934,14 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const [previewAdDiscount, setPreviewAdDiscount] = useState<DiscountDraft>(null);
   const [previewComplimentary, setPreviewComplimentary] = useState(false);
   const [previewStartDate, setPreviewStartDate] = useState("");
-  const getPreviewAdSlot = (ad: NonNullable<typeof allAds>[number]): 1 | 2 | 3 | null => {
+  const getPreviewAdSlot = (ad: NonNullable<typeof allAds>[number]): number | null => {
     if (ad.placement === "map") return null;
+    const maxAllowed = ad.placement === "priority" ? 5 : 8;
     const preferred = (ad as { preferredSlot?: number | null }).preferredSlot;
-    if (preferred === 1 || preferred === 2 || preferred === 3) return preferred;
+    if (typeof preferred === "number" && Number.isInteger(preferred) && preferred >= 1 && preferred <= maxAllowed) return preferred;
     const summary = (ad as { slotSummary?: AdSlotSummary | null }).slotSummary;
     const activeSlot = summary?.todaySlot ?? summary?.nextSlot;
-    if (activeSlot === 1 || activeSlot === 2 || activeSlot === 3) return activeSlot;
+    if (typeof activeSlot === "number" && Number.isInteger(activeSlot) && activeSlot >= 1 && activeSlot <= maxAllowed) return activeSlot;
     return 1;
   };
   const resolveAdCalculatedPricing = (
@@ -3969,7 +3970,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
               <div className="p-6 border-b bg-muted/10">
                 <h3 className="font-black text-base mb-4">بيانات الإعلان الجديد</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <AdPlacementSelect value={adForm.placement} onChange={placement => setAdForm(form => ({ ...form, placement }))} />
+                  <AdPlacementSelect value={adForm.placement} onChange={placement => setAdForm(form => ({ ...form, placement, preferredSlot: 1 }))} />
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-muted-foreground">المنشأة *</label>
                       <Select value={adForm.restaurantId} onValueChange={(v) => setAdForm((p) => {

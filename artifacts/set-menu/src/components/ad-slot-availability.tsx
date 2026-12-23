@@ -112,15 +112,16 @@ export function AdSlotAvailability({
   if (isError || !data) return null;
 
   const firstDay = data.days[0];
+  const maxSlots = firstDay?.maxSlots ?? (data.placementType === "FIRST_APPEARANCE" ? 5 : 8);
   const expectedSlot = firstDay?.openSlots[0] ?? data.suggestedSlots[0] ?? null;
   const placementTitle =
     data.placementType === "FIRST_APPEARANCE"
       ? en
-        ? "First Appearance"
-        : "الظهور الأول"
+        ? `First Appearance (${maxSlots} slots)`
+        : `الظهور الأول (${maxSlots} خانات)`
       : en
-        ? "Page Ad"
-        : "إعلان الصفحة";
+        ? `Page Ad (${maxSlots} slots)`
+        : `إعلان الصفحة (${maxSlots} خانات)`;
 
   return (
     <div
@@ -192,10 +193,10 @@ export function AdSlotAvailability({
                 {stateMeta.label}
               </span>
               {day.openSlots.length > 0 ? (
-                <p className="text-[10px] font-semibold opacity-90">
+                <p className="text-[10px] font-semibold opacity-90 leading-snug">
                   {en
-                    ? `Open: ${day.openSlots.map((s) => `#${s}`).join(", ")}`
-                    : `الشاغر: ${day.openSlots.map((s) => `#${s}`).join("، ")}`}
+                    ? `Open (${day.availableCount}/${day.maxSlots}): ${day.openSlots.map((s) => `#${s}`).join(", ")}`
+                    : `الشاغر (${day.availableCount}/${day.maxSlots}): ${day.openSlots.map((s) => `#${s}`).join("، ")}`}
                 </p>
               ) : (
                 <p className="text-[10px] font-semibold opacity-90">
@@ -215,8 +216,8 @@ export function AdSlotAvailability({
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
             <span>
               {en
-                ? "All 5 days have open slots. Upon approval, the system automatically assigns the lowest available slot (1–3) sequentially."
-                : "جميع الأيام الخمسة تحتوي على خانات شاغرة. عند الاعتماد يُسند النظام تلقائياً أقل خانة شاغرة (1 إلى 3) بدون أي تعارض."}
+                ? `All 5 days have open slots. Upon approval, the system automatically assigns the requested or lowest available slot (1–${maxSlots}) sequentially.`
+                : `جميع الأيام الخمسة تحتوي على خانات شاغرة. عند الاعتماد يُسند النظام تلقائياً الخانة المطلوبة أو أقل خانة شاغرة (1 إلى ${maxSlots}) بدون أي تعارض.`}
             </span>
           </>
         ) : (
@@ -224,8 +225,8 @@ export function AdSlotAvailability({
             <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
             <span>
               {en
-                ? "Some days are full (3/3). Full days are placed on the waitlist automatically and promoted in order as soon as a slot opens."
-                : "بعض الأيام مكتملة (3/3). تُضاف الأيام المكتملة تلقائياً إلى قائمة الانتظار وتُرقّى بالترتيب فور شغور أو إلغاء أي إعلان."}
+                ? `Some days are full (${maxSlots}/${maxSlots}). Full days are placed on the waitlist automatically and promoted in order as soon as a slot opens.`
+                : `بعض الأيام مكتملة (${maxSlots}/${maxSlots}). تُضاف الأيام المكتملة تلقائياً إلى قائمة الانتظار وتُرقّى بالترتيب فور شغور أو إلغاء أي إعلان.`}
             </span>
           </>
         )}

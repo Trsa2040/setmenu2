@@ -153,10 +153,15 @@ export function parseMapAdMediaSlides(
   return { slides };
 }
 
-export function parsePreferredSlot(raw: unknown): 1 | 2 | 3 | null {
+export function parsePreferredSlot(raw: unknown, placement?: string | null): number | null {
   if (raw === null || raw === undefined || raw === "") return null;
   const n = Number(raw);
-  if (n === 1 || n === 2 || n === 3) return n;
+  if (!Number.isInteger(n) || n < 1) return null;
+  const maxAllowed =
+    placement === "priority" || placement === "FIRST_APPEARANCE"
+      ? FIRST_APPEARANCE_MAX_SLOTS
+      : PAGE_MAX_SLOTS;
+  if (n <= maxAllowed) return n;
   return null;
 }
 
@@ -169,7 +174,12 @@ function normalizePricingPayload(raw: unknown, updatedAt?: Date | string | null)
     const n = Number(v);
     return Number.isFinite(n) && n >= 0 && n <= 1_000_000 ? Math.round(n * 100) / 100 : fallback;
   };
-  const str = (v: unknown, fallback: string) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 400) : fallback);
+  const str = (v: unknown, fallback: string, legacy?: string) => {
+    if (typeof v !== "string" || !v.trim()) return fallback;
+    const trimmed = v.trim().slice(0, 400);
+    if (legacy && trimmed === legacy) return fallback;
+    return trimmed;
+  };
 
   return {
     currency: "SAR",
@@ -177,15 +187,22 @@ function normalizePricingPayload(raw: unknown, updatedAt?: Date | string | null)
       slot1: posNum(prio.slot1, DEFAULT_AD_PRICING.priority.slot1),
       slot2: posNum(prio.slot2, DEFAULT_AD_PRICING.priority.slot2),
       slot3: posNum(prio.slot3, DEFAULT_AD_PRICING.priority.slot3),
-      noteAr: str(prio.noteAr, DEFAULT_AD_PRICING.priority.noteAr),
-      noteEn: str(prio.noteEn, DEFAULT_AD_PRICING.priority.noteEn),
+      slot4: posNum(prio.slot4, DEFAULT_AD_PRICING.priority.slot4),
+      slot5: posNum(prio.slot5, DEFAULT_AD_PRICING.priority.slot5),
+      noteAr: str(prio.noteAr, DEFAULT_AD_PRICING.priority.noteAr, LEGACY_PRIORITY_NOTE_AR),
+      noteEn: str(prio.noteEn, DEFAULT_AD_PRICING.priority.noteEn, LEGACY_PRIORITY_NOTE_EN),
     },
     page: {
       slot1: posNum(page.slot1, DEFAULT_AD_PRICING.page.slot1),
       slot2: posNum(page.slot2, DEFAULT_AD_PRICING.page.slot2),
       slot3: posNum(page.slot3, DEFAULT_AD_PRICING.page.slot3),
-      noteAr: str(page.noteAr, DEFAULT_AD_PRICING.page.noteAr),
-      noteEn: str(page.noteEn, DEFAULT_AD_PRICING.page.noteEn),
+      slot4: posNum(page.slot4, DEFAULT_AD_PRICING.page.slot4),
+      slot5: posNum(page.slot5, DEFAULT_AD_PRICING.page.slot5),
+      slot6: posNum(page.slot6, DEFAULT_AD_PRICING.page.slot6),
+      slot7: posNum(page.slot7, DEFAULT_AD_PRICING.page.slot7),
+      slot8: posNum(page.slot8, DEFAULT_AD_PRICING.page.slot8),
+      noteAr: str(page.noteAr, DEFAULT_AD_PRICING.page.noteAr, LEGACY_PAGE_NOTE_AR),
+      noteEn: str(page.noteEn, DEFAULT_AD_PRICING.page.noteEn, LEGACY_PAGE_NOTE_EN),
     },
     map: {
       dailyPrice: posNum(map.dailyPrice, DEFAULT_AD_PRICING.map.dailyPrice),
@@ -242,10 +259,28 @@ export function getAdDailyPrice(
   slotOrder?: number | null,
 ): number {
   if (placement === "map") return config.map.dailyPrice;
-  const tier = placement === "priority" || placement === "FIRST_APPEARANCE" ? config.priority : config.page;
-  if (slotOrder === 2) return tier.slot2;
-  if (slotOrder === 3) return tier.slot3;
-  return tier.slot1;
+  const isPriority = placement === "priority" || placement === "FIRST_APPEARANCE";
+  if (isPriority) {
+    const t = config.priority;
+    switch (slotOrder) {
+      case 2: return t.slot2;
+      case 3: return t.slot3;
+      case 4: return t.slot4;
+      case 5: return t.slot5;
+      default: return t.slot1;
+    }
+  }
+  const t = config.page;
+  switch (slotOrder) {
+    case 2: return t.slot2;
+    case 3: return t.slot3;
+    case 4: return t.slot4;
+    case 5: return t.slot5;
+    case 6: return t.slot6;
+    case 7: return t.slot7;
+    case 8: return t.slot8;
+    default: return t.slot1;
+  }
 }
 
 export function calculateAdEstimatedPrice(
@@ -341,6 +376,10 @@ export async function ensureAdSlotsSchema(): Promise<void> {
   await db.execute(sql`ALTER TABLE set_menu_ads ADD COLUMN IF NOT EXISTS preferred_slot integer`);
   await db.execute(sql`ALTER TABLE set_menu_ads ADD COLUMN IF NOT EXISTS media_slides jsonb`);
 
+  // Upgrade existing placement configs to current slot capacities (5 for First Appearance, 8 for Page)
+  await db.execute(sql`UPDATE ad_placement_configs SET max_slots = ${FIRST_APPEARANCE_MAX_SLOTS} WHERE placement_type = 'FIRST_APPEARANCE' AND max_slots < ${FIRST_APPEARANCE_MAX_SLOTS}`);
+  await db.execute(sql`UPDATE ad_placement_configs SET max_slots = ${PAGE_MAX_SLOTS} WHERE placement_type = 'PAGE' AND max_slots < ${PAGE_MAX_SLOTS}`);
+
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS ad_pricing_config (
       id integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
@@ -411,7 +450,7 @@ export async function ensurePlacementConfig(
   executor: DbExecutor,
   placementType: AdPlacementSlotType,
   placementKey: string,
-  defaultMaxSlots = DEFAULT_MAX_SLOTS,
+  defaultMaxSlots = getDefaultMaxSlots(placementType),
 ): Promise<{ id: number; placementType: AdPlacementSlotType; placementKey: string; maxSlots: number }> {
   await executor
     .insert(adPlacementConfigsTable)
@@ -450,7 +489,7 @@ export async function bookAdSlotsForRange(
     startDate: string;
     endDate: string;
     actorId: string;
-    preferredSlot?: 1 | 2 | 3 | null;
+    preferredSlot?: number | null;
   },
 ): Promise<
   | { error: string; booked?: undefined }
@@ -473,7 +512,7 @@ export async function bookAdSlotsForRange(
   }
 
   const placementKey = buildPlacementKey(input.cityId, input.kind);
-  const config = await ensurePlacementConfig(tx, placementType, placementKey, DEFAULT_MAX_SLOTS);
+  const config = await ensurePlacementConfig(tx, placementType, placementKey, getDefaultMaxSlots(placementType));
 
   // Serialize concurrent bookings on the same placement scope.
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`ad_slot_cfg:${config.id}`}))`);
@@ -536,7 +575,7 @@ export async function bookAdSlotsForRange(
     );
 
     let assignedSlot: number | null = null;
-    const requestedSlot = parsePreferredSlot(input.preferredSlot);
+    const requestedSlot = parsePreferredSlot(input.preferredSlot, placementType);
     if (requestedSlot !== null && requestedSlot <= config.maxSlots) {
       if (!usedSlots.has(requestedSlot)) {
         assignedSlot = requestedSlot;
@@ -760,7 +799,7 @@ export async function getFiveDayAvailability(input: {
     ))
     .limit(1);
 
-  const maxSlots = config?.maxSlots ?? DEFAULT_MAX_SLOTS;
+  const maxSlots = config?.maxSlots ?? getDefaultMaxSlots(placementType);
 
   const bookings = config
     ? await db

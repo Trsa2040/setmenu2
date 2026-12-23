@@ -1316,7 +1316,7 @@ function AddAdDialog({ branchId, cityId, kind, trigger, onSuccess }: { branchId:
   });
   const [imageUrl, setImageUrl] = useState("");
   const [placement, setPlacement] = useState<"page" | "map" | "priority">("page");
-  const [selectedSlot, setSelectedSlot] = useState<1 | 2 | 3>(1);
+  const [selectedSlot, setSelectedSlot] = useState<number>(1);
   const [mapExtraSlides, setMapExtraSlides] = useState<MapAdSlideDraft[]>([]);
   const createAd = useCreateOwnerAd();
   const { toast } = useToast();
@@ -1434,7 +1434,15 @@ function AddAdDialog({ branchId, cityId, kind, trigger, onSuccess }: { branchId:
           <DialogDescription>سيتم مراجعة الإعلان من قبل الإدارة قبل ظهوره للزوار</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
-          <div className="sm:col-span-2"><AdPlacementSelect value={placement} onChange={setPlacement} /></div>
+          <div className="sm:col-span-2">
+            <AdPlacementSelect
+              value={placement}
+              onChange={(next) => {
+                setPlacement(next);
+                setSelectedSlot(1);
+              }}
+            />
+          </div>
           <div className="sm:col-span-2">
             <AdSlotPricingGuide
               placement={placement}

@@ -1,17 +1,41 @@
 import { useQuery } from "@tanstack/react-query";
 
-export interface AdSlotTierPricing {
+export const PRIORITY_MAX_SLOTS = 5;
+export const PAGE_MAX_SLOTS = 8;
+
+export function getMaxSlotsForPlacement(placement: "priority" | "page" | "map"): number {
+  if (placement === "priority") return PRIORITY_MAX_SLOTS;
+  if (placement === "page") return PAGE_MAX_SLOTS;
+  return 0;
+}
+
+export interface PrioritySlotTierPricing {
   slot1: number;
   slot2: number;
   slot3: number;
+  slot4: number;
+  slot5: number;
+  noteAr: string;
+  noteEn: string;
+}
+
+export interface PageSlotTierPricing {
+  slot1: number;
+  slot2: number;
+  slot3: number;
+  slot4: number;
+  slot5: number;
+  slot6: number;
+  slot7: number;
+  slot8: number;
   noteAr: string;
   noteEn: string;
 }
 
 export interface AdPricingConfig {
   currency: "SAR";
-  priority: AdSlotTierPricing;
-  page: AdSlotTierPricing;
+  priority: PrioritySlotTierPricing;
+  page: PageSlotTierPricing;
   map: {
     dailyPrice: number;
     noteAr: string;
@@ -44,14 +68,31 @@ export function useAdPricing() {
 export function getSlotDailyPrice(
   config: AdPricingConfig | undefined,
   placement: "priority" | "page" | "map",
-  slot?: 1 | 2 | 3 | null,
+  slot?: number | null,
 ): number {
   if (!config) return 0;
   if (placement === "map") return config.map.dailyPrice;
-  const tier = placement === "priority" ? config.priority : config.page;
-  if (slot === 2) return tier.slot2;
-  if (slot === 3) return tier.slot3;
-  return tier.slot1;
+  if (placement === "priority") {
+    const t = config.priority;
+    switch (slot) {
+      case 2: return t.slot2;
+      case 3: return t.slot3;
+      case 4: return t.slot4;
+      case 5: return t.slot5;
+      default: return t.slot1;
+    }
+  }
+  const t = config.page;
+  switch (slot) {
+    case 2: return t.slot2;
+    case 3: return t.slot3;
+    case 4: return t.slot4;
+    case 5: return t.slot5;
+    case 6: return t.slot6;
+    case 7: return t.slot7;
+    case 8: return t.slot8;
+    default: return t.slot1;
+  }
 }
 
 export function countInclusiveDays(startDate?: string, endDate?: string): number {
@@ -67,7 +108,7 @@ export function computeEstimatedAdPrice(
   placement: "priority" | "page" | "map",
   startDate?: string,
   endDate?: string,
-  slot?: 1 | 2 | 3 | null,
+  slot?: number | null,
 ): { days: number; dailyPrice: number; total: number } {
   const days = countInclusiveDays(startDate, endDate);
   const dailyPrice = getSlotDailyPrice(config, placement, slot);

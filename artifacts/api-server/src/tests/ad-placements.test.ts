@@ -123,7 +123,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   await client.query("TRUNCATE ad_slot_audit_logs, ad_daily_bookings, ad_placement_configs, set_menu_ads, set_menu_ad_invoices, set_menu_restaurants, set_menu_cities, set_menu_owner_accounts, set_menu_branch_messages RESTART IDENTITY");
   await client.query("INSERT INTO set_menu_cities VALUES (1,true,'الرياض','Riyadh'),(2,true,'جدة','Jeddah')");
-  for (let id = 1; id <= 5; id++) {
+  for (let id = 1; id <= 9; id++) {
     await client.query(`INSERT INTO set_menu_restaurants
       (id,name,name_en,city_id,kind,approval_status,subscription_status,subscription_ends_at,latitude,longitude)
       VALUES ($1,$2,$3,1,'restaurant','approved','active',$4,'24.7136','46.6753')`, [id, `منشأة ${id}`, `Venue ${id}`, end]);
@@ -192,15 +192,15 @@ describe("advertising placement approval and invoices", () => {
       .toEqual({ start, status: "active", is_active: true });
     expect(await (await fetch(`${base}/visitor/promotions`)).json()).toEqual([]);
   });
-  it("assigns slots 1..3 sequentially, waitlists the 4th, and auto-promotes with contiguous renumbering on cancel", async () => {
+  it("assigns slots 1..5 sequentially for FIRST_APPEARANCE, waitlists the 6th, and auto-promotes with contiguous renumbering on cancel", async () => {
     const adIds: number[] = [];
-    for (let id = 1; id <= 4; id++) {
+    for (let id = 1; id <= 6; id++) {
       const adId = await ad("priority", id, today, addDays(today, 2));
       adIds.push(adId);
       expect((await issue(adId, id, { approveAd: true })).status).toBe(201);
     }
 
-    // Verify today's slots: venues 1,2,3 are CONFIRMED in slots 1,2,3; venue 4 is WAITLISTED (null)
+    // Verify today's slots: venues 1..5 are CONFIRMED in slots 1..5; venue 6 is WAITLISTED (null)
     const beforeCancel = await client.query<{ ad_id: number; slot_order: number | null; status: string }>(
       "SELECT ad_id, slot_order, status FROM ad_daily_bookings WHERE booking_date=$1 ORDER BY id",
       [today],
@@ -209,18 +209,22 @@ describe("advertising placement approval and invoices", () => {
       { ad_id: adIds[0], slot_order: 1, status: "CONFIRMED" },
       { ad_id: adIds[1], slot_order: 2, status: "CONFIRMED" },
       { ad_id: adIds[2], slot_order: 3, status: "CONFIRMED" },
-      { ad_id: adIds[3], slot_order: null, status: "WAITLISTED" },
+      { ad_id: adIds[3], slot_order: 4, status: "CONFIRMED" },
+      { ad_id: adIds[4], slot_order: 5, status: "CONFIRMED" },
+      { ad_id: adIds[5], slot_order: null, status: "WAITLISTED" },
     ]);
 
-    // Public visitor promotions must expose ONLY the 3 confirmed priority venues in slot order (1, 2, 3)
+    // Public visitor promotions must expose ONLY the 5 confirmed priority venues in slot order (1..5)
     const promosBefore = await (await fetch(`${base}/visitor/promotions`)).json() as Array<{ restaurantId: number; slotOrder: number }>;
     expect(promosBefore.map((p) => ({ restaurantId: p.restaurantId, slotOrder: p.slotOrder }))).toEqual([
       { restaurantId: 1, slotOrder: 1 },
       { restaurantId: 2, slotOrder: 2 },
       { restaurantId: 3, slotOrder: 3 },
+      { restaurantId: 4, slotOrder: 4 },
+      { restaurantId: 5, slotOrder: 5 },
     ]);
 
-    // 5-day availability must show FULL for the 3 booked days with waitlistCount = 1, and AVAILABLE for days 4-5
+    // 5-day availability must show FULL for the 3 booked days with waitlistCount = 1, and AVAILABLE (1..5) for days 4-5
     const availRes = await fetch(`${base}/ad-slots/availability?placement=priority&cityId=1&kind=restaurant&fromDate=${today}`, {
       headers: { "x-test-role": "super_admin" },
     });
@@ -228,15 +232,15 @@ describe("advertising placement approval and invoices", () => {
     const avail = await availRes.json() as {
       placementType: string;
       canBookFullRange: boolean;
-      days: Array<{ date: string; state: string; openSlots: number[]; waitlistCount: number }>;
+      days: Array<{ date: string; maxSlots: number; state: string; openSlots: number[]; waitlistCount: number }>;
     };
     expect(avail.placementType).toBe("FIRST_APPEARANCE");
     expect(avail.canBookFullRange).toBe(false);
     expect(avail.days).toHaveLength(5);
-    expect(avail.days[0]).toMatchObject({ date: today, state: "FULL", openSlots: [], waitlistCount: 1 });
-    expect(avail.days[3]).toMatchObject({ date: addDays(today, 3), state: "AVAILABLE", openSlots: [1, 2, 3], waitlistCount: 0 });
+    expect(avail.days[0]).toMatchObject({ date: today, maxSlots: 5, state: "FULL", openSlots: [], waitlistCount: 1 });
+    expect(avail.days[3]).toMatchObject({ date: addDays(today, 3), maxSlots: 5, state: "AVAILABLE", openSlots: [1, 2, 3, 4, 5], waitlistCount: 0 });
 
-    // Archive ad #1 (slot 1) -> ad #2 becomes slot 1, ad #3 becomes slot 2, waitlisted ad #4 is auto-promoted to slot 3!
+    // Archive ad #1 (slot 1) -> ads #2..#5 shift to slots 1..4, waitlisted ad #6 is auto-promoted to slot 5!
     const delRes = await fetch(`${base}/admin/ads/${adIds[0]}`, {
       method: "DELETE",
       headers: { "x-test-role": "super_admin" },
@@ -251,6 +255,8 @@ describe("advertising placement approval and invoices", () => {
       { ad_id: adIds[1], slot_order: 1, status: "CONFIRMED" },
       { ad_id: adIds[2], slot_order: 2, status: "CONFIRMED" },
       { ad_id: adIds[3], slot_order: 3, status: "CONFIRMED" },
+      { ad_id: adIds[4], slot_order: 4, status: "CONFIRMED" },
+      { ad_id: adIds[5], slot_order: 5, status: "CONFIRMED" },
     ]);
 
     // Audit log recorded AUTO_ASSIGN, PROMOTE_FROM_WAITLIST, and CANCEL
@@ -259,22 +265,27 @@ describe("advertising placement approval and invoices", () => {
     );
     expect(auditActions.rows.map((r) => r.action)).toEqual(["AUTO_ASSIGN", "CANCEL", "PROMOTE_FROM_WAITLIST"]);
 
-    // PAGE scope is completely independent from FIRST_APPEARANCE scope
+    // PAGE scope is completely independent from FIRST_APPEARANCE scope and supports 8 slots (1..8)
     const pageAvailRes = await fetch(`${base}/ad-slots/availability?placement=page&cityId=1&kind=restaurant&fromDate=${today}`, {
       headers: { "x-test-role": "super_admin" },
     });
     expect(pageAvailRes.status).toBe(200);
-    const pageAvail = await pageAvailRes.json() as { placementType: string; canBookFullRange: boolean };
+    const pageAvail = await pageAvailRes.json() as {
+      placementType: string;
+      canBookFullRange: boolean;
+      days: Array<{ maxSlots: number; openSlots: number[] }>;
+    };
     expect(pageAvail.placementType).toBe("PAGE");
     expect(pageAvail.canBookFullRange).toBe(true);
+    expect(pageAvail.days[0]).toMatchObject({ maxSlots: 8, openSlots: [1, 2, 3, 4, 5, 6, 7, 8] });
   });
 
-  it("honors explicit preferred_slot selection and enforces Super Admin ad pricing updates", async () => {
+  it("honors explicit preferred_slot selection up to slot 8 for PAGE and enforces Super Admin ad pricing updates", async () => {
     // Only Super Admin may update ad slot pricing
     const forbidden = await fetch(`${base}/admin/ad-pricing`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", "x-test-role": "ads_specialist" },
-      body: JSON.stringify({ priority: { slot1: 200, slot2: 150, slot3: 100 } }),
+      body: JSON.stringify({ priority: { slot1: 200, slot2: 150, slot3: 100, slot4: 80, slot5: 60 } }),
     });
     expect(forbidden.status).toBe(403);
 
@@ -282,26 +293,26 @@ describe("advertising placement approval and invoices", () => {
       method: "PATCH",
       headers: { "Content-Type": "application/json", "x-test-role": "super_admin" },
       body: JSON.stringify({
-        priority: { slot1: 250, slot2: 180, slot3: 110 },
-        page: { slot1: 140, slot2: 95, slot3: 65 },
+        priority: { slot1: 250, slot2: 180, slot3: 110, slot4: 85, slot5: 60 },
+        page: { slot1: 140, slot2: 120, slot3: 100, slot4: 85, slot5: 70, slot6: 55, slot7: 45, slot8: 35 },
         map: { dailyPrice: 85 },
       }),
     });
     expect(updated.status).toBe(200);
     expect(await (await fetch(`${base}/ad-pricing`)).json()).toMatchObject({
-      priority: { slot1: 250, slot2: 180, slot3: 110 },
-      page: { slot1: 140, slot2: 95, slot3: 65 },
+      priority: { slot1: 250, slot2: 180, slot3: 110, slot4: 85, slot5: 60 },
+      page: { slot1: 140, slot2: 120, slot3: 100, slot4: 85, slot5: 70, slot6: 55, slot7: 45, slot8: 35 },
       map: { dailyPrice: 85 },
     });
 
-    // Venue 1 explicitly selects Slot #3 -> gets Slot #3 directly even when Slot #1 is open
+    // Venue 1 explicitly selects Slot #8 for PAGE -> gets Slot #8 directly even when Slot #1 is open
     const ad1 = await ad("page", 1, today, today);
-    await client.query("UPDATE set_menu_ads SET preferred_slot = 3 WHERE id = $1", [ad1]);
+    await client.query("UPDATE set_menu_ads SET preferred_slot = 8 WHERE id = $1", [ad1]);
     expect((await issue(ad1, 1, { approveAd: true })).status).toBe(201);
 
-    // Venue 2 also requests Slot #3 on the same day -> waitlisted without bumping Venue 1
+    // Venue 2 also requests Slot #8 on the same day -> waitlisted without bumping Venue 1
     const ad2 = await ad("page", 2, today, today);
-    await client.query("UPDATE set_menu_ads SET preferred_slot = 3 WHERE id = $1", [ad2]);
+    await client.query("UPDATE set_menu_ads SET preferred_slot = 8 WHERE id = $1", [ad2]);
     expect((await issue(ad2, 2, { approveAd: true })).status).toBe(201);
 
     const rows = await client.query<{ ad_id: number; slot_order: number | null; status: string }>(
@@ -309,7 +320,7 @@ describe("advertising placement approval and invoices", () => {
       [today],
     );
     expect(rows.rows).toEqual([
-      { ad_id: ad1, slot_order: 3, status: "CONFIRMED" },
+      { ad_id: ad1, slot_order: 8, status: "CONFIRMED" },
       { ad_id: ad2, slot_order: null, status: "WAITLISTED" },
     ]);
   });
@@ -350,7 +361,7 @@ describe("advertising placement approval and invoices", () => {
 
 describe("inclusive priority date capacity", () => {
   it("counts the shared end day as occupied", () => {
-    const ranges = Array.from({ length: 3 }, () => ({ startDate: today, endDate: end }));
+    const ranges = Array.from({ length: 5 }, () => ({ startDate: today, endDate: end }));
     expect(exceedsPriorityCapacity(ranges, end, addDays(end, 1))).toBe(true);
     expect(exceedsPriorityCapacity(ranges, addDays(end, 1), addDays(end, 2))).toBe(false);
   });
