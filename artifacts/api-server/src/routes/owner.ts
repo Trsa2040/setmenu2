@@ -42,12 +42,6 @@ const router: IRouter = Router();
 /** Session-only auth guard — does NOT check branch ownership (used on non-branch routes). */
 const ownerSessionOnly = requireOwner({ checkOwnership: false });
 
-const MEAL_LABELS: Record<string, string> = {
-  breakfast: "الفطور",
-  lunch: "الغداء",
-  dinner: "العشاء",
-  evening: "قهوة المساء",
-};
 
 const MEAL_TYPES_BY_KIND: Record<string, string[]> = {
   restaurant: ["breakfast", "lunch", "dinner"],
@@ -979,7 +973,8 @@ router.post("/owner/branches", ownerSessionOnly, async (req, res): Promise<void>
       slots.map((mealType) => ({
         restaurantId: restaurant.id,
         mealType,
-        title: MEAL_LABELS[mealType] ?? mealType,
+        // The owner names each package; never prefill the meal name.
+        title: "",
         imageUrl: "",
         price: 0,
         currencyCode: newBranchCurrency,

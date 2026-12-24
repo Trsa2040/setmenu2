@@ -516,24 +516,13 @@ router.post("/restaurants", async (req, res): Promise<void> => {
 
     // The approval workflow sends the owner notification after review.
 
-    // Auto-create empty package slots based on kind
-    const mealTypesByKind: Record<string, Array<{ key: string; label: string }>> = {
-      restaurant: [
-        { key: "breakfast", label: "الفطور" },
-        { key: "lunch", label: "الغداء" },
-        { key: "dinner", label: "العشاء" },
-      ],
-      cafe: [
-        { key: "breakfast", label: "الفطور" },
-        { key: "evening", label: "قهوة المساء" },
-      ],
-    };
-    const pkgSlots = mealTypesByKind[kind] ?? mealTypesByKind.restaurant;
+    // Auto-create empty package slots based on kind. The owner names each package.
+    const mealTypes = kind === "cafe" ? ["breakfast", "evening"] : ["breakfast", "lunch", "dinner"];
     await tx.insert(mealPackagesTable).values(
-      pkgSlots.map((slot) => ({
+      mealTypes.map((mealType) => ({
         restaurantId: restaurant.id,
-        mealType: slot.key,
-        title: slot.label,
+        mealType,
+        title: "",
         imageUrl: "",
         price: 0,
         shortDescription: "",
