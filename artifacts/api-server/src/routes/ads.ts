@@ -1441,7 +1441,19 @@ router.delete("/owner/ads/:adId", async (req, res): Promise<void> => {
     return;
   }
 
-  await db.delete(adsTable).where(eq(adsTable.id, adId));
+  if (existing.status === "deleted") { res.status(404).json({ error: "الإعلان غير موجود أو لا ينتمي إلى حسابك" }); return; }
+  // Archive rather than erase, so the slot is released and the deletion stays documented.
+  await db.transaction(async (tx) => {
+    await cancelAdBookingsAndRebalance(tx, { adId, actorId: `owner:${ownerId}`, reason: "حذف الإعلان من المالك" });
+    await tx.update(adInvoicesTable).set({ status: "cancelled" })
+      .where(and(eq(adInvoicesTable.adId, adId), eq(adInvoicesTable.status, "pending")));
+    await tx.update(adsTable).set({ status: "deleted", isActive: false, updatedAt: new Date() })
+      .where(eq(adsTable.id, adId));
+  });
+  await logAudit(req, "owner_delete_ad", {
+    targetType: "ad", targetId: adId, targetName: existing.title ?? `#${adId}`,
+    details: `حذف مالك المنشأة إعلاناً (المنشأة #${existing.restaurantId}) — حُررت خانته وأُلغيت فواتيره المعلقة`,
+  }).catch((err) => req.log.warn({ err }, "Ad archived; audit failed"));
   res.json({ ok: true });
 });
 

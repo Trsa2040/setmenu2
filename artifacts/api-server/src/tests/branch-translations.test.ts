@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi, onTestFinished } from "vitest";
 import { randomInt, randomUUID } from "node:crypto";
 import type { Server } from "node:http";
 import express from "express";
@@ -6,10 +6,8 @@ import session from "express-session";
 import pino from "pino";
 import pinoHttp from "pino-http";
 import { eq, inArray } from "drizzle-orm";
-import {
-  adsTable, branchMessagesTable, citiesTable, db, mealPackagesTable, menuItemsTable, ownerAccountsTable, ownerToAdminMessagesTable,
-  restaurantAnalyticsTable, restaurantImagesTable, restaurantsTable, subscriptionInvoicesTable,
-} from "@workspace/db";
+import { adsTable, branchMessagesTable, citiesTable, db, mealPackagesTable, menuItemsTable, ownerAccountsTable, ownerToAdminMessagesTable,
+  restaurantAnalyticsTable, restaurantImagesTable, restaurantsTable, subscriptionInvoicesTable, countriesTable } from "@workspace/db";
 import { parseBranchTranslations } from "../lib/branchTranslations";
 import { MENU_TEXT_LIMITS, PACKAGE_TEXT_LIMITS, parseOptionalMenuText } from "../lib/menuTranslations";
 import { validateRegulatoryDocument } from "../lib/regulatoryDocuments";
@@ -26,6 +24,7 @@ vi.mock("../lib/ipRateLimiter", async (original) => ({
   ...await original<typeof import("../lib/ipRateLimiter")>(),
   allowRequest: vi.fn(() => true),
 }));
+import { subscriptionPlan } from "../lib/usage-billing";
 import ownerRouter from "../routes/owner";
 import restaurantsRouter from "../routes/restaurants";
 
@@ -399,6 +398,8 @@ describe("Native-currency pricing", () => {
     expect(response.status).toBe(400);
   });
   it("keeps legacy packages in USD and stores new package amounts in their selected currency", async () => {
+    // Packages saved before SAR became the platform currency keep their USD amounts.
+    await db.update(mealPackagesTable).set({ currencyCode: "USD" }).where(eq(mealPackagesTable.id, packageId));
     const [legacy] = await db.select().from(mealPackagesTable).where(eq(mealPackagesTable.id, packageId));
     expect(legacy.currencyCode).toBe("USD");
     const response = await request(`/restaurants/${branchId}/packages`, "POST", {
@@ -415,6 +416,11 @@ describe("Native-currency pricing", () => {
     expect((await request(path, "PATCH", { currencyCode: "XXX", price: 5 })).status).toBe(400);
     expect((await request(path, "PATCH", { currencyCode: "SAR", price: 1.234 })).status).toBe(400);
     expect((await request(path, "PATCH", { price: 5 }, strangerCookie)).status).toBe(403);
+    // Non-SAR/USD currencies are accepted only while their country is enabled.
+    const kuwait = eq(countriesTable.currencyCode, "KWD");
+    const [wasEnabled] = await db.select({ isActive: countriesTable.isActive }).from(countriesTable).where(kuwait);
+    await db.update(countriesTable).set({ isActive: true }).where(kuwait);
+    onTestFinished(async () => { await db.update(countriesTable).set({ isActive: wasEnabled.isActive }).where(kuwait); });
     const response3 = await request(path, "PATCH", { currencyCode: "KWD", price: 0.307 });
     expect(response3.status).toBe(200);
     expect(await response3.json()).toMatchObject({ price: 0.307, currencyCode: "KWD" });
@@ -521,12 +527,16 @@ describe("Private branch regulatory PDFs", () => {
 });
 
 describe("Owner subscription activation safeguards", () => {
+  const currentRate = async () => {
+    const { dailyRate, currency } = await subscriptionPlan();
+    return { acceptedDailyRate: dailyRate, acceptedCurrency: currency };
+  };
   it("does not activate or issue an invoice when documents are incomplete", async () => {
     await db.update(restaurantsTable).set({
       approvalStatus: "approved", subscriptionStatus: "expired", subscriptionEndsAt: "2020-01-01",
       commercialRegImageUrl: null, shopLicenseImageUrl: null,
     }).where(eq(restaurantsTable.id, branchId));
-    const response = await request(`/owner/branches/${branchId}/subscription`, "PATCH", { action: "extend", days: 9 });
+    const response = await request(`/owner/branches/${branchId}/subscription`, "PATCH", { action: "extend", days: 9, ...await currentRate() });
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: expect.stringContaining("PDF") });
     expect(await db.select().from(subscriptionInvoicesTable).where(eq(subscriptionInvoicesTable.restaurantId, branchId))).toHaveLength(0);
@@ -538,7 +548,7 @@ describe("Owner subscription activation safeguards", () => {
       logoUrl: "https://example.com/logo.jpg",
       commercialRegImageUrl: pdfPaths[0], shopLicenseImageUrl: pdfPaths[1],
     }).where(eq(restaurantsTable.id, branchId));
-    const response = await request(`/owner/branches/${branchId}/subscription`, "PATCH", { action: "extend", days: 9 });
+    const response = await request(`/owner/branches/${branchId}/subscription`, "PATCH", { action: "extend", days: 9, ...await currentRate() });
     expect(response.status).toBe(200);
     const [stored] = await db.select().from(restaurantsTable).where(eq(restaurantsTable.id, branchId));
     expect(stored.subscriptionStatus).toBe("active");

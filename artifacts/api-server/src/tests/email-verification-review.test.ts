@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import bcrypt from "bcrypt";
 import { readFileSync } from "node:fs";
+import { businessDate } from "../lib/billing-calendar";
 import {
   adminAccountsTable,
   agreementsTable,
@@ -32,12 +33,11 @@ let restaurantLinkedAgreementId: number | undefined;
 let legacyAgreementId: number | undefined;
 let adminCreatedAgreementId: number | undefined;
 
-describe("registration establishment kind choices", () => {
-  it("offers only restaurant and cafe in the registration form", () => {
+describe("account-only registration", () => {
+  it("does not collect an establishment kind; venues are added later as branches", () => {
     const source = readFileSync(new URL("../../../../artifacts/set-menu/src/pages/register.tsx", import.meta.url), "utf8");
-    const kindOptions = source.match(/<Field label="نوع المنشأة"[\s\S]*?<select[\s\S]*?>([\s\S]*?)<\/select>/)?.[1] ?? "";
-    const values = [...kindOptions.matchAll(/<option value="([^"]+)">/g)].map((match) => match[1]);
-    expect(values).toEqual(["restaurant", "cafe"]);
+    expect(source).not.toContain('<option value="restaurant">');
+    expect(source).not.toContain('<option value="cafe">');
   });
 });
 
@@ -193,7 +193,7 @@ describe("owner email verification and restaurant review eligibility", () => {
     const blockedRestaurantApproval = await adminFetch(`/api/admin/restaurants/${unverifiedRestaurantId}/approval`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ approvalStatus: "approved" }),
+      body: JSON.stringify({ approvalStatus: "approved", startDate: businessDate() }),
     });
     expect(blockedRestaurantApproval.status).toBe(403);
 
@@ -232,7 +232,7 @@ describe("owner email verification and restaurant review eligibility", () => {
     const approvalAfterVerification = await adminFetch(`/api/admin/restaurants/${unverifiedRestaurantId}/approval`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ approvalStatus: "approved" }),
+      body: JSON.stringify({ approvalStatus: "approved", startDate: businessDate() }),
     });
     expect(approvalAfterVerification.status).toBe(200);
     const [approvedRestaurant] = await db.select({ approvalStatus: restaurantsTable.approvalStatus })

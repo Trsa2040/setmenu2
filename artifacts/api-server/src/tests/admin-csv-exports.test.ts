@@ -86,10 +86,10 @@ beforeAll(async () => {
     (18,11,75,'paid','2026-01-05',null,'','2026-01-02 00:00:00+00'),
     (19,10,327,'pending','2000-01-01',null,'','2026-01-02 00:00:00+00')`, ['ملاحظة "١", ثم\r\nسطر ۲']);
   await connection.query(`INSERT INTO set_menu_ad_invoices
-    (id,ad_id,restaurant_id,amount,status,due_date,created_at) VALUES
-    (17,99,10,300,'paid','2026-01-05','2026-01-02 00:00:00+00'),
-    (21,99,10,100,'pending',$1,'2026-01-02 00:00:00+00'),
-    (22,99,10,0,'cancelled','2026-01-06','2026-01-02 00:00:00+00')`, [today]);
+    (id,ad_id,restaurant_id,amount,status,due_date,created_at,currency) VALUES
+    (17,99,10,300,'paid','2026-01-05','2026-01-02 00:00:00+00','USD'),
+    (21,99,10,100,'pending',$1,'2026-01-02 00:00:00+00','USD'),
+    (22,99,10,0,'cancelled','2026-01-06','2026-01-02 00:00:00+00','USD')`, [today]);
   await connection.query(`INSERT INTO set_menu_ads(id,restaurant_id,city_id,image_url,title,title_en,start_date,end_date)
     VALUES (99,10,3,'https://example.test/ad.png','إعلان تجريبي','Test ad','2026-01-01','2026-01-31')`);
 
@@ -150,13 +150,16 @@ async function readCsv(path: string, role?: string) {
 describe("Super Admin CSV downloads", () => {
   it("exports bilingual venue fields, aligned columns, and text identifiers", async () => {
     const rows = await readCsv("/restaurants");
-    expect(rows.map((row) => row.id)).toEqual(["10", "12"]);
+    // Unreviewed (pending) venues are listed only when explicitly requested.
+    expect(rows.map((row) => row.id)).toEqual(["10"]);
     expect(rows[0]).toMatchObject({
       name: 'فرع "أ", الرياض 10', nameEn: "Venue 10", cityNameAr: "الرياض", cityNameEn: "Riyadh", cityEn: "Riyadh City",
       cuisineType: "سعودي", cuisineTypeEn: "Saudi", phone: "'0500000000", ownerPhone: "'+966500000001",
       commercialRegNumber: "'0012345678", latitude: "-2.5", adminNotes: "' \u200f=ملخص", createdAt: "2026-01-02T01:02:03.000Z",
     });
-    expect(rows[1]).toMatchObject({ nameEn: "", cityEn: "", ownerEmail: "" });
+    const pending = await readCsv("/restaurants?approvalStatus=pending");
+    expect(pending.map((row) => row.id)).toEqual(["12"]);
+    expect(pending[0]).toMatchObject({ nameEn: "", cityEn: "", ownerEmail: "" });
     const filtered = await readCsv("/restaurants?cityId=3&approvalStatus=approved&subscriptionStatus=active&kind=restaurant&search=Venue+10&createdFrom=2026-01-01&createdTo=2026-01-03&minRating=4&maxRating=5");
     expect(filtered.map((row) => row.id)).toEqual(["10"]);
     expect(await readCsv("/restaurants?cityId=999")).toEqual([]);
@@ -166,9 +169,9 @@ describe("Super Admin CSV downloads", () => {
     const rows = await readCsv("/owners");
     expect(rows).toMatchObject([
       { id: "2", name: "بدون فروع", email: "no-venues@example.test", phone: "",
-        isActive: "false", restaurantCount: "0", totalRevenuePaid: "0", createdAt: "2026-01-01T12:00:00.000Z", commercialRegNumber: "" },
+        isActive: "false", restaurantCount: "0", subscriptionRevenueUsd: "0", createdAt: "2026-01-01T12:00:00.000Z", commercialRegNumber: "" },
       { id: "1", name: 'شركة "أ", المجموعة\nفرع 2', email: "owner@example.test", phone: "'+966500000001",
-        isActive: "true", restaurantCount: "1", totalRevenuePaid: "200", createdAt: "2026-01-01T12:00:00.000Z", commercialRegNumber: "'0001234567" },
+        isActive: "true", restaurantCount: "1", subscriptionRevenueUsd: "200", createdAt: "2026-01-01T12:00:00.000Z", commercialRegNumber: "'0001234567" },
     ]);
   });
 
@@ -292,7 +295,7 @@ describe("Super Admin invoice discounts", () => {
     expect(settled.status, settled.ok ? undefined : await settled.text()).toBe(200);
     expect(await settled.json()).toMatchObject({ amount: 301.39, status: "paid", discount: { deducted: 25.61 } });
     expect((await connection!.query("SELECT subscription_status, subscription_ends_at FROM set_menu_restaurants WHERE id=10")).rows).toEqual(original.rows);
-    expect((await readCsv("/owners")).find((owner) => owner.id === "1")?.totalRevenuePaid).toBe("501.39");
+    expect((await readCsv("/owners")).find((owner) => owner.id === "1")?.subscriptionRevenueUsd).toBe("501.39");
     expect((await discount("subscription", 19, { method: "percentage", value: 15 })).status).toBe(409);
   });
 });

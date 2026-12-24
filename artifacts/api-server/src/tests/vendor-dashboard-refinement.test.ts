@@ -53,6 +53,10 @@ beforeAll(async () => {
     "set_menu_company_settings"]) {
     await state.connection.query(`CREATE TEMP TABLE ${name} (LIKE public.${name} INCLUDING DEFAULTS)`);
   }
+  // Ad activation reserves daily slots, so the booking tables must be isolated too.
+  for (const name of ["ad_placement_configs", "ad_daily_bookings", "ad_slot_audit_logs"]) {
+    await state.connection.query(`CREATE TEMP TABLE ${name} (LIKE public.${name} INCLUDING DEFAULTS INCLUDING INDEXES INCLUDING CONSTRAINTS)`);
+  }
   await state.connection.query(`CREATE TEMP TABLE set_menu_registration_agreement_versions (
     id serial PRIMARY KEY, version text NOT NULL UNIQUE, text text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
   )`);
@@ -166,6 +170,7 @@ describe("Vendor dashboard persistence and review", () => {
       (403,10,1,'https://example.test/ad.png','Future',$3,$3,'active',true),
       (404,10,1,'https://example.test/ad.png','Expired paused',$1,$1,'paused',false),
       (405,10,1,'https://example.test/ad.png','Expired deleted',$1,$1,'deleted',false)`, [yesterday, today, tomorrow]);
+    await db.query("UPDATE set_menu_restaurants SET approval_status='approved', subscription_status='active' WHERE id=10");
     try {
       for (const path of ["/owner/ads", "/owner/branches/10/ads"]) {
         const expired = await fetch(`${base}${path}?status=ended`);

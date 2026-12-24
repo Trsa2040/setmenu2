@@ -32,6 +32,7 @@ import { validateRegulatoryDocument } from "../lib/regulatoryDocuments";
 import { subscriptionRequirementsError } from "../lib/subscriptionRequirements";
 import { BillingError, closeBillingSessions, subscriptionPlan, updateUsageSubscription } from "../lib/usage-billing";
 import { businessDate } from "../lib/billing-calendar";
+import { archiveVenue } from "../lib/venueArchival";
 import { ownerAdStatusAt, ownerAdStatusSql, withOwnerAdStatus } from "../lib/ad-schedule";
 import { invoiceNote } from "../lib/invoice-language";
 import { effectiveInvoiceAmount, invoiceAmount } from "../lib/invoice-discounts";
@@ -441,27 +442,14 @@ router.delete("/owner/account", ownerSessionOnly, async (req, res): Promise<void
     .from(restaurantsTable)
     .where(and(eq(restaurantsTable.ownerAccountId, ownerId), isNull(restaurantsTable.deletedAt)));
 
-  // Soft-delete all non-active branches before removing the owner account
-  const deletedAt = new Date();
-  await db.update(restaurantsTable)
-    .set({ deletedAt, subscriptionStatus: "inactive" })
-    .where(and(eq(restaurantsTable.ownerAccountId, ownerId), isNull(restaurantsTable.deletedAt)));
-
-  // End all ads and cancel all pending invoices for this owner's branches
-  if (activeBranchesBeforeDelete.length > 0) {
-    const branchIds = activeBranchesBeforeDelete.map((b) => b.id);
-    await Promise.all([
-      db.update(adsTable)
-        .set({ status: "ended", endDate: deletedAt.toISOString().slice(0, 10) })
-        .where(and(inArray(adsTable.restaurantId, branchIds), sql`${adsTable.status} IN ('active', 'paused')`)),
-      db.update(adInvoicesTable)
-        .set({ status: "cancelled" })
-        .where(and(inArray(adInvoicesTable.restaurantId, branchIds), eq(adInvoicesTable.status, "pending"))),
-      db.update(subscriptionInvoicesTable)
-        .set({ status: "cancelled" })
-        .where(and(inArray(subscriptionInvoicesTable.restaurantId, branchIds), eq(subscriptionInvoicesTable.status, "pending"))),
-    ]);
-  }
+  // Archive every remaining branch with the same effects as a single branch deletion.
+  const venueRecords = await db.transaction(async (tx) => {
+    const records: string[] = [];
+    for (const branch of activeBranchesBeforeDelete) {
+      records.push(await archiveVenue(tx, branch.id, `owner:${ownerId}`));
+    }
+    return records;
+  });
 
   // Send a final notification message to each branch that was just deleted
   if (activeBranchesBeforeDelete.length > 0) {
@@ -480,6 +468,18 @@ router.delete("/owner/account", ownerSessionOnly, async (req, res): Promise<void
     .set({ isActive: false })
     .where(eq(ownerAccountsTable.id, ownerId));
 
+  // Record the operation while the session still identifies the request.
+  const [closedOwner] = await db.select({ name: ownerAccountsTable.name, email: ownerAccountsTable.email })
+    .from(ownerAccountsTable).where(eq(ownerAccountsTable.id, ownerId)).limit(1);
+  await logAudit(req, "owner_self_delete", {
+    targetType: "owner", targetId: ownerId, targetName: closedOwner?.name,
+    details: [
+      `أغلق المالك حسابه بنفسه: ${closedOwner?.name ?? "—"} (${closedOwner?.email ?? "—"})`,
+      `المنشآت المؤرشفة: ${venueRecords.length}`,
+      ...venueRecords,
+    ].join("\n\n"),
+  }).catch((err) => req.log.warn({ err }, "Account closed; audit failed"));
+
   // Destroy all active sessions for this owner by deleting from the session store table
   // (express-session with pg store uses the 'session' table keyed by sid; we delete by owner id in sess JSON)
   try {
@@ -487,8 +487,6 @@ router.delete("/owner/account", ownerSessionOnly, async (req, res): Promise<void
   } catch { /* session table may not exist in dev — ignore */ }
 
   req.session.destroy(() => { /* ignore */ });
-
-  await logAudit(req, "owner_self_delete", { targetType: "owner", targetId: ownerId, details: "Owner requested account deletion" });
 
   res.json({ ok: true });
 });
@@ -1519,22 +1517,13 @@ router.delete("/owner/branches/:branchId", ownerSessionOnly, async (req, res): P
   if (!branch) { res.status(404).json({ error: "الفرع غير موجود" }); return; }
   if (branch.ownerAccountId !== req.session.ownerAccountId) { res.status(403).json({ error: "لا تملك صلاحية حذف هذا الفرع" }); return; }
   // Archive atomically: keep paid invoices/history, stop public visibility and future activity.
-  await db.transaction(async (tx) => {
-    await tx.update(restaurantsTable).set({ deletedAt: new Date(), subscriptionStatus: "inactive" }).where(eq(restaurantsTable.id, branchId));
-    await tx.update(subscriptionInvoicesTable).set({ status: "cancelled" })
-      .where(and(eq(subscriptionInvoicesTable.restaurantId, branchId), eq(subscriptionInvoicesTable.status, "pending")));
-    await tx.update(adInvoicesTable).set({ status: "cancelled" })
-      .where(and(eq(adInvoicesTable.restaurantId, branchId), eq(adInvoicesTable.status, "pending")));
-    await tx.update(adsTable).set({ isActive: false, status: "deleted" }).where(eq(adsTable.restaurantId, branchId));
-    await tx.update(billingSessionsTable).set({ stoppedOn: businessDate() })
-      .where(and(eq(billingSessionsTable.branchId, branchId), isNull(billingSessionsTable.stoppedOn)));
-  });
+  const record = await db.transaction((tx) => archiveVenue(tx, branchId, `owner:${req.session.ownerAccountId}`));
 
   await logAudit(req, "owner_delete_branch", {
       targetType: "restaurant",
       targetId: branchId,
       targetName: branch.name,
-      details: "أرشفة الفرع بطلب المالك مع الاحتفاظ بالسجل المالي",
+      details: `حذف الفرع بطلب مالك المنشأة\n${record}`,
     }).catch((err) => req.log.warn({ err }, "Branch archived; audit failed"));
 
   res.json({ ok: true });

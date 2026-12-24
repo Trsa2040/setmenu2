@@ -11,8 +11,9 @@
  */
 
 import { describe, it, expect, afterAll, beforeAll } from "vitest";
-import { citiesTable, db, ownerAccountsTable } from "@workspace/db";
+import { agreementsTable, citiesTable, db, ownerAccountsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { PDFDocument } from "pdf-lib";
 
 const BASE = process.env.API_BASE_URL ?? "http://localhost:8080";
 const OWNER_EMAIL = process.env.TEST_OWNER_EMAIL ?? "owner-security-test@setmenu.app";
@@ -65,6 +66,20 @@ async function restoreOriginalPassword(): Promise<void> {
   }
 }
 
+/** Registration only accepts a PDF uploaded through the platform in the same session. */
+async function stageRegisterPdf(): Promise<{ cookie: string; path: string }> {
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  const res = await fetch(`${BASE}/api/storage/uploads/document`, {
+    method: "POST",
+    headers: { "Content-Type": "application/pdf" },
+    body: Buffer.from(await pdf.save()),
+  });
+  if (res.status !== 201) throw new Error(`Could not upload the test PDF (status ${res.status})`);
+  const { objectPath } = await res.json() as { objectPath: string };
+  return { cookie: extractCookie(res.headers), path: `/api/storage${objectPath}` };
+}
+
 /* ── Register a dedicated test owner once, before all tests ──────────── */
 beforeAll(async () => {
   const [city] = await db.select({ id: citiesTable.id }).from(citiesTable).where(eq(citiesTable.isActive, true)).limit(1);
@@ -78,9 +93,10 @@ beforeAll(async () => {
   }
   const agreement = await agreementResponse.json() as { version: string };
   // Only register if the account doesn't exist yet (idempotent)
+  const register = await stageRegisterPdf();
   const res = await fetch(`${BASE}/api/owner/register`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Cookie: register.cookie },
     body: JSON.stringify({
       companyName: "Security Test Co",
       establishmentName: "Security Test Establishment",
@@ -91,7 +107,7 @@ beforeAll(async () => {
       password: OWNER_PASS,
       phone: "0500000000",
       commercialRegNumber: "1234567890",
-      commercialRegFileUrl: "/api/storage/objects/uploads/00000000-0000-4000-8000-000000000001",
+      commercialRegFileUrl: register.path,
       agreementVersion: agreement.version,
       agreementAccepted: true,
     }),
@@ -103,6 +119,10 @@ beforeAll(async () => {
   await db.update(ownerAccountsTable)
     .set({ requiresEmailVerification: false, emailVerifiedAt: new Date() })
     .where(eq(ownerAccountsTable.email, OWNER_EMAIL));
+  // Login is gated on central approval of the registration agreement.
+  const [testOwner] = await db.select({ id: ownerAccountsTable.id }).from(ownerAccountsTable)
+    .where(eq(ownerAccountsTable.email, OWNER_EMAIL));
+  await db.update(agreementsTable).set({ status: "active" }).where(eq(agreementsTable.ownerAccountId, testOwner.id));
 });
 
 describe("Registration agreement enforcement", () => {
@@ -134,10 +154,11 @@ describe("Registration agreement enforcement", () => {
   });
 
   it("rejects an outdated registration agreement version", async () => {
+    const staged = await stageRegisterPdf();
     const res = await fetch(`${BASE}/api/owner/register`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...uniqueRegistration(), agreementVersion: "0.0", agreementAccepted: true }),
+      headers: { "Content-Type": "application/json", Cookie: staged.cookie },
+      body: JSON.stringify({ ...uniqueRegistration(), commercialRegFileUrl: staged.path, agreementVersion: "0.0", agreementAccepted: true }),
     });
     expect(res.status).toBe(409);
   });

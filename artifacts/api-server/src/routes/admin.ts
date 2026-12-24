@@ -27,6 +27,7 @@ import {
 } from "@workspace/db";
 import { DAILY_SUBSCRIPTION_PRICE_USD } from "../lib/billingCron";
 import { businessDate } from "../lib/billing-calendar";
+import { archiveVenue } from "../lib/venueArchival";
 import { approvePublication } from "../lib/venue-publication";
 import { BillingError, billingPricingSql, branchBilling, changeUsageSubscription, closeBillingSessions, subscriptionAutomaticSql, subscriptionPlan } from "../lib/usage-billing";
 import { isLocked, recordFailure } from "../lib/loginRateLimiter";
@@ -1239,30 +1240,15 @@ router.delete("/admin/restaurants/:restaurantId", requireAdmin(["super_admin"]),
     return;
   }
 
-  await Promise.all([
-    db.transaction(async tx => {
-      await tx.update(restaurantsTable).set({ deletedAt: new Date(), subscriptionStatus: "inactive" })
-        .where(eq(restaurantsTable.id, params.data.restaurantId));
-      await closeBillingSessions(tx, params.data.restaurantId);
-    }),
-    db.update(subscriptionInvoicesTable)
-      .set({ status: "cancelled" })
-      .where(and(eq(subscriptionInvoicesTable.restaurantId, params.data.restaurantId), eq(subscriptionInvoicesTable.status, "pending"))),
-    db.update(adInvoicesTable)
-      .set({ status: "cancelled" })
-      .where(and(eq(adInvoicesTable.restaurantId, params.data.restaurantId), eq(adInvoicesTable.status, "pending"))),
-    db.update(adsTable)
-      .set({ status: "ended", endDate: new Date().toISOString().slice(0, 10) })
-      .where(and(eq(adsTable.restaurantId, params.data.restaurantId), sql`${adsTable.status} IN ('active', 'paused')`)),
-  ]);
+  const record = await db.transaction(tx => archiveVenue(tx, existing.id, `admin:${req.session.adminAccountId}`));
 
   await Promise.all([
     logAudit(req, "delete_restaurant", {
       targetType: "restaurant",
       targetId: existing.id,
       targetName: existing.name,
-      details: "تم حذف المطعم (حذف ناعم)",
-    }),
+      details: `حذف المنشأة عبر الإدارة المركزية\n${record}`,
+    }).catch((err) => req.log.warn({ err }, "Venue archived; audit failed")),
     db.execute(sql`INSERT INTO ${branchMessagesTable}
       (restaurant_id, subject, body, is_read)
       VALUES (${existing.id}, ${"تحديث بشأن حساب منشأتك"},
