@@ -92,6 +92,7 @@ import {
 import { useAuth, type Branch } from "@/lib/auth";
 import { useSecureImageUpload } from "@/hooks/use-secure-image-upload";
 import { ImageUploadButton } from "@/components/image-upload";
+import { missingPackageFields, packageFieldLabels, type PackageField } from "@/lib/package-fields";
 import { processImageForUpload } from "@/lib/image-process";
 import { cn } from "@/lib/utils";
 import { DocumentUploadButton } from "@/components/document-upload";
@@ -2680,8 +2681,15 @@ function AddPackageForm({ restaurantId, mealType, label, kind, onDone }: { resta
   const [previewObjUrl, setPreviewObjUrl] = useState("");
   const [tried, setTried] = useState(false);
   const parsed = Number(price);
-  const priceOk = price !== "" && Number.isFinite(parsed) && parsed > 0 && parsed <= 99999;
   const meta = MEAL_TYPE_META[mealType] || { label, color: "bg-muted text-foreground" };
+  const missingFields = missingPackageFields({ title, titleEn, ingredients, ingredientsEn, price, imageUrl }, kind);
+  const invalid = (field: PackageField) => tried && missingFields.includes(field);
+  const requireAllFields = () => {
+    setTried(true);
+    if (!missingFields.length) return true;
+    toast({ variant: "destructive", title: en ? "Complete required fields" : "يرجى إكمال الحقول الإلزامية", description: packageFieldLabels(missingFields, kind, en) });
+    return false;
+  };
 
   useEffect(() => () => {
     if (previewObjUrl) URL.revokeObjectURL(previewObjUrl);
@@ -2718,19 +2726,9 @@ function AddPackageForm({ restaurantId, mealType, label, kind, onDone }: { resta
   };
 
   const submit = () => {
-    setTried(true);
-    const missing: string[] = [];
-    if (!title.trim()) missing.push(t("packages.name"));
-    if (!priceOk) missing.push(`${t("menu.price")} (0 – 99999 ${currency})`);
-    const minIng = minIngredientsFor(kind);
-    if (splitIngredients(ingredients).length < minIng) missing.push(en ? `Ingredients (at least ${minIng})` : `المكونات (${minIng} على الأقل)`);
-    if (isActive && !imageUrl) missing.push(en ? "Package image" : "صورة الباقة");
-    if (missing.length) {
-      toast({ variant: "destructive", title: t("يرجى إكمال الحقول الإلزامية"), description: missing.join(" • ") });
-      return;
-    }
+    if (!requireAllFields()) return;
     createPackage.mutate(
-      { restaurantId, data: { mealType: mealType as MealType, title: title.trim(), titleEn: emptyToNull(titleEn), price: parsed, currencyCode: currency, shortDescription: "", ingredients: ingredients.trim(), ingredientsEn: emptyToNull(ingredientsEn), imageUrl, isActive } },
+      { restaurantId, data: { mealType: mealType as MealType, title: title.trim(), titleEn: titleEn.trim(), price: parsed, currencyCode: currency, shortDescription: "", ingredients: ingredients.trim(), ingredientsEn: ingredientsEn.trim(), imageUrl, isActive } },
       {
         onSuccess: () => {
           void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
@@ -2778,7 +2776,7 @@ function AddPackageForm({ restaurantId, mealType, label, kind, onDone }: { resta
           type="button"
           onClick={() => imageInputRef.current?.click()}
           disabled={isImageUploading}
-          className="h-36 bg-muted relative shrink-0 overflow-hidden group cursor-pointer w-full text-right"
+          className={cn("h-36 bg-muted relative shrink-0 overflow-hidden group cursor-pointer w-full text-right", invalid("imageUrl") && "border-2 border-destructive/60")}
         >
           {imageUrl ? (
             <>
@@ -2788,7 +2786,7 @@ function AddPackageForm({ restaurantId, mealType, label, kind, onDone }: { resta
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-muted-foreground">
               {isImageUploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <Upload className="h-7 w-7" />}
-              <span className="text-xs font-bold">{en ? "Upload package image" : "رفع صورة الباقة"}</span>
+              <span className="text-xs font-bold">{en ? "Upload package image" : "رفع صورة الباقة"} <span className="text-destructive">*</span></span>
               <span className="text-[10px] px-3 text-center">{en ? "Portrait 3:4 · recommended 900×1200 px" : "طولية 3:4 · يُنصح بـ 900×1200 بكسل"}</span>
             </div>
           )}
@@ -2805,19 +2803,23 @@ function AddPackageForm({ restaurantId, mealType, label, kind, onDone }: { resta
 
         <CardContent className="p-5 flex-1 flex flex-col gap-4">
           <div className="space-y-1.5">
-            <Label className="font-bold text-xs text-muted-foreground">{t("packages.name")} <span className="text-destructive">*</span></Label>
-            <Input required dir="rtl" lang="ar" data-testid={`input-new-package-title-${mealType}`} value={title} maxLength={100} onChange={(event) => setTitle(event.target.value.slice(0, 100))} placeholder={label}
-              className={cn("rounded-xl h-10 border-2 font-bold", tried && !title.trim() && "border-destructive/60")} />
-            <Input dir="ltr" data-testid={`input-new-package-title-en-${mealType}`} value={titleEn} maxLength={100} onChange={(event) => setTitleEn(event.target.value.slice(0, 100))} placeholder={en ? "Package name in English (optional)" : "Package name in English (optional)"} className="rounded-xl h-10 border-2 text-sm" {...noTranslate} />
+            <Label className="font-bold text-xs text-muted-foreground">{en ? "Package name (Arabic)" : "اسم الباقة بالعربية"} <span className="text-destructive">*</span></Label>
+            <Input required dir="rtl" lang="ar" data-testid={`input-new-package-title-${mealType}`} value={title} maxLength={100} onChange={(event) => setTitle(event.target.value.slice(0, 100))}
+              aria-invalid={invalid("title")} className={cn("rounded-xl h-10 border-2 font-bold", invalid("title") && "border-destructive/60")} />
+            <Label className="font-bold text-xs text-muted-foreground">{en ? "Package name (English)" : "اسم الباقة بالإنجليزية"} <span className="text-destructive">*</span></Label>
+            <Input required dir="ltr" lang="en" data-testid={`input-new-package-title-en-${mealType}`} value={titleEn} maxLength={100} onChange={(event) => setTitleEn(event.target.value.slice(0, 100))}
+              aria-invalid={invalid("titleEn")} className={cn("rounded-xl h-10 border-2 text-sm", invalid("titleEn") && "border-destructive/60")} {...noTranslate} />
           </div>
 
           <div className="space-y-1.5">
-            <Label className="font-bold text-xs text-muted-foreground">{t("packages.ingredients")} <span className="text-destructive">*</span></Label>
+            <Label className="font-bold text-xs text-muted-foreground">{en ? "Ingredients (Arabic)" : "المكونات بالعربية"} <span className="text-destructive">*</span></Label>
             <Textarea required dir="rtl" lang="ar" data-testid={`input-new-package-ingredients-${mealType}`} value={ingredients} maxLength={1000} onChange={(event) => setIngredients(event.target.value.slice(0, 1000))}
-              className={cn("rounded-xl resize-none text-sm border-2 min-h-[64px]", tried && splitIngredients(ingredients).length < minIngredientsFor(kind) && "border-destructive/50")} placeholder={ingredientsPlaceholder(kind, language)} />
+              aria-invalid={invalid("ingredients")} className={cn("rounded-xl resize-none text-sm border-2 min-h-[64px]", invalid("ingredients") && "border-destructive/60")} placeholder={ingredientsPlaceholder(kind, language)} />
             <p className="text-[11px] text-muted-foreground" data-testid={`hint-ingredients-${mealType}`}>{ingredientsHint(kind, language)} <span dir="ltr" className="font-bold tabular-nums">({splitIngredients(ingredients).length}/{minIngredientsFor(kind)})</span></p>
-            <Textarea dir="ltr" data-testid={`input-new-package-ingredients-en-${mealType}`} value={ingredientsEn} maxLength={1000} onChange={(event) => setIngredientsEn(event.target.value.slice(0, 1000))}
-              className="rounded-xl resize-none text-sm border-2 min-h-[64px]" placeholder={ingredientsPlaceholderEn(kind)} {...noTranslate} />
+            <Label className="font-bold text-xs text-muted-foreground">{en ? "Ingredients (English)" : "المكونات بالإنجليزية"} <span className="text-destructive">*</span></Label>
+            <Textarea required dir="ltr" lang="en" data-testid={`input-new-package-ingredients-en-${mealType}`} value={ingredientsEn} maxLength={1000} onChange={(event) => setIngredientsEn(event.target.value.slice(0, 1000))}
+              aria-invalid={invalid("ingredientsEn")} className={cn("rounded-xl resize-none text-sm border-2 min-h-[64px]", invalid("ingredientsEn") && "border-destructive/60")} placeholder={ingredientsPlaceholderEn(kind)} {...noTranslate} />
+            <p className="text-[11px] text-muted-foreground" dir="ltr" data-no-translate><span className="font-bold tabular-nums">({splitIngredients(ingredientsEn).length}/{minIngredientsFor(kind)})</span></p>
           </div>
 
           <div className="space-y-1.5">
@@ -2825,7 +2827,7 @@ function AddPackageForm({ restaurantId, mealType, label, kind, onDone }: { resta
             <CurrencyPriceInput required value={price} currencyCode={currency}
               onValueChange={(amount, code) => { setPrice(amount); setCurrency(code); }}
               data-testid={`input-new-package-price-${mealType}`}
-              className={cn("rounded-xl font-bold border-2 h-11", tried && !priceOk && "border-destructive/50")} placeholder="0" />
+              className={cn("rounded-xl font-bold border-2 h-11", invalid("price") && "border-destructive/60")} placeholder="0" />
             <p className="text-xs font-bold text-primary" dir="ltr" data-no-translate>{price !== "" && Number.isFinite(parsed) ? formatPrice(parsed, currency) : "—"}</p>
           </div>
 
@@ -2836,17 +2838,7 @@ function AddPackageForm({ restaurantId, mealType, label, kind, onDone }: { resta
               checked={isActive}
               disabled={createPackage.isPending}
               onCheckedChange={(value) => {
-                if (value) {
-                  const missing = [];
-                  if (!title.trim()) missing.push(t("packages.name"));
-                  if (splitIngredients(ingredients).length < minIngredientsFor(kind)) missing.push(en ? `Ingredients (at least ${minIngredientsFor(kind)})` : `المكونات (${minIngredientsFor(kind)} على الأقل)`);
-                  if (!priceOk) missing.push(`${t("menu.price")} (0 – 99999 ${currency})`);
-                  if (!imageUrl) missing.push(en ? "Package image" : "صورة الباقة");
-                  if (missing.length) {
-                    toast({ variant: "destructive", title: en ? "Complete required fields" : "يرجى إكمال الحقول الإلزامية", description: missing.join(" • ") });
-                    return;
-                  }
-                }
+                if (value && !requireAllFields()) return;
                 setIsActive(value);
               }}
             />
@@ -2960,17 +2952,18 @@ function PackageEditor({ pkg, restaurantId, kind }: { pkg: MealPackage; restaura
     priceCurrency           !== (pkg.currencyCode ?? "USD")          ||
     imageUrl                !== (pkg.imageUrl || "");
 
+  const missingFields = missingPackageFields({ title, titleEn, ingredients, ingredientsEn, price, imageUrl }, kind);
+  const invalid = (field: PackageField) => missingFields.includes(field);
+  const requireAllFields = () => {
+    if (!missingFields.length) return true;
+    const en = language === "en";
+    toast({ variant: "destructive", title: en ? "Complete required fields" : "يرجى إكمال الحقول الإلزامية", description: packageFieldLabels(missingFields, kind, en) });
+    return false;
+  };
+
   const handleSaveFields = () => {
+    if (!requireAllFields()) return;
     const parsedPrice = Number(price);
-    const ingCount = splitIngredients(ingredients).length;
-    if (!title.trim() || ingCount < minIngredientsFor(kind) || !price || !Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 99999) {
-      const missing: string[] = [];
-      if (!title.trim())       missing.push(t("packages.name"));
-      if (ingCount < minIngredientsFor(kind)) missing.push(language === "en" ? `Ingredients (at least ${minIngredientsFor(kind)})` : `المكونات (${minIngredientsFor(kind)} على الأقل)`);
-      if (!price || !Number.isFinite(parsedPrice) || parsedPrice <= 0 || parsedPrice > 99999) missing.push(`${t("menu.price")} (0 – 99999 ${priceCurrency})`);
-      toast({ variant: "destructive", title: "يرجى إكمال الحقول الإلزامية", description: missing.join(" • ") });
-      return;
-    }
     updatePackage.mutate(
       { restaurantId, packageId: pkg.id, data: { isActive, title: title.trim(), price: parsedPrice, currencyCode: priceCurrency, shortDescription: (pkg.shortDescription ?? "").trim(), ...localizedPayload(), imageUrl: imageUrl || undefined } },
       {
@@ -3089,7 +3082,7 @@ function PackageEditor({ pkg, restaurantId, kind }: { pkg: MealPackage; restaura
         type="button"
         onClick={() => imageInputRef.current?.click()}
         disabled={isImageUploading}
-        className="h-36 bg-muted relative shrink-0 overflow-hidden group cursor-pointer w-full text-right"
+        className={cn("h-36 bg-muted relative shrink-0 overflow-hidden group cursor-pointer w-full text-right", invalid("imageUrl") && "border-2 border-destructive/60")}
       >
         {imageUrl ? (
           <>
@@ -3099,7 +3092,7 @@ function PackageEditor({ pkg, restaurantId, kind }: { pkg: MealPackage; restaura
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-muted-foreground">
             <Upload className="h-7 w-7" />
-            <span className="text-xs font-bold">{language === "en" ? "Upload image" : "رفع صورة هنا"}</span>
+            <span className="text-xs font-bold">{language === "en" ? "Upload image" : "رفع صورة هنا"} <span className="text-destructive">*</span></span>
             <span className="text-[10px] px-3 text-center" data-testid={`hint-package-image-${pkg.id}`}>{language === "en" ? "Portrait 3:4 · recommended 900×1200 px" : "طولية 3:4 · يُنصح بـ 900×1200 بكسل"}</span>
           </div>
         )}
@@ -3123,42 +3116,46 @@ function PackageEditor({ pkg, restaurantId, kind }: { pkg: MealPackage; restaura
 
       <CardContent className="p-5 flex-1 flex flex-col gap-4">
         <div className="space-y-1.5">
-          <Label className="font-bold text-xs text-muted-foreground">{t("packages.name")} <span className="text-destructive">*</span></Label>
+          <Label className="font-bold text-xs text-muted-foreground">{language === "en" ? "Package name (Arabic)" : "اسم الباقة بالعربية"} <span className="text-destructive">*</span></Label>
           <Input
+            required dir="rtl" lang="ar"
             value={title} onChange={(e) => setTitle(e.target.value.slice(0, 100))}
-            className={`rounded-xl h-10 border-2 text-sm font-bold ${!title.trim() ? "border-destructive/50" : ""}`}
-            placeholder={meta.label}
+            aria-invalid={invalid("title")} className={cn("rounded-xl h-10 border-2 text-sm font-bold", invalid("title") && "border-destructive/60")}
             maxLength={100}
             data-testid={`input-package-title-${pkg.id}`}
           />
+          <Label className="font-bold text-xs text-muted-foreground">{language === "en" ? "Package name (English)" : "اسم الباقة بالإنجليزية"} <span className="text-destructive">*</span></Label>
           <Input
-            dir="ltr" value={titleEn} onChange={(e) => setTitleEn(e.target.value.slice(0, 100))}
-            className="rounded-xl h-10 border-2 text-sm" placeholder="Package name in English (optional)" maxLength={100}
+            required dir="ltr" lang="en" value={titleEn} onChange={(e) => setTitleEn(e.target.value.slice(0, 100))}
+            aria-invalid={invalid("titleEn")} className={cn("rounded-xl h-10 border-2 text-sm", invalid("titleEn") && "border-destructive/60")} maxLength={100}
             data-testid={`input-package-title-en-${pkg.id}`} {...noTranslate}
           />
         </div>
 
         <div className="mt-auto space-y-3 pt-3 border-t border-border/60">
           <div className="space-y-1.5">
-            <Label className="font-bold text-xs text-muted-foreground">{t("packages.ingredients")} <span className="text-destructive">*</span></Label>
+            <Label className="font-bold text-xs text-muted-foreground">{language === "en" ? "Ingredients (Arabic)" : "المكونات بالعربية"} <span className="text-destructive">*</span></Label>
             <Textarea
+              required dir="rtl" lang="ar"
               value={ingredients} onChange={(e) => setIngredients(e.target.value.slice(0, 1000))}
-              className={`rounded-xl resize-none text-sm border-2 min-h-[64px] ${splitIngredients(ingredients).length < minIngredientsFor(kind) ? "border-destructive/50" : ""}`} placeholder={ingredientsPlaceholder(kind, language)} maxLength={1000}
+              aria-invalid={invalid("ingredients")} className={cn("rounded-xl resize-none text-sm border-2 min-h-[64px]", invalid("ingredients") && "border-destructive/60")} placeholder={ingredientsPlaceholder(kind, language)} maxLength={1000}
               data-testid={`input-package-ingredients-${pkg.id}`}
             />
             <p className="text-[11px] text-muted-foreground">{ingredientsHint(kind, language)} <span dir="ltr" className="font-bold tabular-nums">({splitIngredients(ingredients).length}/{minIngredientsFor(kind)})</span></p>
+            <Label className="font-bold text-xs text-muted-foreground">{language === "en" ? "Ingredients (English)" : "المكونات بالإنجليزية"} <span className="text-destructive">*</span></Label>
             <Textarea
-              dir="ltr" value={ingredientsEn} onChange={(e) => setIngredientsEn(e.target.value.slice(0, 1000))}
-              className="rounded-xl resize-none text-sm border-2 min-h-[64px]" placeholder={ingredientsPlaceholderEn(kind)} maxLength={1000}
+              required dir="ltr" lang="en" value={ingredientsEn} onChange={(e) => setIngredientsEn(e.target.value.slice(0, 1000))}
+              aria-invalid={invalid("ingredientsEn")} className={cn("rounded-xl resize-none text-sm border-2 min-h-[64px]", invalid("ingredientsEn") && "border-destructive/60")} placeholder={ingredientsPlaceholderEn(kind)} maxLength={1000}
               data-testid={`input-package-ingredients-en-${pkg.id}`} {...noTranslate}
             />
+            <p className="text-[11px] text-muted-foreground" dir="ltr" data-no-translate><span className="font-bold tabular-nums">({splitIngredients(ingredientsEn).length}/{minIngredientsFor(kind)})</span></p>
           </div>
           <div className="space-y-1.5">
             <Label className="font-bold text-sm">{t("menu.price")} <span className="text-destructive">*</span></Label>
             <CurrencyPriceInput value={price} currencyCode={priceCurrency}
               onValueChange={(amount, code) => { setPrice(amount); setPriceCurrency(code); }}
               data-testid={`input-package-price-${pkg.id}`}
-              className={`rounded-xl font-bold border-2 h-11 ${!price || Number(price) <= 0 ? "border-destructive/50" : ""}`} />
+              className={cn("rounded-xl font-bold border-2 h-11", invalid("price") && "border-destructive/60")} />
             <p className="text-xs font-bold text-primary" dir="ltr" data-no-translate>
               {price !== "" && Number.isFinite(Number(price)) ? formatPrice(Number(price), priceCurrency) : "—"}
             </p>
@@ -3184,18 +3181,7 @@ function PackageEditor({ pkg, restaurantId, kind }: { pkg: MealPackage; restaura
               checked={isActive}
               disabled={updatePackage.isPending}
               onCheckedChange={(val) => {
-                if (val) {
-                  const missing = [];
-                  if (!title.trim()) missing.push(t("packages.name"));
-                  if (splitIngredients(ingredients).length < minIngredientsFor(kind)) missing.push(language === "en" ? `Ingredients (at least ${minIngredientsFor(kind)})` : `المكونات (${minIngredientsFor(kind)} على الأقل)`);
-                  const parsedPriceSwitch = Number(price);
-                  if (!price || !Number.isFinite(parsedPriceSwitch) || parsedPriceSwitch <= 0 || parsedPriceSwitch > 99999) missing.push(`${t("menu.price")} (0 – 99999 ${priceCurrency})`);
-                  if (!imageUrl) missing.push("صورة الباقة");
-                  if (missing.length > 0) {
-                    toast({ variant: "destructive", title: "يرجى إكمال الحقول الإلزامية", description: missing.join(" • ") });
-                    return;
-                  }
-                }
+                if (val && !requireAllFields()) return;
                 const parsedPriceFinal = Number.isFinite(Number(price)) ? Number(price) : 0;
                 setIsActive(val);
                 updatePackage.mutate(

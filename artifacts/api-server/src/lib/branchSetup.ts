@@ -32,3 +32,19 @@ export function validatePackageIngredients(value: unknown, kind: string): string
     ? `أدخل ${minimum} مكونات على الأقل، مفصولة بفاصلة أو نقطة / Enter at least ${minimum} ingredients separated by commas or periods.`
     : null;
 }
+
+/** Every owner package field is mandatory, in both languages. */
+export function requiredPackageFieldsError(pkg: {
+  title?: string | null; titleEn?: string | null; ingredients?: string | null;
+  ingredientsEn?: string | null; price?: number | null; imageUrl?: string | null;
+}, kind: string): string | null {
+  if (!pkg.title?.trim() || !pkg.titleEn?.trim()) {
+    return "اسم الباقة مطلوب بالعربية والإنجليزية / Package name is required in Arabic and English.";
+  }
+  const ingredientsError = validatePackageIngredients(pkg.ingredients, kind)
+    ?? validatePackageIngredients(pkg.ingredientsEn, kind);
+  if (ingredientsError) return ingredientsError;
+  if (!pkg.price || pkg.price <= 0) return "سعر الباقة مطلوب / Package price is required.";
+  if (!pkg.imageUrl?.trim()) return "صورة الباقة مطلوبة / Package image is required.";
+  return null;
+}

@@ -4,7 +4,7 @@ import { Router, type IRouter } from "express";
 import { and, asc, count, desc, eq, ilike, inArray, isNull, sql, gte } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import { MENU_TEXT_LIMITS, PACKAGE_TEXT_LIMITS, parseOptionalMenuText } from "../lib/menuTranslations";
-import { validatePackageIngredients } from "../lib/branchSetup";
+import { requiredPackageFieldsError } from "../lib/branchSetup";
 import {
   adsTable,
   adminAccountsTable,
@@ -1044,11 +1044,11 @@ router.post("/restaurants/:restaurantId/packages", ownerOnly, async (req, res): 
   const [packageBranch] = await db.select({ kind: restaurantsTable.kind }).from(restaurantsTable)
     .where(eq(restaurantsTable.id, restaurantId)).limit(1);
   if (!packageBranch) { res.status(404).json({ error: "Branch not found" }); return; }
-  const ingredientsError = validatePackageIngredients(text.data.ingredients, packageBranch.kind);
-  if (ingredientsError) { res.status(400).json({ error: ingredientsError }); return; }
-  if (!pkgTitle || !text.data.ingredients?.trim()) {
-    res.status(400).json({ error: "اسم الباقة والمكونات مطلوبان" }); return;
-  }
+  const requiredError = requiredPackageFieldsError({
+    title: pkgTitle, titleEn: text.data.titleEn, ingredients: text.data.ingredients,
+    ingredientsEn: text.data.ingredientsEn, price: body.data.price, imageUrl: body.data.imageUrl,
+  }, packageBranch.kind);
+  if (requiredError) { res.status(400).json({ error: requiredError }); return; }
   if (pkgTitle.length > 100) { res.status(400).json({ error: "اسم الباقة لا يتجاوز 100 حرف" }); return; }
   if (pkgDesc.length > 300) { res.status(400).json({ error: "وصف الباقة لا يتجاوز 300 حرف" }); return; }
   if (body.data.imageUrl && body.data.imageUrl.length > 1000) { res.status(400).json({ error: "رابط صورة الباقة طويل جداً" }); return; }
@@ -1141,15 +1141,16 @@ router.patch("/restaurants/:restaurantId/packages/:packageId", ownerOnly, async 
   if (sanitized.imageUrl && !isAllowedImageUrl(sanitized.imageUrl)) {
     res.status(400).json({ error: "رابط صورة الباقة غير صالح" }); return;
   }
-  const [existingPackage] = await db.select({ currencyCode: mealPackagesTable.currencyCode, price: mealPackagesTable.price, ingredients: mealPackagesTable.ingredients }).from(mealPackagesTable)
+  const [existingPackage] = await db.select({ currencyCode: mealPackagesTable.currencyCode, price: mealPackagesTable.price, ingredients: mealPackagesTable.ingredients, title: mealPackagesTable.title, titleEn: mealPackagesTable.titleEn, ingredientsEn: mealPackagesTable.ingredientsEn, imageUrl: mealPackagesTable.imageUrl }).from(mealPackagesTable)
     .where(and(eq(mealPackagesTable.id, params.data.packageId), eq(mealPackagesTable.restaurantId, params.data.restaurantId))).limit(1);
   if (!existingPackage) { res.status(404).json({ error: "Package not found" }); return; }
-  // A pause/delete remains possible for old incomplete packages; saves and activation require complete ingredients.
+  // A pause/delete remains possible for old incomplete packages; saves and activation require every field.
   if (sanitized.isActive !== false || Object.keys(sanitized).some((key) => key !== "isActive")) {
     const [packageBranch] = await db.select({ kind: restaurantsTable.kind }).from(restaurantsTable)
       .where(eq(restaurantsTable.id, params.data.restaurantId)).limit(1);
-    const ingredientsError = validatePackageIngredients(sanitized.ingredients ?? existingPackage.ingredients, packageBranch?.kind ?? "restaurant");
-    if (ingredientsError) { res.status(400).json({ error: ingredientsError }); return; }
+    // Omitted fields are absent from `sanitized`; an explicit null/blank must not fall back to the stored value.
+    const requiredError = requiredPackageFieldsError({ ...existingPackage, ...sanitized }, packageBranch?.kind ?? "restaurant");
+    if (requiredError) { res.status(400).json({ error: requiredError }); return; }
   }
   if (sanitized.price !== undefined || sanitized.currencyCode !== undefined) {
     const currencyError = await validatePriceCurrency(sanitized.currencyCode ?? existingPackage.currencyCode, sanitized.price ?? existingPackage.price);

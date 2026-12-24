@@ -339,30 +339,45 @@ describe("Bilingual menu and package text", () => {
   it("creates and edits a bilingual package while preserving omitted fields", async () => {
     const response = await request(`/restaurants/${branchId}/packages`, "POST", {
       mealType: "breakfast", title: "فطور", titleEn: " Breakfast ", shortDescription: "وصف الفطور",
-      shortDescriptionEn: "Morning meal", ingredients: "خبز، بيض، ماء، جبن", ingredientsEn: "Bread and eggs", price: 30, isActive: true,
+      shortDescriptionEn: "Morning meal", ingredients: "خبز، بيض، ماء، جبن", ingredientsEn: "Bread, eggs, water, cheese", price: 30, imageUrl: "https://example.com/package.jpg", isActive: true,
     });
     expect(response.status).toBe(201);
     const pkg = UpdateMealPackageResponse.parse(await response.json());
     packageId = pkg.id;
-    expect(pkg).toMatchObject({ titleEn: "Breakfast", ingredients: "خبز، بيض، ماء، جبن", ingredientsEn: "Bread and eggs" });
+    expect(pkg).toMatchObject({ titleEn: "Breakfast", ingredients: "خبز، بيض، ماء، جبن", ingredientsEn: "Bread, eggs, water, cheese" });
     const update = await request(`/restaurants/${branchId}/packages/${packageId}`, "PATCH", { price: 35 });
     expect(update.status).toBe(200);
     expect(await update.json()).toMatchObject({ titleEn: "Breakfast", shortDescriptionEn: "Morning meal", price: 35 });
     const detail = GetRestaurantResponse.parse(await (await request(`/restaurants/${branchId}`)).json());
     expect(detail.packages).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: packageId, title: "فطور", ingredientsEn: "Bread and eggs" }),
+      expect.objectContaining({ id: packageId, title: "فطور", ingredientsEn: "Bread, eggs, water, cheese" }),
     ]));
   });
-  it("rejects malformed package text and permits clearing English without changing Arabic", async () => {
+  it("rejects malformed package text and refuses to clear mandatory English fields", async () => {
     const url = `/restaurants/${branchId}/packages/${packageId}`;
     expect((await request(url, "PATCH", { ingredientsEn: "x".repeat(1001) })).status).toBe(400);
     expect((await request(url, "PATCH", { titleEn: false })).status).toBe(400);
     expect((await request(url, "PATCH", { titleEn: "foreign" }, strangerCookie)).status).toBe(403);
-    const cleared = await request(url, "PATCH", { titleEn: null, shortDescriptionEn: "", ingredientsEn: null });
+    for (const patch of [{ titleEn: null }, { ingredientsEn: null }, { ingredientsEn: "Bread" }, { imageUrl: "" }, { price: 0 }]) {
+      expect((await request(url, "PATCH", patch)).status).toBe(400);
+    }
+    const cleared = await request(url, "PATCH", { shortDescriptionEn: "" });
     expect(cleared.status).toBe(200);
     expect(await cleared.json()).toMatchObject({
-      title: "فطور", titleEn: null, shortDescription: "وصف الفطور", shortDescriptionEn: null, ingredients: "خبز، بيض، ماء، جبن", ingredientsEn: null,
+      titleEn: "Breakfast", shortDescription: "وصف الفطور", shortDescriptionEn: null, ingredientsEn: "Bread, eggs, water, cheese",
     });
+    // Pausing stays possible even without touching the other fields.
+    expect((await request(url, "PATCH", { isActive: false })).status).toBe(200);
+  });
+  it("rejects a new package when any field is missing", async () => {
+    const complete = {
+      mealType: "offer", title: "باقة", titleEn: "Package", shortDescription: "", ingredients: "أرز، دجاج، سلطة، ماء",
+      ingredientsEn: "Rice, chicken, salad, water", price: 10, imageUrl: "https://example.com/package.jpg",
+    };
+    for (const patch of [{ titleEn: " " }, { ingredientsEn: undefined }, { imageUrl: "" }, { price: 0 }]) {
+      const response = await request(`/restaurants/${branchId}/packages`, "POST", { ...complete, ...patch });
+      expect(response.status).toBe(400);
+    }
   });
   it("clears menu translations and retains Arabic description and ingredients", async () => {
     const response = await request(`/restaurants/${branchId}/menu-items`, "PUT", { items: [
@@ -387,7 +402,8 @@ describe("Native-currency pricing", () => {
     const [legacy] = await db.select().from(mealPackagesTable).where(eq(mealPackagesTable.id, packageId));
     expect(legacy.currencyCode).toBe("USD");
     const response = await request(`/restaurants/${branchId}/packages`, "POST", {
-      mealType: "offer", title: "اختبار عملة", shortDescription: "", ingredients: "أرز، دجاج، سلطة، ماء", price: 100.5, currencyCode: "SAR",
+      mealType: "offer", title: "اختبار عملة", titleEn: "Currency test", shortDescription: "", ingredients: "أرز، دجاج، سلطة، ماء",
+      ingredientsEn: "Rice, chicken, salad, water", imageUrl: "https://example.com/package.jpg", price: 100.5, currencyCode: "SAR",
     });
     expect(response.status).toBe(201);
     const pkg = UpdateMealPackageResponse.parse(await response.json());
