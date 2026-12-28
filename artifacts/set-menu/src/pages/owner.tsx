@@ -57,6 +57,7 @@ import {
   type OwnerAdItem,
 } from "@workspace/api-client-react";
 import { PasswordStrengthBar } from "@/components/admin-extensions";
+import { trackEvent } from "@/lib/analytics";
 import { BranchAdsManager } from "@/components/branch-ads-manager";
 import { AdRenewalDates } from "@/components/ad-renewal-dates";
 import { adDatePayload, adDay, adStatusAt, adStatusMeta, useAdBusinessDate, validAdRenewal } from "@/lib/ad-schedule";
@@ -1200,6 +1201,7 @@ function MainAccountDashboard({
                 const id = deleteTarget.id;
                 deleteOwnerBranchMut.mutate({ branchId: id }, {
                   onSuccess: () => {
+                        trackEvent("branch_deleted", { source: "dashboard" });
                     toast({ title: en ? "Branch deleted" : "تم حذف الفرع" });
                     setDeleteTarget(null);
                     void ownerQueryClient.invalidateQueries({ queryKey: getListOwnerBranchesQueryKey() });
@@ -1400,6 +1402,7 @@ function AddAdDialog({ branchId, cityId, kind, trigger, onSuccess }: { branchId:
       },
       {
         onSuccess: () => {
+          trackEvent("ad_requested", { placement });
           toast({ title: "تم إرسال الإعلان", description: "سيظهر الإعلان بعد مراجعة الإدارة وتفعيله" });
           void queryClient.invalidateQueries({ queryKey: getListOwnerAdsQueryKey() });
           void queryClient.invalidateQueries({ queryKey: branchAdsQueryKey(branchId) });
@@ -2065,6 +2068,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                     { branchId: restaurantId, data: { ...data, acceptedDailyRate: subscriptionDailyRate, acceptedCurrency: branchBilling?.currency } },
                     {
                       onSuccess: async (updated, variables) => {
+                        trackEvent("subscription_activated", { billing_mode: variables.data.billingMode ?? "monthly_auto" });
                         await commitSubscriptionResult(updated);
                         if (currentBranchId.current === updated.id) {
                           setConfirmPending(false);
@@ -2184,6 +2188,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
             { branchId: restaurantId },
             {
               onSuccess: () => {
+                trackEvent("branch_approval_requested", { resubmission: false });
                 void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
                 void refetch();
                 toast({ title: "تم الإرسال ✓", description: "سيتم مراجعة طلبك من قِبل الإدارة قريباً" });
@@ -2250,6 +2255,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
             { branchId: restaurantId },
             {
               onSuccess: () => {
+                trackEvent("branch_approval_requested", { resubmission: true });
                 void queryClient.invalidateQueries({ queryKey: getGetRestaurantQueryKey(restaurantId) });
                 void refetch();
                 toast({ title: "تم الإرسال ✓", description: "سيتم مراجعة طلبك من قِبل الإدارة قريباً" });
@@ -2478,6 +2484,7 @@ export default function OwnerDashboard({ routeBranchId }: { routeBranchId?: numb
                   <Button variant="destructive" className="flex-1 rounded-xl gap-2" disabled={deleteBranchMut.isPending} data-testid="button-confirm-delete-branch-manage"
                     onClick={() => deleteBranchMut.mutate({ branchId: restaurantId }, {
                       onSuccess: async () => {
+                        trackEvent("branch_deleted", { source: "branch_page" });
                         setConfirmDeleteBranch(false);
                         toast({ title: language === "en" ? "Branch deleted" : "تم حذف الفرع" });
                         void queryClient.invalidateQueries({ queryKey: getListOwnerBranchesQueryKey() });

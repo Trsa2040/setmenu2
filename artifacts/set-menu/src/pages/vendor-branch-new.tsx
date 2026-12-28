@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
+import { trackEvent } from "@/lib/analytics";
 import { useCreateOwnerBranch, useListCities, getListOwnerBranchesQueryKey } from "@workspace/api-client-react";
 import { ArrowLeft, ArrowRight, AlertCircle, Loader2, Save, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -76,6 +77,7 @@ export default function VendorBranchNewPage() {
       },
       {
         onSuccess: async (branch) => {
+          trackEvent("branch_added", { kind: v.kind });
           toast({ title: pick(l, "تم حفظ إعدادات الفرع", "Branch settings saved"), description: pick(l, "أكمل الباقات والمنيو ثم أرسل طلب الاعتماد.", "Add packages and menu, then submit for approval.") });
           void queryClient.invalidateQueries({ queryKey: getListOwnerBranchesQueryKey() });
           setActiveBranchId(branch.id);
