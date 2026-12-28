@@ -1469,8 +1469,14 @@ export function OwnerAccountsTab({
                   </TableCell>
                   <TableCell>
                     <Badge className={owner.restaurantCount > 0 ? "bg-primary/10 text-primary border-none" : "bg-muted text-muted-foreground border-none"}>
-                      {owner.restaurantCount} منشأة
+                      {owner.restaurantCount - ((owner as { archivedRestaurantCount?: number }).archivedRestaurantCount ?? 0)} منشأة
                     </Badge>
+                    {((owner as { pendingRestaurantCount?: number }).pendingRestaurantCount ?? 0) > 0 && (
+                      <p className="text-[10px] font-bold text-amber-700 mt-1">بانتظار الاعتماد: {(owner as { pendingRestaurantCount?: number }).pendingRestaurantCount}</p>
+                    )}
+                    {((owner as { archivedRestaurantCount?: number }).archivedRestaurantCount ?? 0) > 0 && (
+                      <p className="text-[10px] font-bold text-muted-foreground mt-1">مؤرشفة: {(owner as { archivedRestaurantCount?: number }).archivedRestaurantCount}</p>
+                    )}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1.5">

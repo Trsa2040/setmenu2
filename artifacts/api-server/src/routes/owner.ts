@@ -453,14 +453,13 @@ router.delete("/owner/account", ownerSessionOnly, async (req, res): Promise<void
 
   // Send a final notification message to each branch that was just deleted
   if (activeBranchesBeforeDelete.length > 0) {
-    await db.insert(branchMessagesTable).values(
-      activeBranchesBeforeDelete.map((b) => ({
-        restaurantId: b.id,
-        subject: "تم إغلاق الحساب بناءً على طلبك",
-        body: `مرحباً،\n\nتم إغلاق حساب منشأتك «${b.name}» بناءً على طلبك. لن تتمكن من الوصول إلى المنصة بعد الآن.\n\nإذا كان هذا خطأ، يرجى التواصل مع فريق الدعم.\n\nشكراً لاستخدامك سيت منيو.`,
-        isRead: false,
-      })),
-    );
+    // Explicit columns: legacy message tables have no updated_at.
+    for (const b of activeBranchesBeforeDelete) {
+      await db.execute(sql`INSERT INTO ${branchMessagesTable} (restaurant_id, subject, body, is_read)
+        VALUES (${b.id}, ${"تم إغلاق الحساب بناءً على طلبك"},
+          ${`مرحباً،\n\nتم إغلاق حساب منشأتك «${b.name}» بناءً على طلبك. لن تتمكن من الوصول إلى المنصة بعد الآن.\n\nإذا كان هذا خطأ، يرجى التواصل مع فريق الدعم.\n\nشكراً لاستخدامك سيت منيو.`}, false)`)
+        .catch((err) => req.log.warn({ err }, "Account closing; notice not saved"));
+    }
   }
 
   // Mark account inactive first so future session checks fail
@@ -2098,7 +2097,7 @@ router.delete("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<vo
   if (isNaN(adId)) { res.status(400).json({ error: "معرّف الإعلان غير صالح" }); return; }
 
   const [ad] = await db
-    .select({ id: adsTable.id, status: adsTable.status, restaurantId: adsTable.restaurantId })
+    .select({ id: adsTable.id, title: adsTable.title, status: adsTable.status, restaurantId: adsTable.restaurantId })
     .from(adsTable)
     .where(eq(adsTable.id, adId))
     .limit(1);
@@ -2129,6 +2128,10 @@ router.delete("/owner/ads/:adId", ownerSessionOnly, async (req, res): Promise<vo
       .where(and(eq(adInvoicesTable.adId, adId), eq(adInvoicesTable.status, "pending")));
     await tx.update(adsTable).set({ status: "deleted", isActive: false }).where(eq(adsTable.id, adId));
   });
+  await logAudit(req, "owner_delete_ad", {
+    targetType: "ad", targetId: adId, targetName: ad.title,
+    details: `حذف مالك المنشأة إعلاناً (المنشأة #${ad.restaurantId})\nحُررت خانته وأُلغيت فواتيره المعلقة. السجل المالي المدفوع محفوظ.`,
+  }).catch((err) => req.log.warn({ err }, "Ad archived; audit failed"));
   res.json({ ok: true });
 });
 

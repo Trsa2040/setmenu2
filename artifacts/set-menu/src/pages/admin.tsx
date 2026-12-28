@@ -7,6 +7,7 @@ import { MapAdSlidesEditor, type MapAdSlideDraft } from "@/components/map-ad-sli
 import { IsoDateInput } from "@/components/iso-date-input";
 import { computeEstimatedAdPrice, useAdPricing } from "@/lib/ad-pricing";
 import { AdminArchivePanel } from "@/components/admin-archive-panel";
+import { ARCHIVE_OPERATIONS_KEY, useArchiveOperations } from "@/lib/archive-operations";
 import { AdminVisitorReportsPanel } from "@/components/admin-visitor-reports-panel";
 import { Logo } from "@/components/logo";
 import { adPlacementLabel } from "@/lib/ad-placement";
@@ -1749,6 +1750,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const { language: invoiceLanguage } = useLanguage();
   const [discountTarget, setDiscountTarget] = useState<DiscountTarget | null>(null);
   const [tab, setTab] = useState<AdminTab>("overview");
+  const [registerRequest, setRegisterRequest] = useState(0);
   const [showRestaurantFilters, setShowRestaurantFilters] = useState(false);
   const [ownerCreatedSince, setOwnerCreatedSince] = useState<string | null>(null);
   const [showChangePassword, setShowChangePassword] = useState(false);
@@ -1831,6 +1833,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
   const { data: archivedRestaurants, isLoading: archivedLoading } = useGetArchivedRestaurants(undefined, {
     query: { enabled: me.role === "super_admin", queryKey: getGetArchivedRestaurantsQueryKey() },
   });
+  const { data: unseenDeletions } = useArchiveOperations(me.role === "super_admin");
   const { data: adminMessages = [], refetch: refetchAdminMessages } = useListAdminMessages();
   const { data: adminInbox = [], refetch: refetchAdminInbox } = useListAdminInbox(
     {},
@@ -2092,6 +2095,7 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
     queryClient.invalidateQueries({ queryKey: ["admin-archived-ads"] });
     queryClient.invalidateQueries({ queryKey: ["admin-archived-ad-invoices"] });
     queryClient.invalidateQueries({ queryKey: ["admin-archived-sub-invoices"] });
+    queryClient.invalidateQueries({ queryKey: ARCHIVE_OPERATIONS_KEY });
     queryClient.invalidateQueries({ queryKey: getListAdminMessagesQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListAdminOwnerAccountsQueryKey() });
     queryClient.invalidateQueries({ predicate: ({ queryKey }) => String(queryKey[0]).includes("/admin/owner-accounts/") });
@@ -2929,6 +2933,19 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
         ))}
       </div>
 
+      {me.role === "super_admin" && (unseenDeletions?.unseenCount ?? 0) > 0 && (
+        <div role="status" data-testid="alert-owner-deletions" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 flex items-center justify-between gap-3 flex-wrap">
+          <p className="text-sm font-black text-amber-900 flex items-center gap-2">
+            <Bell className="h-4 w-4 shrink-0" />
+            عمليات حذف جديدة من ملاك المنشآت: {unseenDeletions?.unseenCount}
+          </p>
+          <button type="button" onClick={() => { setRegisterRequest((n) => n + 1); setTab("archive"); }}
+            className="h-8 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">
+            عرض التفاصيل والطباعة
+          </button>
+        </div>
+      )}
+
       {tab === "overview" && (() => {
         const fmtN = (n: number) => n.toLocaleString("en-US");
         const totalVisits = (overview as { totalVisitClicks?: number }).totalVisitClicks ?? 0;
@@ -3011,10 +3028,13 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
           { label: "اشتراكات تنتهي هذا الشهر", value: (overview as { expiringThisMonth?: number }).expiringThisMonth ?? 0, icon: AlertTriangle, action: "expiring-this-month", color: "bg-yellow-100 text-yellow-700", numColor: "text-yellow-700", format: "number" as const },
           { label: "اشتراكات مُلغاة هذا الشهر", value: (overview as { churnedThisMonth?: number }).churnedThisMonth ?? 0, icon: TrendingUp, action: "expired-this-month", color: "bg-orange-100 text-orange-700", numColor: "text-orange-700", format: "number" as const },
         ];
+        // Match the venue lists, which show pending requests separately under approvals.
+        const pendingVenues = (overview.restaurants ?? []).filter((r) => r.approvalStatus === "pending");
+        const listedVenues = (overview.restaurants ?? []).filter((r) => r.approvalStatus !== "pending");
         const venuesAndOwnersKpis = [
-          { label: "إجمالي المنشآت", value: overview.totalRestaurants, icon: Store, action: "restaurants", color: "bg-primary/10 text-primary", numColor: "text-primary", format: "number" as const },
-          { label: "إجمالي المطاعم", value: (overview.restaurants ?? []).filter((r) => r.kind !== "cafe").length, icon: Store, action: "restaurants", color: "bg-emerald-100 text-emerald-700", numColor: "text-emerald-700", format: "number" as const },
-          { label: "إجمالي الكفيهات", value: (overview.restaurants ?? []).filter((r) => r.kind === "cafe").length, icon: Store, action: "cafes", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "number" as const },
+          { label: "إجمالي المنشآت", value: overview.totalRestaurants - pendingVenues.length, icon: Store, action: "restaurants", color: "bg-primary/10 text-primary", numColor: "text-primary", format: "number" as const },
+          { label: "إجمالي المطاعم", value: listedVenues.filter((r) => r.kind !== "cafe").length, icon: Store, action: "restaurants", color: "bg-emerald-100 text-emerald-700", numColor: "text-emerald-700", format: "number" as const },
+          { label: "إجمالي الكفيهات", value: listedVenues.filter((r) => r.kind === "cafe").length, icon: Store, action: "cafes", color: "bg-amber-100 text-amber-700", numColor: "text-amber-700", format: "number" as const },
           { label: "منشآت جديدة هذا الشهر", value: (overview as { newRestaurantsThisMonth?: number }).newRestaurantsThisMonth ?? 0, icon: Store, action: "new-restaurants", color: "bg-lime-100 text-lime-700", numColor: "text-lime-700", format: "number" as const },
           { label: "منشآت مخفية", value: (overview as { hiddenRestaurantsCount?: number }).hiddenRestaurantsCount ?? 0, icon: EyeOff, action: "hidden-restaurants", color: "bg-slate-100 text-slate-600", numColor: "text-slate-600", format: "number" as const },
           { label: "منشآت محذوفة", value: overview.deletedRestaurants ?? 0, icon: Trash2, action: "archive", color: "bg-zinc-100 text-zinc-600", numColor: "text-zinc-500", format: "number" as const },
@@ -4781,6 +4801,8 @@ function AdminDashboardContent({ me }: { me: AdminSessionInfo }) {
       {/* ── TAB: Archive ── */}
       {tab === "archive" && (
         <AdminArchivePanel
+          key={registerRequest}
+          openRegister={registerRequest > 0}
           role={me.role}
           archivedRestaurants={archivedRestaurants ?? []}
           archivedRestaurantsLoading={archivedLoading}

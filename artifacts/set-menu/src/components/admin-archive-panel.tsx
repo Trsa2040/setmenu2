@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Archive,
   CheckCircle,
+  ClipboardList,
   Eye,
   FileText,
   Megaphone,
@@ -26,6 +27,8 @@ import { useListCities } from "@workspace/api-client-react";
 import { useLanguage } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { adPlacementLabel } from "@/lib/ad-placement";
+import { ArchiveOperationsRegister } from "@/components/admin-archive-operations";
+import { ARCHIVE_OPERATIONS_KEY, useArchiveOperations } from "@/lib/archive-operations";
 
 export interface ArchivedRestaurantRow {
   id: number;
@@ -89,7 +92,7 @@ interface ArchivedSubInvoiceRow {
   restaurantName: string;
 }
 
-type ArchiveSubTab = "restaurants" | "ads" | "ad-invoices" | "sub-invoices";
+type ArchiveSubTab = "register" | "restaurants" | "ads" | "ad-invoices" | "sub-invoices";
 
 interface ConfirmTarget {
   mode: "restore" | "permanent";
@@ -107,6 +110,8 @@ interface AdminArchivePanelProps {
   onRestoreRestaurant: (id: number, name: string) => void;
   onPermanentDeleteRestaurant: (id: number, name: string) => void;
   onChanged: () => void;
+  /** Open directly on the operations register, e.g. from the deletion alert. */
+  openRegister?: boolean;
 }
 
 const apiUrl = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, "")}`;
@@ -152,6 +157,7 @@ export function AdminArchivePanel({
   onRestoreRestaurant,
   onPermanentDeleteRestaurant,
   onChanged,
+  openRegister = false,
 }: AdminArchivePanelProps) {
   const { language } = useLanguage();
   const { data: cities } = useListCities();
@@ -173,10 +179,12 @@ export function AdminArchivePanel({
     if (canSeeAds) list.push({ key: "ads", label: "الإعلانات", icon: Megaphone });
     if (canSeeAds) list.push({ key: "ad-invoices", label: "فواتير الإعلانات", icon: FileText });
     if (canSeeSubInvoices) list.push({ key: "sub-invoices", label: "فواتير الاشتراكات", icon: FileText });
+    if (isSuperAdmin) list.push({ key: "register", label: "سجل العمليات والطباعة", icon: ClipboardList });
     return list;
   }, [isSuperAdmin, canSeeAds, canSeeSubInvoices]);
 
-  const [subTab, setSubTab] = useState<ArchiveSubTab>(() => availableTabs[0]?.key ?? "restaurants");
+  const [subTab, setSubTab] = useState<ArchiveSubTab>(() => openRegister ? "register" : availableTabs[0]?.key ?? "restaurants");
+  const { data: register } = useArchiveOperations(isSuperAdmin);
   const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(null);
 
   const activeSubTab = availableTabs.some((t) => t.key === subTab) ? subTab : (availableTabs[0]?.key ?? "restaurants");
@@ -203,6 +211,7 @@ export function AdminArchivePanel({
     void queryClient.invalidateQueries({ queryKey: ["admin-archived-ads"] });
     void queryClient.invalidateQueries({ queryKey: ["admin-archived-ad-invoices"] });
     void queryClient.invalidateQueries({ queryKey: ["admin-archived-sub-invoices"] });
+    void queryClient.invalidateQueries({ queryKey: ARCHIVE_OPERATIONS_KEY });
     onChanged();
   };
 
@@ -241,6 +250,7 @@ export function AdminArchivePanel({
 
   const countFor = (key: ArchiveSubTab) => {
     switch (key) {
+      case "register": return register?.total ?? 0;
       case "restaurants": return archivedRestaurants.length;
       case "ads": return archivedAds.length;
       case "ad-invoices": return archivedAdInvoices.length;
@@ -248,7 +258,7 @@ export function AdminArchivePanel({
     }
   };
 
-  const totalArchived = availableTabs.reduce((sum, item) => sum + countFor(item.key), 0);
+  const totalArchived = availableTabs.reduce((sum, item) => sum + (item.key === "register" ? 0 : countFor(item.key)), 0);
 
   return (
     <>
@@ -293,6 +303,8 @@ export function AdminArchivePanel({
             })}
           </div>
         </CardHeader>
+
+        {activeSubTab === "register" && isSuperAdmin && <ArchiveOperationsRegister />}
 
         {/* ── Sub-tab 1: Archived Restaurants ── */}
         {activeSubTab === "restaurants" && isSuperAdmin && (
