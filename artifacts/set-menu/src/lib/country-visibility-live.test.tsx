@@ -33,8 +33,10 @@ vi.mock("@workspace/api-client-react", async () => {
 vi.mock("@/hooks/use-current-visitor-ads", () => ({ useCurrentVisitorAds: () => fixtures.empty }));
 vi.mock("@/hooks/use-favorites", () => ({ useFavorites: () => ({ isFavorite: () => false, toggleFavorite: () => {} }) }));
 vi.mock("@/hooks/use-geolocation", () => ({ useGeolocation: () => ({}), distanceKm: () => 0 }));
+vi.mock("@/lib/currency", () => ({ CurrencySwitcher: () => null }));
 vi.mock("@/lib/currency-context", () => ({ useCurrency: () => ({ formatPrice: String }) }));
 vi.mock("@/lib/i18n", () => ({
+  LanguageToggle: () => null,
   useLanguage: () => ({ language: fixtures.language, direction: fixtures.language === "ar" ? "rtl" : "ltr", t: (text: string) => text }),
 }));
 import Home from "@/pages/home";
@@ -63,10 +65,14 @@ const settle = async (action: () => void | Promise<void>) => {
 };
 const mobile = () => host.querySelector<HTMLButtonElement>('[data-testid="button-country-select-mobile"]');
 
+// On phones the country control lives inside the header menu.
+const menuButton = () => host.querySelector<HTMLButtonElement>('[data-testid="button-mobile-visitor-menu"]')!;
+const openMenu = () => settle(() => { if (menuButton().getAttribute("aria-expanded") !== "true") menuButton().click(); });
 describe.each([["restaurants", Home], ["cafes", Cafes]] as const)("%s live country visibility", (_name, Page) => {
   it.each(["ar", "en"])("removes the whole control and open menu after hide, and restores it after show in %s", async (language) => {
     fixtures.language = language;
     await settle(() => root.render(<QueryClientProvider client={client}><Page /></QueryClientProvider>));
+    await openMenu();
     expect(mobile()).not.toBeNull();
     expect(fixtures.requestCache).toBe("no-store");
     expect(fixtures.refreshInterval).toBe(30_000);
@@ -76,6 +82,7 @@ describe.each([["restaurants", Home], ["cafes", Cafes]] as const)("%s live count
     expect(option).toBeDefined();
     await settle(() => option!.click());
     expect(fixtures.lastCountryId).toBe(1);
+    await openMenu();
     await settle(() => mobile()!.click());
     fixtures.countries = fixtures.countries.map((country) => ({ ...country, isActive: false }));
     await settle(() => client.invalidateQueries({ queryKey: ["/api/countries"] }));
@@ -86,6 +93,7 @@ describe.each([["restaurants", Home], ["cafes", Cafes]] as const)("%s live count
     expect(host.textContent).toContain(language === "en" ? "Cities" : "مدن");
     fixtures.countries = fixtures.countries.map((country) => ({ ...country, isActive: true }));
     await settle(() => client.invalidateQueries({ queryKey: ["/api/countries"] }));
+    await openMenu();
     expect(mobile()).not.toBeNull();
     expect(host.querySelector('[data-testid="button-country-select-desktop"]')).not.toBeNull();
   });

@@ -6,6 +6,8 @@ import type { Ad, MealPackage } from "@workspace/api-client-react";
 const fx = vi.hoisted(() => ({ language: "ar", restaurants: [] as unknown[], ads: [] as unknown[] }));
 vi.mock("@workspace/api-client-react", () => ({
   getListCountriesQueryKey: () => ["/api/countries"],
+  getListPublicPromotionsQueryKey: () => ["/api/visitor/promotions"],
+  useListPublicPromotions: () => ({ data: undefined }),
   useListCountries: () => ({ data: [] }),
   useListCities: () => ({ data: [] }),
   useListRestaurants: () => ({ data: fx.restaurants, isLoading: false }),

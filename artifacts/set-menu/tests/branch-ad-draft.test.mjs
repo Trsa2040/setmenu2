@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { test } from "vitest";
 import { adDraft, adTextPatch, mergeAdDraft } from "../src/lib/branch-ad-draft.ts";
 
 test("a refresh preserves edited fields and refreshes untouched fields independently", () => {
