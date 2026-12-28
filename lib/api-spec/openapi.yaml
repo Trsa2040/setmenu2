@@ -23,6 +23,54 @@ tags:
   - name: Storage
     description: Object storage upload and serving endpoints.
 paths:
+  /owner/ai/package-text:
+    post:
+      operationId: suggestPackageText
+      tags: [owner]
+      summary: Translate and polish package text for owner review
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackageText'
+      responses:
+        '200':
+          description: Suggestion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackageText'
+        '400':
+          description: Invalid request
+        '429':
+          description: Too many requests
+        '503':
+          description: Assistant unavailable
+  /visitor/ai/recommend:
+    post:
+      operationId: recommendVenues
+      tags: [restaurants]
+      summary: Suggest published venues for a visitor request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VenueRecommendationRequest'
+      responses:
+        '200':
+          description: Suggestion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VenueRecommendation'
+        '400':
+          description: Invalid request
+        '429':
+          description: Too many requests
+        '503':
+          description: Assistant unavailable
   /owner/support/chat:
     post:
       operationId: sendOwnerSupportMessage
@@ -3601,6 +3649,39 @@ components:
       schema:
         type: integer
   schemas:
+    PackageText:
+      type: object
+      required: [title, titleEn, ingredients, ingredientsEn]
+      properties:
+        title: { type: string, maxLength: 100 }
+        titleEn: { type: string, maxLength: 100 }
+        ingredients: { type: string, maxLength: 1000 }
+        ingredientsEn: { type: string, maxLength: 1000 }
+    VenueRecommendationRequest:
+      type: object
+      required: [query, kind, language]
+      properties:
+        query: { type: string, maxLength: 300 }
+        kind: { type: string, enum: [restaurant, cafe] }
+        language: { type: string, enum: [ar, en] }
+        cityId: { type: integer }
+        countryId: { type: integer }
+    VenueRecommendation:
+      type: object
+      required: [message, picks]
+      properties:
+        message: { type: string }
+        picks:
+          type: array
+          items:
+            $ref: '#/components/schemas/VenuePick'
+    VenuePick:
+      type: object
+      required: [id, name, reason]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        reason: { type: string }
     OwnerSupportRequest:
       type: object
       required: [message, language, history]

@@ -1,3 +1,4 @@
+import { PackageTextSuggest } from "@/components/package-text-suggest";
 import { useState, useRef, useEffect } from "react";
 import { AdPlacementSelect } from "@/components/ad-placement-select";
 import { AdSlotAvailability, AdSlotBadge, type AdSlotSummary } from "@/components/ad-slot-availability";
@@ -2829,6 +2830,9 @@ function AddPackageForm({ restaurantId, mealType, label, kind, onDone }: { resta
             <p className="text-[11px] text-muted-foreground" dir="ltr" data-no-translate><span className="font-bold tabular-nums">({splitIngredients(ingredientsEn).length}/{minIngredientsFor(kind)})</span></p>
           </div>
 
+          <PackageTextSuggest value={{ title, titleEn, ingredients, ingredientsEn }}
+            onSuggest={(next) => { setTitle(next.title); setTitleEn(next.titleEn); setIngredients(next.ingredients); setIngredientsEn(next.ingredientsEn); }} />
+
           <div className="space-y-1.5">
             <Label className="font-bold text-sm">{t("menu.price")} <span className="text-destructive">*</span></Label>
             <CurrencyPriceInput required value={price} currencyCode={currency}
@@ -3157,6 +3161,9 @@ function PackageEditor({ pkg, restaurantId, kind }: { pkg: MealPackage; restaura
             />
             <p className="text-[11px] text-muted-foreground" dir="ltr" data-no-translate><span className="font-bold tabular-nums">({splitIngredients(ingredientsEn).length}/{minIngredientsFor(kind)})</span></p>
           </div>
+          <PackageTextSuggest value={{ title, titleEn, ingredients, ingredientsEn }}
+            onSuggest={(next) => { setTitle(next.title); setTitleEn(next.titleEn); setIngredients(next.ingredients); setIngredientsEn(next.ingredientsEn); }} />
+
           <div className="space-y-1.5">
             <Label className="font-bold text-sm">{t("menu.price")} <span className="text-destructive">*</span></Label>
             <CurrencyPriceInput value={price} currencyCode={priceCurrency}

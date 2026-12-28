@@ -16,6 +16,7 @@ import ownerAccountsRouter from "./ownerAccounts";
 import visitorRouter from "./visitor";
 import currencyRouter from "./currency";
 import ownerSupportRouter from "./owner-support";
+import aiRouter from "./ai";
 import ownerProfileReviewsRouter from "./owner-profile-reviews";
 
 const router: IRouter = Router();
@@ -24,6 +25,7 @@ router.use(authRouter);
 router.use(adminAuthRouter);
 router.use(ownerRouter);
 router.use(ownerSupportRouter);
+router.use(aiRouter);
 router.use(ownerBillingRouter);
 router.use(ownerInvoicePdfRouter);
 router.use(healthRouter);

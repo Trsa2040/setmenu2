@@ -127,6 +127,7 @@ import type {
   OwnerSupportReply,
   OwnerSupportRequest,
   OwnerToAdminMessage,
+  PackageText,
   PublicPromotion,
   RateRestaurantRequest,
   RatingResult,
@@ -161,6 +162,8 @@ import type {
   UpdateSubscriptionInvoiceRequest,
   UpdateSubscriptionRequest,
   UploadValidatedImage201,
+  VenueRecommendation,
+  VenueRecommendationRequest,
   VisitorCurrencyOptionsResponse,
   VisitorCurrencySettings,
   VisitorFavoriteResponse,
@@ -233,6 +236,200 @@ const withQueryKey = <T extends object, K>(
     });
   }
   return result;
+};
+
+export const getSuggestPackageTextUrl = () => {
+  return `/api/owner/ai/package-text`;
+};
+
+/**
+ * @summary Translate and polish package text for owner review
+ */
+export const suggestPackageText = async (
+  packageText: PackageText,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<PackageText> => {
+  return customFetch<PackageText>(getSuggestPackageTextUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(packageText),
+  });
+};
+
+export const getSuggestPackageTextMutationKey = () =>
+  ["suggestPackageText"] as const;
+
+export const getSuggestPackageTextMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof suggestPackageText>>,
+    TError,
+    SuggestPackageTextMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof suggestPackageText>>,
+  TError,
+  SuggestPackageTextMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSuggestPackageTextMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof suggestPackageText>>,
+    SuggestPackageTextMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return suggestPackageText(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SuggestPackageTextMutationResult = NonNullable<
+  Awaited<ReturnType<typeof suggestPackageText>>
+>;
+export type SuggestPackageTextMutationBody = BodyType<PackageText>;
+export type SuggestPackageTextMutationError = ErrorType<void>;
+export type SuggestPackageTextMutationVariables = {
+  data: BodyType<PackageText>;
+};
+
+/** @summary Translate and polish package text for owner review */
+export const useSuggestPackageText = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof suggestPackageText>>,
+      TError,
+      SuggestPackageTextMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof suggestPackageText>>,
+  TError,
+  SuggestPackageTextMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getSuggestPackageTextMutationOptions(options),
+    queryClient,
+  );
+};
+
+export const getRecommendVenuesUrl = () => {
+  return `/api/visitor/ai/recommend`;
+};
+
+/**
+ * @summary Suggest published venues for a visitor request
+ */
+export const recommendVenues = async (
+  venueRecommendationRequest: VenueRecommendationRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<VenueRecommendation> => {
+  return customFetch<VenueRecommendation>(getRecommendVenuesUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders(
+      { "Content-Type": "application/json" },
+      options?.headers,
+    ),
+    body: JSON.stringify(venueRecommendationRequest),
+  });
+};
+
+export const getRecommendVenuesMutationKey = () => ["recommendVenues"] as const;
+
+export const getRecommendVenuesMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof recommendVenues>>,
+    TError,
+    RecommendVenuesMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof recommendVenues>>,
+  TError,
+  RecommendVenuesMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRecommendVenuesMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof recommendVenues>>,
+    RecommendVenuesMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return recommendVenues(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RecommendVenuesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof recommendVenues>>
+>;
+export type RecommendVenuesMutationBody = BodyType<VenueRecommendationRequest>;
+export type RecommendVenuesMutationError = ErrorType<void>;
+export type RecommendVenuesMutationVariables = {
+  data: BodyType<VenueRecommendationRequest>;
+};
+
+/** @summary Suggest published venues for a visitor request */
+export const useRecommendVenues = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof recommendVenues>>,
+      TError,
+      RecommendVenuesMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof recommendVenues>>,
+  TError,
+  RecommendVenuesMutationVariables,
+  TContext
+> => {
+  return useMutation(getRecommendVenuesMutationOptions(options), queryClient);
 };
 
 export const getSendOwnerSupportMessageUrl = () => {

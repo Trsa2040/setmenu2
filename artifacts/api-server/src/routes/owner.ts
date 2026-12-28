@@ -1,3 +1,4 @@
+import { settleSecondary } from "../lib/settle-secondary";
 import { Router, type IRouter } from "express";
 import { bookAdSlotsForRange, calculateAdEstimatedPrice, cancelAdBookingsAndRebalance, getAdPricingConfig, getAdSlotSummaries, parseMapAdMediaSlides, parsePreferredSlot } from "../lib/ad-slots";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
@@ -1660,7 +1661,7 @@ router.post("/owner/branches/:branchId/request-approval", ownerSessionOnly, asyn
     .where(eq(restaurantsTable.id, branchId))
     .returning();
 
-  await Promise.all([
+  await settleSecondary(req, [
     logAudit(req, "owner_request_approval", {
       targetType: "restaurant",
       targetId: branchId,

@@ -1,3 +1,4 @@
+import { settleSecondary } from "../lib/settle-secondary";
 import { Router } from "express";
 import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
@@ -543,7 +544,7 @@ router.patch(
         ));
     }
 
-    await Promise.all(notifyTasks);
+    await settleSecondary(req, notifyTasks);
 
     const [{ activeSubs: toggleActiveSubs }] = await db.select({ activeSubs: sql<number>`count(case when ${restaurantsTable.subscriptionStatus} = 'active' and ${restaurantsTable.subscriptionEndsAt}::date >= current_date then 1 end)` }).from(restaurantsTable).where(and(eq(restaurantsTable.ownerAccountId, ownerId), isNull(restaurantsTable.deletedAt)));
     res.json(formatOwner(updated, undefined, Number(toggleActiveSubs ?? 0)));

@@ -1,3 +1,4 @@
+import { VenueAssistant } from "@/components/venue-assistant";
 import { useListCities, useListRestaurants, ListRestaurantsParams, ListRestaurantsQueryResult } from "@workspace/api-client-react";
 import { useVisitorCountryFilter } from "@/hooks/use-visitor-country-filter";
 import { useCurrentVisitorAds } from "@/hooks/use-current-visitor-ads";
@@ -226,6 +227,8 @@ export default function Home() {
         </div>
       </div>
       <div className="max-w-7xl mx-auto px-4 md:px-8 py-5 space-y-5">
+
+        <VenueAssistant key={`${countryId}-${cityId}-${language}`} kind="restaurant" cityId={cityId} countryId={countryId} />
 
         {/* Ads Carousel — restaurant ads for selected city */}
         {ads && ads.length > 0 && (

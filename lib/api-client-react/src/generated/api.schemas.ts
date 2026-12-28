@@ -5,6 +5,53 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface PackageText {
+  /** @maxLength 100 */
+  title: string;
+  /** @maxLength 100 */
+  titleEn: string;
+  /** @maxLength 1000 */
+  ingredients: string;
+  /** @maxLength 1000 */
+  ingredientsEn: string;
+}
+
+export type VenueRecommendationRequestKind =
+  (typeof VenueRecommendationRequestKind)[keyof typeof VenueRecommendationRequestKind];
+
+export const VenueRecommendationRequestKind = {
+  restaurant: "restaurant",
+  cafe: "cafe",
+} as const;
+
+export type VenueRecommendationRequestLanguage =
+  (typeof VenueRecommendationRequestLanguage)[keyof typeof VenueRecommendationRequestLanguage];
+
+export const VenueRecommendationRequestLanguage = {
+  ar: "ar",
+  en: "en",
+} as const;
+
+export interface VenueRecommendationRequest {
+  /** @maxLength 300 */
+  query: string;
+  kind: VenueRecommendationRequestKind;
+  language: VenueRecommendationRequestLanguage;
+  cityId?: number;
+  countryId?: number;
+}
+
+export interface VenuePick {
+  id: number;
+  name: string;
+  reason: string;
+}
+
+export interface VenueRecommendation {
+  message: string;
+  picks: VenuePick[];
+}
+
 export type OwnerSupportRequestLanguage =
   (typeof OwnerSupportRequestLanguage)[keyof typeof OwnerSupportRequestLanguage];
 

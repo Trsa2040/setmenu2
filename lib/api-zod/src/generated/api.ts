@@ -8,6 +8,63 @@
 import * as zod from "zod";
 
 /**
+ * @summary Translate and polish package text for owner review
+ */
+export const suggestPackageTextBodyTitleMax = 100;
+
+export const suggestPackageTextBodyTitleEnMax = 100;
+
+export const suggestPackageTextBodyIngredientsMax = 1000;
+
+export const suggestPackageTextBodyIngredientsEnMax = 1000;
+
+export const SuggestPackageTextBody = zod.object({
+  title: zod.string().max(suggestPackageTextBodyTitleMax),
+  titleEn: zod.string().max(suggestPackageTextBodyTitleEnMax),
+  ingredients: zod.string().max(suggestPackageTextBodyIngredientsMax),
+  ingredientsEn: zod.string().max(suggestPackageTextBodyIngredientsEnMax),
+});
+
+export const suggestPackageTextResponseTitleMax = 100;
+
+export const suggestPackageTextResponseTitleEnMax = 100;
+
+export const suggestPackageTextResponseIngredientsMax = 1000;
+
+export const suggestPackageTextResponseIngredientsEnMax = 1000;
+
+export const SuggestPackageTextResponse = zod.object({
+  title: zod.string().max(suggestPackageTextResponseTitleMax),
+  titleEn: zod.string().max(suggestPackageTextResponseTitleEnMax),
+  ingredients: zod.string().max(suggestPackageTextResponseIngredientsMax),
+  ingredientsEn: zod.string().max(suggestPackageTextResponseIngredientsEnMax),
+});
+
+/**
+ * @summary Suggest published venues for a visitor request
+ */
+export const recommendVenuesBodyQueryMax = 300;
+
+export const RecommendVenuesBody = zod.object({
+  query: zod.string().max(recommendVenuesBodyQueryMax),
+  kind: zod.enum(["restaurant", "cafe"]),
+  language: zod.enum(["ar", "en"]),
+  cityId: zod.int().optional(),
+  countryId: zod.int().optional(),
+});
+
+export const RecommendVenuesResponse = zod.object({
+  message: zod.string(),
+  picks: zod.array(
+    zod.object({
+      id: zod.int(),
+      name: zod.string(),
+      reason: zod.string(),
+    }),
+  ),
+});
+
+/**
  * @summary Ask the read-only assistant using fresh, owner-scoped knowledge
  */
 export const sendOwnerSupportMessageBodyMessageMin = 1;

@@ -1,3 +1,4 @@
+import { settleSecondary } from "../lib/settle-secondary";
 import { Router, type IRouter } from "express";
 import { and, asc, count, desc, eq, gte, isNull, lte, ne, sql } from "drizzle-orm";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
@@ -577,7 +578,7 @@ router.patch("/admin/ads/:adId", requireAdmin(["super_admin", "ads_specialist"])
       }),
     );
   }
-  await Promise.all(postTasks);
+  await settleSecondary(req, postTasks);
 
   res.json(UpdateAdResponse.parse(ad));
 });

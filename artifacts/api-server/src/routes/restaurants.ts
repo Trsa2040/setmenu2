@@ -1,3 +1,4 @@
+import { settleSecondary } from "../lib/settle-secondary";
 import { subscriptionPlan } from "../lib/usage-billing";
 import { priorityRankSql } from "../lib/ad-placements";
 import { Router, type IRouter } from "express";
@@ -59,6 +60,7 @@ import { validatePriceCurrency } from "../lib/priceCurrency";
 import { publicationStartedSql } from "../lib/venue-publication";
 import { businessDate } from "../lib/billing-calendar";
 import { isPopulatedPublicPackage } from "../lib/publicPackages";
+import { publicVenueFilters } from "../lib/public-venues";
 
 const ownerOnly = requireOwner();
 
@@ -252,8 +254,7 @@ router.get("/restaurants", async (req, res): Promise<void> => {
 
   // Allow restaurants without an owner (ownerAccountId IS NULL) — they are admin-created and always visible
   // Only show restaurants in active cities
-  const filters = [eq(restaurantsTable.approvalStatus, "approved"), eq(restaurantsTable.subscriptionStatus, "active"), isNull(restaurantsTable.deletedAt), sql`(${ownerAccountsTable.id} IS NULL OR ${ownerAccountsTable.isActive} = true)`, sql`${restaurantsTable.subscriptionEndsAt}::date >= ${businessDate()}::date`, sql`(${restaurantsTable.cityId} IS NULL OR EXISTS (SELECT 1 FROM set_menu_cities c WHERE c.id = ${restaurantsTable.cityId} AND c.is_active = true))`];
-  filters.push(publicationStartedSql());
+  const filters = publicVenueFilters();
   if (parsed.data.countryId !== undefined) {
     filters.push(sql`EXISTS (SELECT 1 FROM set_menu_cities c WHERE c.id = ${restaurantsTable.cityId} AND c.country_id = ${parsed.data.countryId})`);
   }
@@ -908,7 +909,7 @@ router.patch("/restaurants/:restaurantId/profile", ownerOnly, async (req, res): 
       }),
     );
   }
-  await Promise.all(postTasks);
+  await settleSecondary(req, postTasks);
 
   const detail = await getRestaurantDetail(params.data.restaurantId, { includeInactivePackages: true, skipOwnerCheck: true });
   res.json(UpdateRestaurantProfileResponse.parse(detail));
