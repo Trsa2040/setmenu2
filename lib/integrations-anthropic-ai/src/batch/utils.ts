@@ -9,18 +9,21 @@ import pRetry, { AbortError } from "p-retry";
  *
  * USAGE:
  * ```typescript
- * import { batchProcess } from "@workspace/integrations-gemini-ai/batch";
- * import { ai } from "@workspace/integrations-gemini-ai";
+ * import { batchProcess } from "@workspace/integrations-anthropic-ai/batch";
+ * import { anthropic } from "@workspace/integrations-anthropic-ai";
  *
  * const results = await batchProcess(
  *   artworks,
  *   async (artwork) => {
- *     const response = await ai.models.generateContent({
- *       model: "gemini-4-hydrogen",
- *       contents: [{ role: "user", parts: [{ text: `Categorize: ${artwork.name}` }] }],
- *       config: { responseMimeType: "application/json" },
+ *     const message = await anthropic.messages.create({
+ *       model: "claude-sonnet-5-6",
+ *       max_tokens: 8192,
+ *       messages: [{ role: "user", content: `Categorize: ${artwork.name}` }],
  *     });
- *     return JSON.parse(response.text ?? "{}");
+ *     return message.content
+ *       .filter((block) => block.type === "text")
+ *       .map((block) => block.text)
+ *       .join("");
  *   },
  *   { concurrency: 2, retries: 5 }
  * );

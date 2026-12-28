@@ -3,7 +3,7 @@ import express from "express";
 import type { Server } from "node:http";
 
 const state = vi.hoisted(() => ({ ownerId: 0, generate: vi.fn() }));
-vi.mock("@workspace/integrations-gemini-ai", () => ({ ai: { models: { generateContent: state.generate } } }));
+vi.mock("@workspace/integrations-anthropic-ai", () => ({ anthropic: { messages: { create: state.generate } } }));
 vi.mock("../middlewares/requireOwner", () => ({
   requireOwner: () => (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
@@ -42,7 +42,8 @@ describe("package text suggestion", () => {
   });
   it("returns only the four bounded text fields", async () => {
     state.ownerId = 7;
-    state.generate.mockResolvedValue({ text: JSON.stringify({ title: "فطور", titleEn: "x".repeat(200), ingredients: "بيض", ingredientsEn: "Eggs", price: 1 }) });
+    const reply = JSON.stringify({ title: "فطور", titleEn: "x".repeat(200), ingredients: "بيض", ingredientsEn: "Eggs", price: 1 });
+    state.generate.mockResolvedValue({ content: [{ type: "text", text: "```json\n" + reply + "\n```" }] });
     const body = await (await suggest()).json() as Record<string, string>;
     expect(Object.keys(body)).toEqual(["title", "titleEn", "ingredients", "ingredientsEn"]);
     expect(body.titleEn).toHaveLength(100);

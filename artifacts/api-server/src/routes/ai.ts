@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { Router } from "express";
 import { RecommendVenuesBody, SuggestPackageTextBody } from "@workspace/api-zod";
 import { citiesTable, db, mealPackagesTable, ownerAccountsTable, restaurantsTable } from "@workspace/db";
-import { ai } from "@workspace/integrations-gemini-ai";
+import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { requireOwner } from "../middlewares/requireOwner";
 import { allowRequest, ipKey } from "../lib/ipRateLimiter";
 import { allowPersistentRequest } from "../lib/persistentRateLimiter";
@@ -10,21 +10,20 @@ import { publicVenueFilters } from "../lib/public-venues";
 import { isPopulatedPublicPackage } from "../lib/publicPackages";
 
 const router = Router();
-const MODEL = "gemini-4-hydrogen";
+const MODEL = "claude-haiku-5-5";
 const DAY = 24 * 60 * 60_000;
 
 async function generateJson(system: string, input: unknown): Promise<Record<string, unknown>> {
-  const response = await ai.models.generateContent({
+  const message = await anthropic.messages.create({
     model: MODEL,
-    contents: [{ role: "user", parts: [{ text: JSON.stringify(input) }] }],
-    config: {
-      systemInstruction: system,
-      responseMimeType: "application/json",
-      maxOutputTokens: 8192,
-      abortSignal: AbortSignal.timeout(45_000),
-    },
-  });
-  const value: unknown = JSON.parse(response.text ?? "");
+    max_tokens: 8192,
+    thinking: { type: "disabled" },
+    system,
+    messages: [{ role: "user", content: JSON.stringify(input) }],
+  }, { timeout: 45_000, maxRetries: 1 });
+  const reply = message.content.map((block) => (block.type === "text" ? block.text : "")).join("");
+  // The model may wrap the object in a code fence.
+  const value: unknown = JSON.parse(reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1));
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid model reply");
   return value as Record<string, unknown>;
 }

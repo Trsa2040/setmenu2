@@ -19,7 +19,7 @@
       "path": "./lib/object-storage-web"
     },
     {
-      "path": "./lib/integrations-gemini-ai"
+      "path": "./lib/integrations-anthropic-ai"
     }
   ]
 }
