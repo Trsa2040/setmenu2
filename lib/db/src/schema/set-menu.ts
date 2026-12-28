@@ -299,6 +299,7 @@ export const subscriptionInvoicesTable = pgTable("set_menu_subscription_invoices
   index("idx_sub_invoices_status").on(t.status),
 ]);
 
+// Message rows are never edited beyond the read flag: the deployed tables have no updated_at.
 export const branchMessagesTable = pgTable("set_menu_branch_messages", {
   id: serial("id").primaryKey(),
   restaurantId: integer("restaurant_id").notNull().references(() => restaurantsTable.id),
@@ -307,7 +308,6 @@ export const branchMessagesTable = pgTable("set_menu_branch_messages", {
   body: text("body").notNull(),
   isRead: boolean("is_read").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, (t) => [
   index("idx_branch_messages_restaurant_id").on(t.restaurantId),
   index("idx_branch_messages_restaurant_unread").on(t.restaurantId, t.isRead),
@@ -321,7 +321,6 @@ export const ownerToAdminMessagesTable = pgTable("set_menu_owner_to_admin_messag
   body: text("body").notNull(),
   isRead: boolean("is_read").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("idx_owner_admin_messages_restaurant_id").on(t.restaurantId),
   index("idx_owner_admin_messages_unread").on(t.isRead),

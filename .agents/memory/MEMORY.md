@@ -30,7 +30,7 @@
 - [Authenticated cache policy](authenticated-cache-policy.md) — owner/admin representations are private/no-store; only stripped public responses may be shared-cacheable.
 - [Secure sessions behind Replit proxy](secure-session-proxy.md) — production secure cookies require trusting exactly the first proxy hop or login state is immediately lost.
 - [Resend connector delivery](resend-connector-delivery.md) — an added Resend connection can still fail when its key or sender-domain authorization is invalid.
-- [Legacy message table compatibility](legacy-message-table-compatibility.md) — production message tables may lack updated_at; writes must target shared columns explicitly.
+- [Message tables have no updated_at](legacy-message-table-compatibility.md) — keep the schema matching deployed tables, or message writes fail.
 - [Language switching stability](language-switching-stability.md) — persist the locale and reload when switching; live DOM restoration races with React and can block returning to Arabic.
 - [Currency semantics](admin-currency-semantics.md) — new transactions use configured currency, default SAR; preserve old currencies and amounts; display currency codes without $.
 - [Country-city hierarchy](country-city-hierarchy.md) — every city belongs to a country; legacy cities were assigned to Saudi Arabia when the relationship was introduced.
