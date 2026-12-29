@@ -60,6 +60,7 @@ import { validatePriceCurrency } from "../lib/priceCurrency";
 import { publicationStartedSql } from "../lib/venue-publication";
 import { businessDate } from "../lib/billing-calendar";
 import { isPopulatedPublicPackage } from "../lib/publicPackages";
+import { stopBillingForReview } from "../lib/stop-billing-for-review";
 import { publicVenueFilters } from "../lib/public-venues";
 
 const ownerOnly = requireOwner();
@@ -473,6 +474,10 @@ router.post("/restaurants", async (req, res): Promise<void> => {
       .where(eq(ownerAccountsTable.email, regEmail))
       .limit(1);
     if (existingOwner) {
+      // Knowing an email must never attach a venue to that account or sign into it.
+      if (req.session.ownerAccountId !== existingOwner.id) {
+        throw Object.assign(new Error("duplicate_email"), { status: 409 });
+      }
       ownerAccountId = existingOwner.id;
       // Enforce max 10 branches per owner
       const [{ branchCount }] = await tx
@@ -881,7 +886,11 @@ router.patch("/restaurants/:restaurantId/profile", ownerOnly, async (req, res): 
     }
   }
 
-  await db.update(restaurantsTable).set(finalUpdate as Partial<typeof restaurantsTable.$inferInsert>).where(eq(restaurantsTable.id, params.data.restaurantId));
+  await db.transaction(async (tx) => {
+    const [saved] = await tx.update(restaurantsTable).set(finalUpdate as Partial<typeof restaurantsTable.$inferInsert>)
+      .where(eq(restaurantsTable.id, params.data.restaurantId)).returning();
+    if (finalUpdate.approvalStatus === "pending") await stopBillingForReview(tx, saved);
+  });
 
   const postTasks: Promise<unknown>[] = [
     logAudit(req, "update_restaurant_profile", {
@@ -918,7 +927,7 @@ router.patch("/restaurants/:restaurantId/profile", ownerOnly, async (req, res): 
 async function replaceImages(restaurantId: number, imageType: "venue" | "menu", images: { url: string; alt: string; sortOrder: number }[], res?: import("express").Response): Promise<Awaited<ReturnType<typeof getRestaurantDetail>> | null> {
   // Validate sortOrder: must be non-negative integers, unique within the set
   for (const img of images) {
-    if (!Number.isInteger(img.sortOrder) || img.sortOrder < 0) {
+    if (!Number.isInteger(img.sortOrder) || img.sortOrder < 0 || img.sortOrder > 10_000) {
       res?.status(400).json({ error: "قيم الترتيب يجب أن تكون أعداداً صحيحة غير سالبة" });
       return null;
     }
@@ -933,10 +942,13 @@ async function replaceImages(restaurantId: number, imageType: "venue" | "menu", 
     res?.status(400).json({ error: "لا يمكن تكرار نفس رابط الصورة في القائمة" });
     return null;
   }
-  await db.delete(restaurantImagesTable).where(and(eq(restaurantImagesTable.restaurantId, restaurantId), eq(restaurantImagesTable.imageType, imageType)));
-  if (images.length > 0) {
-    await db.insert(restaurantImagesTable).values(images.map((image) => ({ ...image, restaurantId, imageType })));
-  }
+  // Atomic: a failed insert must not leave the gallery empty.
+  await db.transaction(async (tx) => {
+    await tx.delete(restaurantImagesTable).where(and(eq(restaurantImagesTable.restaurantId, restaurantId), eq(restaurantImagesTable.imageType, imageType)));
+    if (images.length > 0) {
+      await tx.insert(restaurantImagesTable).values(images.map((image) => ({ ...image, restaurantId, imageType })));
+    }
+  });
   return getRestaurantDetail(restaurantId, { includeInactivePackages: true, skipOwnerCheck: true });
 }
 

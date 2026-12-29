@@ -1,3 +1,4 @@
+import { stopBillingForReview } from "../lib/stop-billing-for-review";
 import { settleSecondary } from "../lib/settle-secondary";
 import { Router, type IRouter } from "express";
 import { bookAdSlotsForRange, calculateAdEstimatedPrice, cancelAdBookingsAndRebalance, getAdPricingConfig, getAdSlotSummaries, parseMapAdMediaSlides, parsePreferredSlot } from "../lib/ad-slots";
@@ -1409,14 +1410,10 @@ router.patch("/owner/branches/:branchId", ownerSessionOnly, async (req, res): Pr
     let [saved] = await tx.update(restaurantsTable).set({ ...updates, updatedAt: new Date() })
       .where(eq(restaurantsTable.id, branchId)).returning();
     let endedForReview = false;
-    if (updates.approvalStatus === "pending" && saved.subscriptionStatus === "active") {
-      const [standard] = await tx.select({ id: billingSessionsTable.id }).from(billingSessionsTable)
-        .where(and(eq(billingSessionsTable.branchId, branchId), eq(billingSessionsTable.pricingKind, "standard"), isNull(billingSessionsTable.stoppedOn)));
-      if (standard) {
-        const today = businessDate();
-        await closeBillingSessions(tx, branchId, today);
-        [saved] = await tx.update(restaurantsTable).set({ subscriptionStatus: "expired", subscriptionEndsAt: today })
-          .where(eq(restaurantsTable.id, branchId)).returning();
+    if (updates.approvalStatus === "pending") {
+      const stopped = await stopBillingForReview(tx, saved);
+      if (stopped) {
+        saved = stopped;
         endedForReview = true;
       }
     }

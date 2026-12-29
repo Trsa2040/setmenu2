@@ -4,7 +4,9 @@ import bcrypt from "bcrypt";
 import type { Server } from "node:http";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { eq } from "drizzle-orm";
-import { adminAccountsTable, adminAuditLogTable, agreementsTable, pool } from "@workspace/db";
+import { adminAccountsTable, adminAuditLogTable, agreementsTable, billingSessionsTable, pool,
+  restaurantImagesTable, restaurantsTable } from "@workspace/db";
+import { requireOwner } from "../middlewares/requireOwner";
 
 async function connectIsolatedDatabase() { return pool.connect(); }
 type PoolClient = Awaited<ReturnType<typeof connectIsolatedDatabase>>;
@@ -30,6 +32,7 @@ vi.mock("../lib/ipRateLimiter", () => ({ allowRequest: () => true, ipKey: () => 
 import adminRouter from "../routes/admin";
 import adminAuthRouter from "../routes/adminAuth";
 import staffRouter from "../routes/staff";
+import restaurantsRouter from "../routes/restaurants";
 
 const ADMIN_ID = 2_000_000_001;
 const PASSWORD = "Current@Pass1";
@@ -43,7 +46,8 @@ const send = (method: string, path: string, body: object) =>
 beforeAll(async () => {
   state.connection = await pool.connect();
   // Temporary copies shadow the real tables for this connection only.
-  for (const name of ["admin_accounts", "admin_audit_log", "agreements", "owner_accounts", "restaurants"]) {
+  for (const name of ["admin_accounts", "admin_audit_log", "agreements", "owner_accounts", "restaurants",
+    "restaurant_images", "billing_sessions", "branch_messages", "owner_to_admin_messages", "meal_packages", "restaurant_analytics"]) {
     await state.connection.query(`CREATE TEMP TABLE set_menu_${name} (LIKE public.set_menu_${name} INCLUDING DEFAULTS)`);
   }
   state.database = drizzle(state.connection);
@@ -60,7 +64,7 @@ beforeAll(async () => {
     Object.assign(req, { session, sessionID: "regression", log: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } });
     next();
   });
-  app.use(adminAuthRouter, staffRouter, adminRouter);
+  app.use(adminAuthRouter, staffRouter, adminRouter, restaurantsRouter);
   server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address();
@@ -135,5 +139,56 @@ describe("agreement status changes", () => {
       { restaurantId: 6, status: "expired" },
     ]);
     expect((await send("PATCH", `/admin/agreements/${manual.id}`, { restaurantId: null })).status).toBe(400);
+  });
+});
+
+describe("venue route protections", () => {
+  it("does not attach a venue to, or sign into, an existing account by email", async () => {
+    state.session = {};
+    await state.connection!.query("INSERT INTO set_menu_owner_accounts (id,name,email,password_hash) VALUES (8,'ضحية','victim@example.test','x')");
+    const response = await send("POST", "/restaurants", {
+      name: "منشأة غريبة", email: "victim@example.test", password: "Strong@Pass1", phone: "0511111111", cityId: 1, kind: "restaurant",
+      commercialRegName: "سجل", commercialRegNumber: "1234567890", commercialRegImageUrl: "/api/storage/objects/uploads/1234567890.jpg",
+    });
+    expect(await response.text()).toContain("البريد الإلكتروني مسجّل مسبقاً");
+    expect(response.status).toBe(409);
+    expect((await state.database!.select().from(restaurantsTable).where(eq(restaurantsTable.ownerAccountId, 8)))).toEqual([]);
+  });
+
+  it.each([
+    ["support_agent", "PUT", "/gallery", false], ["finance_manager", "PATCH", "/profile", false],
+    ["verifier", "PATCH", "/profile", false], ["verifier", "DELETE", "/packages/1", false],
+    ["verifier", "PUT", "/gallery", true], ["support_agent", "GET", "/daily-analytics", true],
+    ["super_admin", "DELETE", "/packages/1", true],
+  ])("limits the %s bypass on %s %s", async (role, method, path, allowed) => {
+    await state.connection!.query("UPDATE set_menu_admin_accounts SET role = $1 WHERE id = $2", [role, ADMIN_ID]);
+    const next = vi.fn();
+    const status = vi.fn().mockReturnValue({ json: vi.fn() });
+    await requireOwner()({ method, path: `/restaurants/6${path}`, params: {}, session: { adminAccountId: ADMIN_ID } } as never, { status } as never, next);
+    expect(next.mock.calls.length).toBe(allowed ? 1 : 0);
+    if (!allowed) expect(status).toHaveBeenCalledWith(403);
+  });
+
+  it("stops standard billing when a profile change sends a venue back to review", async () => {
+    await state.connection!.query("UPDATE set_menu_admin_accounts SET role = 'super_admin' WHERE id = $1", [ADMIN_ID]);
+    await state.connection!.query("UPDATE set_menu_restaurants SET approval_status = 'approved', subscription_status = 'active' WHERE id = 6");
+    await state.database!.insert(billingSessionsTable).values({ branchId: 6, mode: "monthly_auto", startsOn: "2026-01-01", pricingKind: "standard", dailyRateUsd: 0, dailyRate: 37.5 });
+    state.session = { adminAccountId: ADMIN_ID, adminRole: "super_admin" };
+    await send("PATCH", "/restaurants/6/profile", { name: "اسم جديد" });
+    const [venue] = await state.database!.select().from(restaurantsTable).where(eq(restaurantsTable.id, 6));
+    expect(venue).toMatchObject({ approvalStatus: "pending", subscriptionStatus: "expired" });
+    const [billing] = await state.database!.select().from(billingSessionsTable);
+    expect(billing.stoppedOn).not.toBeNull();
+  });
+
+  it("keeps the gallery when a replacement cannot be saved", async () => {
+    state.session = { adminAccountId: ADMIN_ID, adminRole: "super_admin" };
+    await state.database!.insert(restaurantImagesTable).values({ restaurantId: 6, imageType: "venue", url: "https://example.com/old.jpg", alt: "", sortOrder: 0 });
+    const image = { url: "https://example.com/new.jpg", alt: "", sortOrder: 3_000_000_000 };
+    expect((await send("PUT", "/restaurants/6/gallery", { images: [image] })).status).toBe(400);
+    // A database failure after the delete must roll the delete back.
+    await state.connection!.query("ALTER TABLE set_menu_restaurant_images ADD CONSTRAINT reject_new CHECK (url NOT LIKE '%new.jpg')");
+    expect((await send("PUT", "/restaurants/6/gallery", { images: [{ ...image, sortOrder: 0 }] })).status).toBe(500);
+    expect(await state.database!.select().from(restaurantImagesTable)).toMatchObject([{ url: "https://example.com/old.jpg" }]);
   });
 });

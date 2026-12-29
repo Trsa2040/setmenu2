@@ -7,28 +7,38 @@ import { eq, and, isNull } from "drizzle-orm";
  * Middleware: requires a valid owner session.
  * If `checkOwnership` is true (default), also verifies via a DB lookup that
  * the restaurantId in `req.params` belongs to the logged-in ownerAccountId.
- * Admins bypass the ownership check so they can manage any restaurant.
+ * Admins bypass the ownership check according to their role (see adminMayBypass).
  */
+/** Mirrors the role limits of the equivalent /admin routes. */
+function adminMayBypass(role: string, req: Request): boolean {
+  if (req.method === "GET" || req.method === "HEAD" || role === "super_admin") return true;
+  return role === "verifier" && req.method !== "DELETE" && !/\/profile\/?$/i.test(req.path);
+}
+
 export function requireOwner({ checkOwnership = true } = {}) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     // Only a currently active admin may bypass owner checks.
     if (req.session.adminAccountId) {
       try {
         const [admin] = await db
-          .select({ id: adminAccountsTable.id })
+          .select({ role: adminAccountsTable.role })
           .from(adminAccountsTable)
           .where(and(
             eq(adminAccountsTable.id, req.session.adminAccountId),
             eq(adminAccountsTable.isActive, true),
           ))
           .limit(1);
-        if (admin) {
+        if (!admin) {
+          req.session.adminAccountId = undefined;
+          req.session.adminRole = undefined;
+          req.session.adminName = undefined;
+        } else if (adminMayBypass(admin.role, req)) {
           next();
           return;
+        } else if (!req.session.ownerAccountId) {
+          res.status(403).json({ error: "ليس لديك صلاحية لتنفيذ هذا الإجراء" });
+          return;
         }
-        req.session.adminAccountId = undefined;
-        req.session.adminRole = undefined;
-        req.session.adminName = undefined;
       } catch (err) {
         next(err);
         return;
